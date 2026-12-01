@@ -1,3 +1,4 @@
+import {roundPolygon} from "./advanced.mjs";
 export function traceRaster(rgba,w,h,opts={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||rgba.length!==w*h*4)throw Error("Trace input exceeds the 320×320 pixel budget.");
  const clamp=(v,a,b,f)=>Number.isFinite(Number(v))?Math.min(b,Math.max(a,Math.round(Number(v)))):f;
@@ -23,7 +24,7 @@ export function traceRaster(rgba,w,h,opts={}){
   const loops=[];
   for(const start of edges){if(start.used)continue;let e=start,ring=[e.a],guard=0;for(;;){e.used=true;ring.push(e.b);if(e.b===start.a)break;const next=(byStart.get(e.b)||[]).filter(k=>!k.used);if(!next.length||++guard>edges.length)throw Error("Boundary reconstruction failed.");const rank=d=>[1,0,3,2].indexOf((d-e.dir+4)%4);next.sort((a,b)=>rank(a.dir)-rank(b.dir));e=next[0];}
    ring.pop();const pts=ring.map(v=>[v%stride,Math.floor(v/stride)]);const simplified=pts.filter((p,i)=>{const a=pts[(i+pts.length-1)%pts.length],b=pts[(i+1)%pts.length];return (p[0]-a[0])*(b[1]-p[1])!==(p[1]-a[1])*(b[0]-p[0]);});
-   if(simplified.length>=3){commands+=simplified.length;loops.push("M"+simplified.map(p=>p.join(" ")).join("L")+"Z");}
+   if(simplified.length>=3){commands+=simplified.length;loops.push(roundPolygon(simplified,opts.smoothing===true?.28:0));}
   }
   if(loops.length){const hex="#"+palette[color].map(v=>v.toString(16).padStart(2,"0")).join("");paths.push({d:loops.join(" "),fill:hex,pixels:pixels.length,color});}
  }
