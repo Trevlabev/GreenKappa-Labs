@@ -3,7 +3,7 @@
 The browser UI and Worker code are committed to the development branch. This does NOT provision Cloudflare Access, create an API key, deploy a Worker, or establish billing.
 
 ## Architecture
-Serve the six frontend files and the same-origin /api/ai/* endpoints from the same authenticated Cloudflare Worker. The static GitHub Pages route cannot host server secrets. Do NOT set a key in JavaScript, browser storage, URL, GitHub files or a public GitHub Actions log. Both artists sign in individually via Access; the server uses one owner-managed OpenAI project key. Only the six frontend assets are copied to the Worker public directory. No private portfolio or protocol files are in the repository.
+Serve the eight frontend files and the same-origin /api/ai/* endpoints from the same authenticated Cloudflare Worker. The static GitHub Pages route cannot host server secrets. Do NOT set a key in JavaScript, browser storage, URL, GitHub files or a public GitHub Actions log. Both artists sign in individually via Access; the server uses one owner-managed OpenAI project key. Only the eight frontend assets are copied to the Worker public directory. No private portfolio or protocol files are in the repository.
 
 ## Setup (owner action)
 1. Verify your Cloudflare account has Workers and a zone for the intended private hostname, e.g. vector-forge.greenkappalabs.art. Create an Access self-hosted application for the exact hostname, an allow policy for ONLY the two authorized email addresses, and email OTP or an identity provider. Copy its application Audience (AUD) and team issuer URL. The Worker independently verifies the signed Access JWT, issuer, audience, expiry and allowed email. All routes fail closed if configuration is missing. No default workers.dev route or preview URL is configured.
@@ -28,3 +28,7 @@ Serve the six frontend files and the same-origin /api/ai/* endpoints from the sa
 
 ## Tests
 Run node --test worker.test.mjs from this directory with a current Node version. Test validates proposal contract, limits, structured request and fail-closed authorization without using your key. Real Cloudflare/Access, quota concurrency, live OpenAI, browser and iPad testing remain pending. 
+
+## v0.4 private shared library
+
+The v2 migration creates the `StudioLibrary` SQLite Durable Object. Preserve the `LIBRARY` binding and both migrations. The same authenticated origin and allowlist protect `/api/library` and `/api/ai/*`. Both authorized studio users may edit reference records and save projects; revisions use expected-version conflict protection. Private library data is never bundled into static assets. Import the separately provided reference pack only after rights/consent review and successful private deployment. Portfolio inclusion is opt-in per AI proposal; retrieved images/notes are transmitted to OpenAI. The existing quota still applies to paid AI requests. Library storage and Worker requests may be billable according to Cloudflare plan. No live deployment verified. See ../RELEASE_0_4.md.
