@@ -6,7 +6,7 @@ const encoder=()=>new TextEncoder();
 const digest=async s=>hex(await crypto.subtle.digest("SHA-256",encoder().encode(s)));
 export function configured(env){
  const a=env.STUDIO_OWNER_PASSWORD,b=env.STUDIO_ARTIST_PASSWORD;
- return !!env.QUOTA&&typeof a==="string"&&typeof b==="string"&&a.length>=16&&a.length<=256&&b.length>=16&&b.length<=256&&a!==b;
+ return !!env.QUOTA&&typeof a==="string"&&typeof b==="string"&&a.length>=8&&a.length<=256&&b.length>=8&&b.length<=256&&a!==b;
 }
 async function generation(env){return digest(JSON.stringify(["vector-forge-session-v1",env.STUDIO_OWNER_PASSWORD,env.STUDIO_ARTIST_PASSWORD]));}
 export async function matchesPassword(candidate,expected){
@@ -80,7 +80,7 @@ async function formBody(request){
 export async function authRoute(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(path==="/login"&&request.method==="GET"){
-  if(!configured(env))return loginPage("Studio setup incomplete. The owner must configure two different passwords of at least 16 characters.",503);
+  if(!configured(env))return loginPage("Studio setup incomplete. The owner must configure two different passwords of at least 8 characters.",503);
   if(await authorize(request,env))return redirect("/");
   return loginPage();
  }
