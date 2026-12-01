@@ -1,0 +1,37 @@
+export function strokeOutline(points,width=8){
+ if(!Array.isArray(points)||points.length<2)return "";
+ const left=[],right=[];const n=points.length;
+ for(let i=0;i<n;i++){
+  const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(n-1,i+1)];
+  const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
+  const pr=Math.min(1,Math.max(.15,Number.isFinite(p.p)?p.p:.5));
+  const taper=Math.min(1,.25+i/3,.25+(n-1-i)/3);
+  const r=width*.5*(.45+.9*pr)*taper;
+  left.push([p.x-dy/l*r,p.y+dx/l*r]);right.push([p.x+dy/l*r,p.y-dx/l*r]);
+ }
+ return "M"+left.concat(right.reverse()).map(p=>p.map(v=>Number(v.toFixed(3))).join(" ")).join("L")+"Z";
+}
+
+export function parseViewBox(value){
+ const v=String(value??"").trim().split(/[\s,]+/).map(Number);
+ if(v.length!==4||!v.every(Number.isFinite)||v[2]<=0||v[3]<=0||Math.max(v[2],v[3])>100000||Math.min(v[2],v[3])<.01)throw Error("Invalid or unsupported SVG viewBox.");
+ return v;
+}
+
+export function exportSize(v,longEdge=3000){
+ const edge=Math.round(Number(longEdge));if(!Number.isFinite(edge)||edge<128||edge>4500)throw Error("Choose a long edge between 128 and 4500 pixels.");
+ const scale=edge/Math.max(v[2],v[3]);return [Math.max(1,Math.round(v[2]*scale)),Math.max(1,Math.round(v[3]*scale))];
+}
+
+export function validPaint(value){return /^(?:none|transparent|currentColor|#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([\d\s.,%+-]+\)|hsla?\([\d\s.,%+-]+\)|url\(#[A-Za-z_][\w:.-]*\))$/i.test(String(value).trim());}
+
+export function materialSettings(input={}){
+ const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
+ const type=["satin","tatami","binding","sticker","enamel"].includes(input.type)?input.type:"satin";
+ return {type,angle:limit(input.angle,0,180,35),spacing:limit(input.spacing,.5,50,4),length:limit(input.length,1,100,12),strength:limit(input.strength,0,1,.5),width:limit(input.width,.5,100,8)};
+}
+
+export function moveTransform(previous,dx,dy){
+ if(![dx,dy].every(Number.isFinite))throw Error("Invalid movement.");
+ return `translate(${Number(dx.toFixed(4))} ${Number(dy.toFixed(4))}) ${previous||""}`.trim();
+}
