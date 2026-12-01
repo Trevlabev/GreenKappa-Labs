@@ -448,6 +448,22 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   sharedBusy(true);let n=0;try{for(const ref of data.references){await libraryAPI({action:"saveReference",reference:ref});sharedStatus("Imported "+(++n)+" / "+data.references.length+" approved references.");}await loadShared();}catch(e){sharedStatus("Import stopped after "+n+" references: "+e.message+". Reimport the same pack to resume by stable ID.");}finally{sharedBusy(false);}
  });
 
+
+ // On the private Worker, keep account controls synchronized without storing credentials.
+ let authenticatedStudio=false,sessionCheckPending=false;
+ async function syncSession(){
+  if(sessionCheckPending)return;sessionCheckPending=true;
+  try{
+   const res=await fetch("/api/session",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(res.status===401&&authenticatedStudio){location.replace("/login");return;}
+   if(!res.ok||!String(res.headers.get("content-type")||"").includes("application/json"))return;
+   const data=await res.json();if(!["owner","artist"].includes(data.role))return;
+   authenticatedStudio=true;$("sign-out").hidden=false;$("sign-out").textContent="Sign out ("+data.role+")";
+  }catch{}finally{sessionCheckPending=false;}
+ }
+ $("sign-out").onclick=async()=>{try{const res=await fetch("/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error"});if(!res.ok)throw Error("Sign-out failed. Try again.");location.replace("/login");}catch(e){status(e.message);}};
+ window.addEventListener("pageshow",syncSession);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncSession();});syncSession();
+
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
  init();
 })();
