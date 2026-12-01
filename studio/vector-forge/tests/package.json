@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test core.test.mjs",
+    "test": "node --test core.test.mjs trace.test.mjs",
     "smoke": "node browser-smoke.mjs"
   },
   "devDependencies": {
