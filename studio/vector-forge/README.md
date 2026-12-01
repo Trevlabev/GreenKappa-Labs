@@ -1,4 +1,4 @@
-# Vector Forge Studio — v0.3 development alpha
+# Vector Forge Studio — v0.4 development alpha
 
 A standalone, touch-first SVG workbench for original artistic development, consistent with the construction-first principles of Vector Forge. The included three-signal sample is an original **simplified geometry exercise**, not a production tattoo or a reproduction of an artist portfolio.
 
@@ -40,3 +40,7 @@ See [private AI deployment](worker/README.md) for the authentication, server-sid
 - Navigate mode: one-finger scroll pan and two-finger pinch zoom (50–400%), separate from drawing and node editing. Actual iPad gestures still need testing.
 - AI Director: explicitly request another paid render-informed edit of the unaccepted candidate. Original canvas remains unchanged until approval. Selected-region scope carries forward. Each request consumes quota; no automatic paid loop. Latest request usage shown. An outdated canvas invalidates the proposal.
 - Seven new trace tests passed against committed source in a JS isolate (two-color regions, transparent hole, disconnected same-color regions, opt-in white removal, island merging, limits, determinism). Frontend syntax/linkage and Worker file-copy list checked. Mocked AI/refinement and trace flows were added to the unexecuted Playwright suite. No actual iOS, OpenAI, or Cloudflare test performed. No upstream dependency bundles shipped yet. The browser-native tracer is a bounded fallback until a verified browser WASM integration is available.
+
+## v0.4 — seven-priority release
+
+See [RELEASE_0_4.md](RELEASE_0_4.md) for detailed feature boundaries and developer build commands. Includes optional cubic raster reconstruction, organic deformation, opt-in private reference retrieval, sampled contour-aware embroidery, OKLCH color ramps with optional Culori, bounded layered PSD and authenticated shared project revisions. The supplied private reference pack is not in this repository. No deployment or physical-device certification yet.
