@@ -6,3 +6,5 @@
 
 /* Browser-first v0.3: explicit navigation gesture mode, mobile inspector. */
 .viewport.navigating,.viewport.navigating #stage{touch-action:none;cursor:grab}.viewport.navigating:active{cursor:grabbing}.inspector [data-panel=trace] label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}.tabs button{flex:0 0 auto}.ai-preview{min-height:160px}.inspector section button{overflow-wrap:anywhere}
+
+.ramp{display:flex;height:44px;margin:12px 0;border-radius:8px;overflow:hidden}.ramp span{flex:1}.library .entry{align-items:flex-start}.library .entry small{display:block;font-weight:400;color:var(--muted)}
