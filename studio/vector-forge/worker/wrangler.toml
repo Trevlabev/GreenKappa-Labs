@@ -1,7 +1,8 @@
 name = "vector-forge-private"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
-workers_dev = false
+workers_dev = true
+keep_vars = true
 preview_urls = false
 
 [assets]
@@ -12,10 +13,8 @@ run_worker_first = true
 [vars]
 OPENAI_MODEL = "gpt-6.2-sol"
 DAILY_REQUEST_LIMIT = "20"
-# Replace in dashboard or a local, uncommitted config before serving requests:
-ACCESS_ISSUER = ""
-ACCESS_AUD = ""
-STUDIO_EMAILS = ""
+# Configure ACCESS_ISSUER, ACCESS_AUD and STUDIO_EMAILS as runtime
+# variables in this Worker's dashboard. Missing values fail closed.
 
 [[durable_objects.bindings]]
 name = "QUOTA"
