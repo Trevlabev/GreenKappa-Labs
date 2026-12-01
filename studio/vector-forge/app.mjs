@@ -111,7 +111,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){mode=next;$("stage").classList.toggle("drawing",mode!=="select");for(const k of ["select","draw","move","nodes"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));render();status(mode==="draw"?"Draw on canvas.":mode==="move"?"Drag a region. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){mode=next;$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","move","nodes","pan"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));render();status(mode==="pan"?"Drag with one finger to pan or pinch with two fingers to zoom.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag a region. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
  function localPoint(e,el){const svg=$("stage").querySelector("svg"),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(el.getScreenCTM().inverse());}
  function drawNodes(){
   const svg=$("stage").querySelector("svg");if(!svg)return;svg.querySelectorAll("[data-vf-node-overlay]").forEach(el=>el.remove());if(mode!=="nodes")return;
@@ -126,7 +126,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5};}
  $("stage").addEventListener("pointerdown",e=>{
-  if(!e.isPrimary)return;const svg=$("stage").querySelector("svg");if(!svg)return;
+  if(mode==="pan"||!e.isPrimary)return;const svg=$("stage").querySelector("svg");if(!svg)return;
   if(mode==="nodes"){const handle=e.target.closest?.("[data-vf-node]");if(handle){const el=lookup(svg,selected),segments=editablePath(el?.getAttribute("d"));if(!segments)return;const [i,j]=handle.getAttribute("data-vf-node").split(":").map(Number);drag={kind:"node",id:e.pointerId,el,segments,i,j};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}select(e.target.closest?.(shapes)?.id||null);return;}
   if(mode==="move"){const id=e.target.closest?.(shapes)?.id;if(!id)return;select(id);const el=lookup(svg,id);if(!el)return;drag={kind:"move",id:e.pointerId,el,start:localPoint(e,el.parentNode),original:el.getAttribute("transform")||"",dx:0,dy:0};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}
   if(mode==="select"){const owner=e.target.closest?.("[data-vf-owner]");const shape=e.target.closest?.(shapes);select(owner?.getAttribute("data-vf-owner")||shape?.id||null);return;}
@@ -177,9 +177,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
- let aiCandidate=null,aiBase=null;
+ let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="";
  const aiMessage=s=>{$("ai-message").textContent=s;};
- function clearAI(){aiCandidate=null;aiBase=null;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
+ function clearAI(){aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
  function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Propose design";}
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
@@ -245,16 +245,80 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;
+   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
-   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;}
+   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;}
    const usage=data.usage||{};
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today.";
    aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
   }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
  };
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate;clearAI();commit(next,null);aiMessage("Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
+
+
+ let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null;
+ const traceStatus=s=>{$("trace-status").textContent=s;};
+ function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;}
+ function discardTrace(){traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-preview").replaceChildren();}
+ function stopTrace(){if(traceJob){traceJob.terminate();traceJob=null;}traceBusy(false);}
+ $("trace-cancel").onclick=()=>{stopTrace();discardTrace();traceStatus("Reconstruction canceled.");};
+ $("trace-discard").onclick=()=>{discardTrace();traceStatus("Reconstruction discarded. Canvas unchanged.");};
+ $("trace-start").onclick=()=>{
+  const img=$("reference");if(!refURL||img.hidden||!img.complete||!img.naturalWidth)return traceStatus("Load a PNG, JPEG or WebP reference from Project first.");
+  stopTrace();discardTrace();traceBusy(true);traceStatus("Reconstructing color regions on this device…");
+  const base=JSON.stringify(state),reference=refURL;
+  try{
+   const long=Number($("trace-detail").value),scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=Math.max(1,Math.round(img.naturalWidth*scale)),height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Image processing unavailable.");
+   ctx.drawImage(img,0,0,width,height);const rgba=ctx.getImageData(0,0,width,height).data;canvas.width=1;canvas.height=1;
+   const worker=new Worker(new URL("./trace-worker.mjs",import.meta.url),{type:"module"});traceJob=worker;
+   worker.onmessage=({data})=>{if(traceJob!==worker)return;stopTrace();try{if(data.error)throw Error(data.error);if(JSON.stringify(state)!==base||refURL!==reference)throw Error("Canvas or reference changed. Trace again.");const result=data.result;const svg=parse(result.svg,true);traceCandidate={...state,svg:serial(svg),effects:{}};traceBase=base;traceReference=reference;
+    $("trace-preview").replaceChildren(parse(traceCandidate.svg,true));$("trace-stats").textContent=result.regions+" regions · "+result.colors+" palette colors · "+result.commands+" boundary points · "+result.width+" × "+result.height+" sampling grid.";
+    $("trace-result").hidden=false;traceStatus("Inspect the editable reconstruction before applying.");
+   }catch(e){discardTrace();traceStatus(e.message);}};
+   worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try a lower detail setting.");}};
+   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked}},[rgba.buffer]);
+  }catch(e){stopTrace();discardTrace();traceStatus(e.message);}
+ };
+ $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||refURL!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current reference again.");}const next=traceCandidate;discardTrace();$("reference-opacity").value=0;$("reference").style.opacity=0;commit(next,null);traceStatus("Editable reconstruction applied. Original reference retained for optional AI review.");};
+ // Dedicated navigation mode avoids conflicting with Pencil drawing or node drags.
+ const navPoints=new Map();let navStart=null;
+ function navSnapshot(){
+  const vp=$("viewport"),p=[...navPoints.values()],rect=vp.getBoundingClientRect();
+  if(!p.length){navStart=null;return;}
+  const x=p.length===1?p[0].x:(p[0].x+p[1].x)/2,y=p.length===1?p[0].y:(p[0].y+p[1].y)/2;
+  const paper=$("paper"),pr=paper.getBoundingClientRect();
+  navStart={x,y,d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0,z:Number($("zoom").value),left:vp.scrollLeft,top:vp.scrollTop,fx:(x-pr.left)/Math.max(1,pr.width),fy:(y-pr.top)/Math.max(1,pr.height),rx:rect.left,ry:rect.top};
+ }
+ const vp=$("viewport");
+ vp.addEventListener("pointerdown",e=>{if(mode!=="pan"||navPoints.size>=2)return;e.preventDefault();vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
+ vp.addEventListener("pointermove",e=>{if(mode!=="pan"||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const x=(p[0].x+p[1].x)/2,y=(p[0].y+p[1].y)/2,d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(navStart.d<4)return;const z=Math.min(400,Math.max(50,Math.round(navStart.z*d/navStart.d)));$("zoom").value=z;fit();const pr=$("paper").getBoundingClientRect();vp.scrollLeft+=pr.left+pr.width*navStart.fx-x;vp.scrollTop+=pr.top+pr.height*navStart.fy-y;});
+ function endNav(e){if(navPoints.delete(e.pointerId))navSnapshot();}
+ vp.addEventListener("pointerup",endNav);vp.addEventListener("pointercancel",endNav);vp.addEventListener("lostpointercapture",endNav);
+ $("pan-mode").onclick=()=>{navPoints.clear();navStart=null;setMode("pan");};
+
+
+ $("ai-refine").onclick=async()=>{
+  if(!aiCandidate||JSON.stringify(state)!==aiBase){clearAI();return aiMessage("Candidate is stale. Request a fresh proposal.");}
+  const originalKey=aiBase,base=structuredClone(aiCandidate),oldSummary=$("ai-summary").textContent,scope=aiScope,requestSelected=scope||"";
+  const direction=$("ai-refine-prompt").value.trim()||"Improve the proposed artwork while preserving the requested composition and protected regions. Correct visible construction defects and retain deliberate color architecture.";
+  if(base.svg.length>180000)return aiMessage("Candidate exceeds refinement size limit.");
+  setBusy(true);$("ai-refine").disabled=true;$("ai-apply").disabled=true;$("ai-discard").disabled=true;aiMessage("Requesting one paid render-informed refinement…");
+  try{
+   const images=[await scenePreview(base)];
+   if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
+   const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
+   const prompt=("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary+"\nRefinement direction: "+direction).slice(0,8000);
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images})});
+   if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
+   const next=candidateFromProposal(data.proposal,base,"edit",scope);
+   if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;}
+   $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request).";
+   aiMessage(next?"Refined candidate ready. Original remains unchanged.":"Review returned no changes; previous candidate retained.");
+  }catch(e){aiMessage("Refinement failed: "+e.message+" Previous candidate retained if still current.");}
+  finally{setBusy(false);$("ai-discard").disabled=false;if(aiCandidate&&JSON.stringify(state)===aiBase){$("ai-apply").disabled=false;$("ai-refine").disabled=false;}else clearAI();}
+ };
 
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
  init();
