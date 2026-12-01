@@ -1,11 +1,12 @@
-import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon} from "./advanced.mjs";
+import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy} from "./advanced.mjs";
+import {traceRaster} from "./trace-core.mjs";
 import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect color href data-vf-label data-vf-owner".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner".split(" "));
  const paintAttrs=new Set(["fill","stroke","color","stop-color"]);
  const serializer=new XMLSerializer();
  const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Vector Forge study</title></svg>';
@@ -188,7 +189,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared"],studio:["layers","geometry","color","material","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ const groups={library:["project","shared"],studio:["layers","geometry","color","material","pixel","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
  let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
@@ -198,7 +199,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab;
   for(const b of document.querySelectorAll("[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
-  if(w!=="ai")closeReview();document.body.classList.remove("focus","inspector-collapsed");
+  if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");
   $("focus-mode").setAttribute("aria-pressed","false");$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
  }
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>setPanel(tab.dataset.tab);
@@ -226,7 +227,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  for(const k of ["fill","stroke"])$(k+"-color").oninput=()=>{$(k+"-value").value=$(k+"-color").value;};
  $("apply-color").onclick=()=>edit(el=>{const fill=$("fill-value").value.trim(),stroke=$("stroke-value").value.trim(),w=Number($("stroke-width").value);if(!validPaint(fill)||!validPaint(stroke)||!Number.isFinite(w)||w<0||w>200)throw Error("Use a valid paint and width 0–200.");el.setAttribute("fill",fill);el.setAttribute("stroke",stroke);el.setAttribute("stroke-width",w);el.setAttribute("opacity",Number($("opacity").value)/100);},"Color and contour updated.");
  $("gradient").onclick=()=>edit((el,svg)=>{const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":$("light-color").value}),node("stop",{offset:"100%","stop-color":$("shadow-color").value}));defs(svg).append(g);el.setAttribute("fill",`url(#${id})`);},"Sculptural gradient assigned.");
- $("apply-material").onclick=()=>{if(!selected)return status("Select a region.");const effect=materialSettings({type:$("material-type").value,angle:$("angle").value,spacing:$("spacing").value,length:$("length").value,strength:Number($("strength").value)/100,width:$("edge-width").value});commit({...state,effects:{...state.effects,[selected]:effect}});status("Material effect regenerated from selected geometry.");};
+ $("apply-material").onclick=()=>{if(!selected)return status("Select a region.");const effect=materialSettings({type:$("material-type").value,angle:$("angle").value,spacing:$("spacing").value,length:$("length").value,strength:Number($("strength").value)/100,width:$("edge-width").value});$("show-effects").checked=true;setMode("select");commit({...state,effects:{...state.effects,[selected]:effect}});status("Material effect visible in Select mode; source geometry retained.");};
  $("clear-material").onclick=()=>{if(!selected)return status("Select a region.");const effects={...state.effects};delete effects[selected];commit({...state,effects});status("Material removed; original geometry unchanged.");};
  $("undo").onclick=()=>{if(history.length){future.push(structuredClone(state));state=history.pop();selected=null;render();saveDraft();}};
  $("redo").onclick=()=>{if(future.length){history.push(structuredClone(state));state=future.pop();selected=null;render();saveDraft();}};
@@ -251,7 +252,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
  let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false;
- let reviewView="compare";
+ let reviewView="compare",reviewKind="ai",localCandidate=null,localBase=null,localBusy=false,localSourcePanel="material";
  function closeReview(){$("review-board").hidden=true;$("viewport").hidden=false;resizeCanvas();}
  function setReviewView(view){reviewView=view;for(const b of document.querySelectorAll("[data-review]"))b.setAttribute("aria-pressed",String(b.dataset.review===view));$("review-original").hidden=view==="candidate";$("review-candidate").hidden=view==="original";$("review-panes").classList.toggle("single",view!=="compare");}
  // Display-only SVG clones must use distinct local IDs to avoid reference collisions.
@@ -266,17 +267,153 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   return svg;
  }
  function openReview(){
+  reviewKind="ai";document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=false;
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
  for(const b of document.querySelectorAll("[data-review]"))b.onclick=()=>setReviewView(b.dataset.review);
  $("review-open").onclick=openReview;$("review-close").onclick=closeReview;
- $("review-apply").onclick=()=>$("ai-apply").click();$("review-discard").onclick=()=>$("ai-discard").click();
+ $("review-apply").onclick=()=>reviewKind==="local"?applyLocalFinish():$("ai-apply").click();$("review-discard").onclick=()=>reviewKind==="local"?discardLocalFinish():$("ai-discard").click();
  $("review-refine").onclick=()=>{setPanel("ai");$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;};
  function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
  function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;}
+
+ // Local material and pixel studies: no server request, no mutation until explicit approval.
+ function finishStatus(message){$(localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
+ function showLocalFinish(next,base,panel,message){
+  if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
+  localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";
+  document.querySelector(".review-toolbar>strong").textContent=panel==="pixel"?"Pixel study":"Material study";
+  $("review-refine").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
+  $("review-before").replaceChildren(reviewClone(state,"local-before-"));
+  $("review-after").replaceChildren(reviewClone(next,"local-after-"));
+  $("viewport").hidden=true;$("review-board").hidden=false;setReviewView(window.innerWidth<=760?"candidate":"compare");
+  finishStatus(message+" · Apply to create an editable study, or discard.");
+ }
+ function discardLocalFinish(){
+  localCandidate=null;localBase=null;closeReview();$("review-before").replaceChildren();$("review-after").replaceChildren();
+  finishStatus("Study discarded. Original artwork unchanged.");
+ }
+ function applyLocalFinish(){
+  if(!localCandidate||JSON.stringify(state)!==localBase){discardLocalFinish();return finishStatus("Study is stale. Preview the current artwork again.");}
+  const next=localCandidate;localCandidate=null;localBase=null;closeReview();
+  // A different project ID protects an explicitly saved master from being overwritten.
+  clearAI();$("show-effects").checked=true;setMode("select");commit({...next,id:uid()},null);
+  finishStatus("Study applied as a new local draft. Undo restores the prior master. Save explicitly to keep this version.");
+ }
+ const treatmentName=(base,suffix)=>(base.name+" · "+suffix).slice(0,100);
+ async function sampleArtwork(base,edge){
+  const svg=materialize(base.svg,base.effects),vb=parseViewBox(svg.getAttribute("viewBox")),ratio=edge/Math.max(vb[2],vb[3]),w=Math.max(1,Math.round(vb[2]*ratio)),h=Math.max(1,Math.round(vb[3]*ratio));
+  const canvas=await rasterCanvas(svg,w,h),ctx=canvas.getContext("2d",{willReadFrequently:true}),rgba=ctx.getImageData(0,0,w,h).data;canvas.width=1;canvas.height=1;return {rgba,vb,w,h};
+ }
+ const gridTransform=({vb,w,h})=>"translate("+vb[0]+" "+vb[1]+") scale("+(vb[2]/w)+" "+(vb[3]/h)+")";
+ const groupLabel=(label,attrs={})=>node("g",{id:uid(),"data-vf-label":label,...attrs});
+ function setPixelControls(preset=false){
+  const type=$("pixel-mode").value;
+  $("pixel-hybrid-controls").hidden=type!=="hybrid";$("pixel-tile-controls").hidden=type!=="tiles";
+  if(preset){const choices={sprite:["32","12"],detailed:["64","24"],hybrid:["48","24"],tiles:["32","16"]};[$("pixel-grid").value,$("pixel-colors").value]=choices[type];}
+ }
+ $("pixel-mode").onchange=()=>setPixelControls(true);setPixelControls();
+ $("material-whole-tab").onclick=()=>{$("whole-material-controls").hidden=false;$("region-material-controls").hidden=true;$("material-whole-tab").setAttribute("aria-pressed","true");$("material-region-tab").setAttribute("aria-pressed","false");};
+ $("material-region-tab").onclick=()=>{$("whole-material-controls").hidden=true;$("region-material-controls").hidden=false;$("material-whole-tab").setAttribute("aria-pressed","false");$("material-region-tab").setAttribute("aria-pressed","true");};
+ async function previewPixel(){
+  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="pixel";
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value;
+  try{
+   finishStatus("Reconstructing the artwork on an editable pixel grid…");
+   const sample=await sampleArtwork(base,Number($("pixel-grid").value)),p=pixelStudy(sample.rgba,sample.w,sample.h,{mode:type,colors:Number($("pixel-colors").value),direction:$("pixel-direction").value,coverage:Number($("pixel-coverage").value)/100,relief:Number($("pixel-relief").value)/100});
+   const svg=parse(base.svg),originalEffects=type==="hybrid"?base.effects:{};
+   if(type==="hybrid"){
+    const original=groupLabel("Preserved original New School artwork"),clipId=uid(),clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
+    clip.append(node("path",{d:p.smoothClip,transform:gridTransform(sample),fill:"#fff"}));defs(svg).append(clip);
+    for(const ch of [...svg.children])if(!["defs","title","desc"].includes(ch.localName))original.append(ch);
+    original.setAttribute("clip-path","url(#"+clipId+")");svg.append(original);
+   }else{for(const ch of [...svg.children])ch.remove();for(const a of [...svg.attributes])if(!["xmlns","viewBox","width","height"].includes(a.name))svg.removeAttribute(a.name);}
+   const grid=groupLabel(type==="tiles"?"Raised pixel tiles":"Grid-aligned pixel color clusters",{transform:gridTransform(sample),"shape-rendering":"crispEdges"});
+   for(const pth of p.paths)grid.append(node("path",{id:uid(),"data-vf-label":pth.label,d:pth.d,fill:pth.fill,stroke:"none",...(pth.opacity===undefined?{}:{opacity:pth.opacity})}));svg.append(grid);
+   const next={...base,name:treatmentName(base,{sprite:"Retro sprite",detailed:"Detailed pixels",hybrid:"Pixel transition",tiles:"Raised tiles"}[type]),svg:serial(parse(serial(svg))),effects:originalEffects};
+   showLocalFinish(next,key,"pixel",p.width+" × "+p.height+" grid · "+p.cells+" visible cells · "+p.colors+" base colors");
+  }catch(e){finishStatus("Pixel preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
+ }
+ $("pixel-preview").onclick=previewPixel;
+ function silhouettePath(sample){
+  const a=alphaStudy(sample.rgba,sample.w,sample.h),traced=traceRaster(a.mask,sample.w,sample.h,{colors:2,minArea:1,smoothing:true});
+  const shape=parse(traced.svg);return {...a,d:regions(shape).map(el=>el.getAttribute("d")).join(" ")};
+ }
+ function addShape(group,label,d,attrs={}){
+  const el=node("path",{id:uid(),"data-vf-label":label,d,"fill-rule":"evenodd","stroke-linejoin":"round","stroke-linecap":"round",...attrs});group.append(el);return el;
+ }
+ async function previewWholeMaterial(){
+  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="material";
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("whole-material-type").value,strength=Number($("whole-relief").value)/100,borderPct=Number($("whole-border").value)/100;
+  try{
+   finishStatus("Constructing perimeter and material geometry…");
+   // Build the silhouette from the base vector artwork, excluding previous material decorations.
+   const sample=await sampleArtwork({...base,effects:{}},256),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
+   const originalRegions=regions(svg),long=Math.max(vb[2],vb[3]),cell=Math.max(vb[2]/sample.w,vb[3]/sample.h),border=borderPct*Math.max(sample.w,sample.h),pad=border*cell*3.2;
+   const transform=gridTransform(sample),behind=groupLabel("Material perimeter and directional shadow",{transform}),front=groupLabel("Material surface detail",{transform});
+   const textile=type==="embroidered",metal=type==="enamel",rubber=type==="rubber",sticker=!textile&&!metal&&!rubber;
+   const fill=sticker?"#fffaf2":metal?"#1a1a22":rubber?"#29272e":"#19161f";
+   const side=sticker?"#bfb6ac":metal?"#0f1016":rubber?"#16151a":"#332e38";
+   const broad=type==="layered"?1.18:1;
+   for(const [dx,dy,opacity,extra] of [[.65,1.05,.08,2.4],[.46,.75,.13,2.12],[.24,.42,.22,1.9]]){
+    addShape(behind,"Directional contact shadow",s.d,{transform:"translate("+(border*dx)+" "+(border*dy)+")",fill:"#29232c",stroke:"#29232c","stroke-width":border*extra*broad,opacity:strength*opacity});
+   }
+   addShape(behind,"Material thickness",s.d,{transform:"translate("+(border*.18)+" "+(border*(type==="layered"?.48:.22))+")",fill:side,stroke:side,"stroke-width":border*2*broad});
+   addShape(behind,sticker?"Pale die-cut vinyl perimeter":"Bound material perimeter",s.d,{fill,stroke:fill,"stroke-width":border*2*broad});
+   const outerLine=metal?"#767984":textile?"#5e5565":rubber?"#55515d":"#e1d9ce";
+   addShape(behind,"Perimeter edge relief",s.d,{fill:"none",stroke:outerLine,"stroke-width":border*1.85,opacity:strength*.75});
+   addShape(behind,"Perimeter surface",s.d,{fill,stroke:fill,"stroke-width":border*1.62});
+   if(textile){
+    // Stitch marks along the isolated perimeter, outside the original silhouette.
+    const outline=addShape(behind,"Raised stitched binding",s.d,{fill:"none",stroke:"#655b69","stroke-width":border*1.55,"stroke-dasharray":(border*.30)+" "+(border*.24),opacity:strength*.85});
+    outline.setAttribute("stroke-linecap","butt");
+    addShape(behind,"Dark inner binding",s.d,{fill,stroke:fill,"stroke-width":border*.78});
+   }
+   if(type==="peel"){
+    const [x,y]=s.anchor,b=s.bounds,depth=Math.min(Math.max(border*3.6,8),Math.max(6,Math.min(b.maxX-b.minX+1,b.maxY-b.minY+1)*.24)),clipId=uid();
+    const clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});clip.append(node("path",{d:s.d,fill:"#fff","clip-rule":"evenodd"}));defs(svg).append(clip);
+    const local=groupLabel("Localized curled vinyl corner",{"clip-path":"url(#"+clipId+")"});front.append(local);
+    const a=[x-depth*1.2,y+depth*.12],z=[x+depth*.12,y-depth*1.2],tip=[x-depth*.56,y-depth*.48],gradId=uid();
+    const grad=node("linearGradient",{id:gradId,x1:"0%",y1:"0%",x2:"100%",y2:"100%"});for(const [offset,color] of [["0%","#9d9693"],["43%","#eee8df"],["74%","#fffdf7"],["100%","#d3c9be"]])grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
+    const q=p=>p.map(v=>Number(v.toFixed(3))).join(" ");
+    addShape(local,"Lifted corner contact shadow","M"+q(a)+"Q"+q([tip[0]-depth*.2,tip[1]-depth*.15])+" "+q(z)+"L"+q([x+depth*.7,y+depth*.7])+"Z",{fill:"#30232e",opacity:strength*.48});
+    addShape(local,"Curled vinyl underside","M"+q(a)+"Q"+q(tip)+" "+q(z)+"Q"+q([x-depth*.13,y-depth*.08])+" "+q([x+depth*.2,y+depth*.2])+"Q"+q([x-depth*.38,y+depth*.05])+" "+q(a)+"Z",{fill:"url(#"+gradId+")",stroke:"#c6bdb5","stroke-width":Math.max(.5,border*.09)});
+    addShape(local,"Fold edge highlight","M"+q(a)+"Q"+q(tip)+" "+q(z),{fill:"none",stroke:"#fffdf4","stroke-width":Math.max(.7,border*.15),opacity:.8});
+   }
+   // Preserve all source shapes; finish geometry is independent. Region effects stay editable in project JSON.
+   const effects={...base.effects};let changed=0;
+   if(textile||metal||rubber){
+    const candidates=[];
+    for(const el of originalRegions.slice(0,180)){
+     if(el.getAttribute("fill")==="none"||["line","polyline"].includes(el.localName)||el.getAttribute("display")==="none")continue;
+     const geo=sampledGeometry(el);if(!geo)continue;const area=geo.bounds.width*geo.bounds.height;
+     if(area<long*long*(metal?.0035:.0012))continue;
+     candidates.push({el,geo,area});
+    }
+    candidates.sort((a,b)=>b.area-a.area);
+    for(const {el,geo} of candidates.slice(0,textile?56:metal?32:26)){
+     const narrow=Math.min(geo.bounds.width,geo.bounds.height),wide=Math.max(geo.bounds.width,geo.bounds.height);
+     if(textile){const orientation=geo.bounds.width>=geo.bounds.height?12:80;effects[el.id]=materialSettings({type:wide/narrow>2.1?"satin":"tatami",angle:orientation+(changed%3-1)*17,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.022),strength:Math.min(1,strength*.98),width:border*cell*.18});changed++;}
+     else if(metal){effects[el.id]=materialSettings({type:"enamel",angle:35,spacing:4,length:12,strength,width:Math.max(.5,border*cell*.20)});changed++;}
+     else{
+      // Matte edge relief in each region, not a reflective metal partition.
+      const rim=groupLabel("Molded compartment relief",{"data-vf-owner":el.id});
+      rim.append(coat(cloneRegion(el),"none","#1b1721",Math.max(.5,border*cell*.25),strength*.85),coat(cloneRegion(el),"none","#b2a8bd",Math.max(.5,border*cell*.10),strength*.32));
+      el.parentNode.insertBefore(rim,el.nextSibling);changed++;
+     }
+    }
+   }
+   const first=[...svg.children].find(ch=>!["defs","title","desc"].includes(ch.localName));svg.insertBefore(behind,first||null);if(front.childNodes.length)svg.append(front);
+   svg.setAttribute("viewBox",[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad].join(" "));
+   const next={...base,name:treatmentName(base,{diecut:"Vinyl sticker",peel:"Peeled sticker",layered:"Layered sticker",embroidered:"Embroidery patch",enamel:"Enamel pin",rubber:"Rubber patch"}[type]),svg:serial(parse(serial(svg))),effects};
+   showLocalFinish(next,key,"material","Whole-art perimeter"+(changed?" · "+changed+" treated regions":"")+" · independent vector geometry");
+  }catch(e){finishStatus("Material preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
+ }
+ $("whole-preview").onclick=previewWholeMaterial;
+
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
@@ -352,7 +489,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
   }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
  };
- $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate;clearAI();commit(next,null);aiMessage("Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
+ $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate;clearAI();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage("Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
 
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null;
