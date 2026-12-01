@@ -1,0 +1,26 @@
+name = "vector-forge-private"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+OPENAI_MODEL = "gpt-6.2-sol"
+DAILY_REQUEST_LIMIT = "20"
+# Replace in dashboard or a local, uncommitted config before serving requests:
+ACCESS_ISSUER = ""
+ACCESS_AUD = ""
+STUDIO_EMAILS = ""
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "StudioQuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StudioQuota"]
