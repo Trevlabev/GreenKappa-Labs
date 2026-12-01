@@ -12,9 +12,10 @@ export function referenceInput(r){
  if(!r||!idOK(r.id)||!textOK(r.name,100)||!r.name.trim()||!textOK(r.tags,240)||!textOK(r.notes,12000)||!["guidance","image"].includes(r.kind)||r.kind==="image"&&!imgOK(r.image)||r.kind==="guidance"&&r.image||!r.notes.trim()&&r.kind==="guidance")throw Error("Invalid reference or image exceeds size limit.");
  return {id:r.id,name:r.name,tags:r.tags,notes:r.notes,kind:r.kind,image:r.kind==="image"?r.image:""};
 }
-const words=s=>new Set(String(s).toLowerCase().match(/[a-z0-9]{3,}/g)||[]);
+const stopwords=new Set("the and for with from this that into make more less design tattoo art artwork create change use keep preserve new school style portfolio archive reference".split(" "));
+const words=s=>new Set((String(s).toLowerCase().match(/[a-z0-9]{3,}/g)||[]).filter(w=>!stopwords.has(w)));
 export function chooseReferences(records,prompt){
- const query=words(prompt),score=r=>{const t=words(r.name+" "+r.tags+" "+r.notes);let hits=0;for(const w of query)if(t.has(w))hits++;return hits;};
+ const query=words(prompt),score=r=>{const t=words(r.tags),n=words(r.name+" "+r.notes);let hits=0;for(const w of query){if(t.has(w))hits+=3;if(n.has(w))hits++;}return hits;};
  const guidance=records.filter(r=>r.kind==="guidance").sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id)).slice(0,4);
  const images=records.filter(r=>r.kind==="image"&&score(r)>0).sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id)).slice(0,2);
  return {guidance,images};
