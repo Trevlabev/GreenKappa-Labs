@@ -87,3 +87,61 @@ export function fitRasterContour(pts,tolerance=.78){
  const corners=simple.map((p,i)=>{const prev=simple[(i+simple.length-1)%simple.length],next=simple[(i+1)%simple.length],da=dist(prev,p)||1,db=dist(next,p)||1,dot=((p[0]-prev[0])*(next[0]-p[0])+(p[1]-prev[1])*(next[1]-p[1]))/(da*db),sharp=dot<.25,r=Math.min(sharp?.18:1.6,Math.min(da,db)*(sharp?.08:.28));return {p,in:mix(p,prev,r/da),out:mix(p,next,r/db)};});
  return "M"+xy(corners[0].in)+corners.map((q,i)=>(i?"L"+xy(q.in):"")+"C"+xy(mix(q.in,q.p,2/3))+" "+xy(mix(q.out,q.p,2/3))+" "+xy(q.out)).join("")+"Z";
 }
+
+
+// Local pixel treatment engine. Grid cells are reconstructed as native SVG paths,
+// with a bounded palette, optional selective conversion, or discrete raised tile facets.
+export function pixelStudy(rgba,w,h,opts={}){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>9216||rgba.length!==w*h*4)throw Error("Pixel study grid exceeds 96 × 96.");
+ const mode=["sprite","detailed","hybrid","tiles"].includes(opts.mode)?opts.mode:"sprite";
+ const limit=Math.round(cap(Number(opts.colors)||16,4,32)),direction=["left","right","top","bottom"].includes(opts.direction)?opts.direction:"right";
+ const fraction=cap(Number(opts.coverage)||.5,.15,.85),relief=cap(Number(opts.relief)||.22,.08,.38);
+ const visible=new Uint8Array(w*h),hist=new Map();let minX=w,minY=h,maxX=-1,maxY=-1;
+ for(let i=0;i<w*h;i++){if(rgba[4*i+3]<128)continue;visible[i]=1;const x=i%w,y=Math.floor(i/w);minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);const [r,g,b]=[rgba[4*i],rgba[4*i+1],rgba[4*i+2]],key=(r>>3)*1024+(g>>3)*32+(b>>3),p=hist.get(key)||{rgb:[0,0,0],n:0};p.rgb[0]+=r;p.rgb[1]+=g;p.rgb[2]+=b;p.n++;hist.set(key,p);}
+ if(!hist.size)throw Error("No visible artwork to convert.");
+ const points=[...hist.values()].map(p=>({rgb:p.rgb.map(v=>v/p.n),n:p.n}));
+ function measure(a){const lo=[255,255,255],hi=[0,0,0];let total=0;for(const p of a){total+=p.n;for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p.rgb[k]);hi[k]=Math.max(hi[k],p.rgb[k]);}}const range=hi.map((v,k)=>v-lo[k]),axis=range.indexOf(Math.max(...range));return {a,total,axis,score:range[axis]*Math.sqrt(total)};}
+ let boxes=[measure(points)];while(boxes.length<limit){boxes.sort((a,b)=>b.score-a.score);const i=boxes.findIndex(b=>b.score>0&&b.a.length>1);if(i<0)break;const box=boxes.splice(i,1)[0],a=box.a.sort((p,q)=>p.rgb[box.axis]-q.rgb[box.axis]);let k=1,total=a[0].n;while(k<a.length-1&&total<box.total/2){total+=a[k].n;k++;}boxes.push(measure(a.slice(0,k)),measure(a.slice(k)));}
+ const palette=boxes.map(b=>[0,1,2].map(k=>Math.round(b.a.reduce((s,p)=>s+p.rgb[k]*p.n,0)/b.total)));
+ const hex=rgb=>"#"+rgb.map(v=>Math.round(cap(v,0,255)).toString(16).padStart(2,"0")).join("");
+ const labels=new Int16Array(w*h).fill(-1),cache=new Map();
+ for(let i=0;i<labels.length;i++){if(!visible[i])continue;const rgb=[rgba[4*i],rgba[4*i+1],rgba[4*i+2]],key=(rgb[0]>>3)*1024+(rgb[1]>>3)*32+(rgb[2]>>3);if(!cache.has(key)){let best=0,d=Infinity;palette.forEach((p,j)=>{const e=.27*(rgb[0]-p[0])**2+.5*(rgb[1]-p[1])**2+.23*(rgb[2]-p[2])**2;if(e<d){d=e;best=j;}});cache.set(key,best);}labels[i]=cache.get(key);}
+ // Resolve isolated color speckles in the low-resolution sprite only.
+ if(mode==="sprite"){const prior=labels.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,c=prior[i];if(c<0)continue;const neighbors=[prior[i-1],prior[i+1],prior[i-w],prior[i+w]];if(neighbors.includes(c))continue;const votes=new Map();for(const v of neighbors)if(v>=0)votes.set(v,(votes.get(v)||0)+1);const best=[...votes].sort((a,b)=>b[1]-a[1])[0];if(best?.[1]>=3)labels[i]=best[0];}}
+ const vertical=direction==="left"||direction==="right";
+ const span=vertical?maxX-minX+1:maxY-minY+1;
+ const start=vertical?minX:minY,end=vertical?maxX:maxY;
+ const reversed=direction==="left"||direction==="top";
+ const cut=reversed?start+span*fraction:end+1-span*fraction;
+ const isPixel=(x,y)=>{if(mode!=="hybrid")return true;const cross=vertical?y:x,along=vertical?x:y;
+  // One stepped, aligned boundary rather than a blurred or random raster mask.
+  const step=Math.max(1,Math.round(span*.055)),wave=[0,1,0,-1,0,2,1,-1][Math.floor(cross/3)%8]*step;
+  return reversed?along<Math.round(cut+wave):along>=Math.round(cut+wave);};
+ const rect=(x,y,n=1,m=1)=>"M"+x+" "+y+"L"+(x+n)+" "+y+"L"+(x+n)+" "+(y+m)+"L"+x+" "+(y+m)+"Z";
+ const buckets=palette.map(()=>[]),smooth=[],pixelMask=[];let cells=0,light="",dark="";
+ for(let y=0;y<h;y++){
+  let x=0;while(x<w){const label=labels[y*w+x],on=isPixel(x,y),k=on?label:-1;let e=x+1;while(e<w&&(isPixel(e,y)?labels[y*w+e]:-1)===k)e++;if(k>=0){buckets[k].push(rect(x,y,e-x));cells+=e-x;}x=e;}
+  if(mode==="hybrid"){let x=0;while(x<w){const on=isPixel(x,y);let e=x+1;while(e<w&&isPixel(e,y)===on)e++;(on?pixelMask:smooth).push(rect(x,y,e-x));x=e;}}
+ }
+ if(mode==="tiles"){
+  const at=(x,y)=>x<0||x>=w||y<0||y>=h?-1:labels[y*w+x],p=relief;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=at(x,y);if(c<0)continue;
+   if(at(x,y-1)!==c)light+="M"+xy([x,y])+"L"+xy([x+1,y])+"L"+xy([x+1-p,y+p])+"L"+xy([x+p,y+p])+"Z";
+   if(at(x-1,y)!==c)light+="M"+xy([x,y])+"L"+xy([x+p,y+p])+"L"+xy([x+p,y+1-p])+"L"+xy([x,y+1])+"Z";
+   if(at(x,y+1)!==c)dark+="M"+xy([x,y+1])+"L"+xy([x+p,y+1-p])+"L"+xy([x+1-p,y+1-p])+"L"+xy([x+1,y+1])+"Z";
+   if(at(x+1,y)!==c)dark+="M"+xy([x+1,y])+"L"+xy([x+1,y+1])+"L"+xy([x+1-p,y+1-p])+"L"+xy([x+1-p,y+p])+"Z";
+  }
+ }
+ const paths=buckets.flatMap((d,i)=>d.length?[{d:d.join(""),fill:hex(palette[i]),label:"Pixel cluster "+(i+1)}]:[]);
+ if(light)paths.push({d:light,fill:"#fff6d9",opacity:.27,label:"Raised pixel light facets"});
+ if(dark)paths.push({d:dark,fill:"#13101e",opacity:.32,label:"Raised pixel shadow facets"});
+ if(!cells)throw Error("No visible cells in pixel treatment.");
+ return {paths,cells,colors:buckets.filter(p=>p.length).length,width:w,height:h,smoothClip:smooth.join(""),pixelClip:pixelMask.join(""),bounds:{minX,minY,maxX,maxY}};
+}
+export function alphaStudy(rgba,w,h){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||rgba.length!==w*h*4)throw Error("Invalid silhouette sample.");
+ const mask=new Uint8ClampedArray(rgba.length);let best=-Infinity,anchor=null,count=0,minX=w,minY=h,maxX=-1,maxY=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4;if(rgba[k+3]<112)continue;mask[k]=mask[k+1]=mask[k+2]=255;mask[k+3]=255;count++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);const rank=x/w+y/h;if(rank>best){best=rank;anchor=[x+.5,y+.5];}}
+ if(!count)throw Error("Artwork has no visible silhouette.");
+ return {mask,anchor,count,bounds:{minX,minY,maxX,maxY}};
+}
