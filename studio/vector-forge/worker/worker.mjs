@@ -1,3 +1,5 @@
+import {authorize,authRoute,authState,lockedResponse,securityHeaders} from "./auth.mjs";
+export {authorize};
 import {StudioLibrary} from "./library.mjs";
 export {StudioLibrary};
 // Same-origin, authenticated Responses API proxy. Never put API keys in assets.
@@ -13,30 +15,6 @@ Operation argument contract:
 fill: colors=[fill]; stroke: colors=[stroke],numbers=[width]; gradient: colors=[light,shadow]; ramp: colors=[baseHex],numbers=[hueShiftDegrees,chromaMultiplier] with shift -90–90 and multiplier .2–1.5; deform: text one of bulge,stretch,lean and numbers=[amount] in -.65–.65, for existing absolute path only; path: text=SVG d for existing path; move: numbers=[dx,dy] in parent coordinates; material: text one of satin,tatami,binding,sticker,enamel and numbers=[angle,spacing,length,strength,edgeWidth] with angle 0–180, spacing .5–50, length 1–100, strength 0–1, edgeWidth .5–100; clear_material: no args; add_path: target="", label descriptive, text=absolute SVG path d, colors=[fill,stroke],numbers=[strokeWidth]; delete: exact region ID, only if explicitly requested. Colors must be hex #RRGGBB or none, no URLs. Provide concise rationale and note uncertainty. Never claim edits are already applied. The user reviews a candidate before applying. `;
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex,nofollow,noarchive"}});
 const fail=(msg,status=400)=>json({error:msg},status);
-const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));
-const decode=s=>JSON.parse(new TextDecoder().decode(bytes(s)));
-let jwks={issuer:"",keys:[],expires:0};
-export async function authorize(request,env,fetcher=fetch,now=Date.now()){
- const issuer=String(env.ACCESS_ISSUER||"").replace(/\/$/,""),aud=String(env.ACCESS_AUD||"");
- const allowed=String(env.STUDIO_EMAILS||"").toLowerCase().split(",").map(s=>s.trim()).filter(Boolean);
- if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/i.test(issuer)||!aud||!allowed.length)return null;
- const token=request.headers.get("Cf-Access-Jwt-Assertion")||"";
- if(token.length>12000)return null;
- try{
-  const parts=token.split(".");if(parts.length!==3)return null;
-  const header=decode(parts[0]),claims=decode(parts[1]),ts=now/1000;
-  if(header.alg!=="RS256"||typeof header.kid!=="string"||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(aud)||typeof claims.exp!=="number"||claims.exp<=ts||typeof claims.nbf==="number"&&claims.nbf>ts+30||typeof claims.iat==="number"&&claims.iat>ts+30||typeof claims.sub!=="string"||!claims.sub)return null;
-  const email=String(claims.email||"").toLowerCase();if(!allowed.includes(email))return null;
-  if(jwks.issuer!==issuer||jwks.expires<now||!jwks.keys.some(k=>k.kid===header.kid)){
-   const res=await fetcher(issuer+"/cdn-cgi/access/certs",{redirect:"error"});if(!res.ok)return null;
-   const j=await res.json();if(!Array.isArray(j.keys))return null;jwks={issuer,keys:j.keys,expires:now+300000};
-  }
-  const jwk=jwks.keys.find(k=>k.kid===header.kid&&k.kty==="RSA"&&(!k.alg||k.alg==="RS256"));if(!jwk)return null;
-  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
-  if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,bytes(parts[2]),new TextEncoder().encode(parts[0]+"."+parts[1])))return null;
-  return {email,sub:claims.sub};
- }catch{return null;}
-}
 async function readBody(request,max=2400000){
  const declared=Number(request.headers.get("content-length")||0);if(declared>max)throw Error("Request too large.");
  if(!request.body)throw Error("Missing request body.");
@@ -68,6 +46,7 @@ export function validateProposal(p,b){
 export class StudioQuota{
  constructor(state,env){this.state=state;this.env=env;}
  async fetch(request){
+  if(new URL(request.url).pathname==="/auth")return authState(request,this.state.storage);
   if(request.method!=="POST")return new Response(null,{status:405});
   const limit=Math.max(1,Math.min(100,Math.floor(Number(this.env.DAILY_REQUEST_LIMIT)||20)));
   const day=new Date().toISOString().slice(0,10);
@@ -89,8 +68,10 @@ export function readProposal(response,b){
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
-  const identity=await authorize(request,env);if(!identity)return fail("Studio access is not authorized.",401);
-  if(!url.pathname.startsWith("/api/")){if(!env.ASSETS)return fail("Studio assets unavailable.",503);return env.ASSETS.fetch(request);}
+  const auth=await authRoute(request,env);if(auth)return auth;
+  const identity=await authorize(request,env);if(!identity)return lockedResponse(request);
+  if(url.pathname==="/api/session"&&request.method==="GET")return json({role:identity.role});
+  if(!url.pathname.startsWith("/api/")){if(!env.ASSETS)return fail("Studio assets unavailable.",503);return securityHeaders(await env.ASSETS.fetch(request));}
   if(url.pathname==="/api/library"&&request.method==="POST"){
    if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
    if(!env.LIBRARY)return fail("Shared library is not configured.",503);
