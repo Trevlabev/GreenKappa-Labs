@@ -32,6 +32,27 @@ async function run(engine,device,name){
   await page.reload();await page.locator("#stage #vf-body").waitFor();assert.equal(await page.locator("#name").inputValue(),"Mobile acceptance");
   await tab("export");await page.locator("#resolution").selectOption("1500");await page.locator("#export-png").click();await page.waitForFunction(()=>document.getElementById("status").textContent.includes("PNG prepared"));assert.equal(await page.locator("#share-last").isEnabled(),true);
   await tab("project");await page.locator("#import-svg").setInputFiles({name:"unsafe.svg",mimeType:"image/svg+xml",buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>')});await page.waitForFunction(()=>document.getElementById("status").textContent.includes("Unsupported SVG element"));assert.ok(await page.locator("#stage #vf-body").count());
+
+  // Test scoped AI proposals without a live key, including a second paid-mode request.
+  let mockCalls=0;
+  await page.route("**/api/ai/propose",async route=>{
+   const b=route.request().postDataJSON();assert.equal(b.mode,"edit");assert.equal(b.selectedOnly,true);assert.equal(b.selected,"vf-red-iris");assert.ok(b.images[0].startsWith("data:image/jpeg;base64,"));
+   mockCalls++;
+   await route.fulfill({json:{proposal:{summary:"Mock revision "+mockCalls,svg:"",operations:[{action:"fill",target:"vf-red-iris",label:"",text:"",colors:[mockCalls===1?"#dc1133":"#b51145"],numbers:[]}]},model:"mock",usage:{input_tokens:1,output_tokens:1},remaining:20-mockCalls}});
+  });
+  await select("vf-red-iris");await tab("ai");await page.locator("#ai-mode").selectOption("edit");await page.locator("#ai-selected").check();await page.locator("#ai-prompt").fill("Recolor selected iris");await page.locator("#ai-submit").click();
+  await page.locator("#ai-apply").waitFor({state:"visible"});assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
+  await page.locator("#ai-refine-prompt").fill("Deepen the red");await page.locator("#ai-refine").click();
+  await page.waitForFunction(()=>document.getElementById("ai-message").textContent.includes("Refined candidate ready"));
+  assert.equal(mockCalls,2);assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
+  await page.locator("#ai-apply").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#b51145");await page.locator("#undo").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
+  // A tiny raster fixture stays on device and becomes independent editable shapes.
+  const fixture=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=24;c.height=24;const ctx=c.getContext("2d");ctx.fillStyle="#f00000";ctx.fillRect(0,0,12,24);ctx.fillStyle="#0044ee";ctx.fillRect(12,0,12,24);return c.toDataURL("image/png").split(",")[1];});
+  await tab("project");await page.locator("#import-reference").setInputFiles({name:"local-fixture.png",mimeType:"image/png",buffer:Buffer.from(fixture,"base64")});await page.waitForFunction(()=>document.getElementById("reference").complete&&document.getElementById("reference").naturalWidth>0);
+  await tab("trace");await page.locator("#trace-start").click();await page.locator("#trace-result").waitFor({state:"visible"});assert.equal(await page.locator("#trace-preview path").count(),2);assert.ok(await page.locator("#stage #vf-body").count());
+  await page.locator("#trace-apply").click();assert.equal(await page.locator("#stage path").count(),2);assert.equal(await page.locator("#stage image").count(),0);await page.locator("#undo").click();assert.ok(await page.locator("#stage #vf-body").count());
+  await page.locator("#pan-mode").click();assert.equal(await page.locator("#pan-mode").getAttribute("aria-pressed"),"true");await page.locator("#select-mode").click();
+
   await page.screenshot({path:join(here,"artifacts",name+".png"),fullPage:true});assert.deepEqual(errors,[]);
   console.log("PASS "+name);
  }finally{await context.close();await browser.close();}
