@@ -37,7 +37,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }
   }
   for(const [el,attr,id,isUrl] of refs){if(!ids.has(id))throw Error("Missing local SVG reference: "+id);attr.value=isUrl?`url(#${ids.get(id)})`:`#${ids.get(id)}`;}
-  for(const el of all){if(el.hasAttribute("id"))el.id=ids.get(el.id);}
+  for(const el of all){if(el.hasAttribute("id"))el.id=ids.get(el.id);if(remap)el.removeAttribute("data-vf-owner");}
   if(!svg.hasAttribute("viewBox")){let w=Number(svg.getAttribute("width")),h=Number(svg.getAttribute("height"));if(!(w>0&&h>0))throw Error("SVG needs a viewBox or numeric width and height.");svg.setAttribute("viewBox",`0 0 ${w} ${h}`);}
   const vb=parseViewBox(svg.getAttribute("viewBox"));svg.setAttribute("width",vb[2]);svg.setAttribute("height",vb[3]);
   for(const el of regions(svg)){if(!el.id)el.id=uid();}
@@ -84,7 +84,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];state=next;selected=select;render();saveDraft();
  }
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
- function replace(next){commit(next,null);$("name").value=state.name;}
+ function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
  function refreshControls(){
   const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
@@ -121,7 +121,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   for(let i=0;i<seg.length;i++){const s=seg[i],v=s.values;if(!v.length)continue;const end=v.slice(-2);
    if(previous&&s.cmd==="C")g.append(node("path",{d:"M"+previous.join(" ")+" L"+v.slice(0,2).join(" ")+" M"+end.join(" ")+" L"+v.slice(2,4).join(" "),fill:"none",stroke:"#e69a22","stroke-width":r*.22,"stroke-dasharray":r*.7+" "+r*.5,"pointer-events":"none"}));
    if(previous&&s.cmd==="Q")g.append(node("path",{d:"M"+previous.join(" ")+" L"+v.slice(0,2).join(" ")+" L"+end.join(" "),fill:"none",stroke:"#e69a22","stroke-width":r*.22,"pointer-events":"none"}));
-   for(let j=0;j<v.length;j+=2){const h=node("g",{"data-vf-node":i+":"+j});h.append(node("circle",{cx:v[j],cy:v[j+1],r:r*2.7,fill:"transparent"}),node("circle",{cx:v[j],cy:v[j+1],r:r,fill:j===v.length-2?"#b4dfc0":"#ffe7a9",stroke:"#30251d","stroke-width":r*.3,"pointer-events":"none"}));g.append(h);}previous=end;
+   for(let j=0;j<v.length;j+=2){const h=node("g",{"data-vf-node":i+":"+j});h.append(node("circle",{cx:v[j],cy:v[j+1],r:r*3.7,fill:"transparent"}),node("circle",{cx:v[j],cy:v[j+1],r:r,fill:j===v.length-2?"#b4dfc0":"#ffe7a9",stroke:"#30251d","stroke-width":r*.3,"pointer-events":"none"}));g.append(h);}previous=end;
   }el.parentNode.append(g);
  }
  function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5};}
@@ -135,7 +135,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("stage").addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",strokeOutline(draw.points,Number($("pen-width").value)));});
  $("stage").addEventListener("pointerup",e=>{if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=strokeOutline(draw.points,Number($("pen-width").value));draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
  $("stage").addEventListener("pointercancel",()=>{draw?.path.remove();draw=null;if(drag){drag=null;render();}});
- $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);};window.addEventListener("resize",fit);
+ $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);drawNodes();};window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
