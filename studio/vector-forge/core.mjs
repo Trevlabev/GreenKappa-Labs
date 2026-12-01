@@ -35,3 +35,22 @@ export function moveTransform(previous,dx,dy){
  if(![dx,dy].every(Number.isFinite))throw Error("Invalid movement.");
  return `translate(${Number(dx.toFixed(4))} ${Number(dy.toFixed(4))}) ${previous||""}`.trim();
 }
+
+export function editablePath(d){
+ const input=String(d??"").trim();
+ if(!input||/[^0-9eE.,+\-\sMLCQZ]/.test(input))return null;
+ const tokens=input.match(/[MLCQZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g)||[];
+ if(tokens.join("").replace(/^\+/,"")!==input.replace(/[\s,]/g,"").replace(/^\+/,""))return null;
+ const result=[];let i=0,cmd=null,first=true;
+ const arity={M:2,L:2,C:6,Q:4,Z:0};
+ while(i<tokens.length){
+  if(/^[MLCQZ]$/.test(tokens[i])){cmd=tokens[i++];if(cmd==="Z"){if(first)return null;result.push({cmd,values:[]});cmd=null;continue;}}
+  if(!cmd||first&&cmd!=="M")return null;
+  const n=arity[cmd],values=tokens.slice(i,i+n).map(Number);
+  if(values.length!==n||!values.every(Number.isFinite))return null;
+  result.push({cmd,values});first=false;i+=n;if(cmd==="M")cmd="L";
+ }
+ return result.length?result:null;
+}
+
+export function formatEditablePath(segments){return segments.map(s=>s.cmd+(s.values.length?s.values.map(v=>Number(v.toFixed(3))).join(" "):"")).join(" ");}
