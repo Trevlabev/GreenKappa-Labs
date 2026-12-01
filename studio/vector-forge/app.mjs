@@ -1,0 +1,166 @@
+import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform} from "./core.mjs";
+(function studio(){
+ const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
+ const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern".split(" "));
+ const shapes="path,rect,circle,ellipse,line,polyline,polygon";
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect color href data-vf-label data-vf-owner".split(" "));
+ const paintAttrs=new Set(["fill","stroke","color","stop-color"]);
+ const serializer=new XMLSerializer();
+ const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Vector Forge study</title></svg>';
+ const sample=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Three-signal geometry study</title><defs><linearGradient id="vf-body-ramp" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#80e8de"/><stop offset=".35" stop-color="#14afbf"/><stop offset="1" stop-color="#26254f"/></linearGradient><radialGradient id="vf-red-ramp" cx="35%" cy="70%" r="90%"><stop stop-color="#ffb64e"/><stop offset=".45" stop-color="#f63934"/><stop offset="1" stop-color="#7e1644"/></radialGradient></defs><g transform="rotate(-10 200 270)"><path id="vf-body" data-vf-label="Housing silhouette" d="M110 61 Q190 30 276 82 L319 145 L302 223 L327 304 L292 387 Q310 462 212 508 L102 471 Q54 430 73 351 L53 282 L80 217 Q46 133 110 61Z" fill="url(#vf-body-ramp)" stroke="#12131b" stroke-width="13" stroke-linejoin="round"/><path id="vf-side" data-vf-label="Indigo side plane" d="M276 82 L319 145 L302 223 L327 304 L292 387 Q310 462 212 508 L215 462 Q270 415 247 370 L284 304 L254 220 L278 145Z" fill="#292454" stroke="#12131b" stroke-width="5"/><path id="vf-red-socket" data-vf-label="Red socket" d="M84 154 Q81 79 191 87 Q285 93 282 161 Q275 234 181 229 Q86 221 84 154Z" fill="#15131b"/><path id="vf-red-eye" data-vf-label="Red eye white" d="M99 150 Q159 178 267 132 Q278 203 196 216 Q111 219 99 150Z" fill="#f3d6b2" stroke="#14131a" stroke-width="6"/><ellipse id="vf-red-iris" data-vf-label="Red iris" cx="204" cy="172" rx="44" ry="37" fill="url(#vf-red-ramp)" stroke="#14131a" stroke-width="5"/><ellipse id="vf-red-pupil" cx="213" cy="167" rx="21" ry="27" fill="#14131a"/><ellipse id="vf-red-glint" cx="201" cy="153" rx="8" ry="11" fill="#fff2d0"/><path id="vf-red-lid" data-vf-label="Angry eyelid" d="M92 147 Q113 99 156 133 Q188 156 270 121 Q248 158 197 173 Q146 190 92 147Z" fill="#e63237" stroke="#14131a" stroke-width="6"/><path id="vf-red-visor" data-vf-label="Red visor" d="M76 142 Q67 69 176 69 Q259 59 290 126 Q208 90 149 111 Q105 117 76 142Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/><path id="vf-yellow-socket" d="M96 271 Q92 211 189 209 Q284 213 286 279 Q286 346 182 347 Q92 344 96 271Z" fill="#14131a"/><path id="vf-yellow-eye" data-vf-label="Yellow eye white" d="M111 266 Q165 253 273 253 Q287 330 189 333 Q117 329 111 266Z" fill="#f8dda7" stroke="#14131a" stroke-width="6"/><ellipse id="vf-yellow-iris" data-vf-label="Yellow iris" cx="207" cy="292" rx="42" ry="37" fill="#ffbf1d" stroke="#14131a" stroke-width="5"/><ellipse id="vf-yellow-pupil" cx="218" cy="285" rx="20" ry="27" fill="#14131a"/><ellipse id="vf-yellow-glint" cx="207" cy="269" rx="7" ry="10" fill="#fff3cc"/><path id="vf-yellow-lid" data-vf-label="Skeptical eyelid" d="M105 261 Q148 224 187 247 Q217 253 273 237 L274 261 Q200 278 105 261Z" fill="#e4a41b" stroke="#14131a" stroke-width="6"/><path id="vf-yellow-visor" data-vf-label="Yellow visor" d="M87 255 Q75 199 166 192 Q246 187 291 241 Q228 218 185 221 Q126 225 87 255Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/><path id="vf-green-socket" d="M92 385 Q91 329 184 326 Q278 323 289 390 Q289 473 189 475 Q93 470 92 385Z" fill="#14131a"/><path id="vf-green-eye" data-vf-label="Green eye white" d="M108 376 Q141 343 199 350 Q248 348 272 370 Q290 457 191 459 Q111 456 108 376Z" fill="#f3e0bb" stroke="#14131a" stroke-width="6"/><ellipse id="vf-green-iris" data-vf-label="Green iris" cx="208" cy="403" rx="46" ry="47" fill="#8cce23" stroke="#14131a" stroke-width="6"/><ellipse id="vf-green-pupil" cx="216" cy="395" rx="23" ry="29" fill="#14131a"/><ellipse id="vf-green-glint" cx="202" cy="379" rx="9" ry="13" fill="#fff3cb"/><path id="vf-green-lid" data-vf-label="Green lower lid" d="M111 422 Q178 472 270 415 Q246 468 190 469 Q136 468 111 422Z" fill="#63a520" stroke="#14131a" stroke-width="6"/><path id="vf-green-visor" data-vf-label="Green visor" d="M80 375 Q71 316 172 310 Q256 300 300 364 Q229 335 177 339 Q124 341 80 375Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/></g></svg>`;
+ let count=0,mode="select",selected=null,history=[],future=[],state,refURL=null,draw=null,dbPromise=null;
+ const uid=()=>`vf-${Date.now().toString(36)}-${(++count).toString(36)}-${Math.random().toString(36).slice(2,7)}`;
+ const status=(s)=>{$("status").textContent=s;};
+ const node=(tag,a={})=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(a))el.setAttribute(k,String(v));return el;};
+ const serial=svg=>serializer.serializeToString(svg);
+ const regions=svg=>Array.from(svg.querySelectorAll(shapes)).filter(el=>!el.closest("defs,clipPath,mask,pattern"));
+ const lookup=(svg,id)=>id?Array.from(svg.querySelectorAll("[id]")).find(el=>el.id===id):null;
+ const label=el=>el.getAttribute("data-vf-label")||`${el.localName} · ${el.id.slice(-8)}`;
+ function parse(text,remap=false){
+  if(typeof text!=="string"||text.length>MAX||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw Error("SVG must be under 3 MB and have no DTD or external stylesheet.");
+  const doc=new DOMParser().parseFromString(text,"image/svg+xml"),svg=doc.documentElement;
+  if(doc.querySelector("parsererror")||svg.namespaceURI!==NS||svg.localName!=="svg")throw Error("Not a valid SVG document.");
+  const all=[svg,...svg.querySelectorAll("*")];if(all.length>14000)throw Error("SVG has too many elements for this mobile preview.");
+  const ids=new Map(),refs=[];
+  for(const el of all){
+   if(el.namespaceURI!==NS||!tags.has(el.localName)||el!==svg&&el.localName==="svg")throw Error(`Unsupported SVG element: ${el.localName}. Use paths and presentation attributes.`);
+   for(const attr of Array.from(el.attributes)){
+    const k=attr.localName,v=attr.value.trim();
+    if(attr.namespaceURI===XMLNS)continue;
+    if(attr.namespaceURI&&attr.namespaceURI!=="http://www.w3.org/1999/xlink"||!attrs.has(k))throw Error(`Unsupported attribute: ${attr.name}. Export plain SVG, not CSS or scripts.`);
+    if(k==="id"){if(!/^[A-Za-z_][\w:.-]*$/.test(v)||ids.has(v))throw Error("Invalid or duplicate SVG ID.");ids.set(v,remap||!v.startsWith("vf-")?uid():v);}
+    else if(k==="href"){if(!/^#[A-Za-z_][\w:.-]*$/.test(v))throw Error("Only local SVG references are allowed.");refs.push([el,attr,v.slice(1),false]);}
+    else if(/^url\(/i.test(v)){const m=v.match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);if(!m||!["fill","stroke","clip-path","mask"].includes(k))throw Error("External or unsupported SVG reference.");refs.push([el,attr,m[1],true]);}
+    else if(/url\s*\(/i.test(v)||/javascript:|https?:|data:/i.test(v))throw Error("External or unsafe SVG resource.");
+    else if(paintAttrs.has(k)&&!validPaint(v))throw Error(`Unsupported paint: ${v}`);
+    else if(k==="d"&&!/^[Mm][0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]*$/.test(v))throw Error("Invalid SVG path syntax.");
+   }
+  }
+  for(const [el,attr,id,isUrl] of refs){if(!ids.has(id))throw Error("Missing local SVG reference: "+id);attr.value=isUrl?`url(#${ids.get(id)})`:`#${ids.get(id)}`;}
+  for(const el of all){if(el.hasAttribute("id"))el.id=ids.get(el.id);}
+  if(!svg.hasAttribute("viewBox")){let w=Number(svg.getAttribute("width")),h=Number(svg.getAttribute("height"));if(!(w>0&&h>0))throw Error("SVG needs a viewBox or numeric width and height.");svg.setAttribute("viewBox",`0 0 ${w} ${h}`);}
+  const vb=parseViewBox(svg.getAttribute("viewBox"));svg.setAttribute("width",vb[2]);svg.setAttribute("height",vb[3]);
+  for(const el of regions(svg)){if(!el.id)el.id=uid();}
+  return svg;
+ }
+ function fresh(svg=blank,name="Untitled study"){return {version:1,id:uid(),name,svg:serial(parse(svg)),effects:{}};}
+ function normalized(raw){
+  if(!raw||raw.version!==1||typeof raw.svg!=="string")throw Error("Unsupported project file.");
+  const svg=parse(raw.svg),effects={};for(const el of regions(svg)){if(raw.effects&&Object.prototype.hasOwnProperty.call(raw.effects,el.id))effects[el.id]=materialSettings(raw.effects[el.id]);}
+  return {version:1,id:typeof raw.id==="string"&&/^vf-[\w-]{1,100}$/.test(raw.id)?raw.id:uid(),name:String(raw.name||"Untitled study").slice(0,100),svg:serial(svg),effects};
+ }
+ function defs(svg){let d=Array.from(svg.children).find(el=>el.localName==="defs");if(!d){d=node("defs");svg.insertBefore(d,svg.firstChild);}return d;}
+ function cloneRegion(el){const c=el.cloneNode(false);c.removeAttribute("id");c.removeAttribute("data-vf-label");c.removeAttribute("data-vf-owner");return c;}
+ function coat(el,paint,stroke,width,opacity=1){el.setAttribute("fill",paint);el.setAttribute("stroke",stroke);el.setAttribute("stroke-width",width);el.setAttribute("opacity",opacity);el.setAttribute("fill-opacity",1);el.setAttribute("stroke-opacity",1);el.setAttribute("stroke-linejoin","round");el.setAttribute("stroke-linecap","round");el.removeAttribute("stroke-dasharray");el.removeAttribute("stroke-dashoffset");return el;}
+ function materialize(source,effects){
+  const svg=parse(source);for(const [id,raw] of Object.entries(effects)){
+   const el=lookup(svg,id);if(!el||!regions(svg).includes(el))continue;
+   const e=materialSettings(raw),parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
+   if(e.type==="satin"||e.type==="tatami"){
+    const key=uid(),s=e.spacing,l=e.length,pat=node("pattern",{id:key,patternUnits:"userSpaceOnUse",width:e.type==="tatami"?s*2:s,height:e.type==="tatami"?l*2:l,patternTransform:`rotate(${e.angle})`});
+    if(e.type==="satin"){
+     pat.append(node("path",{d:`M${s*.2} 0 Q${s*.65} ${l*.5} ${s*.2} ${l}`,fill:"none",stroke:"#11121c","stroke-width":s*.48,"stroke-opacity":e.strength*.75}),node("path",{d:`M${s*.72} 0 Q${s*.95} ${l*.5} ${s*.72} ${l}`,fill:"none",stroke:"#fff3df","stroke-width":s*.22,"stroke-opacity":e.strength*.8}));
+    }else{
+     for(let j=0;j<2;j++){const x=s*(.35+j),y=j*l*.5;for(let k=-1;k<2;k++){const start=y+k*l;pat.append(node("path",{d:`M${x} ${start} v${l*.88}`,stroke:"#161322","stroke-width":s*.65,"stroke-opacity":e.strength*.75,"stroke-linecap":"round"}),node("path",{d:`M${x+s*.18} ${start} v${l*.82}`,stroke:"#fff2df","stroke-width":s*.19,"stroke-opacity":e.strength*.85,"stroke-linecap":"round"}));}}
+    }
+    defs(svg).append(pat);g.append(coat(cloneRegion(el),`url(#${key})`,"none",0));
+   }else if(e.type==="sticker"||e.type==="binding"){
+    const col=e.type==="sticker"?"#fffaf0":"#1c1a23";
+    for(const [delta,opacity,extra] of [[.55,.10,1.8],[.4,.16,1.25],[.25,.18,.7]]){
+     const shadow=node("g",{transform:`translate(${e.width*delta} ${e.width*delta})`,opacity:e.strength*opacity});shadow.append(coat(cloneRegion(el),"#423a3e","#423a3e",e.width*extra));before.append(shadow);
+    }
+    before.append(coat(cloneRegion(el),col,col,e.width*2));
+    if(e.type==="binding"){const b=coat(cloneRegion(el),"none","#211e28",e.width);g.append(b);const shine=coat(cloneRegion(el),"none","#8f8995",e.width*.55,e.strength*.8);shine.setAttribute("stroke-dasharray",`${e.spacing*.6} ${e.spacing*.75}`);g.append(shine);}
+   }else if(e.type==="enamel"){
+    const key=uid(),grad=node("linearGradient",{id:key,x1:"0%",y1:"0%",x2:"95%",y2:"100%"});for(const [offset,color] of [["0%","#777783"],["25%","#20212c"],["48%","#0c0d13"],["72%","#474753"],["100%","#14141b"]])grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
+    g.append(coat(cloneRegion(el),"none","#14141b",e.width*1.28),coat(cloneRegion(el),"none",`url(#${key})`,e.width,e.strength));
+   }
+   if(before.childNodes.length)parent.insertBefore(before,el);
+   if(g.childNodes.length)parent.insertBefore(g,el.nextSibling);
+  }return svg;
+ }
+ function saveDraft(){let snapshot=structuredClone(state);storePut({...snapshot,id:"__draft",draftId:state.id,updated:Date.now()}).catch(e=>status("Autosave unavailable: "+e.message));}
+ function commit(next,select=selected){
+  history.push(structuredClone(state));if(history.length>24)history.shift();future=[];state=next;selected=select;render();saveDraft();
+ }
+ function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
+ function replace(next){commit(next,null);$("name").value=state.name;}
+ function selectedElement(){return lookup(parse(state.svg),selected);}
+ function refreshControls(){
+  const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
+  $("regions").replaceChildren(new Option("Select region…",""),...list.map(el=>new Option(label(el),el.id)));$("regions").value=selected||"";
+  const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
+  $("geometry-controls").hidden=!el;
+  $("name").value=state.name;
+  if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
+   for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
+   $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;
+   const e=state.effects[selected];if(e){$("material-type").value=e.type;$("angle").value=e.angle;$("spacing").value=e.spacing;$("length").value=e.length;$("strength").value=e.strength*100;$("edge-width").value=e.width;}
+   $("material-state").textContent=e?`Active: ${e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
+  }else $("material-state").textContent="Select a region.";
+  $("undo").disabled=!history.length;$("redo").disabled=!future.length;
+  $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;
+ }
+ function fit(){
+  const svg=$("stage").querySelector("svg");if(!svg)return;
+  const v=parseViewBox(svg.getAttribute("viewBox")),vp=$("viewport"),z=Number($("zoom").value)/100;
+  const factor=Math.min((vp.clientWidth-30)/v[2],(vp.clientHeight-30)/v[3]);
+  $("paper").style.width=Math.max(1,Math.floor(v[2]*factor*z))+"px";$("paper").style.height=Math.max(1,Math.floor(v[3]*factor*z))+"px";
+ }
+ function render(){
+  try{const svg=$("show-effects").checked?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();}catch(e){status("Render error: "+e.message);}
+ }
+ function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();}
+ function setMode(next){mode=next;$("stage").classList.toggle("drawing",mode==="draw");$("select-mode").setAttribute("aria-pressed",String(mode==="select"));$("draw-mode").setAttribute("aria-pressed",String(mode==="draw"));status(mode==="draw"?"Draw on canvas.":"Tap a component to select it.");}
+ function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5};}
+ $("stage").addEventListener("pointerdown",e=>{
+  if(!e.isPrimary)return;const svg=$("stage").querySelector("svg");if(!svg)return;
+  if(mode==="select"){const owner=e.target.closest?.("[data-vf-owner]");const shape=e.target.closest?.(shapes);select(owner?.getAttribute("data-vf-owner")||shape?.id||null);return;}
+  e.preventDefault();const p=point(e,svg),path=node("path",{fill:$("pen-color").value});svg.append(path);draw={points:[p],path,id:e.pointerId};$("stage").setPointerCapture(e.pointerId);
+ });
+ $("stage").addEventListener("pointermove",e=>{if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.()||[e];for(const event of events){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",strokeOutline(draw.points,Number($("pen-width").value)));});
+ $("stage").addEventListener("pointerup",e=>{if(!draw||draw.id!==e.pointerId)return;const d=strokeOutline(draw.points,Number($("pen-width").value));draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
+ $("stage").addEventListener("pointercancel",()=>{draw?.path.remove();draw=null;});
+ $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("zoom").oninput=fit;$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);};window.addEventListener("resize",fit);
+ $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
+ $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
+ $("show-effects").onchange=render;
+ for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{for(const t of document.querySelectorAll("[data-tab]"))t.setAttribute("aria-pressed",String(t===tab));for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab.dataset.tab;};
+ $("regions").onchange=()=>select($("regions").value);
+ $("name").onchange=()=>{commit({...state,name:$("name").value.trim().slice(0,100)||"Untitled study"});};
+ $("component-name").onchange=()=>edit(el=>el.setAttribute("data-vf-label",$("component-name").value.slice(0,100)),"Component renamed.");
+ $("add-shape").onclick=()=>{const svg=parse(state.svg),[x,y,w,h]=parseViewBox(svg.getAttribute("viewBox")),id=uid(),cx=x+w*.5,cy=y+h*.5;svg.append(node("ellipse",{id,cx,cy,rx:w*.13,ry:h*.09,fill:"#12a7b9",stroke:"#15151c","stroke-width":Math.min(w,h)*.015,"data-vf-label":"New ellipse"}));commit({...state,svg:serial(svg)},id);status("Ellipse added.");};
+ $("duplicate").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");const c=cloneRegion(el),id=uid();c.id=id;c.setAttribute("data-vf-label",label(el)+" copy");c.setAttribute("transform",moveTransform(el.getAttribute("transform"),8,8));el.parentNode.insertBefore(c,el.nextSibling);const effects={...state.effects};if(effects[selected])effects[id]={...effects[selected]};commit({...state,svg:serial(svg),effects},id);status("Component duplicated.");}catch(e){status(e.message);}};
+ $("remove").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");el.remove();const effects={...state.effects};delete effects[selected];commit({...state,svg:serial(svg),effects},null);status("Region deleted. Undo to restore.");}catch(e){status(e.message);}};
+ $("back").onclick=()=>edit(el=>{let prev=el.previousElementSibling;if(prev&&prev.localName!=="defs"&&prev.localName!=="title"&&prev.localName!=="desc")el.parentNode.insertBefore(el,prev);},"Region moved backward within group.");
+ $("front").onclick=()=>edit(el=>{const next=el.nextElementSibling;if(next)el.parentNode.insertBefore(next,el);},"Region moved forward within group.");
+ $("move").onclick=()=>edit(el=>el.setAttribute("transform",moveTransform(el.getAttribute("transform"),Number($("dx").value),Number($("dy").value))),"Region translated in parent coordinates.");
+ $("apply-path").onclick=()=>edit(el=>{const d=$("path-data").value.trim();if(el.localName!=="path"||!/^M[0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]+$/i.test(d))throw Error("Enter a path beginning with M or m.");el.setAttribute("d",d);},"Path updated. Inspect the preview for geometry errors.");
+ for(const k of ["fill","stroke"])$(k+"-color").oninput=()=>{$(k+"-value").value=$(k+"-color").value;};
+ $("apply-color").onclick=()=>edit(el=>{const fill=$("fill-value").value.trim(),stroke=$("stroke-value").value.trim(),w=Number($("stroke-width").value);if(!validPaint(fill)||!validPaint(stroke)||!Number.isFinite(w)||w<0||w>200)throw Error("Use a valid paint and width 0–200.");el.setAttribute("fill",fill);el.setAttribute("stroke",stroke);el.setAttribute("stroke-width",w);el.setAttribute("opacity",Number($("opacity").value)/100);},"Color and contour updated.");
+ $("gradient").onclick=()=>edit((el,svg)=>{const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":$("light-color").value}),node("stop",{offset:"100%","stop-color":$("shadow-color").value}));defs(svg).append(g);el.setAttribute("fill",`url(#${id})`);},"Sculptural gradient assigned.");
+ $("apply-material").onclick=()=>{if(!selected)return status("Select a region.");const effect=materialSettings({type:$("material-type").value,angle:$("angle").value,spacing:$("spacing").value,length:$("length").value,strength:Number($("strength").value)/100,width:$("edge-width").value});commit({...state,effects:{...state.effects,[selected]:effect}});status("Material effect regenerated from selected geometry.");};
+ $("clear-material").onclick=()=>{if(!selected)return status("Select a region.");const effects={...state.effects};delete effects[selected];commit({...state,effects});status("Material removed; original geometry unchanged.");};
+ $("undo").onclick=()=>{if(history.length){future.push(structuredClone(state));state=history.pop();selected=null;render();saveDraft();}};
+ $("redo").onclick=()=>{if(future.length){history.push(structuredClone(state));state=future.pop();selected=null;render();saveDraft();}};
+ function confirmReplace(){return !regions(parse(state.svg)).length||window.confirm("Replace the current canvas? Undo is available; save a copy first if needed.");}
+ $("new").onclick=()=>{if(confirmReplace())replace(fresh());};$("sample").onclick=()=>{if(confirmReplace())replace(fresh(sample,"Three-signal construction sample"));};
+ function bindFile(id,fn){$(id).addEventListener("change",async()=>{const file=$(id).files?.[0];$(id).value="";if(!file)return;try{await fn(file);}catch(e){status(e.message);}});}
+ bindFile("import-svg",async f=>{if(f.size>MAX)throw Error("SVG exceeds 3 MB.");const svg=parse(await f.text(),true);if(confirmReplace()){replace(fresh(serial(svg),f.name.replace(/\.svg$/i,"")));status("SVG imported locally.");}});
+ bindFile("import-project",async f=>{if(f.size>MAX+100000)throw Error("Project exceeds 3.1 MB.");const next=normalized(JSON.parse(await f.text()));if(confirmReplace()){replace({...next,id:uid()});status("Project restored locally.");}});
+ bindFile("import-reference",async f=>{if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>20000000)throw Error("Choose PNG, JPEG or WebP under 20 MB.");if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(f);$("reference").src=refURL;$("reference").hidden=false;$("reference").style.opacity=Number($("reference-opacity").value)/100;status("Reference loaded locally; excluded from exports.");});
+ $("reference-opacity").oninput=()=>$("reference").style.opacity=Number($("reference-opacity").value)/100;$("clear-reference").onclick=()=>{if(refURL)URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;};
+ function db(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open("greenKappaVectorForge-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("projects",{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});return dbPromise;}
+ async function store(mode,fn){const database=await db();return new Promise((resolve,reject)=>{const tx=database.transaction("projects",mode),request=fn(tx.objectStore("projects"));tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error||request.error);tx.onabort=()=>reject(tx.error||Error("Storage aborted."));});}
+ const storePut=o=>store("readwrite",s=>s.put(o));
+ async function library(){try{const records=await store("readonly",s=>s.getAll()),box=$("library");box.replaceChildren();for(const p of records.filter(p=>p.id!=="__draft").sort((a,b)=>b.updated-a.updated)){const row=document.createElement("div");row.className="entry";const b=document.createElement("button");b.textContent=p.name;b.onclick=()=>{if(confirmReplace()){try{replace(normalized(p));status("Saved project opened.");}catch(e){status(e.message);}}};const del=document.createElement("button");del.textContent="Delete";del.onclick=async()=>{if(window.confirm("Delete this saved local project?")){try{await store("readwrite",s=>s.delete(p.id));await library();}catch(e){status(e.message);}}};row.append(b,del);box.append(row);}if(!box.childNodes.length)box.textContent="No saved projects yet.";}catch(e){$("library").textContent="Browser storage unavailable. Use project export.";status(e.message);}}
+ $("save").onclick=async()=>{try{await storePut({...structuredClone(state),updated:Date.now()});await library();status("Project saved to this device.");}catch(e){status("Save failed; export project JSON. "+e.message);}};
+ function fileName(ext){return (state.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"vector-forge")+"."+ext;}
+ function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+ $("export-project").onclick=()=>download(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),fileName("json"));
+ $("export-svg").onclick=()=>{try{download(new Blob([serial(materialize(state.svg,state.effects))],{type:"image/svg+xml;charset=utf-8"}),fileName("svg"));status("SVG export prepared; includes active materials.");}catch(e){status(e.message);}};
+ async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
+ $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
+ async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
+ init();
+})();
