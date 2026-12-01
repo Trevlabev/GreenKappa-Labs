@@ -237,6 +237,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     case "fill":if(!need(1,0))throw Error("Invalid fill.");el.setAttribute("fill",k[0]);break;
     case "stroke":if(!need(1,1)||n[0]<0||n[0]>200)throw Error("Invalid stroke.");el.setAttribute("stroke",k[0]);el.setAttribute("stroke-width",n[0]);break;
     case "gradient":{if(!need(2,0)||k.includes("none"))throw Error("Invalid gradient.");const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":k[0]}),node("stop",{offset:"100%","stop-color":k[1]}));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");break;}
+    case "ramp":{if(!need(1,2)||k.includes("none")||n[0]<-90||n[0]>90||n[1]<.2||n[1]>1.5)throw Error("Invalid perceptual ramp.");const id=uid(),g=node("linearGradient",{id,x1:"8%",y1:"0%",x2:"88%",y2:"100%"});colorRamp(k[0],n[0],n[1],vendor?.colorAdapter||null).forEach((color,i)=>g.append(node("stop",{offset:[0,.22,.46,.72,1][i],"stop-color":color})));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");break;}
+    case "deform":{if(!need(0,1)||el.localName!=="path"||!["bulge","stretch","lean"].includes(o.text)||n[0]<-.65||n[0]>.65)throw Error("Invalid deformation.");const s=editablePath(el.getAttribute("d"));if(!s||s.length>5000)throw Error("Unsupported deformation path.");el.setAttribute("d",formatEditablePath(deformSegments(s,n[0],o.text)));break;}
     case "path":if(!need(0,0)||el.localName!=="path"||!pathOK(o.text))throw Error("Invalid replacement path.");el.setAttribute("d",o.text);break;
     case "move":if(!need(0,2))throw Error("Invalid translation.");el.setAttribute("transform",moveTransform(el.getAttribute("transform"),n[0],n[1]));break;
     case "material":if(!need(0,5)||!["satin","tatami","binding","sticker","enamel"].includes(o.text)||n[0]<0||n[0]>180||n[1]<.5||n[1]>50||n[2]<1||n[2]>100||n[3]<0||n[3]>1||n[4]<.5||n[4]>100)throw Error("Invalid material settings.");effects[o.target]=materialSettings({type:o.text,angle:n[0],spacing:n[1],length:n[2],strength:n[3],width:n[4]});break;
@@ -269,7 +271,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("ai-discard").onclick=()=>{clearAI();aiMessage("Proposal discarded; original unchanged.");};
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
-  const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
+  const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
   if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
   clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
@@ -277,9 +279,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:$("ai-portfolio").checked})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=$("ai-portfolio").checked;
+   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;}
