@@ -1,3 +1,5 @@
+import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon} from "./advanced.mjs";
+import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
@@ -52,11 +54,43 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function defs(svg){let d=Array.from(svg.children).find(el=>el.localName==="defs");if(!d){d=node("defs");svg.insertBefore(d,svg.firstChild);}return d;}
  function cloneRegion(el){const c=el.cloneNode(false);c.removeAttribute("id");c.removeAttribute("data-vf-label");c.removeAttribute("data-vf-owner");return c;}
  function coat(el,paint,stroke,width,opacity=1){el.setAttribute("fill",paint);el.setAttribute("stroke",stroke);el.setAttribute("stroke-width",width);el.setAttribute("opacity",opacity);el.setAttribute("fill-opacity",1);el.setAttribute("stroke-opacity",1);el.setAttribute("stroke-linejoin","round");el.setAttribute("stroke-linecap","round");el.removeAttribute("stroke-dasharray");el.removeAttribute("stroke-dashoffset");return el;}
+
+ function sampledGeometry(el,limit=180){
+  if(typeof el.getTotalLength!=="function"||typeof el.getPointAtLength!=="function")return null;
+  // Native path metrics may require a connected SVG on Safari. Use an isolated hidden host.
+  const host=node("svg",{width:1,height:1,viewBox:"0 0 1 1"});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";
+  const shape=cloneRegion(el);for(const a of ["transform","clip-path","mask","display","visibility","opacity"])shape.removeAttribute(a);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");host.append(shape);document.body.append(host);
+  try{
+   const length=shape.getTotalLength();if(!Number.isFinite(length)||length<=0)return null;
+   const sample=n=>Array.from({length:n+1},(_,i)=>{const p=shape.getPointAtLength(length*i/n);return [p.x,p.y];});
+   const points=sample(Math.max(12,Math.min(limit,Math.ceil(length/2)))),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+   const b=shape.getBBox();
+   const bounds=[b.x,b.y,b.width,b.height].every(Number.isFinite)&&b.width>0&&b.height>0?{x:b.x,y:b.y,width:b.width,height:b.height}:{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)};
+   return {length,bounds,points};
+  }catch{return null;}finally{host.remove();}
+ }
+ function curvedThread(svg,el,e,g){
+  if(el.getAttribute("fill")==="none"||["line","polyline"].includes(el.localName))return false;
+  const geo=sampledGeometry(el);if(!geo)return false;
+  const radius=Math.hypot(geo.bounds.width,geo.bounds.height)/2,spacing=Math.max(e.spacing,2*radius/32),length=Math.max(e.length,2*radius/36);
+  const field=flowStitches(geo.bounds,{...e,spacing,length});if(!field)return false;
+  const id=uid(),clip=node("clipPath",{id,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(el);
+  for(const a of ["transform","clip-path","mask","opacity","stroke-opacity","fill-opacity"])shape.removeAttribute(a);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");if(shape.getAttribute("fill-rule"))shape.setAttribute("clip-rule",shape.getAttribute("fill-rule"));clip.append(shape);defs(svg).append(clip);
+  const local=node("g",{"clip-path":"url(#"+id+")"});if(el.hasAttribute("transform"))local.setAttribute("transform",el.getAttribute("transform"));
+  const shade=node("path",{d:field.dark,fill:"none",stroke:"#181426","stroke-width":field.spacing*.52,"stroke-opacity":e.strength*.64,"stroke-linecap":"round"});
+  const sheen=node("path",{d:field.light,fill:"none",stroke:"#fff2d9","stroke-width":field.spacing*.21,"stroke-opacity":e.strength*.76,"stroke-linecap":"round"});
+  local.append(shade,sheen);g.append(local);
+  // Restore the original contour on top of the fill; original geometry stays unchanged.
+  if(el.hasAttribute("stroke")&&el.getAttribute("stroke")!=="none"){const outline=cloneRegion(el);outline.setAttribute("fill","none");g.append(outline);}
+  return true;
+ }
+
  function materialize(source,effects){
-  const svg=parse(source);for(const [id,raw] of Object.entries(effects)){
+  const svg=parse(source);let advancedCount=0;for(const [id,raw] of Object.entries(effects)){
    const el=lookup(svg,id);if(!el||!regions(svg).includes(el))continue;
    const e=materialSettings(raw),parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
-   if(e.type==="satin"||e.type==="tatami"){
+   if(e.type==="satin"&&advancedCount<16&&curvedThread(svg,el,e,g)){advancedCount++;}
+   else if(e.type==="satin"||e.type==="tatami"){
     const key=uid(),s=e.spacing,l=e.length,pat=node("pattern",{id:key,patternUnits:"userSpaceOnUse",width:e.type==="tatami"?s*2:s,height:e.type==="tatami"?l*2:l,patternTransform:`rotate(${e.angle})`});
     if(e.type==="satin"){
      pat.append(node("path",{d:`M${s*.2} 0 Q${s*.65} ${l*.5} ${s*.2} ${l}`,fill:"none",stroke:"#11121c","stroke-width":s*.48,"stroke-opacity":e.strength*.75}),node("path",{d:`M${s*.72} 0 Q${s*.95} ${l*.5} ${s*.72} ${l}`,fill:"none",stroke:"#fff3df","stroke-width":s*.22,"stroke-opacity":e.strength*.8}));
@@ -70,7 +104,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
      const shadow=node("g",{transform:`translate(${e.width*delta} ${e.width*delta})`,opacity:e.strength*opacity});shadow.append(coat(cloneRegion(el),"#423a3e","#423a3e",e.width*extra));before.append(shadow);
     }
     before.append(coat(cloneRegion(el),col,col,e.width*2));
-    if(e.type==="binding"){const b=coat(cloneRegion(el),"none","#211e28",e.width);g.append(b);const shine=coat(cloneRegion(el),"none","#8f8995",e.width*.55,e.strength*.8);shine.setAttribute("stroke-dasharray",`${e.spacing*.6} ${e.spacing*.75}`);g.append(shine);}
+    if(e.type==="binding"){const b=coat(cloneRegion(el),"none","#211e28",e.width);g.append(b);const shine=coat(cloneRegion(el),"none","#8f8995",e.width*.55,e.strength*.8);const geo=sampledGeometry(el);if(geo&&el.localName!=="line"&&el.localName!=="polyline"){const n=Math.max(5,Math.min(geo.points.length-1,Math.ceil(geo.length/Math.max(e.spacing,1))));const pts=Array.from({length:n+1},(_,i)=>geo.points[Math.round(i*(geo.points.length-1)/n)]);const d=edgeStitches(pts,e.width,e.spacing);if(d){const st=node("path",{d,fill:"none",stroke:"#8f8995","stroke-width":Math.max(.6,e.width*.17),"stroke-opacity":e.strength*.85,"stroke-linecap":"round"});if(el.hasAttribute("transform"))st.setAttribute("transform",el.getAttribute("transform"));g.append(st);}else{shine.setAttribute("stroke-dasharray",`${e.spacing*.6} ${e.spacing*.75}`);g.append(shine);}}else{shine.setAttribute("stroke-dasharray",`${e.spacing*.6} ${e.spacing*.75}`);g.append(shine);}}
    }else if(e.type==="enamel"){
     const key=uid(),grad=node("linearGradient",{id:key,x1:"0%",y1:"0%",x2:"95%",y2:"100%"});for(const [offset,color] of [["0%","#777783"],["25%","#20212c"],["48%","#0c0d13"],["72%","#474753"],["100%","#14141b"]])grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
     g.append(coat(cloneRegion(el),"none","#14141b",e.width*1.28),coat(cloneRegion(el),"none",`url(#${key})`,e.width,e.strength));
@@ -132,8 +166,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(mode==="select"){const owner=e.target.closest?.("[data-vf-owner]");const shape=e.target.closest?.(shapes);select(owner?.getAttribute("data-vf-owner")||shape?.id||null);return;}
   e.preventDefault();const p=point(e,svg),path=node("path",{fill:$("pen-color").value});svg.append(path);draw={points:[p],path,id:e.pointerId};$("stage").setPointerCapture(e.pointerId);
  });
- $("stage").addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",strokeOutline(draw.points,Number($("pen-width").value)));});
- $("stage").addEventListener("pointerup",e=>{if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=strokeOutline(draw.points,Number($("pen-width").value));draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
+ $("stage").addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
+ $("stage").addEventListener("pointerup",e=>{if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=penOutline(draw.points,Number($("pen-width").value));draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
  $("stage").addEventListener("pointercancel",()=>{draw?.path.remove();draw=null;if(drag){drag=null;render();}});
  $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);drawNodes();};window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
@@ -243,14 +277,14 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:$("ai-portfolio").checked})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;}
    const usage=data.usage||{};
-   $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today.";
+   $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
   }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
  };
@@ -278,7 +312,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     $("trace-result").hidden=false;traceStatus("Inspect the editable reconstruction before applying.");
    }catch(e){discardTrace();traceStatus(e.message);}};
    worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try a lower detail setting.");}};
-   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked}},[rgba.buffer]);
+   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked}},[rgba.buffer]);
   }catch(e){stopTrace();discardTrace();traceStatus(e.message);}
  };
  $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||refURL!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current reference again.");}const next=traceCandidate;discardTrace();$("reference-opacity").value=0;$("reference").style.opacity=0;commit(next,null);traceStatus("Editable reconstruction applied. Original reference retained for optional AI review.");};
@@ -310,14 +344,61 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const prompt=("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary+"\nRefinement direction: "+direction).slice(0,8000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:$("ai-portfolio").checked})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
    if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;}
-   $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request).";
+   $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(next?"Refined candidate ready. Original remains unchanged.":"Review returned no changes; previous candidate retained.");
   }catch(e){aiMessage("Refinement failed: "+e.message+" Previous candidate retained if still current.");}
   finally{setBusy(false);$("ai-discard").disabled=false;if(aiCandidate&&JSON.stringify(state)===aiBase){$("ai-apply").disabled=false;$("ai-refine").disabled=false;}else clearAI();}
+ };
+
+
+ // Optional audited, self-hosted browser bundle. The editor remains functional without it.
+ let vendor=null,vendorAttempt=null;
+ function loadVendor(){if(!vendorAttempt)vendorAttempt=import(new URL("./vendor/graphics.mjs",import.meta.url).href).then(m=>{vendor=m;showRamp();return m;}).catch(()=>null);return vendorAttempt;}
+ function penOutline(points,width){if(vendor?.pressureOutline){try{return vendor.pressureOutline(points,width)||strokeOutline(points,width);}catch{}}return strokeOutline(points,width);}
+ $("deform-apply").onclick=()=>edit(el=>{if(el.localName!=="path")throw Error("Choose a path to deform.");const s=editablePath(el.getAttribute("d"));if(!s||s.length>5000)throw Error("Use a bounded absolute M/L/C/Q/Z path.");el.setAttribute("d",formatEditablePath(deformSegments(s,Number($("deform-amount").value)/100,$("deform-kind").value)));},"Organic deformation applied.");
+ function currentRamp(){return colorRamp($("ramp-base").value,Number($("ramp-shift").value),Number($("ramp-chroma").value)/100,vendor?.colorAdapter||null);}
+ function showRamp(){const values=currentRamp();$("ramp-swatches").replaceChildren(...values.map(color=>{const s=document.createElement("span");s.style.background=color;s.title=color;return s;}));$("ramp-swatches").setAttribute("aria-label",values.join(", ")+" ("+(vendor?.colorAdapter?"Culori":"native OKLCH")+")");}
+ for(const id of ["ramp-base","ramp-shift","ramp-chroma"])$(id).oninput=()=>{showRamp();loadVendor();};
+ $("ramp-apply").onclick=()=>edit((el,svg)=>{const colors=currentRamp(),id=uid(),g=node("linearGradient",{id,x1:"8%",y1:"0%",x2:"88%",y2:"100%"});colors.forEach((color,i)=>g.append(node("stop",{offset:[0,.22,.46,.72,1][i],"stop-color":color})));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");},"Perceptual sculptural ramp assigned.");
+ document.querySelector('[data-tab="color"]').addEventListener("click",()=>{showRamp();loadVendor();});
+ $("draw-mode").addEventListener("click",()=>{loadVendor();});
+ async function rasterCanvas(svg,w,h){
+  svg.setAttribute("width",w);svg.setAttribute("height",h);
+  const url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));
+  try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("Layer rasterization failed."));img.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas allocation failed.");ctx.drawImage(img,0,0,w,h);return canvas;}finally{URL.revokeObjectURL(url);}
+ }
+ function layerAtoms(svg){
+  const atoms=[];function walk(el){
+   for(const ch of [...el.children]){if(["defs","title","desc"].includes(ch.localName))continue;
+    const safe=ch.localName==="g"&&!["opacity","mask","clip-path"].some(k=>ch.hasAttribute(k))&&!ch.hasAttribute("data-vf-owner");
+    if(safe)walk(ch);else atoms.push(ch);
+   }
+  }walk(svg);return atoms;
+ }
+ $("export-psd").onclick=async()=>{
+  const btn=$("export-psd");btn.disabled=true;status("Preparing registered PSD layers…");
+  try{
+   const svg=materialize(state.svg,state.effects),vb=parseViewBox(svg.getAttribute("viewBox")),[w,h]=exportSize(vb,Math.min(1500,Number($("resolution").value)));
+   const atoms=layerAtoms(svg);if(!atoms.length)throw Error("Canvas is empty.");
+   const count=Math.min(8,atoms.length,Math.max(1,Math.floor(10000000/(w*h))-1)),per=Math.ceil(atoms.length/count),layers=[];
+   const full=await rasterCanvas(svg.cloneNode(true),w,h),merged=full.getContext("2d").getImageData(0,0,w,h).data;
+   const composite=document.createElement("canvas");composite.width=w;composite.height=h;const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
+   for(let i=0;i<atoms.length;i+=per){
+    const clone=svg.cloneNode(true),parts=layerAtoms(clone);parts.forEach((el,j)=>{if(j<i||j>=i+per)el.setAttribute("display","none");});
+    const canvas=await rasterCanvas(clone,w,h);cc.drawImage(canvas,0,0);layers.push({name:atoms[i].getAttribute("data-vf-label")||"Artwork "+(layers.length+1),rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});canvas.width=1;canvas.height=1;
+   }
+   const rebuilt=cc.getImageData(0,0,w,h).data;let errors=0;
+   // Compare premultiplied RGB + alpha; tiny anti-aliasing rounding is allowed.
+   for(let i=0;i<merged.length;i+=4){const a=merged[i+3]/255,b=rebuilt[i+3]/255;if(Math.abs(merged[i+3]-rebuilt[i+3])>5||[0,1,2].some(k=>Math.abs(merged[i+k]*a-rebuilt[i+k]*b)>5))errors++;}
+   composite.width=1;composite.height=1;full.width=1;full.height=1;
+   if(errors>w*h*.002)throw Error("Layer recomposition differs from the master. Export PNG or simplify group opacity/masks.");
+   const bytes=encodePSD(w,h,layers,merged);download(new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),fileName("psd"));
+   status("Layered PSD prepared: "+layers.length+" registered raster layers, "+w+" × "+h+" px. SVG remains the editable vector master.");
+  }catch(e){status("PSD export failed: "+e.message);}finally{btn.disabled=false;}
  };
 
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
