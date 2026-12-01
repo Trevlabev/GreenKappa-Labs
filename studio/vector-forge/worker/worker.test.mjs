@@ -21,6 +21,8 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  assert.equal((await worker.fetch(get("/api/library"),env)).status,401);
  assert.equal((await worker.fetch(get("/app.mjs"),env)).headers.get("location"),"/login");
  assert.equal((await worker.fetch(get("/login"),{})).status,503);
+ assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"short"})).status,503);
+ assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"test1234",STUDIO_ARTIST_PASSWORD:"test5678"})).status,200);
  assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_OWNER_PASSWORD},"https://other.example.test"),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_ARTIST_PASSWORD}),env)).status,401);
  const login=await worker.fetch(post("/auth/login",{role:"artist",password:env.STUDIO_ARTIST_PASSWORD}),env);
