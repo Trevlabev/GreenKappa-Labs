@@ -113,19 +113,32 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(g.childNodes.length)parent.insertBefore(g,el.nextSibling);
   }return svg;
  }
- function saveDraft(){let snapshot=structuredClone(state);storePut({...snapshot,id:"__draft",draftId:state.id,updated:Date.now()}).catch(e=>status("Autosave unavailable: "+e.message));}
+ function saveDraft(){let snapshot=structuredClone(state);$("save-state").textContent="Saving local draft…";storePut({...snapshot,id:"__draft",draftId:state.id,updated:Date.now()}).then(()=>{$("save-state").textContent="Local draft saved";}).catch(e=>{$("save-state").textContent="Local save unavailable";status("Autosave unavailable: "+e.message);});}
  function commit(next,select=selected){
   history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];state=next;selected=select;render();saveDraft();
  }
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
+ function renderObjectList(svg,list){
+  const target=$("object-list"),frag=document.createDocumentFragment();let lastGroup="";
+  for(const el of [...list].reverse()){
+   const parents=[];for(let p=el.parentElement;p&&p!==svg;p=p.parentElement){if(p.localName==="g")parents.unshift(p.getAttribute("data-vf-label")||p.id||"Group");}
+   const group=parents.join(" / ")||"Ungrouped";
+   if(lastGroup!==group){const h=document.createElement("div");h.className="object-group";h.textContent=group;frag.append(h);lastGroup=group;}
+   const b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
+   const sw=document.createElement("span");sw.className="object-swatch";const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
+   const t=document.createElement("span");t.textContent=label(el);b.append(sw,t);b.onclick=()=>{closeReview();select(el.id);};frag.append(b);
+  }
+  target.replaceChildren(frag);
+ }
  function refreshControls(){
   const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
   $("regions").replaceChildren(new Option("Select region…",""),...list.map(el=>new Option(label(el),el.id)));$("regions").value=selected||"";
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
   $("geometry-controls").hidden=!el;
-  $("name").value=state.name;
+  $("name").value=state.name;$("project-heading").textContent=state.name;
+  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
    for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
    $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;
@@ -138,7 +151,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function fit(){
   const svg=$("stage").querySelector("svg");if(!svg)return;
   const v=parseViewBox(svg.getAttribute("viewBox")),vp=$("viewport"),z=Number($("zoom").value)/100;
-  const factor=Math.min((vp.clientWidth-30)/v[2],(vp.clientHeight-30)/v[3]);
+  if(vp.hidden||vp.clientWidth<40||vp.clientHeight<40)return;
+  const pad=2*parseFloat(getComputedStyle(vp).paddingLeft||"15"),factor=Math.min((vp.clientWidth-pad)/v[2],(vp.clientHeight-pad)/v[3]);
+  $("zoom-value").textContent=Math.round(z*100)+"%";
   $("paper").style.width=Math.max(1,Math.floor(v[2]*factor*z))+"px";$("paper").style.height=Math.max(1,Math.floor(v[3]*factor*z))+"px";
  }
  function render(){
@@ -173,7 +188,31 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{for(const t of document.querySelectorAll("[data-tab]"))t.setAttribute("aria-pressed",String(t===tab));for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab.dataset.tab;};
+ const groups={library:["project","shared"],studio:["layers","geometry","color","material","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
+ function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
+ function setPanel(tab){
+  const w=Object.keys(groups).find(k=>groups[k].includes(tab));if(!w)return;
+  activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=workspaceNames[w];
+  for(const t of document.querySelectorAll("[data-tab]")){t.hidden=!groups[w].includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
+  for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab;
+  for(const b of document.querySelectorAll("[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
+  $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
+  if(w!=="ai")closeReview();document.body.classList.remove("focus","inspector-collapsed");
+  $("focus-mode").setAttribute("aria-pressed","false");$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
+ }
+ for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>setPanel(tab.dataset.tab);
+ for(const b of document.querySelectorAll("[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab)tab.click();};
+ $("quick-export").onclick=()=>setPanel("export");
+ $("layer-geometry").onclick=()=>setPanel("geometry");
+ $("inspector-toggle").onclick=()=>{const collapsed=document.body.classList.toggle("inspector-collapsed");$("inspector-toggle").setAttribute("aria-expanded",String(!collapsed));$("inspector-toggle").textContent=collapsed?"Show":"Hide";resizeCanvas();};
+ $("focus-mode").onclick=()=>{const focus=document.body.classList.toggle("focus");$("focus-mode").setAttribute("aria-pressed",String(focus));resizeCanvas();};
+ const theme=$("theme");try{const saved=localStorage.getItem("vf-theme");if(["dark","light","neutral"].includes(saved))theme.value=saved;}catch{}
+ document.documentElement.dataset.theme=theme.value;
+ theme.onchange=()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem("vf-theme",theme.value);}catch{}};
+ for(const b of document.querySelectorAll("[data-task]"))b.onclick=()=>{$("ai-mode").value=b.dataset.task;$("ai-mode").dispatchEvent(new Event("change"));};
+ $("ai-mode").addEventListener("change",()=>{for(const b of document.querySelectorAll("[data-task]"))b.setAttribute("aria-pressed",String(b.dataset.task===$("ai-mode").value));});
+
  $("regions").onchange=()=>select($("regions").value);
  $("name").onchange=()=>{commit({...state,name:$("name").value.trim().slice(0,100)||"Untitled study"});};
  $("component-name").onchange=()=>edit(el=>el.setAttribute("data-vf-label",$("component-name").value.slice(0,100)),"Component renamed.");
@@ -202,19 +241,42 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  async function store(mode,fn){const database=await db();return new Promise((resolve,reject)=>{const tx=database.transaction("projects",mode),request=fn(tx.objectStore("projects"));tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error||request.error);tx.onabort=()=>reject(tx.error||Error("Storage aborted."));});}
  const storePut=o=>store("readwrite",s=>s.put(o));
  async function library(){try{const records=await store("readonly",s=>s.getAll()),box=$("library");box.replaceChildren();for(const p of records.filter(p=>p.id!=="__draft").sort((a,b)=>b.updated-a.updated)){const row=document.createElement("div");row.className="entry";const b=document.createElement("button");b.textContent=p.name;b.onclick=()=>{if(confirmReplace()){try{replace(normalized(p));status("Saved project opened.");}catch(e){status(e.message);}}};const del=document.createElement("button");del.textContent="Delete";del.onclick=async()=>{if(window.confirm("Delete this saved local project?")){try{await store("readwrite",s=>s.delete(p.id));await library();}catch(e){status(e.message);}}};row.append(b,del);box.append(row);}if(!box.childNodes.length)box.textContent="No saved projects yet.";}catch(e){$("library").textContent="Browser storage unavailable. Use project export.";status(e.message);}}
- $("save").onclick=async()=>{try{await storePut({...structuredClone(state),updated:Date.now()});await library();status("Project saved to this device.");}catch(e){status("Save failed; export project JSON. "+e.message);}};
+ $("save").onclick=async()=>{try{await storePut({...structuredClone(state),updated:Date.now()});await library();$("save-state").textContent="Saved to this device";status("Project saved to this device.");}catch(e){status("Save failed; export project JSON. "+e.message);}};
  function fileName(ext){return (state.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"vector-forge")+"."+ext;}
  function download(blob,name){lastExport={blob,name};$("share-last").disabled=false;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
- $("share-last").onclick=async()=>{if(!lastExport)return;try{const file=new File([lastExport.blob],lastExport.name,{type:lastExport.blob.type});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});status("Share sheet completed.");}else{download(lastExport.blob,lastExport.name);status("File download prepared.");}}catch(e){if(e.name!=="AbortError")status("Share unavailable: "+e.message);}};
+ $("share-last").onclick=async()=>{if(!lastExport)return;try{const file=new File([lastExport.blob],lastExport.name,{type:lastExport.blob.type});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});status("Share sheet completed.");}else{download(lastExport.blob,lastExport.name);status("File download prepared.");}}catch(e){if(e.name!=="AbortError"){download(lastExport.blob,lastExport.name);status("Native sharing unavailable; file downloaded instead.");}}};
  $("export-project").onclick=()=>download(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),fileName("json"));
  $("export-svg").onclick=()=>{try{download(new Blob([serial(materialize(state.svg,state.effects))],{type:"image/svg+xml;charset=utf-8"}),fileName("svg"));status("SVG export prepared; includes active materials.");}catch(e){status(e.message);}};
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
  let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false;
+ let reviewView="compare";
+ function closeReview(){$("review-board").hidden=true;$("viewport").hidden=false;resizeCanvas();}
+ function setReviewView(view){reviewView=view;for(const b of document.querySelectorAll("[data-review]"))b.setAttribute("aria-pressed",String(b.dataset.review===view));$("review-original").hidden=view==="candidate";$("review-candidate").hidden=view==="original";$("review-panes").classList.toggle("single",view!=="compare");}
+ // Display-only SVG clones must use distinct local IDs to avoid reference collisions.
+ function reviewClone(snapshot,prefix){
+  const svg=parse(serial(materialize(snapshot.svg,snapshot.effects)),true),ids=new Map();
+  for(const el of [svg,...svg.querySelectorAll("[id]")])if(el.id){const next=prefix+el.id;ids.set(el.id,next);el.id=next;}
+  for(const el of [svg,...svg.querySelectorAll("*")])for(const a of [...el.attributes]){
+   const value=a.value.replace(/url\(#([^)]+)\)/g,(m,id)=>ids.has(id)?"url(#"+ids.get(id)+")":m);
+   if(value!==a.value)el.setAttribute(a.name,value);
+   else if(a.value.startsWith("#")&&ids.has(a.value.slice(1))&&["href","xlink:href"].includes(a.name))el.setAttribute(a.name,"#"+ids.get(a.value.slice(1)));
+  }
+  return svg;
+ }
+ function openReview(){
+  if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
+  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
+ }
+ for(const b of document.querySelectorAll("[data-review]"))b.onclick=()=>setReviewView(b.dataset.review);
+ $("review-open").onclick=openReview;$("review-close").onclick=closeReview;
+ $("review-apply").onclick=()=>$("ai-apply").click();$("review-discard").onclick=()=>$("ai-discard").click();
+ $("review-refine").onclick=()=>{setPanel("ai");$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
+
  const aiMessage=s=>{$("ai-message").textContent=s;};
- function clearAI(){aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Propose design";}
+ function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
+ function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;}
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
@@ -284,7 +346,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
-   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;}
+   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;$("review-open").hidden=false;reviewView=window.innerWidth<=760?"candidate":"compare";if(activeWorkspace==="ai")openReview();}
    const usage=data.usage||{};
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
@@ -349,7 +411,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
-   if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;}
+   if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;if(activeWorkspace==="ai")openReview();}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(next?"Refined candidate ready. Original remains unchanged.":"Review returned no changes; previous candidate retained.");
   }catch(e){aiMessage("Refinement failed: "+e.message+" Previous candidate retained if still current.");}
@@ -465,5 +527,5 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  window.addEventListener("pageshow",syncSession);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncSession();});syncSession();
 
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
- init();
+ setPanel("layers");init();
 })();
