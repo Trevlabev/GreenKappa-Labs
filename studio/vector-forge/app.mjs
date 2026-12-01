@@ -73,7 +73,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(el.getAttribute("fill")==="none"||["line","polyline"].includes(el.localName))return false;
   const geo=sampledGeometry(el);if(!geo)return false;
   const radius=Math.hypot(geo.bounds.width,geo.bounds.height)/2,spacing=Math.max(e.spacing,2*radius/32),length=Math.max(e.length,2*radius/36);
-  const field=flowStitches(geo.bounds,{...e,spacing,length});if(!field)return false;
+  const field=flowStitches(geo.bounds,{...e,spacing,length},geo.points);if(!field)return false;
   const id=uid(),clip=node("clipPath",{id,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(el);
   for(const a of ["transform","clip-path","mask","opacity","stroke-opacity","fill-opacity"])shape.removeAttribute(a);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");if(shape.getAttribute("fill-rule"))shape.setAttribute("clip-rule",shape.getAttribute("fill-rule"));clip.append(shape);defs(svg).append(clip);
   const local=node("g",{"clip-path":"url(#"+id+")"});if(el.hasAttribute("transform"))local.setAttribute("transform",el.getAttribute("transform"));
@@ -211,7 +211,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
- let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="";
+ let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false;
  const aiMessage=s=>{$("ai-message").textContent=s;};
  function clearAI(){aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
  function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Propose design";}
@@ -263,7 +263,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  async function api(path,options={}){
   const res=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"no-store",...options});
   if(!String(res.headers.get("content-type")||"").includes("application/json"))throw Error("Private AI server is not configured on this address.");
-  const data=await res.json();if(!res.ok)throw Error(data.error||"AI service returned an error.");return data;
+  const data=await res.json();if(!res.ok)throw Error(data.error||(data.conflict?"Revision conflict: latest shared version is "+data.latest:data.full?"Shared library capacity reached.":"Server returned an error."));return data;
  }
  $("ai-status").onclick=async()=>{setBusy(true);try{const s=await api("/api/ai/status");aiMessage(s.configured?"Connected · "+s.model:"AI service exists but the owner must configure the key and quota.");}catch(e){aiMessage("Connection unavailable: "+e.message);}finally{setBusy(false);}};
  $("ai-discard").onclick=()=>{clearAI();aiMessage("Proposal discarded; original unchanged.");};
@@ -279,7 +279,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:$("ai-portfolio").checked})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;
+   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=$("ai-portfolio").checked;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;}
@@ -344,7 +344,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const prompt=("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary+"\nRefinement direction: "+direction).slice(0,8000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:$("ai-portfolio").checked})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
    if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;}
