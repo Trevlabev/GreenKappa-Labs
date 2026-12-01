@@ -13,7 +13,7 @@ const out=join(here,"..","vendor");await mkdir(out,{recursive:true});
 try{
  const entry=join(tmp,"entry.mjs");await copyFile(join(here,"vendor-entry.mjs"),entry);
  await build({root:tmp,configFile:false,logLevel:"info",build:{target:"safari16.4",lib:{entry,formats:["es"],fileName:()=>"graphics.mjs"},outDir:out,emptyOutDir:false,minify:true,sourcemap:false}});
- for(const pkg of ["culori","perfect-freehand"]){const license=await readFile(join(modules,pkg,"LICENSE"),"utf8");await writeFile(join(out,pkg+"-LICENSE.txt"),license);}
+ for(const pkg of ["culori","perfect-freehand"]){let license;for(const name of ["LICENSE","LICENSE.md","LICENSE.txt","LICENCE"]){try{license=await readFile(join(modules,pkg,name),"utf8");break;}catch(e){if(e.code!=="ENOENT")throw e;}}if(!license)throw Error("Missing license for "+pkg);await writeFile(join(out,pkg+"-LICENSE.txt"),license);}
  await writeFile(join(out,"BUILD.json"),JSON.stringify({versions:expected,source:"local acquired npm packages",builtAt:new Date().toISOString()},null,2));
  console.log("Built optional local browser bundle in "+out);
 }finally{await rm(tmp,{recursive:true,force:true});}
