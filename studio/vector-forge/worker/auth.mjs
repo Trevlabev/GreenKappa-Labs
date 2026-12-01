@@ -1,5 +1,5 @@
 // Private studio authentication. No external identity provider; no password or raw session token is persisted.
-const SESSION="__Host-vf_session",TTL=12*60*60*1000,WINDOW=15*60*1000;
+const SESSION="__Host-vf_session",LOGIN_CSRF="__Host-vf_login",TTL=12*60*60*1000,WINDOW=15*60*1000;
 const roles=["owner","artist"],hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 const validHash=v=>typeof v==="string"&&/^[0-9a-f]{64}$/.test(v);
 const encoder=()=>new TextEncoder();
@@ -16,17 +16,26 @@ export async function matchesPassword(candidate,expected){
  const msg=encoder().encode("Vector Forge password verification v1"),signature=await crypto.subtle.sign("HMAC",a,msg);
  return crypto.subtle.verify("HMAC",b,signature,msg);
 }
-export function sessionToken(cookie){
- const vals=String(cookie||"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(SESSION+"="));
- if(vals.length!==1)return null;const token=vals[0].slice(SESSION.length+1);return validHash(token)?token:null;
+function readToken(cookie,name){
+ const vals=String(cookie||"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(name+"="));
+ if(vals.length!==1)return null;const token=vals[0].slice(name.length+1);return validHash(token)?token:null;
 }
+export function sessionToken(cookie){return readToken(cookie,SESSION);}
+function loginCookie(token){return LOGIN_CSRF+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+(token?600:0);}
+// The random, host-only cookie and hidden field prove a same-site login page was opened.
+// Missing/null Origin is tolerated ONLY with this challenge; explicit foreign origins are rejected.
+export function loginOriginOK(request){
+ const u=new URL(request.url),origin=request.headers.get("origin"),site=request.headers.get("sec-fetch-site");
+ return u.protocol==="https:"&&(!origin||origin==="null"||origin===u.origin)&&(!site||site==="same-origin"||site==="none");
+}
+export function loginChallengeOK(cookie,submitted){return validHash(submitted)&&readToken(cookie,LOGIN_CSRF)===submitted;}
 export function sessionCookie(token){return SESSION+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+(token?TTL/1000:0);}
 export function sameOrigin(request){
  const origin=request.headers.get("origin");
  return new URL(request.url).protocol==="https:"&&origin===new URL(request.url).origin;
 }
 export function securityHeaders(response,{html=false}={}){
- const headers=new Headers(response.headers);headers.set("Cache-Control","no-store, private");headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy",html?"same-origin":"no-referrer");headers.set("X-Frame-Options","DENY");headers.set("X-Robots-Tag","noindex,nofollow,noarchive");
+ const headers=new Headers(response.headers);headers.set("Cache-Control","no-store, private");headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy","same-origin");headers.set("X-Frame-Options","DENY");headers.set("X-Robots-Tag","noindex,nofollow,noarchive");
  headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
  if(html)headers.set("Content-Type","text/html; charset=utf-8");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
@@ -34,8 +43,9 @@ export function securityHeaders(response,{html=false}={}){
 const json=(b,status=200)=>securityHeaders(new Response(JSON.stringify(b),{status,headers:{"Content-Type":"application/json; charset=utf-8"}}));
 const redirect=(path,cookie)=>securityHeaders(new Response(null,{status:303,headers:{"Location":path,...(cookie?{"Set-Cookie":cookie}:{})}}));
 function loginPage(message="",status=200){
- const body='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>Vector Forge · Private studio</title><style>html{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#101918;color:#eef3ec;font:16px/1.5 system-ui,sans-serif}main{width:min(100%,420px);background:#182521;border:1px solid #354942;border-radius:16px;padding:26px}small{color:#b4dfc0;letter-spacing:.12em;font-weight:700}h1{font-size:30px;margin:8px 0}p{color:#adbbb3}label{display:grid;gap:6px;margin:16px 0}input,select,button{min-height:48px;font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid #354942;background:#101918;color:#eef3ec}button{background:#b4dfc0;color:#122419;font-weight:700;cursor:pointer}.error{color:#f4c58d}input:focus,select:focus,button:focus{outline:2px solid #b4dfc0;outline-offset:2px}</style></head><body><main><small>GREENKAPPA LABS</small><h1>Vector Forge</h1><p>Private creative studio. Sign in with your assigned account.</p>'+(message?'<p class="error" role="alert">'+message+'</p>':'')+'<form method="post" action="/auth/login"><label>Account<select name="role" autocomplete="username"><option value="artist">Artist</option><option value="owner">Owner</option></select></label><label>Password<input name="password" type="password" maxlength="256" autocomplete="current-password" required></label><button type="submit">Sign in</button></form><p>Local drafts stay in this browser profile. Use a trusted device.</p></main></body></html>';
- return securityHeaders(new Response(body,{status}),{html:true});
+ const challenge=hex(crypto.getRandomValues(new Uint8Array(32)));
+ const body='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>Vector Forge · Private studio</title><style>html{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#101918;color:#eef3ec;font:16px/1.5 system-ui,sans-serif}main{width:min(100%,420px);background:#182521;border:1px solid #354942;border-radius:16px;padding:26px}small{color:#b4dfc0;letter-spacing:.12em;font-weight:700}h1{font-size:30px;margin:8px 0}p{color:#adbbb3}label{display:grid;gap:6px;margin:16px 0}input,select,button{min-height:48px;font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid #354942;background:#101918;color:#eef3ec}button{background:#b4dfc0;color:#122419;font-weight:700;cursor:pointer}.error{color:#f4c58d}input:focus,select:focus,button:focus{outline:2px solid #b4dfc0;outline-offset:2px}</style></head><body><main><small>GREENKAPPA LABS</small><h1>Vector Forge</h1><p>Private creative studio. Sign in with your assigned account.</p>'+(message?'<p class="error" role="alert">'+message+'</p>':'')+'<form method="post" action="/auth/login"><input type="hidden" name="csrf" value="'+challenge+'"><label>Account<select name="role" autocomplete="username"><option value="artist">Artist</option><option value="owner">Owner</option></select></label><label>Password<input name="password" type="password" maxlength="256" autocomplete="current-password" required></label><button type="submit">Sign in</button></form><p>Local drafts stay in this browser profile. Use a trusted device.</p></main></body></html>';
+ return securityHeaders(new Response(body,{status,headers:{"Set-Cookie":loginCookie(challenge)}}),{html:true});
 }
 async function authCall(env,b){
  const stub=env.QUOTA.get(env.QUOTA.idFromName("vector-forge-auth-v1"));
@@ -75,7 +85,7 @@ async function formBody(request){
  const reader=request.body.getReader();let len=0;const chunks=[];
  try{for(;;){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>4096){await reader.cancel();throw Error("Invalid form.");}chunks.push(value);}}finally{reader.releaseLock();}
  const data=new Uint8Array(len);let off=0;for(const a of chunks){data.set(a,off);off+=a.length;}
- const p=new URLSearchParams(new TextDecoder().decode(data));if(p.getAll("role").length!==1||p.getAll("password").length!==1)throw Error("Invalid form.");return {role:p.get("role"),password:p.get("password")};
+ const p=new URLSearchParams(new TextDecoder().decode(data));if(p.getAll("role").length!==1||p.getAll("password").length!==1||p.getAll("csrf").length!==1)throw Error("Invalid form.");return {role:p.get("role"),password:p.get("password"),csrf:p.get("csrf")};
 }
 export async function authRoute(request,env){
  const url=new URL(request.url),path=url.pathname;
@@ -86,15 +96,18 @@ export async function authRoute(request,env){
  }
  if(path==="/auth/login"&&request.method==="POST"){
   if(!configured(env))return loginPage("Studio setup incomplete. Contact the owner.",503);
-  if(!sameOrigin(request)||!/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get("content-type")||""))return loginPage("Invalid sign-in request. Open the studio again.",403);
+  if(!loginOriginOK(request))return loginPage("Sign-in blocked: origin or navigation context is not trusted (VF-A01). Open the studio directly.",403);
+  if(!/^application\/x-www-form-urlencoded(?:\s*;|\s*$)/i.test(request.headers.get("content-type")||""))return loginPage("Sign-in blocked: unexpected form format (VF-A02).",403);
+  let form;try{form=await formBody(request);}catch{return loginPage("Sign-in form incomplete (VF-A03). Use the new form below.",400);}
+  if(!loginChallengeOK(request.headers.get("cookie"),form.csrf))return loginPage("Sign-in challenge expired or cookies blocked (VF-A04). Enable cookies and use the new form below.",403);
   try{
-   const {role,password}=await formBody(request),ip=await digest("vf-login-ip-v1:"+String(request.headers.get("CF-Connecting-IP")||"unknown"));
+   const {role,password}=form,ip=await digest("vf-login-ip-v1:"+String(request.headers.get("CF-Connecting-IP")||"unknown"));
    const attempt=await authCall(env,{action:"reserve",ip});if(!attempt.allowed)return loginPage("Too many sign-in attempts. Try again after 15 minutes.",429);
    if(!roles.includes(role)||!await matchesPassword(password,role==="owner"?env.STUDIO_OWNER_PASSWORD:env.STUDIO_ARTIST_PASSWORD))return loginPage("Incorrect account or password.",401);
    const token=hex(crypto.getRandomValues(new Uint8Array(32))),gen=await generation(env);
    const old=sessionToken(request.headers.get("cookie"));if(old)await authCall(env,{action:"revoke",hash:await digest(old)});
    const issued=await authCall(env,{action:"issue",hash:await digest(token),generation:gen,role});if(!issued.ok)throw Error("Session unavailable.");
-   return redirect("/",sessionCookie(token));
+   const response=redirect("/",sessionCookie(token));response.headers.append("Set-Cookie",loginCookie(""));return response;
   }catch{return loginPage("Sign-in unavailable. Contact the owner or try again.",503);}
  }
  if(path==="/auth/logout"&&request.method==="POST"){
