@@ -1,6 +1,7 @@
+import {smoothSamples} from "./advanced.mjs";
 export function strokeOutline(points,width=8){
  if(!Array.isArray(points)||points.length<2)return "";
- const left=[],right=[];const n=points.length;
+ points=smoothSamples(points);const left=[],right=[];const n=points.length;
  for(let i=0;i<n;i++){
   const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(n-1,i+1)];
   const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
