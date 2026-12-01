@@ -1,4 +1,4 @@
-# Vector Forge Studio — v0.2 development alpha
+# Vector Forge Studio — v0.3 development alpha
 
 A standalone, touch-first SVG workbench for original artistic development, consistent with the construction-first principles of Vector Forge. The included three-signal sample is an original **simplified geometry exercise**, not a production tattoo or a reproduction of an artist portfolio.
 
@@ -19,7 +19,7 @@ Open via a local web server or a reviewed static hosting deployment. ES modules 
 
 ## Tests
 
-From this directory run `node --test tests/core.test.mjs`. The browser suite lives in tests; run `npm install`, `npx playwright install chromium webkit`, then `npm run smoke` from tests. It uses local Chromium tablet and WebKit phone device profiles, tests color, material effects, undo/redo, nodes, movement, IndexedDB, exports and rejection of script-containing SVG, and produces screenshot artifacts. Real iPad and iPhone testing is still required. Dependencies are only for tests, not runtime. The browser suite has not been executed by the authoring environment. Pure helper logic and JS syntax/HTML ID linkage were checked during construction.
+From this directory run `node --test tests/core.test.mjs tests/trace.test.mjs`. The browser suite lives in tests; run `npm install`, `npx playwright install chromium webkit`, then `npm run smoke` from tests. It uses local Chromium tablet and WebKit phone device profiles, tests color, material effects, undo/redo, nodes, movement, IndexedDB, exports and rejection of script-containing SVG, and produces screenshot artifacts. Real iPad and iPhone testing is still required. Dependencies are only for tests, not runtime. The browser suite has not been executed by the authoring environment. Pure helper logic and JS syntax/HTML ID linkage were checked during construction.
 
 ## Planned integration gates
 
@@ -33,3 +33,10 @@ This is a standalone local editor plus an undeployed AI proposal backend, not a 
 
 ## Natural-language AI (v0.2)
 See [private AI deployment](worker/README.md) for the authentication, server-side key, request quota and acceptance gates. The AI panel offers original SVG creation, targeted operations, critique, visual preview and explicit undoable approval. A dedicated private host is needed for the API; public GitHub Pages remains manual-only. The Worker source includes offline contract tests. No API key, approved portfolio or private documents have been committed; the deployment and live model calls are unverified.
+
+## v0.3 — Browser reconstruction and candidate refinement
+
+- Trace tab: load a local reference image; select 128/192/320-pixel sampling and 8–32 color palette, optional white removal and minimum region size. Quantization and connected-component boundary extraction run in a cancelable module Web Worker. Each region is an editable polygon/compound path with transparent holes; no embedded image. Preview, then apply as one undoable revision. This is an initial color-region reconstruction, not VTracer or a smooth Bézier trace. Tiny adjacent islands may merge; near-white removal also affects highlights. Photographic detail may exceed bounds. Original reference stays available for explicit AI review; no local trace data is uploaded.
+- Navigate mode: one-finger scroll pan and two-finger pinch zoom (50–400%), separate from drawing and node editing. Actual iPad gestures still need testing.
+- AI Director: explicitly request another paid render-informed edit of the unaccepted candidate. Original canvas remains unchanged until approval. Selected-region scope carries forward. Each request consumes quota; no automatic paid loop. Latest request usage shown. An outdated canvas invalidates the proposal.
+- Seven new trace tests passed against committed source in a JS isolate (two-color regions, transparent hole, disconnected same-color regions, opt-in white removal, island merging, limits, determinism). Frontend syntax/linkage and Worker file-copy list checked. Mocked AI/refinement and trace flows were added to the unexecuted Playwright suite. No actual iOS, OpenAI, or Cloudflare test performed. No upstream dependency bundles shipped yet. The browser-native tracer is a bounded fallback until a verified browser WASM integration is available.
