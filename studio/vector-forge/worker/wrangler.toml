@@ -24,3 +24,11 @@ class_name = "StudioQuota"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["StudioQuota"]
+
+[[durable_objects.bindings]]
+name = "LIBRARY"
+class_name = "StudioLibrary"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StudioLibrary"]
