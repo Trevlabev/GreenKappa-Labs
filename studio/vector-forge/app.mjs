@@ -401,6 +401,51 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   }catch(e){status("PSD export failed: "+e.message);}finally{btn.disabled=false;}
  };
 
+
+ // Authenticated shared library. Local drafts remain available without network.
+ let sharedVersions=new Map(),privateImageFile=null,libraryBusy=false;
+ const sharedStatus=s=>{$("shared-status").textContent=s;};
+ const libraryAPI=body=>api("/api/library",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ function button(text,handler){const b=document.createElement("button");b.textContent=text;b.onclick=handler;return b;}
+ function sharedBusy(b){libraryBusy=b;for(const id of ["shared-refresh","shared-save","private-ref-save","reference-pack"])$(id).disabled=b;}
+ async function loadShared(){
+  const result=await libraryAPI({action:"list"}),projects=$("shared-projects"),references=$("shared-references");projects.replaceChildren();references.replaceChildren();
+  for(const p of result.projects.sort((a,b)=>b.updated.localeCompare(a.updated))){
+   const row=document.createElement("div");row.className="entry";const block=document.createElement("div");block.style.flex="1";
+   const b=button(p.name+" · v"+p.revision,async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id});const next=normalized(data.project);replace(next);sharedVersions.set(next.id,data.revision);sharedStatus("Opened shared revision "+data.revision+".");}catch(e){sharedStatus(e.message);}});
+   block.append(b);const versions=document.createElement("select");versions.setAttribute("aria-label","Saved revisions for "+p.name);versions.replaceChildren(...p.versions.slice().reverse().map(v=>new Option("Revision "+v,v)));block.append(versions,button("Open as copy",async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id,revision:Number(versions.value)});replace({...normalized(data.project),id:uid(),name:data.project.name+" — copy"});sharedStatus("Opened historical revision as a new local copy.");}catch(e){sharedStatus(e.message);}}));row.append(block);projects.append(row);
+  }if(!projects.childNodes.length)projects.textContent="No shared projects yet.";
+  for(const ref of result.references){
+   const row=document.createElement("div");row.className="entry";
+   const open=button(ref.name,async()=>{try{const data=await libraryAPI({action:"getReference",id:ref.id});const r=data.reference;
+    $("private-ref-name").value=r.name;$("private-ref-tags").value=r.tags;$("private-ref-notes").value=r.notes;
+    if(r.image){const raw=atob(r.image.split(",")[1]),bytes=Uint8Array.from(raw,x=>x.charCodeAt(0));if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));$("reference").src=refURL;$("reference").hidden=false;$("reference-opacity").value=40;$("reference").style.opacity=.4;}
+    sharedStatus("Reference loaded for review; saving creates a new reference.");
+   }catch(e){sharedStatus(e.message);}});
+   row.append(open,button("Remove",async()=>{if(!window.confirm("Remove this approved reference for both artists?"))return;try{await libraryAPI({action:"deleteReference",id:ref.id});await loadShared();}catch(e){sharedStatus(e.message);}}));references.append(row);
+  }if(!references.childNodes.length)references.textContent="No approved references yet.";
+  sharedStatus(result.projects.length+" shared projects · "+result.references.length+" approved references.");
+ }
+ $("shared-refresh").onclick=async()=>{if(libraryBusy)return;sharedBusy(true);try{await loadShared();}catch(e){sharedStatus(e.message);}finally{sharedBusy(false);}};
+ $("shared-save").onclick=async()=>{if(libraryBusy)return;const snapshot=structuredClone(state);if(!window.confirm("Share this project with both authenticated studio artists?"))return;sharedBusy(true);try{
+  const data=await libraryAPI({action:"save",project:snapshot,expectedRevision:sharedVersions.get(snapshot.id)||0});sharedVersions.set(snapshot.id,data.meta.revision);await loadShared();sharedStatus("Shared revision "+data.meta.revision+" saved.");
+ }catch(e){sharedStatus("Save failed: "+e.message+" If another revision exists, open the latest shared project or save a local copy under a new project ID.");}finally{sharedBusy(false);}};
+ bindFile("private-ref-image",async f=>{if(f.size>20000000||!["image/png","image/jpeg","image/webp"].includes(f.type))throw Error("Choose a supported image under 20 MB.");privateImageFile=f;sharedStatus("Approved image selected: "+f.name);});
+ async function privateJPEG(file){
+  const url=URL.createObjectURL(file);
+  try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("Image decode failed."));img.src=url;});const s=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*s));canvas.height=Math.max(1,Math.round(img.naturalHeight*s));const ctx=canvas.getContext("2d");if(!ctx)throw Error("Image canvas unavailable.");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const jpeg=canvas.toDataURL("image/jpeg",.72);canvas.width=1;canvas.height=1;if(jpeg.length>400000)throw Error("Image too large after compression.");return jpeg;}finally{URL.revokeObjectURL(url);}
+ }
+ $("private-ref-save").onclick=async()=>{if(libraryBusy)return;const name=$("private-ref-name").value.trim(),tags=$("private-ref-tags").value.trim(),notes=$("private-ref-notes").value.trim(),f=privateImageFile;if(!name||!notes&&!f)return sharedStatus("Supply a name and either notes or an approved image.");
+  if(!window.confirm("Authorize this material for both artists and opt-in AI reference retrieval?"))return;sharedBusy(true);
+  try{await libraryAPI({action:"saveReference",reference:{id:uid(),name,tags,notes,kind:f?"image":"guidance",image:f?await privateJPEG(f):""}});privateImageFile=null;$("private-ref-name").value="";$("private-ref-tags").value="";$("private-ref-notes").value="";await loadShared();}catch(e){sharedStatus(e.message);}finally{sharedBusy(false);}
+ };
+ bindFile("reference-pack",async f=>{
+  if(libraryBusy)return;if(f.size>12000000)throw Error("Reference pack exceeds 12 MB.");const data=JSON.parse(await f.text());
+  if(data.version!==1||!Array.isArray(data.references)||data.references.length>120)throw Error("Invalid reference pack.");
+  if(!window.confirm("Upload "+data.references.length+" approved references to the private shared studio? Both artists may access them. Opt-in AI requests may transmit selected references to OpenAI."))return;
+  sharedBusy(true);let n=0;try{for(const ref of data.references){await libraryAPI({action:"saveReference",reference:ref});sharedStatus("Imported "+(++n)+" / "+data.references.length+" approved references.");}await loadShared();}catch(e){sharedStatus("Import stopped after "+n+" references: "+e.message+". Reimport the same pack to resume by stable ID.");}finally{sharedBusy(false);}
+ });
+
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
  init();
 })();
