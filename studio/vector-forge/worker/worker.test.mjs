@@ -16,16 +16,26 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  env.ASSETS={fetch:async()=>new Response("private runtime asset")};
  const site="https://studio.example.test";
  const get=(path,cookie)=>new Request(site+path,{headers:cookie?{cookie}:{}});
- const post=(path,data,origin=site,cookie="")=>new Request(site+path,{method:"POST",headers:{origin,cookie,"Content-Type":"application/x-www-form-urlencoded","CF-Connecting-IP":"192.0.2.1"},body:new URLSearchParams(data)});
+ const post=(path,data,origin=site,cookie="",siteHeader="same-origin")=>new Request(site+path,{method:"POST",headers:{...(origin===undefined?{}:{origin}),cookie,"Sec-Fetch-Site":siteHeader,"Content-Type":"application/x-www-form-urlencoded","CF-Connecting-IP":"192.0.2.1"},body:new URLSearchParams(data)});
+ async function signIn(data,origin=site,siteHeader="same-origin"){
+  const page=await worker.fetch(get("/login"),env);
+  assert.equal(page.status,200);
+  const csrf=(await page.text()).match(/name="csrf" value="([0-9a-f]{64})"/)[1];
+  const cookie=page.headers.get("set-cookie").split(";")[0];
+  assert.equal(cookie,"__Host-vf_login="+csrf);
+  return worker.fetch(post("/auth/login",{...data,csrf},origin,cookie,siteHeader),env);
+ }
  assert.equal(await authorize(get("/"),env),null);
  assert.equal((await worker.fetch(get("/api/library"),env)).status,401);
  assert.equal((await worker.fetch(get("/app.mjs"),env)).headers.get("location"),"/login");
  assert.equal((await worker.fetch(get("/login"),{})).status,503);
  assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"short"})).status,503);
  assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"test1234",STUDIO_ARTIST_PASSWORD:"test5678"})).status,200);
- assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_OWNER_PASSWORD},"https://other.example.test"),env)).status,403);
- assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_ARTIST_PASSWORD}),env)).status,401);
- const login=await worker.fetch(post("/auth/login",{role:"artist",password:env.STUDIO_ARTIST_PASSWORD}),env);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD},"https://other.example.test")).status,403);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_ARTIST_PASSWORD})).status,401);
+ assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_OWNER_PASSWORD,csrf:"a".repeat(64)}),env)).status,403);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD},"null","cross-site")).status,403);
+ const login=await signIn({role:"artist",password:env.STUDIO_ARTIST_PASSWORD},"null");
  assert.equal(login.status,303);const raw=login.headers.get("set-cookie");assert.match(raw,/Secure; HttpOnly; SameSite=Strict/);
  const cookie=raw.split(";")[0];assert.match(cookie,/^__Host-vf_session=[a-f0-9]{64}$/);
  assert.equal((await authorize(get("/",cookie),env)).role,"artist");
@@ -37,7 +47,7 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);
  assert.equal(await authorize(get("/",cookie),env),null);
- const owner=await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_OWNER_PASSWORD}),env);
+ const owner=await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD});
  assert.equal(owner.status,303);assert.equal((await authorize(get("/",owner.headers.get("set-cookie").split(";")[0]),env)).role,"owner");
 });
 test("authentication rate limit and session expiration",async()=>{
