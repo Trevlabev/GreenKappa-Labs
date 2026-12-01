@@ -64,3 +64,26 @@ export function colorRamp(base,shift=25,intensity=1,adapter=null){
  const p=adapter?adapter.fromHex(base):hexToOklch(base),convert=adapter?adapter.toHex:oklchToHex,delta=cap(Number(shift)||0,-90,90),c=cap(Number(intensity)||1,.2,1.5);
  return [[.25,.6,-.5],[.12,.9,-.25],[0,1,0],[-.13,1.05,.6],[-.27,.8,1]].map(([l,k,h])=>convert(cap(p.l+l,.04,.96),p.c*k*c,p.h+delta*h));
 }
+
+// Closed raster ring approximation. RDP simplifies staircase edges, cubic arcs
+// round shallow joins, deliberate sharp corners stay nearly exact. Bounded
+// area change protects narrow silhouettes; preview still required at shared edges.
+export function fitRasterContour(pts,tolerance=.78){
+ if(pts.length<12)return roundPolygon(pts,.28);
+ tolerance=cap(Number(tolerance)||.78,.3,.9);
+ const area=a=>a.reduce((s,p,i)=>{const q=a[(i+1)%a.length];return s+p[0]*q[1]-p[1]*q[0];},0)/2;
+ const original=area(pts);if(Math.abs(original)<18)return roundPolygon(pts,.2);
+ const anchor=pts.reduce((best,p,i)=>p[0]<pts[best][0]||p[0]===pts[best][0]&&p[1]<pts[best][1]?i:best,0);
+ const ring=pts.slice(anchor).concat(pts.slice(0,anchor)),start=ring[0];let opposite=1;
+ for(let i=2;i<ring.length;i++)if(dist(start,ring[i])>dist(start,ring[opposite]))opposite=i;
+ const segmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],len=dx*dx+dy*dy,t=len?cap(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len,0,1):0;return dist(p,[a[0]+dx*t,a[1]+dy*t]);};
+ function simplify(chain){
+  const keep=new Set([0,chain.length-1]),stack=[[0,chain.length-1]];
+  while(stack.length){const [lo,hi]=stack.pop();let best=tolerance,index=-1;for(let i=lo+1;i<hi;i++){const d=segmentDistance(chain[i],chain[lo],chain[hi]);if(d>best){best=d;index=i;}}if(index>=0){keep.add(index);stack.push([lo,index],[index,hi]);}}
+  return chain.filter((_,i)=>keep.has(i));
+ }
+ const a=simplify(ring.slice(0,opposite+1)),b=simplify(ring.slice(opposite).concat([ring[0]])),simple=a.slice(0,-1).concat(b.slice(0,-1));
+ const ar=area(simple);if(simple.length<3||Math.sign(ar)!==Math.sign(original)||Math.abs(ar-original)>Math.abs(original)*.07)return roundPolygon(pts,.28);
+ const corners=simple.map((p,i)=>{const prev=simple[(i+simple.length-1)%simple.length],next=simple[(i+1)%simple.length],da=dist(prev,p)||1,db=dist(next,p)||1,dot=((p[0]-prev[0])*(next[0]-p[0])+(p[1]-prev[1])*(next[1]-p[1]))/(da*db),sharp=dot<.25,r=Math.min(sharp?.18:1.6,Math.min(da,db)*(sharp?.08:.28));return {p,in:mix(p,prev,r/da),out:mix(p,next,r/db)};});
+ return "M"+xy(corners[0].in)+corners.map((q,i)=>(i?"L"+xy(q.in):"")+"C"+xy(mix(q.in,q.p,2/3))+" "+xy(mix(q.out,q.p,2/3))+" "+xy(q.out)).join("")+"Z";
+}
