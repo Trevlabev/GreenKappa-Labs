@@ -53,6 +53,17 @@ async function run(engine,device,name){
   await page.locator("#trace-apply").click();assert.equal(await page.locator("#stage path").count(),2);assert.equal(await page.locator("#stage image").count(),0);await page.locator("#undo").click();assert.ok(await page.locator("#stage #vf-body").count());
   await page.locator("#pan-mode").click();assert.equal(await page.locator("#pan-mode").getAttribute("aria-pressed"),"true");await page.locator("#select-mode").click();
 
+
+  await select("vf-body");const pathBefore=await page.locator("#stage #vf-body").getAttribute("d");
+  await page.locator("#deform-kind").selectOption("bulge");await page.locator("#deform-apply").click();
+  assert.notEqual(await page.locator("#stage #vf-body").getAttribute("d"),pathBefore);
+  await page.locator("#undo").click();assert.equal(await page.locator("#stage #vf-body").getAttribute("d"),pathBefore);
+  await select("vf-body");await tab("color");await page.locator("#ramp-base").fill("#18aacc");await page.locator("#ramp-apply").click();assert.match(await page.locator("#stage #vf-body").getAttribute("fill"),/^url\(#vf-/);
+  await page.locator("#undo").click();await tab("export");await page.locator("#resolution").selectOption("1500");
+  await page.locator("#export-psd").click();await page.waitForFunction(()=>document.getElementById("status").textContent.includes("Layered PSD prepared"),{},{timeout:30000});
+  await page.route("**/api/library",async route=>{const b=route.request().postDataJSON();if(b.action==="list")await route.fulfill({json:{projects:[],references:[]}});else await route.fulfill({status:400,json:{error:"Unexpected mock action"}});});
+  await tab("shared");await page.locator("#shared-refresh").click();await page.waitForFunction(()=>document.getElementById("shared-status").textContent.includes("0 shared projects"));
+
   await page.screenshot({path:join(here,"artifacts",name+".png"),fullPage:true});assert.deepEqual(errors,[]);
   console.log("PASS "+name);
  }finally{await context.close();await browser.close();}
