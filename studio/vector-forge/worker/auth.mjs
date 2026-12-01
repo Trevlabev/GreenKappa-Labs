@@ -11,7 +11,7 @@ export function configured(env){
 async function generation(env){return digest(JSON.stringify(["vector-forge-session-v1",env.STUDIO_OWNER_PASSWORD,env.STUDIO_ARTIST_PASSWORD]));}
 export async function matchesPassword(candidate,expected){
  if(typeof candidate!=="string"||!candidate.length||candidate.length>256||typeof expected!=="string"||!expected.length)return false;
- const importKey=s=>crypto.subtle.importKey("raw",encoder().encode(s),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
+ const importKey=async s=>crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",encoder().encode(s)),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
  const [a,b]=await Promise.all([importKey(candidate),importKey(expected)]);
  const msg=encoder().encode("Vector Forge password verification v1"),signature=await crypto.subtle.sign("HMAC",a,msg);
  return crypto.subtle.verify("HMAC",b,signature,msg);
