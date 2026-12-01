@@ -25,7 +25,7 @@ export function smoothSamples(points){
  const p=points.map((v,i)=>i===0||i===points.length-1?v:{x:(points[i-1].x+2*v.x+points[i+1].x)/4,y:(points[i-1].y+2*v.y+points[i+1].y)/4,p:((points[i-1].p??.5)+2*(v.p??.5)+(points[i+1].p??.5))/4});
  return p;
 }
-export function flowStitches(bounds,settings){
+export function flowStitches(bounds,settings,boundary=[]){
  const {x,y,width:w,height:h}=bounds;if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
  const a=settings.angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a),radius=Math.hypot(w,h)/2,cx=x+w/2,cy=y+h/2;
  const spacing=Math.max(settings.spacing,2*radius/110),step=Math.max(settings.length,spacing*1.5,2*radius/110);
@@ -34,7 +34,11 @@ export function flowStitches(bounds,settings){
  for(let u=-radius;u<=radius;u+=spacing){for(let v=-radius;v<radius;v+=step){
   if(++count>10000)throw Error("Stitch field exceeds budget.");
   const bend=(u/radius)*Math.min(step*.34,radius*.11),end=Math.min(radius,v+step*.9),mid=(v+end)/2;
-  const segment=(offset)=>"M"+xy(point(u+offset,v))+"Q"+xy(point(u+offset+bend,mid))+" "+xy(point(u+offset,end));
+  const center=point(u,mid);let direction=[-sn,cs],nearest=-1,best=Infinity;
+  for(let j=1;j<boundary.length-1;j++){const d=(boundary[j][0]-center[0])**2+(boundary[j][1]-center[1])**2;if(d<best){best=d;nearest=j;}}
+  if(nearest>=0&&best<(spacing*3)**2){const p=boundary[nearest-1],q=boundary[nearest+1],dx=q[0]-p[0],dy=q[1]-p[1],n=Math.hypot(dx,dy);if(n&&n<spacing*8){let normal=[-dy/n,dx/n];if(normal[0]*direction[0]+normal[1]*direction[1]<0)normal=normal.map(v=>-v);const weight=.78*(1-Math.sqrt(best)/(spacing*3));direction=mix(direction,normal,weight);const l=Math.hypot(...direction)||1;direction=direction.map(v=>v/l);}}
+  const perpendicular=[direction[1],-direction[0]],half=(end-v)/2;
+  const segment=offset=>{const c=[center[0]+perpendicular[0]*offset,center[1]+perpendicular[1]*offset];return "M"+xy([c[0]-direction[0]*half,c[1]-direction[1]*half])+"Q"+xy([c[0]+perpendicular[0]*bend,c[1]+perpendicular[1]*bend])+" "+xy([c[0]+direction[0]*half,c[1]+direction[1]*half]);};
   dark+=segment(0);light+=segment(spacing*.23);
  }}
  return {dark,light,spacing,count};
