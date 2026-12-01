@@ -176,6 +176,86 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("export-svg").onclick=()=>{try{download(new Blob([serial(materialize(state.svg,state.effects))],{type:"image/svg+xml;charset=utf-8"}),fileName("svg"));status("SVG export prepared; includes active materials.");}catch(e){status(e.message);}};
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
+
+ let aiCandidate=null,aiBase=null;
+ const aiMessage=s=>{$("ai-message").textContent=s;};
+ function clearAI(){aiCandidate=null;aiBase=null;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
+ function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Propose design";}
+ function candidateFromProposal(proposal,base,task,only){
+  if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
+  if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
+  if(task==="create"){if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
+  if(proposal.svg)throw Error("A revision may not replace the entire SVG.");
+  if(!proposal.operations.length)return null;
+  const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
+  const hex=v=>typeof v==="string"&&/^(#[0-9a-f]{6}|none)$/i.test(v);
+  for(const o of proposal.operations){
+   if(!o||!Array.isArray(o.colors)||!o.colors.every(hex)||!Array.isArray(o.numbers)||!o.numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000)||typeof o.text!=="string"||typeof o.label!=="string")throw Error("Invalid AI operation.");
+   if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
+   const n=o.numbers,k=o.colors,need=(a,b)=>k.length===a&&n.length===b;
+   const pathOK=d=>typeof d==="string"&&d.length<=24000&&/^M[0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]+$/i.test(d);
+   if(o.action==="add_path"){
+    if(o.target!==""||!need(2,1)||n[0]<0||n[0]>200||!pathOK(o.text))throw Error("Invalid new path.");
+    svg.append(node("path",{id:uid(),d:o.text,fill:k[0],stroke:k[1],"stroke-width":n[0],"data-vf-label":o.label.slice(0,100)}));continue;
+   }
+   const el=lookup(svg,o.target);if(!el||!initial.has(o.target)||!regions(svg).includes(el))throw Error("Proposal targets an unknown or noneditable region.");
+   switch(o.action){
+    case "fill":if(!need(1,0))throw Error("Invalid fill.");el.setAttribute("fill",k[0]);break;
+    case "stroke":if(!need(1,1)||n[0]<0||n[0]>200)throw Error("Invalid stroke.");el.setAttribute("stroke",k[0]);el.setAttribute("stroke-width",n[0]);break;
+    case "gradient":{if(!need(2,0)||k.includes("none"))throw Error("Invalid gradient.");const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":k[0]}),node("stop",{offset:"100%","stop-color":k[1]}));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");break;}
+    case "path":if(!need(0,0)||el.localName!=="path"||!pathOK(o.text))throw Error("Invalid replacement path.");el.setAttribute("d",o.text);break;
+    case "move":if(!need(0,2))throw Error("Invalid translation.");el.setAttribute("transform",moveTransform(el.getAttribute("transform"),n[0],n[1]));break;
+    case "material":if(!need(0,5)||!["satin","tatami","binding","sticker","enamel"].includes(o.text)||n[0]<0||n[0]>180||n[1]<.5||n[1]>50||n[2]<1||n[2]>100||n[3]<0||n[3]>1||n[4]<.5||n[4]>100)throw Error("Invalid material settings.");effects[o.target]=materialSettings({type:o.text,angle:n[0],spacing:n[1],length:n[2],strength:n[3],width:n[4]});break;
+    case "clear_material":if(!need(0,0))throw Error("Invalid clear operation.");delete effects[o.target];break;
+    case "delete":if(!need(0,0))throw Error("Invalid deletion.");el.remove();delete effects[o.target];break;
+    default:throw Error("Unsupported AI operation.");
+   }
+  }
+  return {...base,svg:serial(parse(serial(svg))),effects};
+ }
+ function jpegPreview(img){
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error("Preview image not ready.");
+  const scale=Math.min(1,960/Math.max(w,h)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Preview canvas unavailable.");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const data=canvas.toDataURL("image/jpeg",.8);canvas.width=1;canvas.height=1;if(data.length>1100000)throw Error("Preview exceeds upload limit.");return data;
+ }
+ async function scenePreview(base){
+  const svg=materialize(base.svg,base.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),960);
+  svg.setAttribute("width",w);svg.setAttribute("height",h);
+  const url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));
+  try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("Canvas preview could not render."));img.src=url;});return jpegPreview(img);}finally{URL.revokeObjectURL(url);}
+ }
+ async function api(path,options={}){
+  const res=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"no-store",...options});
+  if(!String(res.headers.get("content-type")||"").includes("application/json"))throw Error("Private AI server is not configured on this address.");
+  const data=await res.json();if(!res.ok)throw Error(data.error||"AI service returned an error.");return data;
+ }
+ $("ai-status").onclick=async()=>{setBusy(true);try{const s=await api("/api/ai/status");aiMessage(s.configured?"Connected · "+s.model:"AI service exists but the owner must configure the key and quota.");}catch(e){aiMessage("Connection unavailable: "+e.message);}finally{setBusy(false);}};
+ $("ai-discard").onclick=()=>{clearAI();aiMessage("Proposal discarded; original unchanged.");};
+ $("ai-submit").onclick=async()=>{
+  const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
+  const base=structuredClone(state),baseKey=JSON.stringify(state),only=task==="edit"&&$("ai-selected").checked?selected:null;
+  if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
+  if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
+  clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
+  try{
+   const images=[await scenePreview(base)];
+   if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
+   const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:selected||"",selectedOnly:!!only,images})});
+   if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
+   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;
+   $("ai-summary").textContent=data.proposal.summary;
+   $("ai-result").hidden=false;
+   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;}
+   const usage=data.usage||{};
+   $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today.";
+   aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
+  }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
+ };
+ $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate;clearAI();commit(next,null);aiMessage("Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
+
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();}
  init();
 })();
