@@ -12,7 +12,7 @@ export function encodePSD(width,height,layers,merged){
  const push32=(...a)=>a.forEach(v=>append(u32(v)));
  const plane=(rgba,c)=>{const a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=rgba[i*4+c];return a;};
  const records=layers.slice().reverse().map(layer=>{const name=ascii(String(layer.name||"Region").replace(/[^\x20-\x7e]/g,"?").slice(0,63));const pascal=new Uint8Array(Math.ceil((name.length+1)/4)*4);pascal[0]=name.length;pascal.set(name,1);return {layer,pascal};});
- const recordsSize=records.reduce((s,r)=>s+70+r.pascal.length,0);
+ const recordsSize=records.reduce((s,r)=>s+66+r.pascal.length,0);
  const rawLayerSize=2+recordsSize+records.length*4*(2+n),layerSize=rawLayerSize+(rawLayerSize%2);
  append(ascii("8BPS"));append(u16(1));append(new Uint8Array(6));append(u16(4));push32(height,width);append(u16(8));append(u16(3));push32(0,0,4+layerSize+4,layerSize);append(u16(-records.length));
  for(const {pascal} of records){push32(0,0,height,width);append(u16(4));for(const channel of [0,1,2,-1]){append(u16(channel));append(u32(n+2));}append(ascii("8BIMnorm"));append(bytes(255,0,0,0));push32(8+pascal.length,0,0);append(pascal);}
