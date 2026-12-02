@@ -28,6 +28,10 @@ try{
     for(let i=0;i<4;i++)layers.push({name:"Layer "+(i+1),rgba:await raster(isolatePSDLayer(svg,"components",i,i+1))});
     const pts=[[4,4],[20,4],[4,20],[20,20]],alphas=layers.map(l=>pts.map(([x,y])=>l.rgba[(y*32+x)*4+3]));
     const bytes=await writeVerifiedPSD(32,32,layers,master);
+    // Explicit semi-transparent merged and registered cropped layer case; real packaged encoder/decoder.
+    const alphaSamples=new Uint8ClampedArray([255,0,0,0,40,90,200,1,40,90,200,2,20,160,240,127,0,0,255,128,250,40,80,254,70,80,90,255,0,0,0,0]);
+    const alphaBytes=await writeVerifiedPSD(8,1,[{name:"Cropped translucent strip",rgba:alphaSamples.slice(4,28),width:6,height:1,left:1,top:0}],alphaSamples);
+    assert.ok(alphaBytes.byteLength>26);
     const manySVG=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'+Array.from({length:40},(_,i)=>'<rect x="'+(i%8*4)+'" y="'+(Math.floor(i/8)*4)+'" width="2" height="2" fill="#aa3377" opacity="'+(i%2?.5:1)+'"/>').join("")+'</svg>',"image/svg+xml").documentElement;
     const manyMaster=await raster(manySVG.cloneNode(true)),many=[];
     for(let i=0;i<40;i++)many.push(cropPSDLayer("Component "+(i+1),await raster(isolatePSDLayer(manySVG,"components",i,i+1)),32,32));

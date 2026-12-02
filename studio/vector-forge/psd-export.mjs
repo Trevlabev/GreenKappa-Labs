@@ -58,7 +58,15 @@ export function loadPSDLibrary(){
  }).catch(e=>{libraryPromise=null;throw e;});
  return libraryPromise;
 }
+// PSD merged preview is independently validated in addition to editable layer records.
+// PSD composite RGB is white-matted by the encoder and un-matted on decode;
+// tolerate up to two premultiplied byte levels for rounding, but require exact alpha.
+export function verifyMergedPSD(w,h,expected,decoded){
+ if(!decoded||decoded.width!==w||decoded.height!==h||decoded.data?.length!==expected.length||expected.length!==w*h*4)throw Error("PSD merged preview registration failed.");
+ for(let i=0;i<expected.length;i+=4){const a=expected[i+3];if(a!==decoded.data[i+3]||a&&[0,1,2].some(c=>Math.abs(expected[i+c]-decoded.data[i+c])*a/255>2))throw Error("PSD merged preview pixel or alpha mismatch at pixel "+i/4+".");}
+}
 export async function writeVerifiedPSD(w,h,layers,merged){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||!Array.isArray(layers)||!layers.length||merged?.length!==w*h*4)throw Error("Invalid PSD document dimensions, layers or merged pixels.");
  const lib=await loadPSDLibrary();
  const data=(rgba,width=w,height=h)=>({width,height,data:rgba instanceof Uint8ClampedArray?rgba:new Uint8ClampedArray(rgba)});
  const children=layers.map((l,i)=>{
@@ -67,8 +75,9 @@ export async function writeVerifiedPSD(w,h,layers,merged){
   return {name:l.name.slice(0,100),id:i+1,top,left,bottom:top+height,right:left+width,opacity:1,blendMode:"normal",imageData:data(l.rgba,width,height)};
  });
  const bytes=lib.writePsd({width:w,height:h,bitsPerChannel:8,children,imageData:data(merged)},{noBackground:true,trimImageData:false,compress:false});
- const decoded=lib.readPsd(bytes,{useImageData:true,skipCompositeImageData:true,skipThumbnail:true});
+ const decoded=lib.readPsd(bytes,{useImageData:true,skipCompositeImageData:false,skipThumbnail:true});
  if(decoded.width!==w||decoded.height!==h||decoded.children?.length!==layers.length)throw Error("PSD round-trip layer count or dimensions differ.");
+ verifyMergedPSD(w,h,merged,decoded.imageData);
  for(let i=0;i<layers.length;i++){
   const l=decoded.children[i],p=l.imageData,source=layers[i].rgba;
   if(l.name!==children[i].name||!p||p.width!==children[i].imageData.width||p.height!==children[i].imageData.height||(l.left??0)!==children[i].left||(l.top??0)!==children[i].top||p.data.length!==source.length)throw Error("PSD round-trip layer registration failed: "+children[i].name);

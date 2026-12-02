@@ -14,9 +14,10 @@ console.log("Prepared twenty-eight public-safe runtime files; no source, credent
 const registry=validateUpstreamRegistry(await readUpstreamRegistry()),psdPin=registry.existingRuntime[0];
 const psdTemp=await mkdtemp(join(tmpdir(),"inklith-psd-"));
 try{
- await writeFile(join(psdTemp,"package.json"),JSON.stringify({name:"inklith-psd-runtime",version:"1.0.0",private:true,dependencies:{[psdPin.package]:psdPin.version}}));
- execFileSync("npm",["install","--prefix",psdTemp,"--package-lock=true","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],{stdio:"inherit"});
+ const locked=join(here,"..","build","psd-runtime");
+ for(const file of ["package.json","package-lock.json"])await copyFile(join(locked,file),join(psdTemp,file));
  const lock=JSON.parse(await readFile(join(psdTemp,"package-lock.json"),"utf8")),actual=verifyPSDLock(lock,psdPin),vendor=join(out,"vendor");
+ execFileSync("npm",["ci","--prefix",psdTemp,"--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],{stdio:"inherit"});
  await mkdir(vendor,{recursive:true});
  for(const p of actual){
   const pkg=join(psdTemp,"node_modules",p.package),meta=JSON.parse(await readFile(join(pkg,"package.json"),"utf8"));
@@ -29,7 +30,7 @@ try{
  await copyFile(join(here,"..","build","licenses","Apache-2.0.txt"),join(vendor,"Apache-2.0.txt"));
  await writeFile(join(vendor,"PSD-DEPENDENCIES.json"),JSON.stringify({dependencies:actual,rootIntegrityPinned:!!psdPin.rootIntegrity},null,2));
  console.log("Packaged existing ag-psd "+psdPin.version+" with verified transitive integrity and license inventory.");
- console.log("PSD root package integrity (observed, not pre-pinned): "+actual[0].integrity);
+ console.log("PSD runtime installed from a committed lock with all three integrity values pinned.");
 }finally{await rm(psdTemp,{recursive:true,force:true});}
 // The public release probe reports only the checked-out public Git commit, never credentials.
 let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD"],{cwd:here,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();if(/^[a-f0-9]{40}$/.test(candidate))releaseCommit=candidate;}catch{}

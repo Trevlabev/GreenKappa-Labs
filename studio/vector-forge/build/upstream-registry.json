@@ -73,8 +73,16 @@
       "commit": "9de8ddd9dd62293006d849dd846a3b91ba992f23",
       "workstream": "exports",
       "disposition": "module-candidate",
-      "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "approvedForRuntime": false,
+      "snapshotVersion": "2.7.0-alpha.2",
+      "rootLicenseFinding": "MPL-2.0; transitive Rust/WASM notices pending",
+      "verifiedArchiveSha256": "51D4B826D9E634A2DB213BA0E095C4AE551E97EE78512E2E0B1278B32F397529",
+      "researchArtifacts": {
+        "moduleSha256": "cfead71a65b1d91bf0775150a6820fa24e0dec27145cfd46aec55633300edbe8",
+        "wasmSha256": "54869b932289ffed1e13f2fb4f1831a6b25c49b9d100fd9c7d8dc3a430c6f552",
+        "status": "local synthetic rendering only; raw pixels premultiplied"
+      }
     },
     {
       "repository": "mrdoob/three.js",
@@ -244,7 +252,7 @@
       "sourceTagCommit": "a74425db6584cc07b1cc135e370916cb4eccfb32",
       "artifact": "dist/bundle.js",
       "adapter": "psd-export.mjs",
-      "rootIntegrity": null,
+      "rootIntegrity": "sha512-OamTuun+q681j5NvK8LxMX8oRHS//Ah9+3Xmt0uGXVMdzMz2JpLqBvtXXQdGpucdLE3fs8EzwsPyB/vc1aVSvw==",
       "dependencies": [
         {
           "package": "base64-js",
@@ -256,7 +264,13 @@
           "version": "2.1.0",
           "integrity": "sha512-w+eufiZ1WuJYgPXbV/PO3NCMEc3xqylkKHzp8bxp1uW4qaSNQUkwmLLEc3kKsfz8lpV1F8Ht3U1Cm+9Srog2ug=="
         }
-      ]
+      ],
+      "rootIntegrityEvidence": {
+        "method": "trust-on-first-use from successful existing production build",
+        "run": 46992136815,
+        "job": 143861678950,
+        "independentlyComparedWithRegistry": false
+      }
     }
   ],
   "existingOptionalBuild": [
