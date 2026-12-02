@@ -60,8 +60,8 @@ export function joinLineChains(chains,mask,w,h,maxGap=0){
  const work=chains.map(c=>({...c,points:c.points.slice()}));
  const gapOK=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d>maxGap||d<.01)return false;for(let i=0;i<=Math.ceil(d*2);i++){const t=i/Math.ceil(d*2),x=Math.floor(a[0]+dx*t),y=Math.floor(a[1]+dy*t);if(x<0||x>=w||y<0||y>=h||!mask[y*w+x])return false;}return true;};
  const tangent=(a,b,c)=>{const x=b[0]-a[0],y=b[1]-a[1],u=c[0]-b[0],v=c[1]-b[1];return (x*u+y*v)/(Math.hypot(x,y)*Math.hypot(u,v)||1);};
- for(let i=0;i<work.length;i++){let a=work[i],best=null;for(let j=i+1;j<work.length;j++){const b=work[j];for(const ra of [false,true])for(const rb of [false,true]){const p=ra?a.points.slice().reverse():a.points,q=rb?b.points.slice().reverse():b.points;if(p.length<2||q.length<2)continue;const x=p.at(-1),y=q[0],d=Math.hypot(x[0]-y[0],x[1]-y[1]);if((!best||d<best.d)&&gapOK(x,y)&&tangent(p.at(-2),x,y)>.65&&tangent(x,y,q[1])>.65)best={j,p,q,d,score:b.score};}}
-  if(best){work[i]={points:best.p.concat(best.q),score:(a.score+best.score)/2};work.splice(best.j,1);i--;}}
+ for(let i=0;i<work.length;i++){let a=work[i],best=null;for(let j=i+1;j<work.length;j++){const b=work[j];for(const ra of [false,true])for(const rb of [false,true]){const p=a.points,q=b.points;if(p.length<2||q.length<2)continue;const x=ra?p[0]:p.at(-1),y=rb?q.at(-1):q[0],prev=ra?p[1]:p.at(-2),next=rb?q.at(-2):q[1],d=Math.hypot(x[0]-y[0],x[1]-y[1]);if((!best||d<best.d)&&gapOK(x,y)&&tangent(prev,x,y)>.65&&tangent(x,y,next)>.65)best={j,ra,rb,d,score:b.score};}}
+  if(best){const b=work[best.j],p=best.ra?a.points.slice().reverse():a.points,q=best.rb?b.points.slice().reverse():b.points;work[i]={points:p.concat(q),score:(a.score+best.score)/2};work.splice(best.j,1);i--;}}
  return work;
 }
 export function extractLinework(rgba,w,h,opts={}){
