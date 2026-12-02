@@ -257,3 +257,5 @@ export function diagnoseWrap(patch,warp,source,sw,sh,res=21){
  for(let j=0;j<res;j++)for(let i=0;i<res;i++){const x=(i+.5)/res,y=(j+.5)/res,alpha=source[(Math.min(sh-1,Math.floor(y*sh))*sw+Math.min(sw-1,Math.floor(x*sw)))*4+3];if(alpha<16){cells.push(0);continue;}opaque++;const q=forwardWarp(compiled,x,y),hit=q&&chartToSurface(patch,...q);if(hit){covered++;if(hit.count>1)overlap++;cells.push(hit.count>1?3:1);}else cells.push(2);}
  return {res,cells,covered,opaque,overlap,distortion:warpDistortion(warp)};
 }
+
+export function extendedTattooChart(mesh,p){const warp=identityWarp().map(q=>q.map(v=>v*1.7-.35));return (p.projection==="wrap"?conformSurfacePatch:surfacePatch)(surfaceTopology(mesh),{...p,warp,aspect:p.image.width/p.image.height});}
