@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 import {join,dirname} from "node:path";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
-for(const file of ["index.html","studio.css","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs"])await copyFile(join(here,"..",file),join(out,file));
+for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs"])await copyFile(join(here,"..",file),join(out,file));
 console.log("Prepared twelve public-safe runtime files; no source, credentials or private references copied.");
 
 // Optional self-hosted dependency bundle: copy only known runtime files and notices.
