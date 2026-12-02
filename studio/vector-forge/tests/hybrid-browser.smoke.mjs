@@ -22,9 +22,11 @@ try{
  const maskEnd=await mask.getAttribute("href");assert.notEqual(maskEnd,maskStart);assert.equal(await layer.getAttribute("href"),painted);
  await page.locator("#undo").click();assert.equal(await mask.getAttribute("href"),maskStart);
  await page.locator("#redo").click();assert.equal(await mask.getAttribute("href"),maskEnd);
+ await page.locator("#raster-transform").click();await page.locator('#stage [data-vf-transform-handle="move"]').waitFor({state:"visible"});const move=await page.locator('#stage [data-vf-transform-handle="move"]').boundingBox();assert.ok(move);await page.mouse.move(move.x+move.width*.4,move.y+move.height*.4);await page.mouse.down();await page.mouse.move(move.x+move.width*.45,move.y+move.height*.43,{steps:5});await page.mouse.up();const moved=await layer.getAttribute("transform");assert.match(moved,/^matrix\(/);assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);
+ await page.locator("#raster-flip-x").click();const flipped=await layer.getAttribute("transform");assert.notEqual(flipped,moved);assert.equal(await mask.getAttribute("href"),maskEnd);await page.locator("#undo").click();assert.equal(await layer.getAttribute("transform"),moved);await page.locator("#redo").click();assert.equal(await layer.getAttribute("transform"),flipped);
  await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
  await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
- await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);
+ await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);assert.equal(await layer.getAttribute("transform"),flipped);
  await page.locator('[data-workspace="production"]').click();await page.locator('[data-tab="export"]').click();
  const dl=page.waitForEvent("download");await page.locator("#export-transparent").click();const download=await dl;assert.match(download.suggestedFilename(),/transparent\.png$/);
  assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed.");

@@ -29,3 +29,6 @@ export function normalizeViewAngle(a){return Number.isFinite(a)?((a+180)%360+360
 export function viewPair(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y),angle:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI};}
 export function rotatedViewBounds(w,h,angle){const r=normalizeViewAngle(angle)*Math.PI/180,c=Math.abs(Math.cos(r)),s=Math.abs(Math.sin(r));return {width:Math.ceil(w*c+h*s-1e-9),height:Math.ceil(w*s+h*c-1e-9)};}
 export function viewGesture(start,current,{rotate=true,zoom=true}={}){if(start.d<4)return {angle:start.rotation,zoom:start.zoom};return {angle:normalizeViewAngle(start.rotation+(rotate?normalizeViewAngle(current.angle-start.angle):0)),zoom:Math.min(400,Math.max(50,Math.round(start.zoom*(zoom?current.d/start.d:1))))};}
+
+// Reflect an entire registered raster (including its local-coordinate mask) about its artboard bounds.
+export function flipMatrix(b,axis){if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0||!["x","y"].includes(axis))throw Error("Invalid flip bounds or axis");return about(axis==="x"?[-1,0,0,1,0,0]:[1,0,0,-1,0,0],{x:b.x+b.width/2,y:b.y+b.height/2});}
