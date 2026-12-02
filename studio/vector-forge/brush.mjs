@@ -3,7 +3,16 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const num=(v,a,b,f)=>Number.isFinite(Number(v))?clamp(Number(v),a,b):f;
 export function brushSettings(o={}){
- return {size:num(o.size,1,160,24),spacing:num(o.spacing,.06,1,.18),flow:num(o.flow,.01,1,.8),opacity:num(o.opacity,.01,1,1),angle:num(o.angle,-180,180,0),rotation:["fixed","direction","tilt"].includes(o.rotation)?o.rotation:"fixed",pressureSize:o.pressureSize!==false,pressureFlow:o.pressureFlow===true,stabilization:num(o.stabilization,0,.85,.25),grainStrength:num(o.grainStrength,0,1,.55)};
+ return {size:num(o.size,1,160,24),spacing:num(o.spacing,.06,1,.18),flow:num(o.flow,.01,1,.8),opacity:num(o.opacity,.01,1,1),angle:num(o.angle,-180,180,0),rotation:["fixed","direction","tilt"].includes(o.rotation)?o.rotation:"fixed",pressureSize:o.pressureSize!==false,pressureFlow:o.pressureFlow===true,stabilization:num(o.stabilization,0,.85,.25),grainStrength:num(o.grainStrength,0,1,.55),scatter:num(o.scatter,0,.5,0),rotationJitter:num(o.rotationJitter,0,180,0)};
+}
+export function brushPreset(name=""){
+ const n=String(name).toLowerCase();
+ if(n.startsWith("soft-airbrush"))return {spacing:.08,flow:.16,rotation:"fixed",scatter:0,rotationJitter:0};
+ if(n.startsWith("dry-ink"))return {spacing:.21,flow:.84,rotation:"direction",scatter:.07,rotationJitter:23};
+ if(n.startsWith("stipple"))return {spacing:.34,flow:.88,rotation:"fixed",scatter:.18,rotationJitter:180};
+ if(n.startsWith("bristle"))return {spacing:.095,flow:.72,rotation:"direction",scatter:.015,rotationJitter:4};
+ if(n.startsWith("calligraphy"))return {spacing:.09,flow:1,rotation:"fixed",scatter:0,rotationJitter:0};
+ return {spacing:.08,flow:1,rotation:"fixed",scatter:0,rotationJitter:0};
 }
 export function stampAlpha(tip,grain,strength=.55){
  const n=tip?.kind==="brush"?tip.size:32,alpha=new Uint8ClampedArray(n*n);
@@ -17,11 +26,13 @@ export function stampAlpha(tip,grain,strength=.55){
 const point=p=>({x:Number(p.x),y:Number(p.y),p:num(p.p,0,1,.5),tiltX:num(p.tiltX,-90,90,0),tiltY:num(p.tiltY,-90,90,0)});
 const lerp=(a,b,t)=>a+(b-a)*t;
 export function dabPlanner(settings,emit){
- const s=brushSettings(settings);let prev=null,carry=0,lastDab=null,rawLast=null;
+ const s=brushSettings(settings);let prev=null,carry=0,lastDab=null,rawLast=null,sequence=0;
+ const random=(n,salt)=>{let z=Math.imul(n+1,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b);z=Math.imul(z^(z>>>16),0x7feb352d);return ((z^(z>>>15))>>>0)/4294967296;};
  const diameter=p=>s.size*(s.pressureSize?.25+.75*p.p:1);
  function dab(p,angle){
   const tilt=Math.hypot(p.tiltX,p.tiltY),rot=s.rotation==="direction"?angle:s.rotation==="tilt"&&tilt>3?Math.atan2(p.tiltY,p.tiltX):0;
-  emit({...p,diameter:diameter(p),angle:rot+s.angle*Math.PI/180,alpha:s.flow*(s.pressureFlow?.12+.88*p.p:1)});lastDab={...p};
+  const i=sequence++,d=diameter(p),off=(random(i,1)*2-1)*s.scatter*d,spin=(random(i,2)*2-1)*s.rotationJitter*Math.PI/180;
+  emit({...p,x:p.x-Math.sin(angle)*off,y:p.y+Math.cos(angle)*off,diameter:d,angle:rot+s.angle*Math.PI/180+spin,alpha:s.flow*(s.pressureFlow?.12+.88*p.p:1)});lastDab={...p};
  }
  function add(raw,final=false){
   const q=point(raw);if(!Number.isFinite(q.x)||!Number.isFinite(q.y))return;
@@ -45,11 +56,18 @@ export function dabPlanner(settings,emit){
 export function alphaRuns(rgba,w,h,levels=16,budget=650000,opacity=1){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>1024*1024||rgba.length!==w*h*4)throw Error("Brush mask dimensions invalid.");
  const q=i=>Math.round(rgba[4*i+3]/255*clamp(opacity,0,1)*(levels-1)),buckets=Array.from({length:levels},()=>[]);
- let minX=w,minY=h,maxX=-1,maxY=-1,chars=0,pixels=0;
- for(let y=0;y<h;y++){let x=0;while(x<w){const a=q(y*w+x);if(!a){x++;continue;}let e=x+1;while(e<w&&q(y*w+e)===a)e++;
-  const d="M"+x+" "+y+"h"+(e-x)+"v1h-"+(e-x)+"Z";chars+=d.length;if(chars>budget)throw Error("Brush mask exceeds geometry budget.");
-  buckets[a].push(d);minX=Math.min(minX,x);maxX=Math.max(maxX,e-1);minY=Math.min(minY,y);maxY=Math.max(maxY,y);pixels+=e-x;x=e;
- }}
+ let minX=w,minY=h,maxX=-1,maxY=-1,chars=0,pixels=0,active=new Map();
+ const flush=r=>{const d="M"+r.x+" "+r.y+"h"+r.width+"v"+r.height+"h-"+r.width+"Z";chars+=d.length;if(chars>budget)throw Error("Brush mask exceeds geometry budget.");buckets[r.a].push(d);};
+ for(let y=0;y<h;y++){
+  const row=new Map();let x=0;
+  while(x<w){const a=q(y*w+x);if(!a){x++;continue;}let e=x+1;while(e<w&&q(y*w+e)===a)e++;
+   const key=a+":"+x+":"+(e-x),old=active.get(key);
+   if(old){old.height++;row.set(key,old);active.delete(key);}else row.set(key,{a,x,y,width:e-x,height:1});
+   minX=Math.min(minX,x);maxX=Math.max(maxX,e-1);minY=Math.min(minY,y);maxY=Math.max(maxY,y);pixels+=e-x;x=e;
+  }
+  for(const r of active.values())flush(r);active=row;
+ }
+ for(const r of active.values())flush(r);
  if(!pixels)return null;return {paths:buckets.flatMap((v,i)=>v.length?[{d:v.join(""),opacity:i/(levels-1)}]:[]),bounds:[minX,minY,maxX-minX+1,maxY-minY+1],pixels,chars,w,h};
 }
 function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
