@@ -1,3 +1,4 @@
+import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
@@ -11,6 +12,7 @@ import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
+let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern".split(" "));
@@ -190,7 +192,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5,tiltX:e.tiltX||0,tiltY:e.tiltY||0};}
 
- function currentBrushSettings(){return brushSettings({size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,scatter:Number($("brush-scatter").value)/100,rotationJitter:Number($("brush-spin-jitter").value),pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
+ function currentBrushSettings(){return brushSettings({pressureCurve:corePressure?.points||null,size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,scatter:Number($("brush-scatter").value)/100,rotationJitter:Number($("brush-spin-jitter").value),pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
  function brushStatus(s){$("brush-status").textContent=s;status(s);}
  function brushTarget(svg,id){
   const el=lookup(svg,id);if(!el||el.localName!=="rect"||!(el.getAttribute("data-vf-label")||"").startsWith("Brush / "))return null;
@@ -305,7 +307,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
  function applyTipDefaults(){
-  const tip=assetById($("asset-pen-tip").value),p=brushPreset(tip?.name||"");
+  const tip=assetById($("asset-pen-tip").value),p=tip?.coreBehavior?{spacing:tip.coreBehavior.spacing,flow:1,rotation:tip.coreBehavior.rotation==="stroke-direction"?"direction":"fixed",scatter:tip.coreBehavior.scatter,rotationJitter:0}:brushPreset(tip?.name||"");if(tip?.coreBehavior)$("brush-opacity").value=Math.round(tip.coreBehavior.opacity*100);
   $("brush-spacing").value=p.spacing*100;$("brush-flow").value=p.flow*100;$("brush-rotation").value=p.rotation;$("brush-scatter").value=p.scatter*100;$("brush-spin-jitter").value=p.rotationJitter;
   showBrushSample();brushStatus("Loaded recommended dynamics for "+(tip?.name||"Round ink")+". Adjust any parameter to customize.");
  }
@@ -612,7 +614,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
 
 
- function readWeightSettings(){return {variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
+ function readWeightSettings(){return {profilePoints:coreContour?.points||null,variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
  const weightPresets={
   subtle:{strokeStyle:"adaptive",outer:.9,inner:.55,detailRatio:.65,variance:.25,outerVariance:1,structuralVariance:.8,detailVariance:.5,taperLength:.16,tipRatio:.55,directional:.6},
   expressive:{strokeStyle:"adaptive",outer:1.5,inner:.7,detailRatio:.38,variance:.65,outerVariance:1,structuralVariance:1,detailVariance:.65,taperLength:.25,tipRatio:.2,directional:.7},
@@ -775,10 +777,10 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(mode==="harmony")palette=harmony($("ramp-base").value,$("palette-harmony").value);
   const weightChoice=$("ai-weight-profile").value;
   const lineSettings=lines!=="none"||request.finish==="linework"?readLineSettings():null;
-  if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice]);
+  if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice],{profilePoints:null});
   if(lineSettings&&lines!=="none"&&lines!=="studio")lineSettings.mode=lines;
   const notes=[];
-  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));
+  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
   return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
@@ -1106,11 +1108,11 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   }
   $("asset-kind").onchange=refreshAssetControls;$("asset-library").onchange=showAssetPreview;$("asset-color-palette").onchange=showAssetPalette;
   $("asset-open").onclick=()=>{const a=assetById($("asset-library").value);if(!a)return;try{if(a.kind==="fixture"){if(confirmReplace()){replace(fresh(serial(parse(a.svg,true)),a.name));setPanel("layers");assetStatus("Fixture opened as an independent editable project.");}}else if(a.kind==="sprite"){if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(spriteBlob(a));$("reference").src=refURL;$("reference").hidden=false;$("reference-opacity").value=50;$("reference").style.opacity=.5;assetStatus("Sprite reference loaded locally; excluded from exports.");}}catch(e){assetStatus(e.message);}};
-  $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:runtimeAssets})],{type:"application/json"}),"VectorForge-local-assets.json");
+  $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:mergeAssets(localAssets,sharedAssets,builtInAssets)})],{type:"application/json"}),"VectorForge-local-assets.json");
  }
  function makeAssetPack(assets){return {format:"vector-forge-assets",version:1,assets};}
  function mergeAssets(...lists){const merged=new Map();for(const list of lists)for(const a of list)merged.set(a.kind+":"+a.sha256,a);const ids=new Set();return [...merged.values()].map(a=>{let id=a.id;if(ids.has(id))id=a.kind+"-"+a.sha256;if(ids.has(id))throw Error("Asset identity collision.");ids.add(id);return id===a.id?a:{...a,id};});}
- function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets);refreshAssetControls();}
+ function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets,coreRuntimeAssets);refreshAssetControls();}
  async function readAssetFile(file,limit){if(file.size>limit)throw Error("Asset pack exceeds the selected library size limit.");const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);return assets;}
  async function syncSharedAssets(strict=false){
   if(assetSyncBusy){if(strict)throw Error("Shared assets are already refreshing. Try again.");return;}
@@ -1374,6 +1376,53 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,()=>orbit=null);
  for(const [id,yaw] of [["body3d-front",0],["body3d-back",180],["body3d-side",90]])$(id).onclick=()=>{$("body3d-yaw").value=yaw;$("body3d-pitch").value=0;renderBody();};
  refreshPlacements();
+
+
+ // Asset Core packs are fetched only on explicit request. Converted samples are session-local.
+
+ const coreStatus=s=>{$("core-status").textContent=s;status(s);};
+ const coreRoles=["highlight","reflected","local","shadow","occlusion"];
+ const coreSelect=$("core-pack"),coreList=$("core-item");
+ const coreNames={lineweight:"Lineweight profiles",pressure:"Pressure curves",color:"Chromatic families",shape:"SVG construction shapes",brush:"Brush tips",material1:"Material maps 1",material2:"Material maps 2",material3:"Material maps 3",light:"Lighting rigs",qa:"Regression fixtures",print:"Print calibration",lettering:"Lettering guides",mypaint1:"MyPaint ink / texture (reference)",mypaint2:"MyPaint paint / dab (reference)"};
+ for(const [key,name] of Object.entries(coreNames))coreSelect.append(new Option(name,key));
+ async function coreFetch(path){const r=await fetch("./asset-core/"+path,{credentials:"same-origin",cache:"default"});if(!r.ok)throw Error("Asset pack unavailable ("+r.status+")");return r;}
+ function corePicked(){const a=coreItems.find(x=>x.id===coreList.value);if(!a)throw Error("Load a pack and select an asset.");return a;}
+ async function coreHash(value){const bytes=new TextEncoder().encode(value),digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");}
+ function renderCoreItem(){
+  const a=coreItems.find(x=>x.id===coreList.value),v=$("core-preview");v.replaceChildren();$("core-use").disabled=!a||!["lineweight","pressure","color","shape","brush","material1","material2","material3","light"].includes(coreKey);$("core-download").disabled=!a;
+  if(!a)return;
+  if(coreKey==="color"){for(const role of coreRoles){const b=document.createElement("span");b.className="asset-swatch";b.style.background=a.roles[role];b.title=role+" "+a.roles[role];v.append(b);}}
+  else if(coreKey==="shape"){const s=node("svg",{viewBox:"0 0 100 100",width:110,height:110});s.append(node("path",{d:a.path,fill:"#F26C48","fill-rule":"evenodd"}));v.append(s);}
+  else if(["lineweight","pressure"].includes(coreKey)){const s=node("svg",{viewBox:"0 0 200 90",width:200,height:90});s.append(node("polyline",{points:a.points.map(([x,y])=>[5+x*190,85-y*(coreKey==="pressure"?80:40)].join(",")).join(" "),stroke:"#F26C48","stroke-width":2,fill:"none"}));v.append(s);}
+  else{const p=document.createElement("p");p.textContent=a.name||a.id;v.append(p);}
+  $("core-info").textContent=(a.name||a.id)+" · "+(coreKey.startsWith("mypaint")?"Upstream settings reference; not a compatible brush engine.":a.note||"Candidate Asset Core 001 resource; artist review required.");
+ }
+ coreList.onchange=renderCoreItem;
+ $("core-load").onclick=async()=>{if(coreBusy)return;coreBusy=true;const button=$("core-load"),key=coreSelect.value;button.disabled=true;try{
+  let items;if(key.startsWith("mypaint")){const data=await (await coreFetch("vendor/mypaint/"+(key==="mypaint1"?"ink-and-texture.json":"paint-and-dab.json"))).json();if(data.format!=="inklith.vendor.mypaint-settings"||data.version!==1||!Array.isArray(data.brushes)||data.brushes.length!==8)throw Error("Invalid brush reference pack");items=data.brushes.map((a,i)=>({...a,id:"mypaint-"+i}));}else{if(!Object.hasOwn(PACKS,key))throw Error("Unknown pack");items=validateCorePack(key,await (await coreFetch("original/"+PACKS[key][0])).json());}
+  coreItems=items;coreKey=key;coreList.replaceChildren(...items.map(a=>new Option(a.name||a.id,a.id)));renderCoreItem();coreStatus(items.length+" "+coreNames[key]+" loaded for this session.");
+ }catch(e){coreStatus(e.message);}finally{coreBusy=false;button.disabled=false;}};
+ $("core-download").onclick=()=>{try{const a=corePicked(),svg=["print","lettering","shape"].includes(coreKey)?a.svg:null;download(new Blob([svg||JSON.stringify(a,null,2)],{type:svg?"image/svg+xml":"application/json"}),a.id+(svg?".svg":".json"));}catch(e){coreStatus(e.message);}};
+ $("core-use").onclick=async()=>{if(coreBusy)return;coreBusy=true;const btn=$("core-use");btn.disabled=true;try{const a=corePicked(),key=coreKey;
+  if(key==="lineweight"){coreContour=a;$("line-style").value="adaptive";$("core-contour-active").textContent=a.name;invalidateLineStudy();updateWeightPreview();setPanel("linework");}
+  else if(key==="pressure"){corePressure=a;$("core-pressure-active").textContent=a.name;showBrushSample();setPanel("brush");}
+  else if(key==="color"){$("palette-custom").value=coreRoles.map(r=>a.roles[r]).join(", ");$("ramp-base").value=a.roles.local;renderCustomPalette();showRamp();setPanel("color");}
+  else if(key==="shape"){const svg=parse(state.svg),vb=parseViewBox(svg.getAttribute("viewBox")),size=Math.min(vb[2],vb[3])*.3,g=groupLabel("Asset Core / "+a.name,{transform:"translate("+(vb[0]+(vb[2]-size)/2)+" "+(vb[1]+(vb[3]-size)/2)+") scale("+size/100+")"}),el=addShape(g,a.name,a.path,{fill:$("fill-color").value,stroke:"none"});svg.append(g);commit({...state,svg:serial(parse(serial(svg)))},el.id);setPanel("geometry");}
+  else if(key==="brush"||key.startsWith("material")){
+   const kinds=key==="brush"?["brush"]:["normal","roughness"],converted=[];for(const kind of kinds){const hash=await coreHash(JSON.stringify([a.id,kind,kind==="brush"?a.alpha:a.maps[kind]]));converted.push(adaptCoreSample(a,kind,hash));}
+   if(coreRuntimeAssets.length+converted.filter(x=>!coreRuntimeAssets.some(y=>y.id===x.id)).length>220)throw Error("Session Core sample limit reached. Reload to release cached samples.");
+   coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();
+   if(key==="brush"){$("asset-pen-tip").value=converted[0].id;applyTipDefaults();setPanel("brush");}
+   else{$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;coreStatus("Material normal and roughness maps selected; apply a material finish. Height and metallic remain in the downloadable source record.");return;}
+  }else if(key==="light"){$("asset-light-angle").value=((a.key.azimuth%360)+360)%360;$("line-weight-direction").value=a.key.azimuth;invalidateLineStudy();updateWeightPreview();coreStatus("Key azimuth transferred to material/lineweight controls. Other lighting settings remain reference data.");return;}
+  coreStatus("Applied "+(a.name||a.id)+" to its workspace.");
+ }catch(e){coreStatus(e.message);}finally{coreBusy=false;renderCoreItem();}};
+ $("core-contour-clear").onclick=()=>{coreContour=null;$("core-contour-active").textContent="Adaptive default";invalidateLineStudy();updateWeightPreview();};
+ $("core-pressure-clear").onclick=()=>{corePressure=null;$("core-pressure-active").textContent="Default pressure response";showBrushSample();};
+ // The acquired OBJ is a separate inspection model, not a replacement UV atlas for the sleeve planner.
+ function renderReferenceMesh(){if(!referenceMesh)return;try{if(!referenceViewer)referenceViewer=createBodyViewer($("core-mesh-canvas"));referenceViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("core-mesh-yaw").value),pitch:Number($("core-mesh-pitch").value),around:0,vertical:50,rotation:0,opacity:0,skin:[.68,.64,.60],referenceMesh});}catch(e){$("core-mesh-status").textContent=e.message;}}
+ $("core-mesh-load").onclick=async()=>{const b=$("core-mesh-load");b.disabled=true;try{referenceMesh=parseBodyOBJ(await (await coreFetch("vendor/makehuman/base.obj")).text());$("core-mesh-status").textContent=referenceMesh.vertices+" body vertices · "+referenceMesh.faces+" body faces · helper groups excluded. Inspection only.";renderReferenceMesh();}catch(e){$("core-mesh-status").textContent=e.message;}finally{b.disabled=false;}};
+ for(const id of ["core-mesh-yaw","core-mesh-pitch"])$(id).oninput=renderReferenceMesh;
 
  setPanel("layers");init();
 })();
