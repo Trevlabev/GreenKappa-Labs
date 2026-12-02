@@ -81,3 +81,16 @@ body:has(#reference[hidden]) .ik-empty-reference{display:grid}
 [data-panel=styles]:has(#studio-style option:is([value=sprite],[value=detailed],[value=disintegration],[value=glitch],[value=voxel],[value=hybrid],[value=tiles]):checked) .ik-pixel-study{display:block}
 /* Keep identical outline geometry in the light identity; avoid a light-on-light header icon. */
 :root[data-theme=light] .vf-brand .ik-header-mark{filter:drop-shadow(0 0 0.4px #141417)}
+
+/* Anatomical placement occupies the main art viewport, not the narrow inspector. */
+body.anatomy-workspace .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy-workspace .canvasfoot,body.anatomy-workspace #viewport,body.anatomy-workspace #review-board{display:none!important}
+.native-stage{grid-column:1/-1;grid-row:1/-1;display:flex;flex-direction:column;min-height:0;min-width:0;background:#29292e;color:#eee;overflow:hidden}
+.native-stage-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid #55565c;flex:none}
+.native-stage-toolbar .grid2{display:flex;gap:5px;margin:0;flex-wrap:wrap}
+.native-stage-toolbar button{min-height:36px}
+.native-stage-toolbar .hint{margin:0;color:#c5c5c9;font-size:12px}
+.native-stage-model{flex:1;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden;container-type:size}
+.native-stage-model #native-uv-preview{width:min(100cqw,calc(100cqh * .923076923))!important;height:auto!important;max-width:100%;max-height:100%;object-fit:contain;cursor:crosshair;user-select:none;-webkit-user-select:none}
+@media(max-width:760px){body.anatomy-workspace .workspace{height:58dvh;min-height:300px;grid-template-rows:minmax(0,1fr)}.native-stage-toolbar{gap:6px;padding:6px}.native-stage-toolbar strong{font-size:13px}.native-stage-toolbar button{min-height:36px;padding:5px 8px}.native-stage-toolbar .hint{flex-basis:100%}}
+@media print{.native-stage{display:none!important}}
