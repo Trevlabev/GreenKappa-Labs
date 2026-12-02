@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 570" role="img" aria-labelledby="title desc">
+<title id="title">Inklith — form, line and color</title><desc id="desc">Original editorial illustration of a stylized eye and blade motif in two treatments: technical line study and finished color study. Not an application screenshot.</desc>
+<defs>
+<linearGradient id="iris" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ffd4a2"/><stop offset=".38" stop-color="#ff8a55"/><stop offset="1" stop-color="#ad324b"/></linearGradient>
+<linearGradient id="petrol" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#84e1cd"/><stop offset=".45" stop-color="#239d9a"/><stop offset="1" stop-color="#17445e"/></linearGradient>
+<linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#583a83"/><stop offset=".48" stop-color="#b48ae0"/><stop offset=".5" stop-color="#ede1fa"/><stop offset=".58" stop-color="#8a62bd"/><stop offset="1" stop-color="#382948"/></linearGradient>
+<pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#807c89" stroke-opacity=".16"/></pattern>
+<g id="geometry" stroke-linejoin="round" stroke-linecap="round">
+<path d="M0-192 38-111 24-16 0 20-24-16-38-111Z" fill="var(--blade,#fff)" stroke-width="6"/>
+<path d="M0-178V-54M-29-109 0-80 29-109" fill="none" stroke-width="2.2"/>
+<path d="M-18-108Q-94-173-133-113Q-151-82-111-47Q-160-43-176 4Q-106 92-9 65Q102 103 178 0Q152-42 104-46Q150-88 116-125Q80-151 18-108L0-57Z" fill="var(--main,#fff)" stroke-width="8"/>
+<path d="M-144 2Q-100-81-14-47Q66-86 145 1Q82 81 4 48Q-83 81-144 2Z" fill="var(--eye,#fff)" stroke-width="6"/>
+<path d="M-121-21Q-79-83-15-56Q-58-93-102-82Q-125-68-121-21ZM25-59Q82-104 122-68Q137-48 141-24Q97-75 25-59Z" fill="var(--dark,#fff)" stroke-width="3"/>
+<path d="M-111 34Q-69 61-28 52L-44 75Q-95 75-111 34ZM109 32Q64 61 32 52L47 73Q89 71 109 32Z" fill="var(--shade,#fff)" stroke-width="3"/>
+<ellipse cx="0" cy="-4" rx="44" ry="51" fill="var(--iris,#fff)" stroke-width="5"/>
+<path d="M-11-45Q24-32 20 1Q17 32-11 42Q-34 15-29-6Q-24-31-11-45Z" fill="var(--dark,#fff)" stroke-width="3"/>
+<path d="M2-31Q15-25 13-16Q7-9-4-15Z" fill="var(--highlight,#fff)" stroke="none"/>
+<path d="M-145-4Q-97-67-43-59M48-60Q104-70 145-5" fill="none" stroke="var(--glint,#17171b)" stroke-width="4"/>
+<path d="M-11 64 0 174 11 64M-40 75Q-59 102-88 104Q-58 129-26 96M40 75Q59 102 88 104Q58 129 26 96" fill="var(--blade,#fff)" stroke-width="5"/>
+<path d="M0 86V155" fill="none" stroke-width="2"/>
+</g>
+</defs>
+<rect width="900" height="570" fill="#18181c"/>
+<path d="M450 0V570" stroke="#53515a"/>
+<rect x="0" y="0" width="450" height="570" fill="url(#grid)"/>
+<path d="M225 70V475M47 282H404" stroke="#72707b" stroke-opacity=".6" stroke-dasharray="5 7"/>
+<g transform="translate(225 290) rotate(-10) scale(.93)" stroke="#d5cfc6" style="--blade:#202025;--main:#202025;--eye:#18181c;--iris:#202025;--dark:#36333c;--shade:#202025;--highlight:#d5cfc6;--glint:#77737f"><use href="#geometry"/></g>
+<g fill="#f26c48" stroke="#18181c" stroke-width="2"><circle cx="102" cy="207" r="5"/><circle cx="343" cy="228" r="5"/><circle cx="225" cy="290" r="5"/></g>
+<g transform="translate(675 290) rotate(-10) scale(.99)" stroke="#121116" style="--blade:url(#blade);--main:url(#petrol);--eye:#f5debb;--iris:url(#iris);--dark:#1b1626;--shade:#31536d;--highlight:#fff4dc;--glint:#a5f2d6"><use href="#geometry"/></g>
+<g font-family="system-ui,sans-serif" font-size="13" font-weight="650" letter-spacing="2" fill="#e6dfd5"><text x="28" y="38">01 / LINE STUDY</text><text x="478" y="38">02 / COLOR STUDY</text></g>
+<path d="M28 516H422M478 516H872" stroke="#55515b"/>
+<g font-family="system-ui,sans-serif" font-size="12" letter-spacing="1" fill="#b5aeb8"><text x="28" y="544">CONTOUR · FORM · HIERARCHY</text><text x="478" y="544">PIGMENT · CONTRAST · DEPTH</text></g>
+</svg>
