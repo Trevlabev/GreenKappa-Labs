@@ -1,3 +1,5 @@
+import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
+import {BODY_PARTS,createBodyViewer} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
@@ -281,7 +283,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export","print","preflight","placement"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export","print","preflight","placement","body3d"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
  let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
@@ -605,13 +607,15 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const url=URL.createObjectURL(file);
   try{const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Uploaded image could not be decoded."));im.src=url;});return sampleLineImage(im,edge);}finally{URL.revokeObjectURL(url);}
  }
+
+ function readLineSettings(){return {mode:$("line-mode").value,background:$("line-background").value,outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value),backgroundTolerance:Number($("line-bg-tolerance").value),minIsland:Number($("line-island").value),edgeMode:$("line-edge-mode").value,inkMode:$("line-ink-mode").value,detailRatio:Number($("line-detail-ratio").value)/100,simplification:Number($("line-simplify").value)/100,denoise:$("line-denoise").checked,roles:[["line-role-outer","Outer contour"],["line-role-struct","Structural lines"],["line-role-detail","Detail lines"],["line-role-ink","Existing black ink"]].filter(([id])=>$(id).checked).map(([,name])=>name),color:$("line-color").value};}
  function buildLineworkFinish(base,sample,opts){
    const result=extractLinework(sample.rgba,sample.w,sample.h,opts),pad=Math.max(3,Math.max(sample.w,sample.h)*.035),svg=node("svg",{viewBox:[-pad,-pad,sample.w+2*pad,sample.h+2*pad].join(" ")});
    const title=node("title");title.textContent="Transparent linework study";svg.append(title);
    // Group by semantic line role, outer contour last so it remains visually dominant.
    for(const name of ["Existing black ink","Detail lines","Structural lines","Outer contour"]){
     const entries=result.paths.filter(p=>p.group===name);if(!entries.length)continue;const g=groupLabel("Linework / "+name);
-    for(let i=0;i<entries.length;i++){const p=entries[i];g.append(node("path",{id:uid(),"data-vf-label":name+" "+(i+1),d:p.d,fill:p.fill,stroke:p.stroke,"stroke-width":p.width,"stroke-linecap":"round","stroke-linejoin":opts.corners==="angular"?"miter":"round","fill-rule":"evenodd"}));}
+    for(let i=0;i<entries.length;i++){const p=entries[i];g.append(node("path",{id:uid(),"data-vf-label":name+" "+(i+1),d:p.d,fill:p.fill==="none"?"none":opts.color||"#000000",stroke:p.stroke==="none"?"none":opts.color||"#000000","stroke-width":p.width,"stroke-linecap":"round","stroke-linejoin":opts.corners==="angular"?"miter":"round","fill-rule":"evenodd"}));}
     svg.append(g);
    }
    const next={...base,name:treatmentName(base,"Linework"),svg:serial(parse(serial(svg))),effects:{}};
@@ -622,7 +626,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(localBusy)return;localBusy=true;$("line-preview").disabled=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;
   localCandidate=null;localBase=null;localSourcePanel="linework";syncLineExports();
   const base=structuredClone(state),key=JSON.stringify(state),source=$("line-source").value,file=lineUpload,reference=refURL,edge=Number($("line-grid").value);
-  const opts={mode:$("line-mode").value,background:$("line-background").value,outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
+  const opts=readLineSettings();
   try{
    finishStatus("Extracting silhouette and selected visible boundaries locally…");
    const sample=await lineInput(base,source,edge,file,reference);
@@ -709,7 +713,17 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   $("ai-finish-renderer").onchange=syncAIFinish;syncAIFinish();
  }
  function readAIFinish(task,only){
-  return validateFinish($("ai-finish")?.value||"none",$("ai-finish-renderer")?.value||"ai",task,!!only);
+  const request=validateFinish($("ai-finish")?.value||"none",$("ai-finish-renderer")?.value||"ai",task,!!only);
+  const mode=$("ai-color-direction").value,lines=$("ai-line-direction").value;let palette=[],curve=[];
+  if(mode==="palette"||mode==="locked")palette=paletteText($("palette-custom").value);
+  if(mode==="curve")curve=currentRamp();
+  if(mode==="harmony")palette=harmony($("ramp-base").value,$("palette-harmony").value);
+  const lineSettings=lines==="studio"||request.finish==="linework"?readLineSettings():null;
+  if(lineSettings&&lines!=="none"&&lines!=="studio")lineSettings.mode=lines;
+  const notes=[];
+  if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
+  if(lines!=="none")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
+  return {...request,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
  }
  function hasBakedTreatment(base){
   const svg=parse(base.svg);
@@ -717,15 +731,17 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  async function renderAIFinish(master,request,assets=null){
   const p=finishPreset(request.finish);
-  if(!master||!p||request.finishRenderer!=="procedural")return {finished:null,note:""};
+  if(!master||!p)return {finished:null,note:""};
+  let mapped=null;if(request.localColor){const svg=parse(master.svg);remapPaint(svg,request.colorPalette,true);mapped={...master,svg:serial(parse(serial(svg)))};}
+  if(request.finishRenderer!=="procedural")return {finished:mapped,note:mapped?"Local value-preserving palette constraint applied; original AI master retained.":""};
   try{
    if(hasBakedTreatment(master))throw Error("This master already contains a baked treatment. Start from an uncoated design to avoid stacking finishes.");
    const s=p.settings;
-   const clean={...master,effects:{}};
+   const clean={...(mapped||master),effects:{}};
    let result;
    if(p.family==="material")result=await buildMaterialFinish(clean,p.id,s.strength,s.border,assets?.material);
    else if(p.family==="pixel")result=await buildPixelFinish(clean,p.id,{mode:p.id,colors:s.colors,direction:"right",coverage:.27,protect:.35,intensity:.50,seed:17,...s,...assets?.pixel},s.edge);
-   else if(p.family==="linework")result=buildLineworkFinish(clean,await sampleArtwork(clean,s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy"});
+   else if(p.family==="linework")result=buildLineworkFinish(clean,await sampleArtwork(clean,request.lineEdge||s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy",...request.lineSettings,background:"alpha"});
    else return {finished:null,note:""};
    // Validate both materialized render and ordinary editable source before accepting it.
    parse(serial(materialize(result.next.svg,result.next.effects)),true);
@@ -763,11 +779,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
+   const directedPrompt=finishRequest.artDirection?(prompt.slice(0,Math.max(1,8000-finishRequest.artDirection.length-32))+"\n\nArtistic controls:\n"+finishRequest.artDirection).slice(0,8000):prompt;
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&finishRequest.finishRenderer==="procedural"?base:null);
+   const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
-   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
+   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=directedPrompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
@@ -848,10 +865,11 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function loadVendor(){if(!vendorAttempt)vendorAttempt=import(new URL("./vendor/graphics.mjs",import.meta.url).href).then(m=>{vendor=m;showRamp();return m;}).catch(()=>null);return vendorAttempt;}
  function penOutline(points,width){if(vendor?.pressureOutline){try{return vendor.pressureOutline(points,width)||strokeOutline(points,width);}catch{}}return strokeOutline(points,width);}
  $("deform-apply").onclick=()=>edit(el=>{if(el.localName!=="path")throw Error("Choose a path to deform.");const s=editablePath(el.getAttribute("d"));if(!s||s.length>5000)throw Error("Use a bounded absolute M/L/C/Q/Z path.");el.setAttribute("d",formatEditablePath(deformSegments(s,Number($("deform-amount").value)/100,$("deform-kind").value)));},"Organic deformation applied.");
- function currentRamp(){return colorRamp($("ramp-base").value,Number($("ramp-shift").value),Number($("ramp-chroma").value)/100,vendor?.colorAdapter||null);}
- function showRamp(){const values=currentRamp();$("ramp-swatches").replaceChildren(...values.map(color=>{const s=document.createElement("span");s.style.background=color;s.title=color;return s;}));$("ramp-swatches").setAttribute("aria-label",values.join(", ")+" ("+(vendor?.colorAdapter?"Culori":"native OKLCH")+")");}
- for(const id of ["ramp-base","ramp-shift","ramp-chroma"])$(id).oninput=()=>{showRamp();loadVendor();};
- $("ramp-apply").onclick=()=>edit((el,svg)=>{const colors=currentRamp(),id=uid(),g=node("linearGradient",{id,x1:"8%",y1:"0%",x2:"88%",y2:"100%"});colors.forEach((color,i)=>g.append(node("stop",{offset:[0,.22,.46,.72,1][i],"stop-color":color})));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");},"Perceptual sculptural ramp assigned.");
+ function curveSettings(){return {stops:Number($("curve-stops").value),shadow:Number($("curve-shadow").value)/100,light:Number($("curve-light").value)/100,shift:Number($("ramp-shift").value),highlightShift:Number($("curve-highlight-shift").value),chroma:Number($("ramp-chroma").value)/100,shape:Number($("curve-shape").value)/100,shadowChroma:Number($("curve-shadow-chroma").value)/100,lightChroma:Number($("curve-light-chroma").value)/100};}
+ function currentRamp(){return chromaCurve($("ramp-base").value,curveSettings()).map(x=>x.hex);}
+ function showRamp(){const values=currentRamp();$("ramp-swatches").replaceChildren(...values.map(color=>{const s=document.createElement("span");s.style.background=color;s.title=color;return s;}));$("ramp-swatches").setAttribute("aria-label",values.join(", ")+" (gamut-mapped OKLCH)");}
+ for(const id of ["ramp-base","ramp-shift","ramp-chroma","curve-stops","curve-shadow","curve-light","curve-highlight-shift","curve-shape","curve-shadow-chroma","curve-light-chroma","curve-angle"])$(id).oninput=()=>{showRamp();loadVendor();};
+ $("ramp-apply").onclick=()=>edit((el,svg)=>{const colors=currentRamp(),id=uid(),angle=Number($("curve-angle").value)*Math.PI/180,g=node("linearGradient",{id,x1:(50-50*Math.cos(angle))+"%",y1:(50-50*Math.sin(angle))+"%",x2:(50+50*Math.cos(angle))+"%",y2:(50+50*Math.sin(angle))+"%"});colors.forEach((color,i)=>g.append(node("stop",{offset:i/(colors.length-1),"stop-color":color})));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");},"Perceptual sculptural ramp assigned.");
  document.querySelector('[data-tab="color"]').addEventListener("click",()=>{showRamp();loadVendor();});
  $("draw-mode").addEventListener("click",()=>{loadVendor();});
  async function rasterCanvas(svg,w,h){
@@ -1071,7 +1089,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    let svg=materialize(base.svg,base.effects);
    if(kind==="stencil"){
     const sample=await sampleArtwork(base,320);
-    const opts={mode:$("line-mode").value,background:"alpha",outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
+    const opts={...readLineSettings(),background:"alpha",color:"#000000"};
     // Reuse the approved linework renderer, then restore original artboard proportions.
     const next=buildLineworkFinish(base,sample,opts).next;svg=parse(next.svg);
     svg.setAttribute("viewBox","0 0 "+sample.w+" "+sample.h);
@@ -1219,6 +1237,34 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }catch(e){finishStatus("Geometry study unavailable: "+e.message);}finally{localBusy=false;btn.disabled=false;}
   };
  }
+
+
+ function remapPaint(svg,palette,preserve){let count=0;for(const el of [svg,...regions(svg),...svg.querySelectorAll("g,linearGradient stop,radialGradient stop")])for(const key of ["fill","stroke","stop-color"]){const old=el.getAttribute(key);if(!/^#[0-9a-f]{6}$/i.test(old||""))continue;const next=paletteMap(old,palette,preserve);if(next.toLowerCase()!==old.toLowerCase()){el.setAttribute(key,next);count++;}}return count;}
+ function renderCustomPalette(){try{const colors=paletteText($("palette-custom").value),target=$("palette-custom-swatches");target.replaceChildren(...colors.map(hex=>{const b=document.createElement("button");b.type="button";b.style.cssText="background:"+hex+";min-width:32px;height:32px";b.title=hex;b.setAttribute("aria-label","Use "+hex+" as ramp base");b.onclick=()=>{$("ramp-base").value=hex;showRamp();};return b;}));$("palette-status").textContent=colors.length+" swatches. Tap to set chroma base.";}catch(e){$("palette-status").textContent=e.message;}}
+ $("palette-custom").oninput=renderCustomPalette;
+ $("palette-generate").onclick=()=>{try{$("palette-custom").value=harmony($("ramp-base").value,$("palette-harmony").value).join(", ");renderCustomPalette();}catch(e){status(e.message);}};
+ $("palette-curve").onclick=()=>{$("palette-custom").value=currentRamp().join(", ");renderCustomPalette();};
+ $("palette-extract").onclick=async()=>{const b=$("palette-extract");b.disabled=true;try{const base=structuredClone(state),sample=await sampleArtwork(base,320);$("palette-custom").value=extractPalette(sample.rgba,Number($("palette-count").value)).join(", ");renderCustomPalette();}catch(e){$("palette-status").textContent=e.message;}finally{b.disabled=false;}};
+ $("palette-remap").onclick=()=>{try{const svg=parse(state.svg),count=remapPaint(svg,paletteText($("palette-custom").value),$("palette-preserve").checked);if(!count)throw Error("No matching explicit hex paints to change.");commit({...state,svg:serial(parse(serial(svg)))});status(count+" paint values recolored; original recoverable with Undo.");}catch(e){status(e.message);}};
+ $("palette-download").onclick=()=>{try{download(new Blob([JSON.stringify({name:"INKLITH palette",colors:paletteText($("palette-custom").value)},null,2)],{type:"application/json"}),"inklith-palette.json");}catch(e){status(e.message);}};
+ renderCustomPalette();showRamp();
+ // Local procedural 3D templates; no external assets, client images or AI calls.
+ let bodyViewer=null,bodyAspect=1,bodyToken=0;const bodyCanvas=$("body3d-canvas");
+ const bodyStatus=msg=>{$("body3d-status").textContent=msg;status(msg);};
+ function renderBody(){
+  try{if(!bodyViewer)bodyViewer=createBodyViewer(bodyCanvas);const val=id=>Number($(id).value),width=val("body3d-width"),skin=$("body3d-skin").value,part=$("body3d-part").value;
+   bodyViewer.draw({part,length:val("body3d-length"),circ:val("body3d-circ"),width,height:width/bodyAspect,yaw:val("body3d-yaw"),pitch:val("body3d-pitch"),around:val("body3d-around"),vertical:val("body3d-vertical"),rotation:val("body3d-rotation"),opacity:val("body3d-opacity")/100,skin:[1,3,5].map(i=>parseInt(skin.slice(i,i+2),16)/255)});$("body3d-size").textContent=width.toFixed(1)+" × "+(width/bodyAspect).toFixed(1)+" cm (artboard, nominal template dimensions)";
+  }catch(e){bodyStatus("3D placement: "+e.message);}
+ }
+ $("body3d-part").onchange=()=>{const p=BODY_PARTS[$("body3d-part").value];$("body3d-length").value=p.length;$("body3d-circ").value=p.circ;renderBody();};
+ for(const id of ["body3d-length","body3d-circ","body3d-width","body3d-yaw","body3d-pitch","body3d-around","body3d-vertical","body3d-rotation","body3d-opacity","body3d-skin"])$(id).oninput=renderBody;
+ document.querySelector('[data-tab="body3d"]').addEventListener("click",renderBody);
+ $("body3d-capture").onclick=async()=>{const b=$("body3d-capture"),token=++bodyToken;b.disabled=true;let c;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),1200);c=await rasterCanvas(svg,w,h);if(token!==bodyToken)return;if(!bodyViewer)bodyViewer=createBodyViewer(bodyCanvas);bodyAspect=w/h;bodyViewer.setArtwork(c);renderBody();bodyStatus("Artwork wrapped onto approximate template. Rotate the model to inspect placement.");}catch(e){bodyStatus(e.message);}finally{if(c){c.width=1;c.height=1;}b.disabled=false;}};
+ $("body3d-clear").onclick=()=>{bodyToken++;bodyViewer?.setArtwork(null);bodyAspect=1;renderBody();bodyStatus("Artwork cleared from 3D template.");};
+ $("body3d-export").onclick=()=>{try{renderBody();if(!bodyViewer)throw Error("3D viewer unavailable.");bodyCanvas.toBlob(b=>{if(b)download(b,"inklith-placement-3d.png");else bodyStatus("Preview export unavailable.");},"image/png");}catch(e){bodyStatus(e.message);}};
+ let orbit=null;bodyCanvas.style.touchAction="none";bodyCanvas.addEventListener("pointerdown",e=>{orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:Number($("body3d-yaw").value),pitch:Number($("body3d-pitch").value)};bodyCanvas.setPointerCapture(e.pointerId);});
+ bodyCanvas.addEventListener("pointermove",e=>{if(!orbit||orbit.id!==e.pointerId)return;$("body3d-yaw").value=((orbit.yaw+(e.clientX-orbit.x)*.8+540)%360+360)%360-180;$("body3d-pitch").value=Math.max(-65,Math.min(65,orbit.pitch+(e.clientY-orbit.y)*.4));renderBody();});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,()=>orbit=null);
 
  setPanel("layers");init();
 })();
