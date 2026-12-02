@@ -4,6 +4,8 @@ export const BODY_PARTS={
  upperarm:{label:"Upper arm",length:30,circ:34,profile:[[0,.65,.62],[.14,.79,.71],[.42,1,.87],[.72,1.03,.95],[.9,.94,.9],[1,.77,.75]]},
  calf:{label:"Calf",length:36,circ:37,profile:[[0,.48,.46],[.13,.52,.49],[.37,.86,.75],[.63,1.08,.93],[.82,.9,.84],[1,.73,.68]]},
  thigh:{label:"Thigh",length:43,circ:56,profile:[[0,.66,.60],[.18,.78,.7],[.48,.94,.85],[.78,1.05,.96],[1,1.08,1.0]]},
+ fullarm:{label:"Full arm",length:56,circ:30,profile:[[0,.49,.45],[.08,.52,.47],[.25,.78,.66],[.42,.83,.77],[.49,.73,.72],[.57,.83,.76],[.74,1.03,.89],[.9,1.06,.94],[1,.91,.83]]},
+ fullleg:{label:"Full leg",length:82,circ:46,profile:[[0,.43,.4],[.1,.46,.43],[.25,.83,.71],[.42,.72,.67],[.5,.72,.73],[.62,.88,.82],[.8,1.08,.99],[1,1.18,1.07]]},
  torso:{label:"Torso",length:48,circ:90,profile:[[0,.84,.55],[.17,.76,.50],[.4,.7,.48],[.65,.93,.61],[.84,1.06,.63],[1,.86,.53]]}
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -24,7 +26,7 @@ export function placementUV(widthCm,heightCm,length,circ){
 export function createBodyViewer(canvas){
  const gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true});if(!gl)throw Error("WebGL is unavailable on this browser/device.");
  const vs="attribute vec3 p;attribute vec2 uv;uniform vec2 camera;uniform vec2 scale;varying vec2 texUV;varying vec3 position;void main(){float a=camera.x,b=camera.y;vec3 q=vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);q=vec3(q.x,cos(b)*q.y-sin(b)*q.z,sin(b)*q.y+cos(b)*q.z);position=q;texUV=uv;gl_Position=vec4(q.x*scale.x,q.y*scale.y,-q.z*scale.y*.5,1.);}";
- const fs="#extension GL_OES_standard_derivatives : enable\nprecision mediump float;varying vec2 texUV;varying vec3 position;uniform sampler2D art;uniform vec3 skin;uniform vec2 center;uniform vec2 size;uniform vec2 aspect;uniform float rotation;uniform float opacity;uniform float hasArt;void main(){vec2 d=vec2(fract(texUV.x-center.x+.5)-.5,texUV.y-center.y)*aspect;float c=cos(rotation),s=sin(rotation);d=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);vec2 q=d/(size*aspect)+.5;vec4 ink=texture2D(art,clamp(vec2(q.x,1.-q.y),0.,1.));float inside=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);vec3 color=mix(skin,ink.rgb,ink.a*inside*opacity*hasArt);vec3 n=normalize(cross(dFdx(position),dFdy(position)));if(n.z<0.)n=-n;float light=.58+.42*max(0.,dot(n,normalize(vec3(-.4,.55,1.))));gl_FragColor=vec4(color*light,1.);}";
+ const fs="#extension GL_OES_standard_derivatives : enable\nprecision mediump float;varying vec2 texUV;varying vec3 position;uniform sampler2D art;uniform vec3 skin;uniform vec2 center;uniform vec2 size;uniform vec2 aspect;uniform float rotation;uniform float opacity;uniform float hasArt;uniform float atlas;void main(){vec2 d=vec2(fract(texUV.x-center.x+.5)-.5,texUV.y-center.y)*aspect;float c=cos(rotation),s=sin(rotation);d=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);vec2 q=d/(size*aspect)+.5;vec4 ink=texture2D(art,clamp(vec2(q.x,1.-q.y),0.,1.));float inside=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);if(atlas>.5){ink=texture2D(art,vec2(texUV.x,1.-texUV.y));inside=1.;}vec3 color=mix(skin,ink.rgb,ink.a*inside*opacity*hasArt);vec3 n=normalize(cross(dFdx(position),dFdy(position)));if(n.z<0.)n=-n;float light=.58+.42*max(0.,dot(n,normalize(vec3(-.4,.55,1.))));gl_FragColor=vec4(color*light,1.);}";
  if(!gl.getExtension("OES_standard_derivatives"))throw Error("This device lacks required WebGL shading support.");
  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg||"Shader compilation failed.");}return s;}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Body renderer could not link.");
@@ -39,6 +41,33 @@ export function createBodyViewer(canvas){
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW);meshKey=key;}
  const aspect=canvas.width/canvas.height,scale=1.7/extent,uv=placementUV(o.width,o.height,o.length,o.circ),rad=Math.PI/180;
  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- gl.uniform2f(loc("camera"),o.yaw*rad,o.pitch*rad);gl.uniform2f(loc("scale"),scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform3f(loc("skin"),...o.skin);gl.uniform2f(loc("center"),o.around/360+.5,o.vertical/100);gl.uniform2f(loc("size"),...uv);gl.uniform2f(loc("aspect"),o.circ,o.length);gl.uniform1f(loc("rotation"),o.rotation*rad);gl.uniform1f(loc("opacity"),clamp(o.opacity,0,1));gl.uniform1f(loc("hasArt"),hasArt?1:0);gl.uniform1i(loc("art"),0);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);}
+ gl.uniform2f(loc("camera"),o.yaw*rad,o.pitch*rad);gl.uniform2f(loc("scale"),scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform3f(loc("skin"),...o.skin);gl.uniform2f(loc("center"),o.around/360+.5,o.vertical/100);gl.uniform2f(loc("size"),...uv);gl.uniform2f(loc("aspect"),o.circ,o.length);gl.uniform1f(loc("rotation"),o.rotation*rad);gl.uniform1f(loc("opacity"),clamp(o.opacity,0,1));gl.uniform1f(loc("hasArt"),hasArt?1:0);gl.uniform1f(loc("atlas"),o.atlas?1:0);gl.uniform1i(loc("art"),0);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);}
  };
+}
+
+// UV layout coordinates: circumferential center in degrees, vertical center from bottom in percent.
+export function placementBounds(p,length,circ){
+ const fields=[p.width,p.aspect,p.around,p.vertical,p.rotation,p.opacity,length,circ];if(!fields.every(Number.isFinite)||p.width<.5||p.width>180||p.aspect<=0||p.aspect>1000||p.around< -180||p.around>180||p.vertical<0||p.vertical>100||Math.abs(p.rotation)>180||p.opacity<0||p.opacity>1||length<5||length>100||circ<5||circ>180)throw Error("Invalid placement dimensions.");
+ const height=p.width/p.aspect;if(height>1000)throw Error("Artwork aspect ratio too extreme.");
+ const a=p.rotation*Math.PI/180,w=Math.abs(Math.cos(a))*p.width+Math.abs(Math.sin(a))*height,h=Math.abs(Math.sin(a))*p.width+Math.abs(Math.cos(a))*height;
+ return {u:p.around/360+.5,v:1-p.vertical/100,w:p.width/circ,h:height/length,rotatedWidth:w/circ,rotatedHeight:h/length,clipped:h/length/2>Math.min(p.vertical/100,1-p.vertical/100),wraps:w>circ};
+}
+export function drawPlacementAtlas(canvas,placements,length,circ){
+ if(placements.length>12)throw Error("Maximum 12 placements.");
+ const ctx=canvas.getContext("2d");if(!ctx)throw Error("Texture atlas unavailable.");
+ const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+ for(const p of placements){if(p.visible===false)continue;const b=placementBounds(p,length,circ);
+  // Width and height expressed in nominal centimetres. Draw in a physical coordinate system.
+  // Reject very large circumferential extents rather than repeat the same image around the seam.
+  if(b.wraps)continue;
+  ctx.save();ctx.scale(w/circ,h/length);ctx.globalAlpha=p.opacity;
+  for(const wrap of [-1,0,1]){ctx.save();ctx.translate((b.u+wrap)*circ,b.v*length);ctx.rotate(-p.rotation*Math.PI/180);ctx.drawImage(p.image,-p.width/2,-p.width/p.aspect/2,p.width,p.width/p.aspect);ctx.restore();}
+  ctx.restore();
+ }
+}
+export function validateLayout(data){
+ if(!data||data.format!=="inklith.body-layout"||data.version!==1||!BODY_PARTS[data.part]||!/^#[a-f0-9]{6}$/i.test(data.skin||"")||!Number.isFinite(data.length)||data.length<5||data.length>100||!Number.isFinite(data.circ)||data.circ<5||data.circ>180||!Array.isArray(data.placements)||data.placements.length>12)throw Error("Unsupported or invalid body layout.");
+ const ids=new Set();let bytes=0;
+ for(const p of data.placements){if(!p||typeof p.id!=="string"||p.id.length>100||ids.has(p.id)||typeof p.name!=="string"||p.name.length>100||typeof p.visible!=="boolean"||typeof p.image!=="string"||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||p.image.length>2500000)throw Error("Invalid placement asset.");ids.add(p.id);bytes+=p.image.length;placementBounds(p,data.length,data.circ);}
+ if(bytes>16000000)throw Error("Layout exceeds asset size budget.");return data;
 }
