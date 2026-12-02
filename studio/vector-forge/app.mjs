@@ -281,7 +281,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  const aiMessage=s=>{$("ai-message").textContent=s;};
  function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
+ function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
@@ -610,6 +610,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   $("ai-apply").disabled=false;$("ai-refine").disabled=false;$("review-open").hidden=false;
   if(activeWorkspace==="ai")openReview();
  }
+ if($("ai-master-export"))$("ai-master-export").onclick=()=>{
+  if(!aiMaster||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
+  const master={...structuredClone(aiMaster),id:uid(),name:treatmentName(aiMaster,"Uncoated master")};
+  download(new Blob([JSON.stringify(master,null,2)],{type:"application/json"}),lineExportName(master,"json"));
+  aiMessage("Uncoated master project exported. The finished candidate remains available.");
+ };
  if($("ai-finish-view"))$("ai-finish-view").onchange=()=>{
   if(!aiMaster||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   showAICandidateView($("ai-finish-view").value==="finished");
