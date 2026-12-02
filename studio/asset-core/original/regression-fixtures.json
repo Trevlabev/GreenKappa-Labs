@@ -1,0 +1,2759 @@
+{
+  "format": "inklith.asset-pack",
+  "version": 1,
+  "kind": "deterministic-regression-fixture",
+  "origin": "Original procedural construction",
+  "status": "candidate; adapter and artist review required",
+  "assets": [
+    {
+      "id": "IK-QA-BOOL-1",
+      "suite": "boolean-mask",
+      "width": 13,
+      "height": 15,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "rect": [
+            4,
+            4,
+            3,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 22,
+        "intersection": 2,
+        "subtract": 10,
+        "xor": 20
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-2",
+      "suite": "boolean-mask",
+      "width": 14,
+      "height": 16,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            4,
+            5
+          ]
+        },
+        {
+          "rect": [
+            5,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 36,
+        "intersection": 4,
+        "subtract": 16,
+        "xor": 32
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-3",
+      "suite": "boolean-mask",
+      "width": 15,
+      "height": 17,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            5,
+            6
+          ]
+        },
+        {
+          "rect": [
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 44,
+        "intersection": 16,
+        "subtract": 14,
+        "xor": 28
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-4",
+      "suite": "boolean-mask",
+      "width": 16,
+      "height": 18,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            6,
+            3
+          ]
+        },
+        {
+          "rect": [
+            4,
+            3,
+            6,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 28,
+        "intersection": 8,
+        "subtract": 10,
+        "xor": 20
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-5",
+      "suite": "boolean-mask",
+      "width": 17,
+      "height": 19,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            2,
+            4
+          ]
+        },
+        {
+          "rect": [
+            5,
+            4,
+            2,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 16,
+        "intersection": 0,
+        "subtract": 8,
+        "xor": 16
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-6",
+      "suite": "boolean-mask",
+      "width": 18,
+      "height": 20,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            3,
+            5
+          ]
+        },
+        {
+          "rect": [
+            3,
+            3,
+            3,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 22,
+        "intersection": 8,
+        "subtract": 7,
+        "xor": 14
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-7",
+      "suite": "boolean-mask",
+      "width": 19,
+      "height": 14,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "rect": [
+            4,
+            4,
+            4,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 40,
+        "intersection": 8,
+        "subtract": 16,
+        "xor": 32
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-8",
+      "suite": "boolean-mask",
+      "width": 20,
+      "height": 15,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            5,
+            3
+          ]
+        },
+        {
+          "rect": [
+            5,
+            3,
+            5,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 26,
+        "intersection": 4,
+        "subtract": 11,
+        "xor": 22
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-9",
+      "suite": "boolean-mask",
+      "width": 21,
+      "height": 16,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            6,
+            4
+          ]
+        },
+        {
+          "rect": [
+            3,
+            4,
+            6,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 38,
+        "intersection": 10,
+        "subtract": 14,
+        "xor": 28
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-10",
+      "suite": "boolean-mask",
+      "width": 22,
+      "height": 17,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            2,
+            5
+          ]
+        },
+        {
+          "rect": [
+            4,
+            3,
+            2,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 20,
+        "intersection": 0,
+        "subtract": 10,
+        "xor": 20
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-11",
+      "suite": "boolean-mask",
+      "width": 23,
+      "height": 18,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            3,
+            6
+          ]
+        },
+        {
+          "rect": [
+            5,
+            4,
+            3,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 36,
+        "intersection": 0,
+        "subtract": 18,
+        "xor": 36
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-12",
+      "suite": "boolean-mask",
+      "width": 24,
+      "height": 19,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            4,
+            3
+          ]
+        },
+        {
+          "rect": [
+            3,
+            3,
+            4,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 18,
+        "intersection": 6,
+        "subtract": 6,
+        "xor": 12
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-13",
+      "suite": "boolean-mask",
+      "width": 25,
+      "height": 20,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            5,
+            4
+          ]
+        },
+        {
+          "rect": [
+            4,
+            4,
+            5,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 34,
+        "intersection": 6,
+        "subtract": 14,
+        "xor": 28
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-14",
+      "suite": "boolean-mask",
+      "width": 26,
+      "height": 14,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            6,
+            5
+          ]
+        },
+        {
+          "rect": [
+            5,
+            3,
+            6,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 48,
+        "intersection": 12,
+        "subtract": 18,
+        "xor": 36
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-15",
+      "suite": "boolean-mask",
+      "width": 27,
+      "height": 15,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            2,
+            6
+          ]
+        },
+        {
+          "rect": [
+            3,
+            4,
+            2,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 20,
+        "intersection": 4,
+        "subtract": 8,
+        "xor": 16
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-16",
+      "suite": "boolean-mask",
+      "width": 28,
+      "height": 16,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            3,
+            3
+          ]
+        },
+        {
+          "rect": [
+            4,
+            3,
+            3,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 16,
+        "intersection": 2,
+        "subtract": 7,
+        "xor": 14
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-17",
+      "suite": "boolean-mask",
+      "width": 29,
+      "height": 17,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            4,
+            4
+          ]
+        },
+        {
+          "rect": [
+            5,
+            4,
+            4,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 30,
+        "intersection": 2,
+        "subtract": 14,
+        "xor": 28
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-18",
+      "suite": "boolean-mask",
+      "width": 30,
+      "height": 18,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            5,
+            5
+          ]
+        },
+        {
+          "rect": [
+            3,
+            3,
+            5,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 34,
+        "intersection": 16,
+        "subtract": 9,
+        "xor": 18
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-19",
+      "suite": "boolean-mask",
+      "width": 31,
+      "height": 19,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            6,
+            6
+          ]
+        },
+        {
+          "rect": [
+            4,
+            4,
+            6,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 56,
+        "intersection": 16,
+        "subtract": 20,
+        "xor": 40
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-20",
+      "suite": "boolean-mask",
+      "width": 32,
+      "height": 20,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            2,
+            3
+          ]
+        },
+        {
+          "rect": [
+            5,
+            3,
+            2,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 12,
+        "intersection": 0,
+        "subtract": 6,
+        "xor": 12
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-21",
+      "suite": "boolean-mask",
+      "width": 33,
+      "height": 14,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "rect": [
+            3,
+            4,
+            3,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 20,
+        "intersection": 4,
+        "subtract": 8,
+        "xor": 16
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-22",
+      "suite": "boolean-mask",
+      "width": 34,
+      "height": 15,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            4,
+            5
+          ]
+        },
+        {
+          "rect": [
+            4,
+            3,
+            4,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "union": 32,
+        "intersection": 8,
+        "subtract": 12,
+        "xor": 24
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-23",
+      "suite": "boolean-mask",
+      "width": 35,
+      "height": 16,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            5,
+            6
+          ]
+        },
+        {
+          "rect": [
+            5,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "expected": {
+        "union": 52,
+        "intersection": 8,
+        "subtract": 22,
+        "xor": 44
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-24",
+      "suite": "boolean-mask",
+      "width": 36,
+      "height": 17,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            6,
+            3
+          ]
+        },
+        {
+          "rect": [
+            3,
+            3,
+            6,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "union": 26,
+        "intersection": 10,
+        "subtract": 8,
+        "xor": 16
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-BOOL-25",
+      "suite": "boolean-mask",
+      "width": 37,
+      "height": 18,
+      "operands": [
+        {
+          "rect": [
+            2,
+            2,
+            2,
+            4
+          ]
+        },
+        {
+          "rect": [
+            4,
+            4,
+            2,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "union": 16,
+        "intersection": 0,
+        "subtract": 8,
+        "xor": 16
+      },
+      "units": "occupied pixels",
+      "note": "Integer half-open rectangles; generate binary masks before testing."
+    },
+    {
+      "id": "IK-QA-ALPHA-1",
+      "suite": "alpha-mask",
+      "width": 12,
+      "height": 12,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "rgba": [
+          40,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 16,
+        "transparent": 128,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-2",
+      "suite": "alpha-mask",
+      "width": 15,
+      "height": 15,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "rgba": [
+          60,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 25,
+        "transparent": 200,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-3",
+      "suite": "alpha-mask",
+      "width": 18,
+      "height": 18,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "rgba": [
+          80,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 36,
+        "transparent": 288,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-4",
+      "suite": "alpha-mask",
+      "width": 13,
+      "height": 13,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          7,
+          7
+        ],
+        "rgba": [
+          100,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 49,
+        "transparent": 120,
+        "coverage": 0.28994082840236685
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-5",
+      "suite": "alpha-mask",
+      "width": 16,
+      "height": 16,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          8,
+          8
+        ],
+        "rgba": [
+          120,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 64,
+        "transparent": 192,
+        "coverage": 0.25
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-6",
+      "suite": "alpha-mask",
+      "width": 19,
+      "height": 19,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          9,
+          9
+        ],
+        "rgba": [
+          20,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 81,
+        "transparent": 280,
+        "coverage": 0.22437673130193905
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-7",
+      "suite": "alpha-mask",
+      "width": 22,
+      "height": 22,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          10,
+          10
+        ],
+        "rgba": [
+          40,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 100,
+        "transparent": 384,
+        "coverage": 0.2066115702479339
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-8",
+      "suite": "alpha-mask",
+      "width": 9,
+      "height": 9,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "rgba": [
+          60,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 9,
+        "transparent": 72,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-9",
+      "suite": "alpha-mask",
+      "width": 12,
+      "height": 12,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "rgba": [
+          80,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 16,
+        "transparent": 128,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-10",
+      "suite": "alpha-mask",
+      "width": 15,
+      "height": 15,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "rgba": [
+          100,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 25,
+        "transparent": 200,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-11",
+      "suite": "alpha-mask",
+      "width": 18,
+      "height": 18,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "rgba": [
+          120,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 36,
+        "transparent": 288,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-12",
+      "suite": "alpha-mask",
+      "width": 13,
+      "height": 13,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          7,
+          7
+        ],
+        "rgba": [
+          20,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 49,
+        "transparent": 120,
+        "coverage": 0.28994082840236685
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-13",
+      "suite": "alpha-mask",
+      "width": 16,
+      "height": 16,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          8,
+          8
+        ],
+        "rgba": [
+          40,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 64,
+        "transparent": 192,
+        "coverage": 0.25
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-14",
+      "suite": "alpha-mask",
+      "width": 19,
+      "height": 19,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          9,
+          9
+        ],
+        "rgba": [
+          60,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 81,
+        "transparent": 280,
+        "coverage": 0.22437673130193905
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-15",
+      "suite": "alpha-mask",
+      "width": 22,
+      "height": 22,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          10,
+          10
+        ],
+        "rgba": [
+          80,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 100,
+        "transparent": 384,
+        "coverage": 0.2066115702479339
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-16",
+      "suite": "alpha-mask",
+      "width": 9,
+      "height": 9,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "rgba": [
+          100,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 9,
+        "transparent": 72,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-17",
+      "suite": "alpha-mask",
+      "width": 12,
+      "height": 12,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "rgba": [
+          120,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 16,
+        "transparent": 128,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-18",
+      "suite": "alpha-mask",
+      "width": 15,
+      "height": 15,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "rgba": [
+          20,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 25,
+        "transparent": 200,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-19",
+      "suite": "alpha-mask",
+      "width": 18,
+      "height": 18,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "rgba": [
+          40,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 36,
+        "transparent": 288,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-20",
+      "suite": "alpha-mask",
+      "width": 13,
+      "height": 13,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          7,
+          7
+        ],
+        "rgba": [
+          60,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 49,
+        "transparent": 120,
+        "coverage": 0.28994082840236685
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-21",
+      "suite": "alpha-mask",
+      "width": 16,
+      "height": 16,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          8,
+          8
+        ],
+        "rgba": [
+          80,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 64,
+        "transparent": 192,
+        "coverage": 0.25
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-22",
+      "suite": "alpha-mask",
+      "width": 19,
+      "height": 19,
+      "foreground": {
+        "rect": [
+          5,
+          5,
+          9,
+          9
+        ],
+        "rgba": [
+          100,
+          90,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 81,
+        "transparent": 280,
+        "coverage": 0.22437673130193905
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-23",
+      "suite": "alpha-mask",
+      "width": 22,
+      "height": 22,
+      "foreground": {
+        "rect": [
+          6,
+          6,
+          10,
+          10
+        ],
+        "rgba": [
+          120,
+          120,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 100,
+        "transparent": 384,
+        "coverage": 0.2066115702479339
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-24",
+      "suite": "alpha-mask",
+      "width": 9,
+      "height": 9,
+      "foreground": {
+        "rect": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "rgba": [
+          20,
+          30,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 9,
+        "transparent": 72,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-ALPHA-25",
+      "suite": "alpha-mask",
+      "width": 12,
+      "height": 12,
+      "foreground": {
+        "rect": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "rgba": [
+          40,
+          60,
+          20,
+          255
+        ]
+      },
+      "background": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "visible": 16,
+        "transparent": 128,
+        "coverage": 0.1111111111111111
+      }
+    },
+    {
+      "id": "IK-QA-WEIGHT-1",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          12,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 1.2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.2
+      },
+      "expected": {
+        "startWidth": 0.24,
+        "endWidth": 0.24,
+        "maximumWidth": 1.2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-2",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          14,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 1.4,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.30000000000000004
+      },
+      "expected": {
+        "startWidth": 0.42000000000000004,
+        "endWidth": 0.42000000000000004,
+        "maximumWidth": 1.4
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-3",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          16,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 1.6,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.4
+      },
+      "expected": {
+        "startWidth": 0.6400000000000001,
+        "endWidth": 0.6400000000000001,
+        "maximumWidth": 1.6
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-4",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          9,
+          0
+        ],
+        [
+          18,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 1.8,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.5
+      },
+      "expected": {
+        "startWidth": 0.9,
+        "endWidth": 0.9,
+        "maximumWidth": 1.8
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-5",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          20,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.1
+      },
+      "expected": {
+        "startWidth": 0.2,
+        "endWidth": 0.2,
+        "maximumWidth": 2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-6",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          11,
+          0
+        ],
+        [
+          22,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 2.2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.2
+      },
+      "expected": {
+        "startWidth": 0.44000000000000006,
+        "endWidth": 0.44000000000000006,
+        "maximumWidth": 2.2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-7",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          24,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 2.4000000000000004,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.30000000000000004
+      },
+      "expected": {
+        "startWidth": 0.7200000000000002,
+        "endWidth": 0.7200000000000002,
+        "maximumWidth": 2.4000000000000004
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-8",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          13,
+          0
+        ],
+        [
+          26,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 2.6,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.4
+      },
+      "expected": {
+        "startWidth": 1.04,
+        "endWidth": 1.04,
+        "maximumWidth": 2.6
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-9",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          14,
+          0
+        ],
+        [
+          28,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 2.8,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.5
+      },
+      "expected": {
+        "startWidth": 1.4,
+        "endWidth": 1.4,
+        "maximumWidth": 2.8
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-10",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          15,
+          0
+        ],
+        [
+          30,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 3,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.1
+      },
+      "expected": {
+        "startWidth": 0.30000000000000004,
+        "endWidth": 0.30000000000000004,
+        "maximumWidth": 3
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-11",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          16,
+          0
+        ],
+        [
+          32,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 3.2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.2
+      },
+      "expected": {
+        "startWidth": 0.6400000000000001,
+        "endWidth": 0.6400000000000001,
+        "maximumWidth": 3.2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-12",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          17,
+          0
+        ],
+        [
+          34,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 3.4000000000000004,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.30000000000000004
+      },
+      "expected": {
+        "startWidth": 1.0200000000000002,
+        "endWidth": 1.0200000000000002,
+        "maximumWidth": 3.4000000000000004
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-13",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          36,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 3.6,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.4
+      },
+      "expected": {
+        "startWidth": 1.4400000000000002,
+        "endWidth": 1.4400000000000002,
+        "maximumWidth": 3.6
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-14",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          19,
+          0
+        ],
+        [
+          38,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 3.8000000000000003,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.5
+      },
+      "expected": {
+        "startWidth": 1.9000000000000001,
+        "endWidth": 1.9000000000000001,
+        "maximumWidth": 3.8000000000000003
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-15",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 4,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.1
+      },
+      "expected": {
+        "startWidth": 0.4,
+        "endWidth": 0.4,
+        "maximumWidth": 4
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-16",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          21,
+          0
+        ],
+        [
+          42,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 4.2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.2
+      },
+      "expected": {
+        "startWidth": 0.8400000000000001,
+        "endWidth": 0.8400000000000001,
+        "maximumWidth": 4.2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-17",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          22,
+          0
+        ],
+        [
+          44,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 4.4,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.30000000000000004
+      },
+      "expected": {
+        "startWidth": 1.3200000000000003,
+        "endWidth": 1.3200000000000003,
+        "maximumWidth": 4.4
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-18",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          23,
+          0
+        ],
+        [
+          46,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 4.6,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.4
+      },
+      "expected": {
+        "startWidth": 1.8399999999999999,
+        "endWidth": 1.8399999999999999,
+        "maximumWidth": 4.6
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-19",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          24,
+          0
+        ],
+        [
+          48,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 4.800000000000001,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.5
+      },
+      "expected": {
+        "startWidth": 2.4000000000000004,
+        "endWidth": 2.4000000000000004,
+        "maximumWidth": 4.800000000000001
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-20",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          25,
+          0
+        ],
+        [
+          50,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 5,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.1
+      },
+      "expected": {
+        "startWidth": 0.5,
+        "endWidth": 0.5,
+        "maximumWidth": 5
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-21",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          26,
+          0
+        ],
+        [
+          52,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 5.2,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.2
+      },
+      "expected": {
+        "startWidth": 1.04,
+        "endWidth": 1.04,
+        "maximumWidth": 5.2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-22",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          27,
+          0
+        ],
+        [
+          54,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 5.4,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.30000000000000004
+      },
+      "expected": {
+        "startWidth": 1.6200000000000003,
+        "endWidth": 1.6200000000000003,
+        "maximumWidth": 5.4
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-23",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          28,
+          0
+        ],
+        [
+          56,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 5.6000000000000005,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.4
+      },
+      "expected": {
+        "startWidth": 2.24,
+        "endWidth": 2.24,
+        "maximumWidth": 5.6000000000000005
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-24",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          29,
+          0
+        ],
+        [
+          58,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 5.800000000000001,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.5
+      },
+      "expected": {
+        "startWidth": 2.9000000000000004,
+        "endWidth": 2.9000000000000004,
+        "maximumWidth": 5.800000000000001
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-WEIGHT-25",
+      "suite": "constant-centerline-taper",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          0
+        ],
+        [
+          60,
+          0
+        ]
+      ],
+      "settings": {
+        "width": 6,
+        "variance": 0,
+        "taperLength": 0.25,
+        "tipRatio": 0.1
+      },
+      "expected": {
+        "startWidth": 0.6000000000000001,
+        "endWidth": 0.6000000000000001,
+        "maximumWidth": 6
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-1",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        105,
+        210
+      ],
+      "longEdgeMm": 60,
+      "expected": {
+        "widthMm": 30,
+        "heightMm": 60,
+        "scale": 0.2857142857142857
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-2",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        110,
+        220
+      ],
+      "longEdgeMm": 100,
+      "expected": {
+        "widthMm": 50,
+        "heightMm": 100,
+        "scale": 0.45454545454545453
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-3",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        115,
+        230
+      ],
+      "longEdgeMm": 140,
+      "expected": {
+        "widthMm": 70,
+        "heightMm": 140,
+        "scale": 0.6086956521739131
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-4",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        120,
+        240
+      ],
+      "longEdgeMm": 180,
+      "expected": {
+        "widthMm": 90,
+        "heightMm": 180,
+        "scale": 0.75
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-5",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        125,
+        250
+      ],
+      "longEdgeMm": 220,
+      "expected": {
+        "widthMm": 110,
+        "heightMm": 220,
+        "scale": 0.88
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-6",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        130,
+        260
+      ],
+      "longEdgeMm": 260,
+      "expected": {
+        "widthMm": 130,
+        "heightMm": 260,
+        "scale": 1
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-7",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        135,
+        270
+      ],
+      "longEdgeMm": 300,
+      "expected": {
+        "widthMm": 150,
+        "heightMm": 300,
+        "scale": 1.1111111111111112
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-8",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        140,
+        280
+      ],
+      "longEdgeMm": 340,
+      "expected": {
+        "widthMm": 170,
+        "heightMm": 340,
+        "scale": 1.2142857142857142
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-9",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        145,
+        290
+      ],
+      "longEdgeMm": 380,
+      "expected": {
+        "widthMm": 190,
+        "heightMm": 380,
+        "scale": 1.3103448275862069
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-10",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        150,
+        300
+      ],
+      "longEdgeMm": 420,
+      "expected": {
+        "widthMm": 210,
+        "heightMm": 420,
+        "scale": 1.4
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-11",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        155,
+        310
+      ],
+      "longEdgeMm": 460,
+      "expected": {
+        "widthMm": 230,
+        "heightMm": 460,
+        "scale": 1.4838709677419355
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-12",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        160,
+        320
+      ],
+      "longEdgeMm": 500,
+      "expected": {
+        "widthMm": 250,
+        "heightMm": 500,
+        "scale": 1.5625
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-13",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        165,
+        330
+      ],
+      "longEdgeMm": 540,
+      "expected": {
+        "widthMm": 270,
+        "heightMm": 540,
+        "scale": 1.6363636363636365
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-14",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        170,
+        340
+      ],
+      "longEdgeMm": 580,
+      "expected": {
+        "widthMm": 290,
+        "heightMm": 580,
+        "scale": 1.7058823529411764
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-15",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        175,
+        350
+      ],
+      "longEdgeMm": 620,
+      "expected": {
+        "widthMm": 310,
+        "heightMm": 620,
+        "scale": 1.7714285714285714
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-16",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        180,
+        360
+      ],
+      "longEdgeMm": 660,
+      "expected": {
+        "widthMm": 330,
+        "heightMm": 660,
+        "scale": 1.8333333333333333
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-17",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        185,
+        370
+      ],
+      "longEdgeMm": 700,
+      "expected": {
+        "widthMm": 350,
+        "heightMm": 700,
+        "scale": 1.8918918918918919
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-18",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        190,
+        380
+      ],
+      "longEdgeMm": 740,
+      "expected": {
+        "widthMm": 370,
+        "heightMm": 740,
+        "scale": 1.9473684210526316
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-19",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        195,
+        390
+      ],
+      "longEdgeMm": 780,
+      "expected": {
+        "widthMm": 390,
+        "heightMm": 780,
+        "scale": 2
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-20",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        200,
+        400
+      ],
+      "longEdgeMm": 820,
+      "expected": {
+        "widthMm": 410,
+        "heightMm": 820,
+        "scale": 2.05
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-21",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        205,
+        410
+      ],
+      "longEdgeMm": 860,
+      "expected": {
+        "widthMm": 430,
+        "heightMm": 860,
+        "scale": 2.097560975609756
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-22",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        210,
+        420
+      ],
+      "longEdgeMm": 900,
+      "expected": {
+        "widthMm": 450,
+        "heightMm": 900,
+        "scale": 2.142857142857143
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-23",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        215,
+        430
+      ],
+      "longEdgeMm": 940,
+      "expected": {
+        "widthMm": 470,
+        "heightMm": 940,
+        "scale": 2.186046511627907
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-24",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        220,
+        440
+      ],
+      "longEdgeMm": 980,
+      "expected": {
+        "widthMm": 490,
+        "heightMm": 980,
+        "scale": 2.227272727272727
+      },
+      "tolerance": 0.000001
+    },
+    {
+      "id": "IK-QA-SIZE-25",
+      "suite": "physical-artboard",
+      "viewBox": [
+        0,
+        0,
+        225,
+        450
+      ],
+      "longEdgeMm": 1020,
+      "expected": {
+        "widthMm": 510,
+        "heightMm": 1020,
+        "scale": 2.2666666666666666
+      },
+      "tolerance": 0.000001
+    }
+  ]
+}

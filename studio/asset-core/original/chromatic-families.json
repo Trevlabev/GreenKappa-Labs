@@ -1,0 +1,659 @@
+{
+  "format": "inklith.asset-pack",
+  "version": 1,
+  "kind": "chromatic-family",
+  "origin": "Original INKLITH procedural assets",
+  "status": "candidate; artist review and adapter required",
+  "assets": [
+    {
+      "id": "IK-CF-toxic-neon-base",
+      "name": "Toxic neon / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f4ffbb",
+        "reflected": "#c9ef43",
+        "local": "#6dcb39",
+        "shadow": "#237d5a",
+        "occlusion": "#17343e"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-toxic-neon-muted",
+      "name": "Toxic neon / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d7dfac",
+        "reflected": "#b7d352",
+        "local": "#72b84b",
+        "shadow": "#3a7e64",
+        "occlusion": "#31474f"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-toxic-neon-pastel",
+      "name": "Toxic neon / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f4fbc5",
+        "reflected": "#d2ef67",
+        "local": "#8ad360",
+        "shadow": "#519679",
+        "occlusion": "#475d63"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-toxic-neon-low-key",
+      "name": "Toxic neon / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c0c995",
+        "reflected": "#9fbd39",
+        "local": "#59a131",
+        "shadow": "#20654b",
+        "occlusion": "#162d35"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-toxic-neon-warm",
+      "name": "Toxic neon / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f4edad",
+        "reflected": "#cedf44",
+        "local": "#7dc03b",
+        "shadow": "#3c7b58",
+        "occlusion": "#313b3f"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-synthetic-ultraviolet-base",
+      "name": "Synthetic ultraviolet / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fce0ff",
+        "reflected": "#cf8af4",
+        "local": "#a044e1",
+        "shadow": "#54278b",
+        "occlusion": "#231333"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-synthetic-ultraviolet-muted",
+      "name": "Synthetic ultraviolet / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#ddc8df",
+        "reflected": "#bb88d7",
+        "local": "#9853c9",
+        "shadow": "#5f3d88",
+        "occlusion": "#3a2e46"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-synthetic-ultraviolet-pastel",
+      "name": "Synthetic ultraviolet / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fae3fa",
+        "reflected": "#d7a0f1",
+        "local": "#b26ae3",
+        "shadow": "#77539f",
+        "occlusion": "#51435b"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-synthetic-ultraviolet-low-key",
+      "name": "Synthetic ultraviolet / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c7b1ca",
+        "reflected": "#a46fc1",
+        "local": "#8039b3",
+        "shadow": "#452370",
+        "occlusion": "#20132d"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-synthetic-ultraviolet-warm",
+      "name": "Synthetic ultraviolet / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fbd2e9",
+        "reflected": "#d386df",
+        "local": "#aa49cf",
+        "shadow": "#672f83",
+        "occlusion": "#3c1e36"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-iridescent-petrol-base",
+      "name": "Iridescent petrol / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#b9ffde",
+        "reflected": "#4ddcc1",
+        "local": "#168eac",
+        "shadow": "#23509c",
+        "occlusion": "#27204d"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-iridescent-petrol-muted",
+      "name": "Iridescent petrol / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#abdfc7",
+        "reflected": "#5ac5b1",
+        "local": "#318ba1",
+        "shadow": "#3a5c95",
+        "occlusion": "#3d385a"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-iridescent-petrol-pastel",
+      "name": "Iridescent petrol / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c6fbe0",
+        "reflected": "#72e0ca",
+        "local": "#47a3b9",
+        "shadow": "#5173ad",
+        "occlusion": "#544e6f"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-iridescent-petrol-low-key",
+      "name": "Iridescent petrol / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#93c9b0",
+        "reflected": "#40ae9a",
+        "local": "#16728a",
+        "shadow": "#20427d",
+        "occlusion": "#231d41"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-iridescent-petrol-warm",
+      "name": "Iridescent petrol / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c0edcc",
+        "reflected": "#61cfb2",
+        "local": "#308aa0",
+        "shadow": "#3c5392",
+        "occlusion": "#3f294c"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-molten-enamel-base",
+      "name": "Molten enamel / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fff0bc",
+        "reflected": "#ffc055",
+        "local": "#f26c48",
+        "shadow": "#b62543",
+        "occlusion": "#451731"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-molten-enamel-muted",
+      "name": "Molten enamel / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#dfd4ad",
+        "reflected": "#dfb060",
+        "local": "#d67156",
+        "shadow": "#a93c52",
+        "occlusion": "#543145"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-molten-enamel-pastel",
+      "name": "Molten enamel / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fcf0c6",
+        "reflected": "#fcca75",
+        "local": "#f2896b",
+        "shadow": "#c35167",
+        "occlusion": "#6b4759"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-molten-enamel-low-key",
+      "name": "Molten enamel / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c9bd96",
+        "reflected": "#c99847",
+        "local": "#bf583d",
+        "shadow": "#912139",
+        "occlusion": "#3a162b"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-molten-enamel-warm",
+      "name": "Molten enamel / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fde0ae",
+        "reflected": "#fdb653",
+        "local": "#f26c48",
+        "shadow": "#bd2e44",
+        "occlusion": "#5a2134"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-candy-coated-metal-base",
+      "name": "Candy-coated metal / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#ffe6f6",
+        "reflected": "#ff90d0",
+        "local": "#ef388c",
+        "shadow": "#872d8e",
+        "occlusion": "#332047"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-candy-coated-metal-muted",
+      "name": "Candy-coated metal / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#dfcdd9",
+        "reflected": "#df8cbc",
+        "local": "#d34a89",
+        "shadow": "#85428b",
+        "occlusion": "#463855"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-candy-coated-metal-pastel",
+      "name": "Candy-coated metal / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fce8f3",
+        "reflected": "#fca5d5",
+        "local": "#f060a0",
+        "shadow": "#9f58a2",
+        "occlusion": "#5d4e6a"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-candy-coated-metal-low-key",
+      "name": "Candy-coated metal / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c9b6c3",
+        "reflected": "#c973a5",
+        "local": "#bd3071",
+        "shadow": "#6d2773",
+        "occlusion": "#2c1d3c"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-candy-coated-metal-warm",
+      "name": "Candy-coated metal / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fdd7e1",
+        "reflected": "#fd8cc0",
+        "local": "#ef3e84",
+        "shadow": "#943586",
+        "occlusion": "#4a2947"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-neo-traditional-earth-base",
+      "name": "Neo-traditional earth / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f1e0ba",
+        "reflected": "#c5aa69",
+        "local": "#9d5240",
+        "shadow": "#495e54",
+        "occlusion": "#292e35"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-neo-traditional-earth-muted",
+      "name": "Neo-traditional earth / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d5c8ac",
+        "reflected": "#b4a06f",
+        "local": "#965e50",
+        "shadow": "#57675f",
+        "occlusion": "#3f4348"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-neo-traditional-earth-pastel",
+      "name": "Neo-traditional earth / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f1e3c4",
+        "reflected": "#cfb985",
+        "local": "#b07565",
+        "shadow": "#6e7e75",
+        "occlusion": "#55585c"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-neo-traditional-earth-low-key",
+      "name": "Neo-traditional earth / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#beb195",
+        "reflected": "#9c8856",
+        "local": "#7d4437",
+        "shadow": "#3d4d46",
+        "occlusion": "#24282e"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-neo-traditional-earth-warm",
+      "name": "Neo-traditional earth / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#f1d2ac",
+        "reflected": "#caa365",
+        "local": "#a75541",
+        "shadow": "#5d6053",
+        "occlusion": "#413537"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-nocturnal-blue-base",
+      "name": "Nocturnal blue / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d1ebff",
+        "reflected": "#79b6dc",
+        "local": "#4072b9",
+        "shadow": "#303f7b",
+        "occlusion": "#1b1938"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-nocturnal-blue-muted",
+      "name": "Nocturnal blue / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#bdd0df",
+        "reflected": "#7ba9c5",
+        "local": "#5076ab",
+        "shadow": "#444f7c",
+        "occlusion": "#34334a"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-nocturnal-blue-pastel",
+      "name": "Nocturnal blue / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d8ecfa",
+        "reflected": "#94c3df",
+        "local": "#678ec3",
+        "shadow": "#5b6693",
+        "occlusion": "#4b485f"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-nocturnal-blue-low-key",
+      "name": "Nocturnal blue / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#a6baca",
+        "reflected": "#6291af",
+        "local": "#365c94",
+        "shadow": "#2a3564",
+        "occlusion": "#191830"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-nocturnal-blue-warm",
+      "name": "Nocturnal blue / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d5dce9",
+        "reflected": "#88adca",
+        "local": "#5571ab",
+        "shadow": "#474475",
+        "occlusion": "#35233a"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-spectral-coral-base",
+      "name": "Spectral coral / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fff0cf",
+        "reflected": "#ffbfa8",
+        "local": "#f3758b",
+        "shadow": "#b04482",
+        "occlusion": "#51234d"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-spectral-coral-muted",
+      "name": "Spectral coral / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#dfd4bb",
+        "reflected": "#dfaf9e",
+        "local": "#d67888",
+        "shadow": "#a45382",
+        "occlusion": "#5d3a5a"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-spectral-coral-pastel",
+      "name": "Spectral coral / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fcf0d5",
+        "reflected": "#fccab6",
+        "local": "#f3909f",
+        "shadow": "#bf6a98",
+        "occlusion": "#75506f"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-spectral-coral-low-key",
+      "name": "Spectral coral / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c9bda5",
+        "reflected": "#c99887",
+        "local": "#c05f70",
+        "shadow": "#8c3969",
+        "occlusion": "#432041"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-spectral-coral-warm",
+      "name": "Spectral coral / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fde0bf",
+        "reflected": "#fdb59c",
+        "local": "#f37483",
+        "shadow": "#b8497b",
+        "occlusion": "#642c4c"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-acid-amber-base",
+      "name": "Acid amber / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#ffffd3",
+        "reflected": "#fbdc72",
+        "local": "#dc9b26",
+        "shadow": "#8a4c2e",
+        "occlusion": "#33212b"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-acid-amber-muted",
+      "name": "Acid amber / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#dfdfbe",
+        "reflected": "#dcc576",
+        "local": "#c5943d",
+        "shadow": "#885943",
+        "occlusion": "#463940"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-acid-amber-pastel",
+      "name": "Acid amber / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fcfbd8",
+        "reflected": "#f9e08c",
+        "local": "#e1ad51",
+        "shadow": "#a17057",
+        "occlusion": "#5d4e55"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-acid-amber-low-key",
+      "name": "Acid amber / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c9c9a8",
+        "reflected": "#c6ae5d",
+        "local": "#ae7c23",
+        "shadow": "#6f3f29",
+        "occlusion": "#2c1e26"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-acid-amber-warm",
+      "name": "Acid amber / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#fdedc2",
+        "reflected": "#facf6d",
+        "local": "#df952a",
+        "shadow": "#965031",
+        "occlusion": "#4a2a2e"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-ocean-glass-base",
+      "name": "Ocean glass / base",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#d7fff6",
+        "reflected": "#8ce6d6",
+        "local": "#279bc0",
+        "shadow": "#245082",
+        "occlusion": "#1a233d"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-ocean-glass-muted",
+      "name": "Ocean glass / muted",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#c1dfd9",
+        "reflected": "#89cdc1",
+        "local": "#3d94b0",
+        "shadow": "#3b5c82",
+        "occlusion": "#343a4e"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-ocean-glass-pastel",
+      "name": "Ocean glass / pastel",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#ddfbf3",
+        "reflected": "#a3e8da",
+        "local": "#54adc9",
+        "shadow": "#527398",
+        "occlusion": "#4a5063"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-ocean-glass-low-key",
+      "name": "Ocean glass / low-key",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#aac9c3",
+        "reflected": "#70b6aa",
+        "local": "#237c99",
+        "shadow": "#204269",
+        "occlusion": "#192034"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    },
+    {
+      "id": "IK-CF-ocean-glass-warm",
+      "name": "Ocean glass / warm",
+      "colorSpace": "sRGB",
+      "roles": {
+        "highlight": "#daede1",
+        "reflected": "#98d7c5",
+        "local": "#3f95b2",
+        "shadow": "#3d537b",
+        "occlusion": "#342c3e"
+      },
+      "derivation": "Original curated seed palette and RGB blend variant; not physical pigments or gamut-managed curve."
+    }
+  ]
+}

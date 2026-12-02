@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "sourceVerification": "Original candidate assets; JSON readback, distinct IDs in these packs and raw map/alpha encoded lengths validated; no visual or engine integration verification.",
+  "files": [
+    {
+      "path": "original/construction-shapes.json",
+      "blob": "4de70a6d49ec90d23b89a985f4eaed375d03869b",
+      "characters": 75038,
+      "count": 150,
+      "kind": "editable-svg-shape"
+    },
+    {
+      "path": "original/regression-fixtures.json",
+      "blob": "a4605625e76aec5b7347ed3161d63daa8dbf6544",
+      "characters": 49201,
+      "count": 100,
+      "kind": "deterministic-regression-fixture"
+    },
+    {
+      "path": "original/print-calibration.json",
+      "blob": "9856e359678b943e136313b297531cd4bd47d628",
+      "characters": 20633,
+      "count": 20,
+      "kind": "physical-print-calibration"
+    },
+    {
+      "path": "original/brush-tips.json",
+      "blob": "67e965c46cafd8714d20b973511a4f23b18c21fc",
+      "characters": 585613,
+      "count": 100,
+      "kind": "brush-tip"
+    },
+    {
+      "path": "original/material-maps-1.json",
+      "blob": "9e0ba15cf57d7e084e2bd87912fbe6f09f97a4f4",
+      "characters": 664438,
+      "count": 20,
+      "kind": "procedural-material-set"
+    },
+    {
+      "path": "original/material-maps-2.json",
+      "blob": "b0290d90220c057fee3d622ef7ba6cf41fda02a7",
+      "characters": 664933,
+      "count": 20,
+      "kind": "procedural-material-set"
+    },
+    {
+      "path": "original/material-maps-3.json",
+      "blob": "ceabeec198ed777f619c4283b86ec86a692af969",
+      "characters": 664728,
+      "count": 20,
+      "kind": "procedural-material-set"
+    },
+    {
+      "path": "original/lettering-guides.json",
+      "blob": "757f59e2daa685314c3b326e7ade9c2553400a11",
+      "characters": 36252,
+      "count": 40,
+      "kind": "lettering-guide"
+    }
+  ]
+}

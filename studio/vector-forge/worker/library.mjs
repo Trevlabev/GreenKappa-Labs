@@ -1,3 +1,4 @@
+import {documentBudget} from "../quality.mjs";
 import {validateAssetPack} from "../asset-core.mjs";
 // Private two-artist shared library. Only reachable through the authenticated Worker.
 const idOK=id=>typeof id==="string"&&/^vf-[\w-]{1,100}$/.test(id);
@@ -5,9 +6,9 @@ const textOK=(v,n)=>typeof v==="string"&&v.length<=n;
 const imgOK=v=>typeof v==="string"&&v.length<=400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export function projectInput(p){
- if(!p||p.version!==1||!idOK(p.id)||!textOK(p.name,100)||!p.name.trim()||!textOK(p.svg,180000)||!p.svg.trim()||!p.effects||typeof p.effects!=="object"||Array.isArray(p.effects)||Object.keys(p.effects).length>1500||JSON.stringify(p.effects).length>70000)throw Error("Project exceeds shared-library limits or is invalid.");
+ if(!p||p.version!==1||!idOK(p.id)||!textOK(p.name,100)||!p.name.trim()||!textOK(p.svg,600000)||!p.svg.trim()||!p.effects||typeof p.effects!=="object"||Array.isArray(p.effects)||Object.keys(p.effects).length>1500||JSON.stringify(p.effects).length>70000)throw Error("Project exceeds shared-library limits or is invalid.");
  // Artwork is inert JSON storage; the client must run its strict SVG parser before display.
- return {version:1,id:p.id,name:p.name,svg:p.svg,effects:p.effects};
+ const project={version:1,id:p.id,name:p.name,svg:p.svg,effects:p.effects};if(!documentBudget(project).shared)throw Error("Shared project exceeds byte budget.");return project;
 }
 export function referenceInput(r){
  if(!r||!idOK(r.id)||!textOK(r.name,100)||!r.name.trim()||!textOK(r.tags,240)||!textOK(r.notes,12000)||!["guidance","image"].includes(r.kind)||r.kind==="image"&&!imgOK(r.image)||r.kind==="guidance"&&r.image||!r.notes.trim()&&r.kind==="guidance")throw Error("Invalid reference or image exceeds size limit.");
@@ -21,6 +22,13 @@ export function chooseReferences(records,prompt){
  const images=records.filter(r=>r.kind==="image"&&score(r)>0).sort((a,b)=>score(b)-score(a)||a.id.localeCompare(b.id)).slice(0,2);
  return {guidance,images};
 }
+
+// Bounded UTF-8-safe chunk storage, backward compatible with older inline project revisions.
+export function projectChunks(project){const raw=JSON.stringify(project),parts=[];for(let i=0;i<raw.length;i+=28000)parts.push(raw.slice(i,i+28000));if(parts.length>32)throw Error("Shared project chunk budget exceeded");return parts;}
+async function readRevision(tx,key){const item=await tx.get(key);if(!item)throw Error("Project revision missing.");if(item.format!=="inklith.chunked-project")return item;if(!Number.isInteger(item.parts)||item.parts<1||item.parts>32)throw Error("Invalid project chunk index");const parts=[];for(let i=0;i<item.parts;i++){const s=await tx.get(key+":"+i);if(typeof s!=="string")throw Error("Project revision incomplete.");parts.push(s);}return projectInput(JSON.parse(parts.join("")));}
+async function writeRevision(tx,key,project){const parts=projectChunks(project);if(parts.length===1){await tx.put(key,project);return;}for(let i=0;i<parts.length;i++)await tx.put(key+":"+i,parts[i]);await tx.put(key,{format:"inklith.chunked-project",parts:parts.length});}
+async function deleteRevision(tx,key){const item=await tx.get(key);if(item?.format==="inklith.chunked-project"){if(!Number.isInteger(item.parts)||item.parts<1||item.parts>32)throw Error("Invalid project chunk index");for(let i=0;i<item.parts;i++)await tx.delete(key+":"+i);}await tx.delete(key);}
+
 export class StudioLibrary{
  constructor(state,env){this.state=state;this.env=env;}
  async fetch(request){
@@ -54,14 +62,14 @@ export class StudioLibrary{
     });return response(result,result.conflict?409:200);
    }
    if(action==="list"){const [projects,references]=await Promise.all([store.get("projects"),store.get("references")]);return response({projects:projects||[],references:references||[]});}
-   if(action==="get"){if(!idOK(b.id))throw Error("Invalid project ID.");const meta=(await store.get("projects")||[]).find(p=>p.id===b.id);if(!meta)return response({error:"Project not found."},404);const version=Number(b.revision??meta.revision);if(!Number.isInteger(version)||!meta.versions.includes(version))return response({error:"Revision not found."},404);return response({project:await store.get("p:"+b.id+":"+version),revision:version,latest:meta.revision});}
+   if(action==="get"){if(!idOK(b.id))throw Error("Invalid project ID.");const result=await store.transaction(async tx=>{const meta=(await tx.get("projects")||[]).find(p=>p.id===b.id);if(!meta)return {error:"Project not found."};const version=Number(b.revision??meta.revision);if(!Number.isInteger(version)||!meta.versions.includes(version))return {error:"Revision not found."};return {project:await readRevision(tx,"p:"+b.id+":"+version),revision:version,latest:meta.revision};});return response(result,result.error?404:200);}
    if(action==="save"){
     const project=projectInput(b.project),expected=Number(b.expectedRevision);if(!Number.isInteger(expected)||expected<0)throw Error("Invalid expected revision.");
     const result=await store.transaction(async tx=>{const all=await tx.get("projects")||[],old=all.find(p=>p.id===project.id);
      if((old?.revision||0)!==expected)return {conflict:true,latest:old?.revision||0};
      if(!old&&all.length>=40)return {full:true};
      const revision=expected+1,versions=[...(old?.versions||[]),revision],meta={id:project.id,name:project.name,revision,versions:versions.slice(-8),updated:new Date().toISOString(),editor:String(b.editor||"").slice(0,120)};
-     await tx.put("p:"+project.id+":"+revision,project);for(const v of versions.slice(0,-8))await tx.delete("p:"+project.id+":"+v);
+     await writeRevision(tx,"p:"+project.id+":"+revision,project);for(const v of versions.slice(0,-8))await deleteRevision(tx,"p:"+project.id+":"+v);
      await tx.put("projects",[...all.filter(p=>p.id!==project.id),meta]);return {meta};
     });return response(result,result.conflict?409:result.full?507:200);
    }

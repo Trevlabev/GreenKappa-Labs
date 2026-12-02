@@ -1,3 +1,7 @@
+import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
+import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor} from "./anatomy-uv.mjs";
+import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap} from "./asset-core-runtime.mjs";
+import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
@@ -10,11 +14,12 @@ import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
+let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role".split(" "));
  const paintAttrs=new Set(["fill","stroke","color","stop-color"]);
  const serializer=new XMLSerializer();
  const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Inklith study</title></svg>';
@@ -44,6 +49,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     else if(/^url\(/i.test(v)){const m=v.match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);if(!m||!["fill","stroke","clip-path","mask"].includes(k))throw Error("External or unsupported SVG reference.");refs.push([el,attr,m[1],true]);}
     else if(/url\s*\(/i.test(v)||/javascript:|https?:|data:/i.test(v))throw Error("External or unsafe SVG resource.");
     else if(paintAttrs.has(k)&&!validPaint(v))throw Error(`Unsupported paint: ${v}`);
+    else if(k==="data-vf-sculpt"){if(v.length>20000)throw Error("Sculpt metadata exceeds limit.");sculptSpec(JSON.parse(v));}
+    else if(k==="data-vf-family"&&!/^IK-CF-[a-z0-9-]{1,90}$/.test(v))throw Error("Invalid color family ID.");
+    else if(k==="data-vf-role"&&!COLOR_ROLES.includes(v))throw Error("Invalid color role.");
     else if(k==="d"&&!/^[Mm][0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]*$/.test(v))throw Error("Invalid SVG path syntax.");
    }
   }
@@ -122,7 +130,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(g.childNodes.length)parent.insertBefore(g,el.nextSibling);
   }return svg;
  }
- function saveDraft(){let snapshot=structuredClone(state);$("save-state").textContent="Saving local draft…";storePut({...snapshot,id:"__draft",draftId:state.id,updated:Date.now()}).then(()=>{$("save-state").textContent="Local draft saved";}).catch(e=>{$("save-state").textContent="Local save unavailable";status("Autosave unavailable: "+e.message);});}
+ let draftSequence=0,draftQueue=Promise.resolve();
+ function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence;$("save-state").textContent="Saving local draft…";
+ draftQueue=draftQueue.catch(()=>{}).then(async()=>{if(seq!==draftSequence)return;try{await storePut({...snapshot,id:"__draft",draftId:snapshot.id,updated:Date.now()});if(seq===draftSequence)$("save-state").textContent="Local draft saved";}catch(e){if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";status("Autosave unavailable: "+e.message);}}});}
  function commit(next,select=selected){
   history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];state=next;selected=select;render();saveDraft();
  }
@@ -158,7 +168,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    $("material-state").textContent=e?`Active: ${e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
   }else $("material-state").textContent="Select a region.";
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;
-  $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;
+  $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=budgetMessage(budget);
  }
  function fit(){
   const svg=$("stage").querySelector("svg");if(!svg)return;
@@ -187,7 +197,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5,tiltX:e.tiltX||0,tiltY:e.tiltY||0};}
 
- function currentBrushSettings(){return brushSettings({size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,scatter:Number($("brush-scatter").value)/100,rotationJitter:Number($("brush-spin-jitter").value),pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
+ function currentBrushSettings(){return brushSettings({pressureCurve:corePressure?.points||null,size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,scatter:Number($("brush-scatter").value)/100,rotationJitter:Number($("brush-spin-jitter").value),pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
  function brushStatus(s){$("brush-status").textContent=s;status(s);}
  function brushTarget(svg,id){
   const el=lookup(svg,id);if(!el||el.localName!=="rect"||!(el.getAttribute("data-vf-label")||"").startsWith("Brush / "))return null;
@@ -293,7 +303,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab;
   for(const b of document.querySelectorAll("[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
-  if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");
+  if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d")$("native-uv-load").click();
   $("focus-mode").setAttribute("aria-pressed","false");$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
  }
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
@@ -302,7 +312,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
  function applyTipDefaults(){
-  const tip=assetById($("asset-pen-tip").value),p=brushPreset(tip?.name||"");
+  const tip=assetById($("asset-pen-tip").value),p=tip?.coreBehavior?{spacing:tip.coreBehavior.spacing,flow:1,rotation:tip.coreBehavior.rotation==="stroke-direction"?"direction":"fixed",scatter:tip.coreBehavior.scatter,rotationJitter:0}:brushPreset(tip?.name||"");if(tip?.coreBehavior)$("brush-opacity").value=Math.round(tip.coreBehavior.opacity*100);
   $("brush-spacing").value=p.spacing*100;$("brush-flow").value=p.flow*100;$("brush-rotation").value=p.rotation;$("brush-scatter").value=p.scatter*100;$("brush-spin-jitter").value=p.rotationJitter;
   showBrushSample();brushStatus("Loaded recommended dynamics for "+(tip?.name||"Round ink")+". Adjust any parameter to customize.");
  }
@@ -609,7 +619,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
 
 
- function readWeightSettings(){return {variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
+ function readWeightSettings(){return {profilePoints:$("line-style").value==="adaptive"?coreContour?.points||null:null,variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
  const weightPresets={
   subtle:{strokeStyle:"adaptive",outer:.9,inner:.55,detailRatio:.65,variance:.25,outerVariance:1,structuralVariance:.8,detailVariance:.5,taperLength:.16,tipRatio:.55,directional:.6},
   expressive:{strokeStyle:"adaptive",outer:1.5,inner:.7,detailRatio:.38,variance:.65,outerVariance:1,structuralVariance:1,detailVariance:.65,taperLength:.25,tipRatio:.2,directional:.7},
@@ -635,7 +645,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }
    const next={...base,name:treatmentName(base,"Linework"),svg:serial(parse(serial(svg))),effects:{}};
 
-   return {next,message:result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background"};
+   return {next,message:result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background · "+budgetMessage(documentBudget(next))};
  }
  async function previewLinework(){
   if(localBusy)return;localBusy=true;$("line-preview").disabled=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;
@@ -772,10 +782,10 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(mode==="harmony")palette=harmony($("ramp-base").value,$("palette-harmony").value);
   const weightChoice=$("ai-weight-profile").value;
   const lineSettings=lines!=="none"||request.finish==="linework"?readLineSettings():null;
-  if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice]);
+  if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice],{profilePoints:null});
   if(lineSettings&&lines!=="none"&&lines!=="studio")lineSettings.mode=lines;
   const notes=[];
-  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));
+  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
   return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
@@ -826,20 +836,20 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
-  if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
-  let finishRequest;try{finishRequest=readAIFinish(task,only);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
+  if(!documentBudget(base).ai)return aiMessage(budgetMessage(documentBudget(base))+". No paid request sent.");
+  let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);directedPrompt=composeBrief(prompt,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   const localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;
   clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
   try{
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const directedPrompt=finishRequest.artDirection?(prompt.slice(0,Math.max(1,8000-finishRequest.artDirection.length-32))+"\n\nArtistic controls:\n"+finishRequest.artDirection).slice(0,8000):prompt;
+
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
-   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=directedPrompt;aiPortfolio=portfolioApproved;
+   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
@@ -903,7 +913,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const guide=aiFinishRequest?.artDirection||"",tail="\nRefinement direction: "+direction+"\nArtistic controls: "+guide;const prompt=(("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary).slice(0,Math.max(0,8000-tail.length))+tail).slice(0,8000);
+   const guide=aiFinishRequest?.artDirection||"";const prompt=composeBrief("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nRefinement direction: "+direction,guide);
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
@@ -991,7 +1001,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   sharedStatus(result.projects.length+" shared projects · "+result.references.length+" approved references.");
  }
  $("shared-refresh").onclick=async()=>{if(libraryBusy)return;sharedBusy(true);try{await loadShared();}catch(e){sharedStatus(e.message);}finally{sharedBusy(false);}};
- $("shared-save").onclick=async()=>{if(libraryBusy)return;const snapshot=structuredClone(state);if(!window.confirm("Share this project with both authenticated studio artists?"))return;sharedBusy(true);try{
+ $("shared-save").onclick=async()=>{if(libraryBusy)return;const snapshot=structuredClone(state);if(!documentBudget(snapshot).shared)return sharedStatus(budgetMessage(documentBudget(snapshot))+". Save locally or export a project backup; no shared request sent.");if(!window.confirm("Share this project with both authenticated studio artists?"))return;sharedBusy(true);try{
   const data=await libraryAPI({action:"save",project:snapshot,expectedRevision:sharedVersions.get(snapshot.id)||0});sharedVersions.set(snapshot.id,data.meta.revision);await loadShared();sharedStatus("Shared revision "+data.meta.revision+" saved.");
  }catch(e){sharedStatus("Save failed: "+e.message+" If another revision exists, open the latest shared project or save a local copy under a new project ID.");}finally{sharedBusy(false);}};
  bindFile("private-ref-image",async f=>{if(f.size>20000000||!["image/png","image/jpeg","image/webp"].includes(f.type))throw Error("Choose a supported image under 20 MB.");privateImageFile=f;sharedStatus("Approved image selected: "+f.name);});
@@ -1103,11 +1113,11 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   }
   $("asset-kind").onchange=refreshAssetControls;$("asset-library").onchange=showAssetPreview;$("asset-color-palette").onchange=showAssetPalette;
   $("asset-open").onclick=()=>{const a=assetById($("asset-library").value);if(!a)return;try{if(a.kind==="fixture"){if(confirmReplace()){replace(fresh(serial(parse(a.svg,true)),a.name));setPanel("layers");assetStatus("Fixture opened as an independent editable project.");}}else if(a.kind==="sprite"){if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(spriteBlob(a));$("reference").src=refURL;$("reference").hidden=false;$("reference-opacity").value=50;$("reference").style.opacity=.5;assetStatus("Sprite reference loaded locally; excluded from exports.");}}catch(e){assetStatus(e.message);}};
-  $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:runtimeAssets})],{type:"application/json"}),"VectorForge-local-assets.json");
+  $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:mergeAssets(localAssets,sharedAssets,builtInAssets)})],{type:"application/json"}),"VectorForge-local-assets.json");
  }
  function makeAssetPack(assets){return {format:"vector-forge-assets",version:1,assets};}
  function mergeAssets(...lists){const merged=new Map();for(const list of lists)for(const a of list)merged.set(a.kind+":"+a.sha256,a);const ids=new Set();return [...merged.values()].map(a=>{let id=a.id;if(ids.has(id))id=a.kind+"-"+a.sha256;if(ids.has(id))throw Error("Asset identity collision.");ids.add(id);return id===a.id?a:{...a,id};});}
- function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets);refreshAssetControls();}
+ function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets,coreRuntimeAssets);refreshAssetControls();}
  async function readAssetFile(file,limit){if(file.size>limit)throw Error("Asset pack exceeds the selected library size limit.");const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);return assets;}
  async function syncSharedAssets(strict=false){
   if(assetSyncBusy){if(strict)throw Error("Shared assets are already refreshing. Try again.");return;}
@@ -1142,7 +1152,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const makeCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};
   const release=c=>{if(c){c.width=1;c.height=1;}};
   function printPlan(){const s=sizeOf(),l=printTiles(s.width,s.height,$("print-paper").value,Number($("print-overlap").value));return {s,l};}
-  $("print-plan").onclick=()=>{try{const {s,l}=printPlan();output("print-status",s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm (artboard) · "+l.tiles.length+" page(s) · print at actual size.");}catch(e){output("print-status",e.message);}};
+  $("print-plan").onclick=()=>{try{const {s,l}=printPlan();output("print-status",s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm (artboard) · "+l.tiles.length+" page(s) · approx. "+Math.round(printResolution(Math.max(s.width,s.height)).ppi)+" ppi · print at actual size.");}catch(e){output("print-status",e.message);}};
   async function sourceCanvas(base,kind,edge){
    let svg=materialize(base.svg,base.effects);
    if(kind==="stencil"){
@@ -1161,7 +1171,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    let source,tile;const btn=$("print-pdf");btn.disabled=true;
    try{
     const base=structuredClone(state),{s,l}=printPlan(),kind=$("print-kind").value,mirror=$("print-mirror").checked;
-    const edge=Math.min(4500,Math.max(320,Math.round(Math.max(s.width,s.height)/25.4*300)));
+    const {edge}=printResolution(Math.max(s.width,s.height));
     output("print-status","Preparing "+l.tiles.length+" page(s) locally…");
     source=await sourceCanvas(base,kind,edge);const images=[];
     for(const t of l.tiles){
@@ -1191,11 +1201,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }finally{host.remove();}
   }
   $("preflight-run").onclick=async()=>{const b=$("preflight-run");b.disabled=true;try{
-   const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,blackThreshold());if(!m.visible)throw Error("No visible artwork.");
-   const pct=v=>(100*v).toFixed(1)+"%";const gap=Number($("preflight-gap").value),stroke=Number($("preflight-stroke").value);if(![gap,stroke].every(v=>Number.isFinite(v)&&v>0&&v<=20))throw Error("Review thresholds must be greater than 0 and at most 20 mm.");const g=gapMetrics(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,gap),st=explicitStrokeStats(base,s.scale,stroke);
-   $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/512).toFixed(2)+" mm/sample along long edge).";
+   const base=structuredClone(state),key=JSON.stringify(state),s=sizeOf(base),black=blackThreshold(),gap=Number($("preflight-gap").value),stroke=Number($("preflight-stroke").value),edge=Number($("preflight-resolution").value),sizeSetting=$("print-size").value; if(![512,768].includes(edge))throw Error("Invalid sample resolution.");const sample=await sampleArtwork(base,edge),m=pixelMetrics(sample.rgba,sample.w,sample.h,black);if(JSON.stringify(state)!==key||sizeSetting!==$("print-size").value||black!==blackThreshold()||gap!==Number($("preflight-gap").value)||stroke!==Number($("preflight-stroke").value)||edge!==Number($("preflight-resolution").value))throw Error("Artwork or settings changed during analysis. Run again.");if(!m.visible)throw Error("No visible artwork.");
+   const pct=v=>(100*v).toFixed(1)+"%";if(![gap,stroke].every(v=>Number.isFinite(v)&&v>0&&v<=20))throw Error("Review thresholds must be greater than 0 and at most 20 mm.");const g=gapMetrics(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,gap),st=explicitStrokeStats(base,s.scale,stroke),dt=darkThickness(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,stroke,black);
+   $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/edge).toFixed(2)+" mm/sample along long edge).";
    $("preflight-result").textContent+="\nEnclosed transparent scanline gaps below "+gap+" mm: "+g.narrow+" of "+g.total+" runs"+(g.min===null?"":" (smallest sampled "+g.min.toFixed(2)+" mm)")+"\nExplicit numeric strokes below "+stroke+" mm: "+st.thin+" of "+st.count+(st.min===null?"":" (smallest estimated "+st.min.toFixed(2)+" mm)");
-   output("preflight-status","Sampled analysis complete. Gap counts are runs, not unique defects; filled contours and inherited or non-scaling strokes are not measured.");
+   $("preflight-result").textContent+="\nDark-region ridge samples below "+stroke+" mm: "+dt.narrow+" of "+dt.ridges+(dt.min===null?" (no measurable dark regions)":" (smallest approximate "+dt.min.toFixed(2)+" mm)")+(dt.border?"\nDark artwork touches artboard edge; width estimates may be clipped.":"")+(dt.thresholdBelowSample?"\nReview threshold is below sample spacing; increase sample resolution or inspect manually.":"")+(st.count===0?"\nNo explicit numeric strokes measured; this is not a pass.":"");
+   output("preflight-status","Sampled review only. Ridge estimates include filled dark outlines, black masses and corners, not unique defects or exact contour widths. Inherited and non-scaling strokes are not individually measured.");
   }catch(e){output("preflight-status",e.message);}finally{b.disabled=false;}};
   $("preflight-map").onclick=async()=>{let c;const b=$("preflight-map");b.disabled=true;try{c=await sourceCanvas(structuredClone(state),$("preflight-kind").value,Math.min(1500,Number($("resolution").value)));download(await toBlob(c),fileName("png"));output("preflight-status","Transparent reference map exported.");}catch(e){output("preflight-status",e.message);}finally{release(c);b.disabled=false;}};
   $("layer-visibility").onclick=()=>edit((el,svg)=>{const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===el.id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}},"Component visibility changed. Undo restores the prior state.");
@@ -1349,7 +1360,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("body3d-part").onchange=()=>{const p=BODY_PARTS[$("body3d-part").value];$("body3d-length").value=p.length;$("body3d-circ").value=p.circ;dirtyBody();};
  for(const id of ["body3d-length","body3d-circ"])$(id).oninput=dirtyBody;
  for(const id of ["body3d-yaw","body3d-pitch","body3d-skin"])$(id).oninput=renderBody;
- document.querySelector('[data-tab="body3d"]').addEventListener("click",renderBody);
+ $("body3d-canvas").closest("details")?.addEventListener("toggle",e=>{if(e.currentTarget.open)renderBody();});
  $("body3d-list").onchange=()=>{activePlacement=$("body3d-list").value;refreshPlacements();};
  for(const [id,key] of [["body3d-width","width"],["body3d-around","around"],["body3d-vertical","vertical"],["body3d-rotation","rotation"],["body3d-opacity","opacity"]])$(id).oninput=()=>{const p=currentPlacement();if(!p)return;const v=val(id)/(key==="opacity"?100:1);try{const s=bodySettings();placementBounds({...p,[key]:v},s.length,s.circ);p[key]=v;dirtyBody();}catch(e){bodyStatus(e.message);}};
  $("body3d-name").onchange=()=>{const p=currentPlacement();if(p){p.name=$("body3d-name").value.trim().slice(0,100)||"Artwork";refreshPlacements();}};
@@ -1370,6 +1381,120 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,()=>orbit=null);
  for(const [id,yaw] of [["body3d-front",0],["body3d-back",180],["body3d-side",90]])$(id).onclick=()=>{$("body3d-yaw").value=yaw;$("body3d-pitch").value=0;renderBody();};
  refreshPlacements();
+
+
+ // Asset Core packs are fetched only on explicit request. Converted samples are session-local.
+
+ const coreStatus=s=>{$("core-status").textContent=s;status(s);};
+ const coreRoles=["highlight","reflected","local","shadow","occlusion"];
+ const coreSelect=$("core-pack"),coreList=$("core-item");
+ const coreNames={lineweight:"Lineweight profiles",pressure:"Pressure curves",color:"Chromatic families",shape:"SVG construction shapes",brush:"Brush tips",material1:"Material maps 1",material2:"Material maps 2",material3:"Material maps 3",light:"Lighting rigs",qa:"Regression fixtures",print:"Print calibration",lettering:"Lettering guides",mypaint1:"MyPaint ink / texture (reference)",mypaint2:"MyPaint paint / dab (reference)"};
+ for(const [key,name] of Object.entries(coreNames))coreSelect.append(new Option(name,key));
+ async function coreFetch(path){const r=await fetch("./asset-core/"+path,{credentials:"same-origin",cache:"default"});if(!r.ok)throw Error("Asset pack unavailable ("+r.status+")");return r;}
+ function corePicked(){const a=coreItems.find(x=>x.id===coreList.value);if(!a)throw Error("Load a pack and select an asset.");return a;}
+ async function coreHash(value){const bytes=new TextEncoder().encode(value),digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");}
+ function renderCoreItem(){
+  const a=coreItems.find(x=>x.id===coreList.value),v=$("core-preview");v.replaceChildren();$("core-use").disabled=!a||!["lineweight","pressure","color","shape","brush","material1","material2","material3","light"].includes(coreKey);$("core-download").disabled=!a;
+  if(!a)return;
+  if(coreKey==="color"){for(const role of coreRoles){const b=document.createElement("span");b.className="asset-swatch";b.style.background=a.roles[role];b.title=role+" "+a.roles[role];v.append(b);}}
+  else if(coreKey==="shape"){const s=node("svg",{viewBox:"0 0 100 100",width:110,height:110});s.append(node("path",{d:a.path,fill:"#F26C48","fill-rule":"evenodd"}));v.append(s);}
+  else if(["lineweight","pressure"].includes(coreKey)){const s=node("svg",{viewBox:"0 0 200 90",width:200,height:90});s.append(node("polyline",{points:a.points.map(([x,y])=>[5+x*190,85-y*(coreKey==="pressure"?80:40)].join(",")).join(" "),stroke:"#F26C48","stroke-width":2,fill:"none"}));v.append(s);}
+  else if(coreKey==="brush"){v.append(samplePreview({kind:"brush",size:64,values:decodeMap(a.alpha,4096)}));}
+  else if(coreKey.startsWith("material")){v.append(samplePreview({kind:"normal",size:64,values:decodeMap(a.maps.normal,12288)}),samplePreview({kind:"roughness",size:64,values:decodeMap(a.maps.roughness,4096)}));}
+  else{const p=document.createElement("p");p.textContent=a.name||a.id;v.append(p);}
+  $("core-info").textContent=(a.name||a.id)+" · "+(coreKey.startsWith("mypaint")?"Upstream settings reference; not a compatible brush engine.":a.note||"Candidate Asset Core 001 resource; artist review required.");
+ }
+ coreList.onchange=renderCoreItem;
+ $("core-load").onclick=async()=>{if(coreBusy)return;coreBusy=true;const button=$("core-load"),key=coreSelect.value;button.disabled=true;try{
+  let items;if(key.startsWith("mypaint")){const data=await (await coreFetch("vendor/mypaint/"+(key==="mypaint1"?"ink-and-texture.json":"paint-and-dab.json"))).json();if(data.format!=="inklith.vendor.mypaint-settings"||data.version!==1||!Array.isArray(data.brushes)||data.brushes.length!==8)throw Error("Invalid brush reference pack");items=data.brushes.map((a,i)=>({...a,id:"mypaint-"+i}));}else{if(!Object.hasOwn(PACKS,key))throw Error("Unknown pack");items=validateCorePack(key,await (await coreFetch("original/"+PACKS[key][0])).json());}
+  coreItems=items;coreKey=key;coreList.replaceChildren(...items.map(a=>new Option(a.name||a.id,a.id)));renderCoreItem();coreStatus(items.length+" "+coreNames[key]+" loaded for this session.");
+ }catch(e){coreStatus(e.message);}finally{coreBusy=false;button.disabled=false;}};
+ $("core-download").onclick=()=>{try{const a=corePicked(),svg=["print","lettering","shape"].includes(coreKey)?a.svg:null;download(new Blob([svg||JSON.stringify(a,null,2)],{type:svg?"image/svg+xml":"application/json"}),a.id+(svg?".svg":".json"));}catch(e){coreStatus(e.message);}};
+ $("core-use").onclick=async()=>{if(coreBusy)return;coreBusy=true;const btn=$("core-use");btn.disabled=true;try{const a=corePicked(),key=coreKey;
+  if(key==="lineweight"){coreContour=a;$("line-style").value="adaptive";$("core-contour-active").textContent=a.name;invalidateLineStudy();updateWeightPreview();setPanel("linework");}
+  else if(key==="pressure"){corePressure=a;$("core-pressure-active").textContent=a.name;showBrushSample();setPanel("brush");}
+  else if(key==="color"){activeFamily=a.id;$("family-active").textContent=a.name;$("palette-custom").value=coreRoles.map(r=>a.roles[r]).join(", ");$("ramp-base").value=a.roles.local;renderCustomPalette();showRamp();setPanel("color");}
+  else if(key==="shape"){const svg=parse(state.svg),vb=parseViewBox(svg.getAttribute("viewBox")),size=Math.min(vb[2],vb[3])*.3,g=groupLabel("Asset Core / "+a.name,{transform:"translate("+(vb[0]+(vb[2]-size)/2)+" "+(vb[1]+(vb[3]-size)/2)+") scale("+size/100+")"}),el=addShape(g,a.name,a.path,{fill:$("fill-color").value,stroke:"none"});svg.append(g);commit({...state,svg:serial(parse(serial(svg)))},el.id);setPanel("geometry");}
+  else if(key==="brush"||key.startsWith("material")){
+   const kinds=key==="brush"?["brush"]:["normal","roughness"],converted=[];for(const kind of kinds){const hash=await coreHash(JSON.stringify([a.id,kind,kind==="brush"?a.alpha:a.maps[kind]]));converted.push(adaptCoreSample(a,kind,hash));}
+   if(coreRuntimeAssets.length+converted.filter(x=>!coreRuntimeAssets.some(y=>y.id===x.id)).length>220)throw Error("Session Core sample limit reached. Reload to release cached samples.");
+   coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();
+   if(key==="brush"){$("asset-pen-tip").value=converted[0].id;applyTipDefaults();setPanel("brush");}
+   else{$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;setPanel("styles");coreStatus("Material normal and roughness maps selected; apply a material finish. Height and metallic remain in the downloadable source record.");return;}
+  }else if(key==="light"){$("asset-light-angle").value=((a.key.azimuth%360)+360)%360;$("line-weight-direction").value=a.key.azimuth;invalidateLineStudy();updateWeightPreview();coreStatus("Key azimuth transferred to material/lineweight controls. Other lighting settings remain reference data.");return;}
+  coreStatus("Applied "+(a.name||a.id)+" to its workspace.");
+ }catch(e){coreStatus(e.message);}finally{coreBusy=false;renderCoreItem();}};
+ $("core-contour-clear").onclick=()=>{coreContour=null;$("core-contour-active").textContent="Adaptive default";invalidateLineStudy();updateWeightPreview();};
+ $("core-pressure-clear").onclick=()=>{corePressure=null;$("core-pressure-active").textContent="Default pressure response";showBrushSample();};
+ // The acquired OBJ is a separate inspection model, not a replacement UV atlas for the sleeve planner.
+ function renderReferenceMesh(){if(!referenceMesh)return;try{if(!referenceViewer)referenceViewer=createBodyViewer($("core-mesh-canvas"));referenceViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("core-mesh-yaw").value),pitch:Number($("core-mesh-pitch").value),around:0,vertical:50,rotation:0,opacity:0,skin:[.68,.64,.60],referenceMesh});}catch(e){$("core-mesh-status").textContent=e.message;}}
+ $("core-mesh-load").onclick=async()=>{const b=$("core-mesh-load");b.disabled=true;try{referenceMesh=parseBodyOBJ(await (await coreFetch("vendor/makehuman/base.obj")).text());$("core-mesh-status").textContent=referenceMesh.vertices+" body vertices · "+referenceMesh.faces+" body faces · helper groups excluded. Inspection only.";renderReferenceMesh();}catch(e){$("core-mesh-status").textContent=e.message;}finally{b.disabled=false;}};
+ for(const id of ["core-mesh-yaw","core-mesh-pitch"])$(id).oninput=renderReferenceMesh;
+
+
+ // A sculpt edit is staged on a single contour and committed as one undoable action.
+ let sculptDraft=null,sculptBase=null,sculptTarget=null,activeFamily=null;
+ const sculptStatus=s=>{$("sculpt-status").textContent=s;status(s);};
+ function sculptPreview(){const box=$("sculpt-preview");box.replaceChildren();$("sculpt-apply").disabled=!sculptDraft;if(!sculptDraft)return;
+  const spec=sculptSpec(sculptDraft),d=sculptOutline(spec),s=node("svg",{viewBox:"0 0 300 110",width:"100%",height:110});
+  s.append(node("path",{d:"M10 98H290",stroke:"#808080","stroke-width":.5}));const points=spec.points.map(([t,w])=>[10+t*280,98-w*29]);s.append(node("polyline",{points:points.map(p=>p.join(",")).join(" "),stroke:"#F26C48","stroke-width":2,fill:"none"}));
+  for(let i=0;i<points.length;i++){const [x,y]=points[i],handle=node("circle",{cx:x,cy:y,r:5,fill:"#F26C48"});handle.style.touchAction="none";handle.addEventListener("pointerdown",e=>{e.preventDefault();const move=ev=>{const b=s.getBoundingClientRect(),scale=Math.min(b.width/300,b.height/110);if(!scale)return;const py=(ev.clientY-b.top-(b.height-110*scale)/2)/scale;sculptDraft.points[i][1]=Math.round(Math.min(3,Math.max(.02,(98-py)/29))*100)/100;handle.setAttribute("cy",98-sculptDraft.points[i][1]*29);};const end=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);sculptControls();};window.addEventListener("pointermove",move);window.addEventListener("pointerup",end);window.addEventListener("pointercancel",end);});s.append(handle);}box.append(s);const xs=spec.centerline.map(p=>p[0]),ys=spec.centerline.map(p=>p[1]),pad=Math.max(spec.width*2,1),x=Math.min(...xs)-pad,y=Math.min(...ys)-pad,w=Math.max(...xs)-x+pad,h=Math.max(...ys)-y+pad,preview=node("svg",{viewBox:[x,y,w,h].join(" "),width:"100%",height:120});preview.append(node("path",{d,fill:"#F26C48","fill-rule":"evenodd"}));box.append(preview);
+  $("sculpt-result").textContent="Width: "+spec.width+" local SVG units · "+spec.points.length+" control points · "+d.length+" outline characters";
+ }
+ function sculptControls(){const box=$("sculpt-points");box.replaceChildren();if(!sculptDraft){sculptPreview();return;}
+  $("sculpt-width").value=sculptDraft.width;for(let i=0;i<sculptDraft.points.length;i++){const row=document.createElement("label"),caption=document.createElement("span"),slider=document.createElement("input");caption.textContent=Math.round(sculptDraft.points[i][0]*100)+"% along path · "+sculptDraft.points[i][1].toFixed(2)+"×";slider.type="range";slider.min=".02";slider.max="3";slider.step=".02";slider.value=sculptDraft.points[i][1];slider.oninput=()=>{sculptDraft.points[i][1]=Number(slider.value);caption.textContent=Math.round(sculptDraft.points[i][0]*100)+"% along path · "+Number(slider.value).toFixed(2)+"×";sculptPreview();};row.append(caption,slider);box.append(row);}sculptPreview();}
+ $("sculpt-load").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el||el.localName!=="path")throw Error("Select an open path with an explicit solid stroke, or an existing sculpted contour.");if(state.effects[el.id])throw Error("Remove material effects from the selected contour before sculpting.");
+  if(el.hasAttribute("data-vf-sculpt"))sculptDraft=readSculpt(el.getAttribute("data-vf-sculpt"),el.getAttribute("d"));
+  else{const d=el.getAttribute("d")||"",stroke=el.getAttribute("stroke"),width=Number(el.getAttribute("stroke-width"));if((d.match(/[Mm]/g)||[]).length!==1||/[Zz]/.test(d)||el.getAttribute("fill")!=="none"||!/^#[a-f0-9]{6}$/i.test(stroke||"")||!(width>0)||el.hasAttribute("stroke-dasharray")||el.hasAttribute("vector-effect")||el.hasAttribute("mask")||el.hasAttribute("clip-path"))throw Error("Use a single open, unfilled path with explicit solid stroke and width; dashed, masked, clipped and non-scaling strokes are not supported.");const g=sampledGeometry(el,120);if(!g)throw Error("Could not sample path centerline.");sculptDraft=sculptSpec({version:1,centerline:g.points,width,points:Array.from({length:7},(_,i)=>[i/6,1])});}
+  sculptBase=state.svg;sculptTarget=selected;sculptControls();sculptStatus("Contour loaded. Adjust widths, then apply as one undoable edit.");
+ }catch(e){sculptDraft=null;sculptControls();sculptStatus(e.message);}};
+ $("sculpt-width").oninput=()=>{if(!sculptDraft)return;try{const v=Number($("sculpt-width").value);sculptDraft=sculptSpec({...sculptDraft,width:v});sculptPreview();}catch(e){sculptStatus(e.message);}};
+ $("sculpt-core").onclick=()=>{try{if(!sculptDraft||!coreContour)throw Error("Load a contour and apply a Core lineweight profile in Assets first.");sculptDraft=sculptSpec({...sculptDraft,points:coreContour.points,asset:coreContour.id});sculptControls();sculptStatus("Core profile loaded into contour editor.");}catch(e){sculptStatus(e.message);}};
+ $("sculpt-reset").onclick=()=>{if(!sculptDraft)return;sculptDraft={...sculptDraft,points:Array.from({length:7},(_,i)=>[i/6,1])};delete sculptDraft.asset;sculptControls();};
+ $("sculpt-apply").onclick=()=>{try{if(!sculptDraft||state.svg!==sculptBase||selected!==sculptTarget)throw Error("Artwork or selection changed; reload contour.");const svg=parse(state.svg),el=lookup(svg,sculptTarget),spec=sculptSpec(sculptDraft);if(!el)throw Error("Contour missing.");const paint=el.hasAttribute("data-vf-sculpt")?el.getAttribute("fill"):el.getAttribute("stroke"),opacity=el.getAttribute("stroke-opacity");if(!/^#[a-f0-9]{6}$/i.test(paint||""))throw Error("Sculpting currently requires a solid hexadecimal paint.");
+  el.setAttribute("d",sculptOutline(spec));el.setAttribute("fill",paint);el.setAttribute("stroke","none");el.removeAttribute("stroke-width");if(opacity!==null){el.setAttribute("fill-opacity",opacity);el.removeAttribute("stroke-opacity");}el.setAttribute("fill-rule","evenodd");el.setAttribute("data-vf-sculpt",JSON.stringify(spec));const next={...state,svg:serial(parse(serial(svg)))};commit(next,sculptTarget);sculptBase=state.svg;sculptStatus("Sculpted outline applied. Centerline and width profile retained in SVG.");
+ }catch(e){sculptStatus(e.message);}};
+ // Color links are stored on SVG components, so they survive project save, undo and SVG export.
+ $("family-link").onclick=()=>{try{const role=$("family-role").value,link=familyLink(activeFamily,role),colors=familyColors(paletteText($("palette-custom").value));edit(el=>{el.setAttribute("data-vf-family",link.id);el.setAttribute("data-vf-role",role);el.setAttribute("fill",colors[role]);},"Linked selected fill to "+link.id+" / "+role);}catch(e){status(e.message);}};
+ $("family-read").onclick=()=>{try{const el=selectedElement(),link=familyLink(el?.getAttribute("data-vf-family"),el?.getAttribute("data-vf-role"));activeFamily=link.id;$("family-active").textContent=link.id;$("family-role").value=link.role;status("Family selected. Enter five role colors in the custom palette before recoloring.");}catch(e){status(e.message);}};
+ $("family-recolor").onclick=()=>{try{const id=familyLink(activeFamily,"local").id,colors=familyColors(paletteText($("palette-custom").value)),svg=parse(state.svg);let n=0;for(const el of regions(svg))if(el.getAttribute("data-vf-family")===id){const role=el.getAttribute("data-vf-role");if(COLOR_ROLES.includes(role)){el.setAttribute("fill",colors[role]);n++;}}if(!n)throw Error("No linked regions in this family.");commit({...state,svg:serial(parse(serial(svg)))});status(n+" linked regions recolored in one edit.");}catch(e){status(e.message);}};
+ $("family-unlink").onclick=()=>edit(el=>{el.removeAttribute("data-vf-family");el.removeAttribute("data-vf-role");},"Removed selected color link; current fill retained.");
+ // Surface placement: anchor in geometry, bake into native atlas only for rendering/export.
+ let nativeMesh=null,nativeFull=null,nativeBuckets=null,nativeViewer=null,nativePlacements=[],nativeActive=null,nativeBusy=false,nativeOrbit=null,nativeDirty=true,nativeFrame=0;
+ const nativeAtlas=$("native-uv-atlas"),nativeGuide=$("native-uv-guide"),nativeCanvas=$("native-uv-preview");
+ const nativeStatus=s=>{$("native-uv-status").textContent=s;status(s);};
+ const nativeCurrent=()=>nativePlacements.find(p=>p.id===nativeActive);
+ const nativeHeight=()=>{const h=Number($("native-uv-height").value);return Number.isFinite(h)&&h>=130&&h<=220?h:170;};
+ const nativeSettings=()=>({u:Number($("native-uv-u").value)/1000,v:Number($("native-uv-v").value)/1000,width:Math.max(.5,Math.min(100,Number($("native-uv-width").value)||8))/nativeHeight(),rotation:Number($("native-uv-rotation").value),opacity:Number($("native-uv-opacity").value)/100});
+ function nativeWrite(p){for(const [id,value] of [["native-uv-u",p.u*1000],["native-uv-v",p.v*1000],["native-uv-width",Math.round(p.width*nativeHeight()*10)/10],["native-uv-rotation",p.rotation],["native-uv-opacity",p.opacity*100]])$(id).value=value;}
+ function nativeList(){const sel=$("native-uv-list");sel.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="No tattoo selected";sel.append(empty);for(const p of nativePlacements){const o=document.createElement("option");o.value=p.id;o.textContent=(p.visible?"":"Hidden · ")+p.name+" · "+REGION_NAMES[p.region];sel.append(o);}sel.value=nativeActive||"";const p=nativeCurrent();$("native-uv-visible").disabled=!p;$("native-uv-visible").checked=p?.visible??true;$("native-uv-remove").disabled=!p;}
+ function nativeCamera(x,y){return {yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),aspect:nativeCanvas.width/nativeCanvas.height,x,y};}
+ function nativeSelectRegion(retain=false){if(!nativeFull)return;try{nativeMesh=regionMesh(nativeFull,nativeBuckets,$("native-uv-region").value);drawUVGuide(nativeGuide,nativeMesh);const p=nativeCurrent();if(retain&&p)nativeWrite(p);else{nativeActive=null;const hit=pickAnatomyUV(nativeMesh,nativeCamera(0,0)),[u,v]=hit?[hit.u,hit.v]:regionAnchor(nativeMesh);const width=Math.min(15,Math.max(2,nativeMesh.extent/nativeFull.extent*nativeHeight()*.24))/nativeHeight();nativeWrite({u,v,width,rotation:0,opacity:.9});}nativeList();nativeDraw();nativeStatus(REGION_NAMES[nativeMesh.region]+" selected. Tap to place artwork; drag to orbit.");}catch(e){nativeStatus(e.message);}}
+ function nativeDraw(){if(!nativeMesh)return;try{if(!nativeViewer)nativeViewer=createBodyViewer(nativeCanvas);if(nativeDirty){drawSurfaceDecals(nativeAtlas,nativeFull,nativePlacements);nativeViewer.setArtwork(nativeAtlas);nativeDirty=false;}
+ nativeViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),around:0,vertical:50,rotation:0,opacity:1,skin:[1,3,5].map(i=>parseInt($("native-uv-skin").value.slice(i,i+2),16)/255),referenceMesh:nativeMesh,atlas:true});const p=nativeCurrent();$("native-uv-region-info").textContent=REGION_NAMES[nativeMesh.region]+" · "+nativePlacements.length+"/12 tattoos"+(p?" · "+(p.width*nativeHeight()).toFixed(1)+" cm projected width":" · Add or select a tattoo");}catch(e){nativeStatus(e.message);}}
+ function nativeSchedule(dirty=false){if(dirty)nativeDirty=true;if(!nativeFrame)nativeFrame=requestAnimationFrame(()=>{nativeFrame=0;nativeDraw();});}
+ function nativeUpdate(){const p=nativeCurrent();if(p)Object.assign(p,nativeSettings());nativeSchedule(!!p);}
+ function nativeAdd(image,name){if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");const settings=nativeSettings();if(!surfaceAnchor(surfaceTopology(nativeFull),settings.u,settings.v))throw Error("Choose a visible skin location first.");const p={...settings,id:uid(),name:String(name||"Artwork").slice(0,100),region:nativeMesh.region,visible:true,image};nativePlacements.push(p);nativeActive=p.id;nativeList();nativeSchedule(true);}
+ async function nativeLoad(){if(nativeFull)return;const src=await (await coreFetch("vendor/makehuman/base.obj")).text(),full=parseAnatomyUV(src),buckets=anatomyRegions(full,anatomyLandmarks(src));nativeFull=full;nativeBuckets=buckets;const select=$("native-uv-region");select.replaceChildren();for(const [id,name] of Object.entries(REGION_NAMES)){const o=document.createElement("option");o.value=id;o.textContent=name;select.append(o);}select.value="l-forearm";select.disabled=false;$("native-uv-load").textContent="Anatomical model loaded";$("native-uv-load").disabled=true;nativeDirty=true;nativeSelectRegion();}
+ $("native-uv-load").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;try{await nativeLoad();}catch(e){nativeStatus(e.message);}finally{nativeBusy=false;}};
+ $("native-uv-capture").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;let image;try{await nativeLoad();if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),768);image=await rasterCanvas(svg,w,h);nativeAdd(image,state.name);image=null;nativeStatus("Artwork added. Tap the model to move it; drag to orbit.");}catch(e){nativeStatus(e.message);}finally{if(image)releaseImage(image);nativeBusy=false;}};
+ bindFile("native-uv-image",async f=>{if(nativeBusy)return;if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>15000000)throw Error("Choose PNG/JPEG/WebP under 15 MB.");nativeBusy=true;const url=URL.createObjectURL(f);let image;try{await nativeLoad();if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");image=reducedImage(await imageFromURL(url));nativeAdd(image,f.name.replace(/\.[^.]+$/,""));image=null;nativeStatus("Artwork added. Tap the model to move it.");}finally{if(image)releaseImage(image);nativeBusy=false;URL.revokeObjectURL(url);}});
+ $("native-uv-region").onchange=()=>nativeSelectRegion();$("native-uv-list").onchange=()=>{nativeActive=$("native-uv-list").value||null;const p=nativeCurrent();if(p){$("native-uv-region").value=p.region;nativeSelectRegion(true);}else nativeList();};
+ $("native-uv-visible").onchange=()=>{const p=nativeCurrent();if(p){p.visible=$("native-uv-visible").checked;nativeList();nativeSchedule(true);}};
+ $("native-uv-remove").onclick=()=>{const p=nativeCurrent();if(!p)return;releaseImage(p.image);nativePlacements=nativePlacements.filter(q=>q!==p);nativeActive=null;nativeList();nativeSchedule(true);};
+ for(const id of ["native-uv-width","native-uv-rotation","native-uv-opacity"])$(id).addEventListener(id==="native-uv-width"?"change":"input",nativeUpdate);
+ $("native-uv-height").onchange=()=>{const p=nativeCurrent();if(p)nativeWrite(p);nativeSchedule();};
+ for(const id of ["native-uv-skin","native-uv-yaw","native-uv-pitch"])$(id).addEventListener("input",()=>nativeSchedule());
+ for(const [id,yaw] of [["native-uv-front",0],["native-uv-back",180],["native-uv-left",-90],["native-uv-right",90]])$(id).onclick=()=>{$("native-uv-yaw").value=yaw;$("native-uv-pitch").value=0;nativeSchedule();};
+ nativeCanvas.addEventListener("pointerdown",e=>{if(!nativeMesh||nativeOrbit)return;e.preventDefault();nativeOrbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),moved:false};nativeCanvas.setPointerCapture(e.pointerId);});
+ nativeCanvas.addEventListener("pointermove",e=>{if(!nativeOrbit||nativeOrbit.id!==e.pointerId)return;const dx=e.clientX-nativeOrbit.x,dy=e.clientY-nativeOrbit.y;if(!nativeOrbit.moved&&Math.hypot(dx,dy)<6)return;nativeOrbit.moved=true;$("native-uv-yaw").value=((nativeOrbit.yaw+dx*.8+540)%360+360)%360-180;$("native-uv-pitch").value=Math.max(-65,Math.min(65,nativeOrbit.pitch+dy*.4));nativeSchedule();});
+ nativeCanvas.addEventListener("pointerup",e=>{if(!nativeOrbit||nativeOrbit.id!==e.pointerId)return;const gesture=nativeOrbit;nativeOrbit=null;if(gesture.moved||Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>=6)return;const b=nativeCanvas.getBoundingClientRect();if(!b.width||!b.height)return;const scale=Math.min(b.width/nativeCanvas.width,b.height/nativeCanvas.height),dw=nativeCanvas.width*scale,dh=nativeCanvas.height*scale;const hit=pickAnatomyUV(nativeMesh,nativeCamera(2*(e.clientX-b.left-(b.width-dw)/2)/dw-1,1-2*(e.clientY-b.top-(b.height-dh)/2)/dh));if(!hit)return nativeStatus("Tap the visible skin surface.");$("native-uv-u").value=hit.u*1000;$("native-uv-v").value=hit.v*1000;nativeUpdate();nativeStatus(nativeCurrent()?"Tattoo moved on the anatomical surface.":"Location selected. Add artwork to place it here.");});
+ for(const event of ["pointercancel","lostpointercapture"])nativeCanvas.addEventListener(event,()=>nativeOrbit=null);
+ $("native-uv-save").onclick=()=>{try{if(!nativeMesh)throw Error("Load anatomical mesh first.");const data=validateSurfaceLayout({format:"inklith.anatomy-layout",version:2,bodyHeight:nativeHeight(),region:nativeMesh.region,skin:$("native-uv-skin").value,placements:nativePlacements.map(p=>({...p,image:p.image.toDataURL("image/png")}))});download(new Blob([JSON.stringify(data)],{type:"application/json"}),"inklith-surface-layout.json");nativeStatus("Surface placement layout saved locally.");}catch(e){nativeStatus(e.message);}};
+ bindFile("native-uv-import",async f=>{if(nativeBusy)return;if(f.size>16500000)throw Error("Layout exceeds 16.5 MB.");const data=validateSurfaceLayout(JSON.parse(await f.text()));if(nativePlacements.length&&!confirm("Replace current anatomical tattoo layout?"))return;nativeBusy=true;const next=[];let adopted=false;try{await nativeLoad();for(const p of data.placements){if(!surfaceAnchor(surfaceTopology(nativeFull),p.u,p.v))throw Error("Saved placement is outside the original anatomical surface.");const im=await imageFromURL(p.image);if(im.width>768||im.height>768)throw Error("Invalid anatomy artwork dimensions.");next.push({...p,image:reducedImage(im)});}nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=next;adopted=true;nativeActive=null;$("native-uv-region").value=data.region;$("native-uv-skin").value=data.skin;$("native-uv-height").value=data.bodyHeight;nativeDirty=true;nativeSelectRegion();nativeStatus("Surface layout restored.");}finally{if(!adopted)next.forEach(p=>releaseImage(p.image));nativeBusy=false;}});
+ nativeList();
+ $("native-uv-export").onclick=()=>{if(!nativeMesh||!nativePlacements.length)return nativeStatus("Add artwork first.");nativeDraw();if(!nativeDirty)canvasDownload(nativeAtlas,"inklith-surface-uv-texture.png");};
+ $("native-uv-view-export").onclick=()=>{if(nativeMesh){nativeDraw();if(!nativeDirty)canvasDownload(nativeCanvas,"inklith-surface-preview.png");}};
 
  setPanel("layers");init();
 })();
