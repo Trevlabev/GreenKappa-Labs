@@ -1,0 +1,3 @@
+# INKLITHLite 0.32 development — Raster brush dynamics
+
+First staged increment: the raster paint and mask tools now use the existing Brush Forge stroke planner in artboard coordinates, sharing stabilization, continuous spacing, pressure curves, size/flow response and deterministic scatter. The circular hardness gradient remains the raster stamp. Stroke work is bounded at 16,000 dabs; failed strokes restore the previously committed artwork. No new storage format, authentication or server changes. Native textured tips, tilt-shaped stamps, configurable touch shortcuts, canvas rotation, larger raster layers and hybrid AI/cloud workflows are not implemented in this increment. Real pen hardware and browser validation remain required.

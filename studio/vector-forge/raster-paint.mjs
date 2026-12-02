@@ -1,3 +1,4 @@
+import {dabPlanner} from "./brush.mjs";
 // Bounded embedded PNG layers, with no external image references.
 export const RASTER_EDGE=1024,MAX_RASTER_LAYERS=8,MAX_PNG_CHARS=2200000;
 export function pngDimensions(uri){
@@ -14,4 +15,11 @@ export function paintRasterDab(ctx,p,opts){const {radius,alpha}=brushDab(p.p,opt
 export function hasEmbeddedRaster(svg){return typeof svg==="string"&&/<(?:[\w-]+:)?image\b/i.test(svg);}
 export function centerlineFrame(points,t){
  const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths.at(-1)+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));const d=lengths.at(-1)*Math.max(0,Math.min(1,t));let j=1;while(j<points.length-1&&lengths[j]<=d)j++;while(j<points.length-1&&lengths[j]===lengths[j-1])j++;const a=points[j-1],b=points[j],l=lengths[j]-lengths[j-1];if(l<=0)throw Error("Invalid centerline segment");const f=(d-lengths[j-1])/l;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,nx:-(b[1]-a[1])/l,ny:(b[0]-a[0])/l};
+}
+
+// Plan in artboard coordinates so brush size, stabilization and spacing are independent of bitmap resolution.
+export function createRasterStrokePlanner(settings,vb,w,h,emit){
+ if(!Array.isArray(vb)||vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>RASTER_EDGE||h>RASTER_EDGE||typeof emit!=="function")throw Error("Invalid raster stroke registration");
+ let count=0;const scale=w/vb[2];
+ return dabPlanner(settings,d=>{if(++count>16000)throw Error("Stroke dab budget reached. Lift the pen and continue in a new stroke.");emit({...rasterPoint(d,vb,w,h),diameter:d.diameter*scale,alpha:d.alpha,angle:d.angle});});
 }
