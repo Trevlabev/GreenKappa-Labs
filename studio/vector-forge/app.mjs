@@ -126,7 +126,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
+ let layerSet=new Set(),layerProject=null;
  function renderObjectList(svg,list){
+  if(layerProject!==state.id){layerSet.clear();layerProject=state.id;}const available=new Set(list.map(el=>el.id));for(const id of layerSet)if(!available.has(id))layerSet.delete(id);
   const target=$("object-list"),frag=document.createDocumentFragment();let lastGroup="";
   for(const el of [...list].reverse()){
    const parents=[];for(let p=el.parentElement;p&&p!==svg;p=p.parentElement){if(p.localName==="g")parents.unshift(p.getAttribute("data-vf-label")||p.id||"Group");}
@@ -134,9 +136,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(lastGroup!==group){const h=document.createElement("div");h.className="object-group";h.textContent=group;frag.append(h);lastGroup=group;}
    const b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
    const sw=document.createElement("span");sw.className="object-swatch";const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
-   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();select(el.id);};frag.append(b);
+   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();select(el.id);};if($("layer-count")){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:6px";const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";};b.style.flex="1";row.append(check,b);frag.append(row);}else frag.append(b);
   }
-  target.replaceChildren(frag);
+  target.replaceChildren(frag);if($("layer-count"))$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
  function refreshControls(){
   syncLineExports();
@@ -1057,6 +1059,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  // Browser-first production tools, isolated from the master artwork and paid AI.
  if($("print-size")){
   const output=(id,msg)=>{$(id).textContent=msg;status(msg);};
+  const blackThreshold=()=>{const n=Number($("preflight-black").value);if(!Number.isFinite(n)||n<0||n>255)throw Error("Dark threshold must be 0–255.");return n;};
   const sizeOf=(s=state)=>physicalSize(parseViewBox(parse(s.svg).getAttribute("viewBox")),Number($("print-size").value));
   const toBlob=(c,type="image/png",quality)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("Image encoding failed")),type,quality));
   const makeCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};
@@ -1067,14 +1070,14 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    let svg=materialize(base.svg,base.effects);
    if(kind==="stencil"){
     const sample=await sampleArtwork(base,320);
-    const opts={mode:"tattoo",background:"alpha",outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
+    const opts={mode:$("line-mode").value,background:"alpha",outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
     // Reuse the approved linework renderer, then restore original artboard proportions.
     const next=buildLineworkFinish(base,sample,opts).next;svg=parse(next.svg);
     svg.setAttribute("viewBox","0 0 "+sample.w+" "+sample.h);
    }
    const vb=parseViewBox(parse(base.svg).getAttribute("viewBox")),[w,h]=exportSize(vb,edge);
    const c=await rasterCanvas(svg,w,h);
-   if(["black","gray","tones"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(referencePixels(im.data,kind,Number($("preflight-black").value)));ctx.putImageData(im,0,0);}
+   if(["black","gray","tones"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(referencePixels(im.data,kind,blackThreshold()));ctx.putImageData(im,0,0);}
    return c;
   }
   $("print-pdf").onclick=async()=>{
@@ -1097,7 +1100,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }catch(e){output("print-status","Print preparation failed: "+e.message);}finally{release(source);release(tile);btn.disabled=false;}
   };
   $("preflight-run").onclick=async()=>{const b=$("preflight-run");b.disabled=true;try{
-   const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,Number($("preflight-black").value));if(!m.visible)throw Error("No visible artwork.");
+   const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,blackThreshold());if(!m.visible)throw Error("No visible artwork.");
    const pct=v=>(100*v).toFixed(1)+"%";
    $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/512).toFixed(2)+" mm/sample along long edge).";
    output("preflight-status","Sampled analysis complete. Inspect at physical size; no healing prediction or universal thresholds.");
@@ -1110,13 +1113,23 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    for(const el of [...regions(svg),...svg.querySelectorAll("linearGradient stop,radialGradient stop")])for(const k of ["fill","stroke","stop-color"]){if(el.getAttribute(k)?.toLowerCase()===from){el.setAttribute(k,to);count++;}}
    if(!count)throw Error("No exact explicit color matches. Use a six-digit source color.");commit({...state,svg:serial(parse(serial(svg)))});status(count+" exact paint values replaced. Undo restores the original.");
   }catch(e){status(e.message);}};
+
+  if($("layer-group")){
+   function batch(fn,message){try{const svg=parse(state.svg),els=regions(svg).filter(e=>layerSet.has(e.id));if(!els.length)throw Error("Select batch components with their checkboxes.");fn(svg,els);commit({...state,svg:serial(parse(serial(svg)))},selected);status(message);}catch(e){status(e.message);}}
+   function ensureFree(svg,els){for(const e of els)if(e.hasAttribute("data-vf-owner")||e.closest("[data-vf-owner]")||[...svg.querySelectorAll("[data-vf-owner]")].some(g=>g.getAttribute("data-vf-owner")===e.id))throw Error("Baked material-owned geometry cannot be regrouped or transformed in this operation. Use the uncoated master.");}
+   $("layer-clear-batch").onclick=()=>{layerSet.clear();refreshControls();};
+   $("layer-group").onclick=()=>batch((svg,els)=>{if(els.length<2)throw Error("Select two or more components.");ensureFree(svg,els);const parent=els[0].parentNode;if(els.some(e=>e.parentNode!==parent))throw Error("Group components that share the same parent.");const ordered=[...parent.children],idx=els.map(e=>ordered.indexOf(e)).sort((a,b)=>a-b);if(idx[idx.length-1]-idx[0]+1!==idx.length)throw Error("Select adjacent components to preserve stacking order.");const g=groupLabel($("layer-group-name").value.trim().slice(0,80)||"Artwork group");parent.insertBefore(g,ordered[idx[0]]);for(const i of idx)g.append(ordered[i]);},"Adjacent components grouped; stacking order retained.");
+   $("layer-ungroup").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected),g=el?.parentElement;if(!g||g.localName!=="g"||g.closest("[data-vf-owner]"))throw Error("Select a component in a plain group.");if([...g.attributes].some(a=>!["id","data-vf-label"].includes(a.name)))throw Error("This group has transforms, masks, or other presentation properties. Ungrouping would change its appearance.");if(g.id&&[...svg.querySelectorAll("*")].some(e=>[...e.attributes].some(a=>a.value==="url(#"+g.id+")"||a.name==="href"&&a.value==="#"+g.id)))throw Error("Group has references; cannot safely ungroup.");while(g.firstChild)g.parentNode.insertBefore(g.firstChild,g);g.remove();commit({...state,svg:serial(parse(serial(svg)))});status("Plain group expanded without changing order.");}catch(e){status(e.message);}};
+   $("layer-batch-move").onclick=()=>batch((svg,els)=>{ensureFree(svg,els);if(els.some(e=>e.parentNode!==els[0].parentNode))throw Error("Batch translation requires a common parent coordinate system.");const dx=Number($("layer-dx").value),dy=Number($("layer-dy").value);if(![dx,dy].every(n=>Number.isFinite(n)&&Math.abs(n)<=100000))throw Error("Invalid translation.");for(const e of els)e.setAttribute("transform",moveTransform(e.getAttribute("transform"),dx,dy));},"Batch translated in common parent coordinates.");
+   for(const [id,type] of [["geometry-rotate","rotate"],["geometry-flip-x","flipX"],["geometry-flip-y","flipY"]])$(id).onclick=()=>edit((el,svg)=>{ensureFree(svg,[el]);const g=sampledGeometry(el);if(!g)throw Error("Component bounds unavailable.");const b=g.bounds,x=b.x+b.width/2,y=b.y+b.height/2;const angle=Number($("geometry-angle").value);if(type==="rotate"&&(!Number.isFinite(angle)||Math.abs(angle)>360))throw Error("Rotation must be between -360 and 360 degrees.");const t=type==="rotate"?"rotate("+angle+" "+x+" "+y+")":"translate("+x+" "+y+") scale("+(type==="flipX"?"-1 1":"1 -1")+") translate("+(-x)+" "+(-y)+")";el.setAttribute("transform",((el.getAttribute("transform")||"")+" "+t).trim());},"Component transformed around its local bounds.");
+  }
   // Placement is an independent local visualization, never part of AI requests.
   let photo=null,art=null,placementToken=0;const pc=$("placement-canvas");
   function drawPlacement(){if(!photo||!art)return;const ctx=pc.getContext("2d"),w=pc.width,h=pc.height;ctx.clearRect(0,0,w,h);ctx.drawImage(photo,0,0,w,h);
    const scale=Number($("placement-scale").value)/100,aw=w*scale,ah=aw*art.height/art.width;
    ctx.save();ctx.translate(w*Number($("placement-x").value)/100,h*Number($("placement-y").value)/100);ctx.rotate(Number($("placement-angle").value)*Math.PI/180);ctx.globalAlpha=Number($("placement-opacity").value)/100;ctx.drawImage(art,-aw/2,-ah/2,aw,ah);ctx.restore();}
   $("placement-load").onchange=async()=>{const f=$("placement-load").files?.[0];if(!f)return;const token=++placementToken;let url;
-   try{if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>15000000)throw Error("Use PNG, JPEG or WebP up to 15 MB.");url=URL.createObjectURL(f);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(Error("Photo could not be decoded"));img.src=url;});if(token!==placementToken)return;const q=Math.min(1,1200/Math.max(img.width,img.height));const next=makeCanvas(Math.max(1,Math.round(img.width*q)),Math.max(1,Math.round(img.height*q)));next.getContext("2d").drawImage(img,0,0,next.width,next.height);release(photo);photo=next;pc.width=photo.width;pc.height=photo.height;$("placement-canvas").hidden=false;pc.getContext("2d").drawImage(photo,0,0);output("placement-status","Local photo loaded. Capture current artwork to place it.");}catch(e){output("placement-status",e.message);}finally{if(url)URL.revokeObjectURL(url);}};
+   try{if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>15000000)throw Error("Use PNG, JPEG or WebP up to 15 MB.");url=URL.createObjectURL(f);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(Error("Photo could not be decoded"));img.src=url;});if(token!==placementToken)return;const q=Math.min(1,1200/Math.max(img.width,img.height));const next=makeCanvas(Math.max(1,Math.round(img.width*q)),Math.max(1,Math.round(img.height*q)));next.getContext("2d").drawImage(img,0,0,next.width,next.height);release(photo);release(art);art=null;photo=next;pc.width=photo.width;pc.height=photo.height;$("placement-canvas").hidden=false;pc.getContext("2d").drawImage(photo,0,0);output("placement-status","Local photo loaded. Capture current artwork to place it.");}catch(e){output("placement-status",e.message);}finally{if(url)URL.revokeObjectURL(url);}};
   $("placement-capture").onclick=async()=>{const b=$("placement-capture");b.disabled=true;let next;try{if(!photo)throw Error("Load a photo first.");const token=placementToken;next=await sourceCanvas(structuredClone(state),"color",1000);if(token!==placementToken){release(next);return;}release(art);art=next;drawPlacement();output("placement-status","Artwork captured. Adjust placement; this is a flat visual mockup, not a surface or healing simulation.");}catch(e){output("placement-status",e.message);}finally{b.disabled=false;}};
   for(const id of ["placement-x","placement-y","placement-scale","placement-angle","placement-opacity"])$(id).oninput=drawPlacement;
   $("placement-export").onclick=async()=>{try{if(!photo||!art)throw Error("Load a photo and capture artwork first.");download(await toBlob(pc),fileName("png"));output("placement-status","Local placement mockup exported.");}catch(e){output("placement-status",e.message);}};
