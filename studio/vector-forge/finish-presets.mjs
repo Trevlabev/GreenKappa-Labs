@@ -28,3 +28,40 @@ export function finishDirection(id,renderer){
  const common="Finish preset: "+p.label+". "+p.guidance;
  return renderer==="procedural"?common+" The application will generate the actual finish locally AFTER your proposal. Return an uncoated, editable color master optimized for that finish; do not draw a second sticker border, thread overlay, enamel rim, pixel breakup, linework extraction, cast shadow or other physical finish yourself. In edit mode do not issue material or clear_material operations. Preserve unrelated geometry.":" "+common+" Construct or critique the requested treatment yourself using editable native geometry and supported operations. If a requested structural conversion cannot be expressed in edit mode, explain the limitation rather than silently replacing protected geometry.";
 }
+
+// Artistic constraints are explicit, bounded instructions rather than a separate paid model call.
+export const CREATIVE_PROFILES=Object.freeze({
+ balanced:"Build a distinctive silhouette and coherent volumes; preserve clear negative spaces and varied contour weights.",
+ dynamic:"Use forced perspective, opposing directional gestures, compressed and expanded volumes, a deliberately off-center focal point and physically motivated squash/stretch.",
+ graphic:"Prioritize sculptural black masses, angular wedges against elastic curves, saturated local color planes and a strong compact silhouette. Avoid uniform sticker-logo highlights.",
+ sculptural:"Use interlocking three-dimensional masses, materially distinct reflective shapes and broad chromatic shadow planes. Do not use gradients as a substitute for geometry.",
+ restrained:"Favor a deliberate, readable silhouette, sparse detail, controlled exaggeration and protected negative space."
+});
+export function creativeDirection(profile="balanced",exaggeration=65,black=60,detail=50){
+ const p=Object.prototype.hasOwnProperty.call(CREATIVE_PROFILES,profile)?profile:"balanced";
+ const bound=(v,f)=>Number.isFinite(Number(v))?Math.round(Math.max(0,Math.min(100,Number(v)))):f;
+ return "Construction profile: "+p+". "+CREATIVE_PROFILES[p]+" Relative artistic targets (not numeric coverage quotas): exaggeration "+bound(exaggeration,65)+"/100; structural black emphasis "+bound(black,60)+"/100; internal detail density "+bound(detail,50)+"/100. Preserve requested identity, anatomy and protected geometry. Apply these only where compatible with the brief.";
+}
+// Family-specific geometry and optical response. Angle is the direction toward the light in screen coordinates.
+const MATERIAL_PROFILES=Object.freeze({
+ diecut:{depth:.22,spread:1.05,shadow:.75,edge:.52,fill:"#fffaf2",side:"#c5bdb4",rim:"#e1d9ce"},
+ peel:{depth:.24,spread:1.05,shadow:.84,edge:.58,fill:"#fffaf2",side:"#bfb6ac",rim:"#e1d9ce"},
+ layered:{depth:.75,spread:1.24,shadow:1,edge:.7,fill:"#fffaf2",side:"#ada7a1",rim:"#e4ded7"},
+ embroidered:{depth:.40,spread:.72,shadow:.68,edge:.58,fill:"#19161f",side:"#332e38",rim:"#5e5565"},
+ enamel:{depth:.58,spread:.80,shadow:.94,edge:.95,fill:"#1a1a22",side:"#0f1016",rim:"#767984"},
+ rubber:{depth:.52,spread:.92,shadow:.72,edge:.32,fill:"#29272e",side:"#16151a",rim:"#55515d"}
+});
+export function materialGeometry(type,angle=315,depth=1){
+ const p=MATERIAL_PROFILES[type];if(!p)throw Error("Unknown material family.");
+ const a=(Number.isFinite(Number(angle))?Number(angle):315)*Math.PI/180,d=Math.max(.2,Math.min(2,Number.isFinite(Number(depth))?Number(depth):1)),x=-Math.cos(a),y=-Math.sin(a);
+ return {...p,depth:p.depth*d,dx:x,dy:y,shadows:[{distance:p.spread*d,opacity:.08*p.shadow,extra:2.4},{distance:p.spread*d*.66,opacity:.13*p.shadow,extra:2.12},{distance:p.spread*d*.36,opacity:.22*p.shadow,extra:1.9}]};
+}
+export function materialRegion(points,bounds,fill){
+ const w=Number(bounds?.width),h=Number(bounds?.height);if(!(w>0&&h>0))return null;
+ const samples=(points||[]).filter(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite));
+ let angle=w>=h?0:90,ratio=Math.max(w,h)/Math.min(w,h);
+ if(samples.length>=3){const mx=samples.reduce((s,p)=>s+p[0],0)/samples.length,my=samples.reduce((s,p)=>s+p[1],0)/samples.length;let xx=0,yy=0,xy=0;for(const [x,y] of samples){xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my);}const spread=Math.hypot(xx-yy,2*xy);if(spread>1e-8){angle=((Math.atan2(2*xy,xx-yy)*90/Math.PI)%180+180)%180;ratio=Math.sqrt(Math.max(1,(xx+yy+spread)/Math.max(1e-8,xx+yy-spread)));}}
+ const rgb=typeof fill==="string"&&/^#[0-9a-f]{6}$/i.test(fill)?[1,3,5].map(i=>parseInt(fill.slice(i,i+2),16)):null;
+ const structuralBlack=!!rgb&&Math.max(...rgb)<=48;
+ return {angle,ratio,structuralBlack,stitch:ratio>=2.1?"satin":"tatami"};
+}

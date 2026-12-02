@@ -14,7 +14,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
-import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
+import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
@@ -622,20 +622,19 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  }
  async function buildMaterialFinish(base,type,strength,borderPct,surface=null){
    // Build the silhouette from the base vector artwork, excluding previous material decorations.
-   const sample=await sampleArtwork({...base,effects:{}},256),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
-   const originalRegions=regions(svg),long=Math.max(vb[2],vb[3]),cell=Math.max(vb[2]/sample.w,vb[3]/sample.h),border=borderPct*Math.max(sample.w,sample.h),pad=border*cell*3.2;
+   const sample=await sampleArtwork({...base,effects:{}},320),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
+   const originalRegions=regions(svg),long=Math.max(vb[2],vb[3]),cell=Math.max(vb[2]/sample.w,vb[3]/sample.h),border=borderPct*Math.max(sample.w,sample.h),profile=materialGeometry(type,surface?.angle??315,surface?.depth??1),pad=border*cell*Math.max(3.2,profile.depth+2.5,profile.shadows[0].distance+2);
    const transform=gridTransform(sample),behind=groupLabel("Material perimeter and directional shadow",{transform}),front=groupLabel("Material surface detail",{transform});
    const textile=type==="embroidered",metal=type==="enamel",rubber=type==="rubber",sticker=!textile&&!metal&&!rubber;
-   const fill=sticker?"#fffaf2":metal?"#1a1a22":rubber?"#29272e":"#19161f";
-   const side=sticker?"#bfb6ac":metal?"#0f1016":rubber?"#16151a":"#332e38";
-   const broad=type==="layered"?1.18:1;
-   for(const [dx,dy,opacity,extra] of [[.65,1.05,.08,2.4],[.46,.75,.13,2.12],[.24,.42,.22,1.9]]){
-    addShape(behind,"Directional contact shadow",s.d,{transform:"translate("+(border*dx)+" "+(border*dy)+")",fill:"#29232c",stroke:"#29232c","stroke-width":border*extra*broad,opacity:strength*opacity});
+   const {fill,side}=profile,broad=type==="layered"?1.18:1;
+   for(const sh of profile.shadows){
+    addShape(behind,"Directional contact shadow",s.d,{transform:"translate("+(border*profile.dx*sh.distance)+" "+(border*profile.dy*sh.distance)+")",fill:"#29232c",stroke:"#29232c","stroke-width":border*sh.extra*broad,opacity:strength*sh.opacity});
    }
-   addShape(behind,"Material thickness",s.d,{transform:"translate("+(border*.18)+" "+(border*(type==="layered"?.48:.22))+")",fill:side,stroke:side,"stroke-width":border*2*broad});
+   const steps=type==="layered"?5:3;
+   for(let i=steps;i>=1;i--)addShape(behind,"Material sidewall "+i,s.d,{transform:"translate("+(border*profile.dx*profile.depth*i/steps)+" "+(border*profile.dy*profile.depth*i/steps)+")",fill:side,stroke:side,"stroke-width":border*2*broad,opacity:1});
    addShape(behind,sticker?"Pale die-cut vinyl perimeter":"Bound material perimeter",s.d,{fill,stroke:fill,"stroke-width":border*2*broad});
-   const outerLine=metal?"#767984":textile?"#5e5565":rubber?"#55515d":"#e1d9ce";
-   addShape(behind,"Perimeter edge relief",s.d,{fill:"none",stroke:outerLine,"stroke-width":border*1.85,opacity:strength*.75});
+   const outerLine=profile.rim;
+   addShape(behind,"Perimeter edge relief",s.d,{fill:"none",stroke:outerLine,"stroke-width":border*1.85,opacity:strength*profile.edge});
    addShape(behind,"Perimeter surface",s.d,{fill,stroke:fill,"stroke-width":border*1.62});
    if(textile){
     // Stitch marks along the isolated perimeter, outside the original silhouette.
@@ -662,12 +661,12 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
      if(el.getAttribute("fill")==="none"||["line","polyline"].includes(el.localName)||el.getAttribute("display")==="none")continue;
      const geo=sampledGeometry(el);if(!geo)continue;const area=geo.bounds.width*geo.bounds.height;
      if(area<long*long*(metal?.0035:.0012))continue;
-     candidates.push({el,geo,area});
+     const analysis=materialRegion(geo.points,geo.bounds,el.getAttribute("fill"));if(!analysis||analysis.structuralBlack)continue;
+     candidates.push({el,geo,area,analysis});
     }
     candidates.sort((a,b)=>b.area-a.area);
-    for(const {el,geo} of candidates.slice(0,textile?56:metal?32:26)){
-     const narrow=Math.min(geo.bounds.width,geo.bounds.height),wide=Math.max(geo.bounds.width,geo.bounds.height);
-     if(textile){const orientation=geo.bounds.width>=geo.bounds.height?12:80;effects[el.id]=materialSettings({type:wide/narrow>2.1?"satin":"tatami",angle:orientation+(changed%3-1)*17,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.022),strength:Math.min(1,strength*.98),width:border*cell*.18});changed++;}
+    for(const {el,geo,analysis} of candidates.slice(0,textile?56:metal?32:26)){
+     if(textile){const orientation=analysis.angle;effects[el.id]=materialSettings({type:analysis.stitch,angle:orientation,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.022),strength:Math.min(1,strength*.98),width:border*cell*.18});changed++;}
      else if(metal){effects[el.id]=materialSettings({type:"enamel",angle:35,spacing:4,length:12,strength,width:Math.max(.5,border*cell*.20)});changed++;}
      else{
       // Matte edge relief in each region, not a reflective metal partition.
@@ -888,11 +887,11 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   const lineSettings=lines!=="none"||request.finish==="linework"?readLineSettings():null;
   if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice],{profilePoints:null});
   if(lineSettings&&lines!=="none"&&lines!=="studio")lineSettings.mode=lines;
-  const notes=[];
+  const notes=[creativeDirection($("ai-construction-profile").value,$("ai-exaggeration").value,$("ai-black-emphasis").value,$("ai-detail-density").value)];
   if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
-  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
+  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
  }
  function hasBakedTreatment(base){
   const svg=parse(base.svg);
@@ -908,7 +907,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    const s=p.settings;
    const clean={...(mapped||master),effects:{}};
    let result;
-   if(p.family==="material")result=await buildMaterialFinish(clean,p.id,s.strength,s.border,assets?.material);
+   if(p.family==="material")result=await buildMaterialFinish(clean,p.id,s.strength,s.border,assets?.material||request.materialGeometry);
    else if(p.family==="pixel")result=await buildPixelFinish(clean,p.id,{mode:p.id,colors:s.colors,direction:"right",coverage:.27,protect:.35,intensity:.50,seed:17,...s,...assets?.pixel},s.edge);
    else if(p.family==="linework")result=request.lineSettings?.mode==="native"?existingStrokeStudy(clean,request.lineSettings):buildLineworkFinish(clean,await sampleArtwork(clean,request.lineEdge||s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy",...request.lineSettings,background:"alpha"});
    else return {finished:null,note:""};
@@ -941,7 +940,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   if(!state)return aiMessage("Project is still loading. Try again once the artwork appears.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),includeCanvas=task!=="create"||$("ai-include-canvas").checked,source=includeCanvas?base:{...base,svg:blank,effects:{}},requestSelected=task==="create"?"":selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
-  if(hasEmbeddedRaster(base.svg))return aiMessage("Hybrid projects are local-only for now. Create a vector-only copy before AI revision; no paid request sent.");
+  if(includeCanvas&&hasEmbeddedRaster(base.svg))return aiMessage("Hybrid projects are local-only for now. Turn off Include current artwork for independent Create, or use a vector-only copy for revision; no paid request sent.");
   if(!documentBudget(source).ai)return aiMessage(budgetMessage(documentBudget(source))+(task==="create"?". Turn off Include current artwork to create independently.":"")+". No paid request sent.");
   let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);directedPrompt=composeBrief(prompt,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   let localAssets;try{localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;}catch(e){return aiMessage("Local finish preparation failed: "+e.message+". No paid request sent.");}
@@ -1192,7 +1191,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   return {...(palette?{palette:palette.colors}:{}),...(dither?{dither,ditherStrength:Number($("asset-dither-strength").value)}:{})};
  }
  function materialAssetSettings(){
-  return {normal:assetById($("asset-material-normal")?.value),roughness:assetById($("asset-material-roughness")?.value),strength:Number($("asset-material-strength")?.value||20)/100,angle:Number($("asset-light-angle")?.value||315)};
+  return {normal:assetById($("asset-material-normal")?.value),roughness:assetById($("asset-material-roughness")?.value),strength:Number($("asset-material-strength")?.value||20)/100,angle:Number($("asset-light-angle")?.value||315),depth:Number($("whole-depth")?.value||100)/100};
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{

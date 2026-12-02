@@ -1,0 +1,7 @@
+# INKLITHLite 0.33.0 — Creative and material foundations
+
+First increment of the revised roadmap. Director construction profiles and bounded artistic sliders now steer a single existing paid vector proposal. Server instructions sequence silhouette, construction, contour, color and self-review; no actual extra image model, visual review pass or autonomous paid loop. Independent Create from hybrid projects no longer includes existing raster data. Existing edit guards remain.
+
+Whole-material conversion uses a 320-pixel silhouette sample (the existing trace budget), family-specific sidewalls, thickness and directional shadows, selectable depth, and geometry-derived principal-axis stitch orientation. Explicit near-black hex fills are protected from automatically added compartment textures. Other gradient/inherited black detection is not implemented. The renderer is still an editable SVG approximation; material graphs, real PBR, binary assets and high-resolution raster architecture are not implemented. No provider model or billing limits changed.
+
+Asset Core 002 priority: audit usable existing material sets and direction metadata first; generate deterministic bevel profiles, lighting direction fixtures, shape-specific stitch fields, and original normal/height/roughness/metallic swatches before acquiring more reference imagery. Store provenance, rights and validation results; keep private artist references outside the public repository. Proposed asset counts remain planning targets, not created assets.
