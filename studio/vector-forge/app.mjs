@@ -316,6 +316,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  const conceptualModes=new Set(["disintegration","glitch","voxel"]);
  function setPixelControls(preset=false){
   const type=$("pixel-mode").value,conceptual=conceptualModes.has(type);
+  $("pixel-coverage").max=conceptual?"65":"85";
   $("pixel-hybrid-controls").hidden=type!=="hybrid"&&!conceptual;$("pixel-tile-controls").hidden=type!=="tiles";
   // Guards keep the previous shell functional during an incremental deployment.
   if($("pixel-concept-controls")){
