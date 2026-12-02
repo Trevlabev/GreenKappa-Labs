@@ -74,6 +74,19 @@ export default {
   const identity=await authorize(request,env);if(!identity)return lockedResponse(request);
   if(url.pathname==="/api/session"&&request.method==="GET")return json({role:identity.role});
   if(!url.pathname.startsWith("/api/")){if(!env.ASSETS)return fail("Studio assets unavailable.",503);return securityHeaders(await env.ASSETS.fetch(request));}
+  if(url.pathname==="/api/assets"&&["GET","POST"].includes(request.method)){
+   if(!env.LIBRARY)return fail("Shared library is not configured.",503);
+   try{
+    let b={action:"getAssets"};
+    if(request.method==="POST"){
+     if(identity.role!=="owner")return fail("Only the studio owner can publish shared assets.",403);
+     if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
+     const body=await readBody(request,2100000);b={action:"saveAssets",role:identity.role,pack:body.pack,expectedRevision:body.expectedRevision};
+    }
+    const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify(b)});
+    return json(await res.json(),res.status);
+   }catch{return fail("Shared asset request failed.",400);}
+  }
   if(url.pathname==="/api/library"&&request.method==="POST"){
    if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
    if(!env.LIBRARY)return fail("Shared library is not configured.",503);
