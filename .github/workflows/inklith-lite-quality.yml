@@ -1,7 +1,7 @@
 name: INKLITHLite quality checks
 on:
   push:
-    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy]
+    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement]
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'
