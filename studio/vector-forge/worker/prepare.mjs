@@ -7,7 +7,7 @@ import {mkdtemp} from "node:fs/promises";
 import {tmpdir} from "node:os";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
-for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
+for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","svg-path.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
 console.log("Prepared twenty-eight public-safe runtime files; no source, credentials or private references copied.");
 // Required, pinned browser PSD compatibility engine. Build-time only; no artwork leaves the browser.
 const psdTemp=await mkdtemp(join(tmpdir(),"inklith-psd-"));

@@ -21,6 +21,7 @@ import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs"
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
+import {normalizePathData,isValidPathData} from "./svg-path.mjs";
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
@@ -39,12 +40,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const regions=svg=>Array.from(svg.querySelectorAll(shapes)).filter(el=>!el.closest("defs,clipPath,mask,pattern"));
  const lookup=(svg,id)=>id?Array.from(svg.querySelectorAll("[id]")).find(el=>el.id===id):null;
  const label=el=>el.getAttribute("data-vf-label")||`${el.localName} · ${el.id.slice(-8)}`;
- function parse(text,remap=false){
+ function parse(text,remap=false,strictPaths=false){
   if(typeof text!=="string"||text.length>MAX||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw Error("SVG must be under 3 MB and have no DTD or external stylesheet.");
   const doc=new DOMParser().parseFromString(text,"image/svg+xml"),svg=doc.documentElement;
   if(doc.querySelector("parsererror")||svg.namespaceURI!==NS||svg.localName!=="svg")throw Error("Not a valid SVG document.");
   const all=[svg,...svg.querySelectorAll("*")];if(all.length>14000)throw Error("SVG has too many elements for this mobile preview.");
-  const ids=new Map(),refs=[];let rasterCount=0,rasterMaskCount=0;
+  const ids=new Map(),refs=[];let rasterCount=0,rasterMaskCount=0,pathOrdinal=0;
   for(const el of all){
    if(el.namespaceURI!==NS||!tags.has(el.localName)||el!==svg&&el.localName==="svg")throw Error(`Unsupported SVG element: ${el.localName}. Use paths and presentation attributes.`);
    if(el.localName==="image"){const type=el.getAttribute("data-vf-raster");if(type==="paint"){if(el.parentNode!==svg||++rasterCount>MAX_RASTER_LAYERS)throw Error("Raster layers must be top-level; maximum eight.");}else if(type==="mask"){if(++rasterMaskCount>MAX_RASTER_LAYERS||el.parentNode?.localName!=="mask"||el.parentNode.parentNode?.localName!=="defs"||el.parentNode.children.length!==1)throw Error("Invalid raster mask.");}else throw Error("Only INKLITH embedded raster layers and masks are supported.");pngDimensions(el.getAttribute("href"));if(!["x","y","width","height"].every(k=>el.hasAttribute(k)&&Number.isFinite(Number(el.getAttribute(k))))||Number(el.getAttribute("width"))<=0||Number(el.getAttribute("height"))<=0)throw Error("Invalid raster registration.");}
@@ -60,7 +61,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     else if(k==="data-vf-sculpt"){if(v.length>20000)throw Error("Sculpt metadata exceeds limit.");sculptSpec(JSON.parse(v));}
     else if(k==="data-vf-family"&&!/^IK-CF-[a-z0-9-]{1,90}$/.test(v))throw Error("Invalid color family ID.");
     else if(k==="data-vf-role"&&!COLOR_ROLES.includes(v))throw Error("Invalid color role.");
-    else if(k==="d"&&!/^[Mm][0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]*$/.test(v))throw Error("Invalid SVG path syntax.");
+    else if(k==="d"){
+     pathOrdinal++;
+     // Preserve existing master/import syntax unless this is newly generated geometry.
+     if(strictPaths||!/^[Mm][0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]*$/.test(v)){
+      try{el.setAttribute("d",normalizePathData(v));}
+      catch(e){const region=(el.getAttribute("data-vf-label")||el.id||"unnamed path").slice(0,100);throw Error("Invalid SVG path in component "+pathOrdinal+" ("+region+"): "+e.message);}
+     }
+    }
    }
   }
   for(const el of all.filter(e=>e.localName==="image"&&e.getAttribute("data-vf-raster")==="mask")){const parent=el.parentNode,owners=refs.filter(([owner,attr,id])=>attr.localName==="mask"&&id===parent.id);if(owners.length!==1||owners[0][0].getAttribute("data-vf-raster")!=="paint")throw Error("Raster masks require exactly one raster layer owner.");const owner=owners[0][0];if(["x","y","width","height"].some(k=>Number(owner.getAttribute(k))!==Number(el.getAttribute(k))))throw Error("Raster mask registration differs from its layer.");const a=pngDimensions(owner.getAttribute("href")),b=pngDimensions(el.getAttribute("href"));if(a.width!==b.width||a.height!==b.height)throw Error("Raster mask pixel dimensions differ from layer.");}
@@ -873,7 +881,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
-  if(task==="create"){if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
+  if(task==="create"){if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
   if(proposal.svg)throw Error("A revision may not replace the entire SVG.");
   if(!proposal.operations.length)return null;
   const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
@@ -882,10 +890,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(!o||!Array.isArray(o.colors)||!o.colors.every(hex)||!Array.isArray(o.numbers)||!o.numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000)||typeof o.text!=="string"||typeof o.label!=="string")throw Error("Invalid AI operation.");
    if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
    const n=o.numbers,k=o.colors,need=(a,b)=>k.length===a&&n.length===b;
-   const pathOK=d=>typeof d==="string"&&d.length<=24000&&/^M[0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]+$/i.test(d);
+   const pathOK=d=>typeof d==="string"&&d.length<=24000&&isValidPathData(d);
    if(o.action==="add_path"){
     if(o.target!==""||!need(2,1)||n[0]<0||n[0]>200||!pathOK(o.text))throw Error("Invalid new path.");
-    svg.append(node("path",{id:uid(),d:o.text,fill:k[0],stroke:k[1],"stroke-width":n[0],"data-vf-label":o.label.slice(0,100)}));continue;
+    svg.append(node("path",{id:uid(),d:normalizePathData(o.text),fill:k[0],stroke:k[1],"stroke-width":n[0],"data-vf-label":o.label.slice(0,100)}));continue;
    }
    const el=lookup(svg,o.target);if(!el||!initial.has(o.target)||!regions(svg).includes(el))throw Error("Proposal targets an unknown or noneditable region.");
    switch(o.action){
@@ -894,7 +902,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     case "gradient":{if(!need(2,0)||k.includes("none"))throw Error("Invalid gradient.");const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":k[0]}),node("stop",{offset:"100%","stop-color":k[1]}));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");break;}
     case "ramp":{if(!need(1,2)||k.includes("none")||n[0]<-90||n[0]>90||n[1]<.2||n[1]>1.5)throw Error("Invalid perceptual ramp.");const id=uid(),g=node("linearGradient",{id,x1:"8%",y1:"0%",x2:"88%",y2:"100%"});colorRamp(k[0],n[0],n[1],vendor?.colorAdapter||null).forEach((color,i)=>g.append(node("stop",{offset:[0,.22,.46,.72,1][i],"stop-color":color})));defs(svg).append(g);el.setAttribute("fill","url(#"+id+")");break;}
     case "deform":{if(!need(0,1)||el.localName!=="path"||!["bulge","stretch","lean"].includes(o.text)||n[0]<-.65||n[0]>.65)throw Error("Invalid deformation.");const s=editablePath(el.getAttribute("d"));if(!s||s.length>5000)throw Error("Unsupported deformation path.");el.setAttribute("d",formatEditablePath(deformSegments(s,n[0],o.text)));break;}
-    case "path":if(!need(0,0)||el.localName!=="path"||!pathOK(o.text))throw Error("Invalid replacement path.");el.setAttribute("d",o.text);break;
+    case "path":if(!need(0,0)||el.localName!=="path"||!pathOK(o.text))throw Error("Invalid replacement path.");el.setAttribute("d",normalizePathData(o.text));break;
     case "move":if(!need(0,2))throw Error("Invalid translation.");el.setAttribute("transform",moveTransform(el.getAttribute("transform"),n[0],n[1]));break;
     case "material":if(!need(0,5)||!["satin","tatami","binding","sticker","enamel"].includes(o.text)||n[0]<0||n[0]>180||n[1]<.5||n[1]>50||n[2]<1||n[2]>100||n[3]<0||n[3]>1||n[4]<.5||n[4]>100)throw Error("Invalid material settings.");effects[o.target]=materialSettings({type:o.text,angle:n[0],spacing:n[1],length:n[2],strength:n[3],width:n[4]});break;
     case "clear_material":if(!need(0,0))throw Error("Invalid clear operation.");delete effects[o.target];break;
@@ -1107,7 +1115,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    if(keepAlternatives&&aiMaster){directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;syncCandidateGallery();}
    aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
-  }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
+  }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent&&/Invalid SVG path|Invalid (?:new|replacement) path/i.test(e.message)?" · The model returned malformed vector geometry. Your artwork is unchanged. No automatic paid retry; Generate proposal starts a new request.":sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
  };
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished||hasEmbeddedRaster(next.svg))next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
