@@ -71,16 +71,16 @@ const surfaceNumber=(v,min,max,d)=>v!==null&&v!==""&&Number.isFinite(Number(v))?
 const unit=v=>Math.min(1,Math.max(0,v));
 export function surfaceSettings(raw={}){
  const recipe=typeof raw.recipe==="string"&&Object.hasOwn(SURFACE_RECIPES,raw.recipe)?raw.recipe:"matte",p=SURFACE_RECIPES[recipe];
- const rig=raw.rig&&typeof raw.rig==="object"?surfaceRig(raw.rig):null,texture=normalizeSurfaceTexture(raw.texture);
+ const rig=raw.rig&&typeof raw.rig==="object"?surfaceRig(raw.rig):null,texture=normalizeSurfaceTexture(raw.texture),optics=componentOptics(raw.optics);
  return {type:"surface",version:1,recipe,color:typeof raw.color==="string"&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color.toLowerCase():p.color,
  roughness:surfaceNumber(raw.roughness,0,1,p.roughness),metallic:surfaceNumber(raw.metallic,0,1,p.metallic),relief:surfaceNumber(raw.relief,0,1,p.relief),translucency:surfaceNumber(raw.translucency,0,.85,p.translucency),
- orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8),...(rig?{rig}:{}),...(texture?{texture}:{})};
+ orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8),...(rig?{rig}:{}),...(texture?{texture}:{}),...(optics?{optics}:{})};
 }
 function surfaceMix(a,b,t){
  return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-unit(t))+parseInt(b.slice(i,i+2),16)*unit(t)).toString(16).padStart(2,"0")).join("");
 }
 export function surfacePaint(raw){
- const s=surfaceSettings(raw),theta=(s.lightAngle-s.orientation)*Math.PI/180,dx=Math.cos(theta)*50,dy=Math.sin(theta)*50;
+ const s=surfaceSettings(raw);if(s.optics)return componentOpticalPaint(s);const theta=(s.lightAngle-s.orientation)*Math.PI/180,dx=Math.cos(theta)*50,dy=Math.sin(theta)*50;
  const axis=[50+dx,50+dy,50-dx,50-dy].map(x=>Number(x.toFixed(4))+"%");
  const rig=s.rig,el=rig?rig.elevation*Math.PI/180:0,contrast=rig?unit(rig.key*(.45+.55*Math.cos(el))/(1+rig.fill*.8)):1;
  const diffuse=s.relief*s.intensity*contrast,sharp=(1-s.roughness)*s.intensity*(rig?unit(rig.key*(.55+.45*Math.sin(el))):1),metal=s.metallic;
@@ -129,4 +129,48 @@ export function normalizeSurfaceTexture(raw){
 }
 function temperaturePaint(k){
  return k<5600?surfaceMix("#fff6e7","#ffc27d",(5600-k)/3100):surfaceMix("#fff6e7","#aed5ff",(k-5600)/4400);
+}
+
+// Material Forge 0.37.2: optional directional optical paint, not a ray tracer.
+export const COMPONENT_OPTICS=Object.freeze({polished:"Polished metal",brushed:"Brushed metal",ceramic:"Glazed ceramic",glass:"Glass / resin",iridescent:"Iridescent film",holographic:"Holographic foil"});
+const OPTIC_ROOMS=Object.freeze({softbox:["#e8efff","#a5b3ca","#242c40","#101521","#d9e5f8"],horizon:["#ffe7c4","#8eb4d1","#30445e","#201a28","#d1a579"],neon:["#f4dfff","#d763ef","#352057","#141021","#35ded5"]});
+export function componentOptics(raw){
+ if(!raw||!Object.hasOwn(COMPONENT_OPTICS,raw.profile))return null;
+ return {profile:raw.profile,environment:Object.hasOwn(OPTIC_ROOMS,raw.environment)?raw.environment:"softbox",reflection:surfaceNumber(raw.reflection,0,1,.75),direction:surfaceNumber(raw.direction,-180,180,0),phase:surfaceNumber(raw.phase,0,360,0),edge:surfaceNumber(raw.edge,0,1,.45)};
+}
+function spectralColor(position){
+ const colors=["#9bdcff","#6d73ff","#d856ea","#ff8fb9","#ffe08a","#73e5b5","#9bdcff"];
+ const t=((position%1+1)%1)*6,i=Math.min(5,Math.floor(t));return surfaceMix(colors[i],colors[i+1],t-i);
+}
+function componentOpticalPaint(s){
+ const o=s.optics,room=OPTIC_ROOMS[o.environment],rig=s.rig,el=(rig?.elevation??40)*Math.PI/180;
+ const power=s.intensity*o.reflection*(rig?unit(rig.key*(.55+.45*Math.sin(el))):1);
+ const contrast=power*(rig?1/(1+rig.fill*.75):1),sharp=1-s.roughness;
+ const t=(s.lightAngle-s.orientation+o.direction+(o.profile==="brushed"?90:0))*Math.PI/180,x=50*Math.cos(t),y=50*Math.sin(t);
+ const axis=[50+x,50+y,50-x,50-y].map(v=>Number(v.toFixed(4))+"%");
+ const alpha=1-s.translucency;
+ const stop=(at,c,w=1,edge=0)=>({at:Number(at.toFixed(4)),color:surfaceMix(s.color,c,unit(w)),alpha:Number(unit(alpha+s.translucency*edge*power).toFixed(4))});
+ const base=at=>stop(at,s.color,0);
+ if(power<=0)return {axis,stops:[base(0),base(1)]};
+ const warm=rig?temperaturePaint(rig.temperature):"#fff5eb",bright=surfaceMix(room[0],warm,.45),dark=room[3],mid=room[2],high=room[4],bounce=room[1];
+ const spec=power*(.35+.65*sharp),depth=contrast*(.45+.55*s.relief),m=.32+.68*s.metallic;
+ const edge=unit(power*(o.edge+(rig?.rim??0)*.22)),tint=c=>surfaceMix(c,s.color,.2+.32*(1-s.metallic)),band=.018+s.roughness*.105;
+ let stops;
+ switch(o.profile){
+  case "polished":
+   stops=[stop(0,tint(bright),edge,.6),stop(.17,tint(bounce),power*.60*m),stop(.43-band,tint(mid),depth*m),stop(.43,tint(dark),contrast*m),stop(.43+band,tint(bright),spec*m,.8),stop(.60,tint(high),power*.68*m),stop(.81,tint(mid),depth*.70*m),stop(1,tint(bright),edge,.6)];break;
+  case "brushed":
+   stops=[stop(0,tint(mid),depth*.55*m),stop(.12,tint(bounce),power*.44*m),stop(.23,tint(dark),contrast*.45*m),stop(.32,tint(high),spec*.65*m),stop(.40,tint(mid),depth*.5*m),stop(.48,tint(bright),spec*.82*m),stop(.56,tint(mid),depth*.58*m),stop(.65,tint(high),spec*.44*m),stop(.77,tint(dark),contrast*.65*m),stop(.9,tint(bounce),power*.48*m),stop(1,tint(bright),edge,.4)];break;
+  case "ceramic": {
+   const center=.27,width=.02+s.roughness*.13;
+   stops=[stop(0,bright,edge*.7,.3),stop(.10,warm,depth*.28),stop(center-width,warm,depth*.35),stop(center,bright,spec*.85,.75),stop(center+width,s.color,0),stop(.56,mid,depth*.32),stop(.82,dark,depth*.48),stop(1,bright,edge*.62,.45)];break;
+  }
+  case "glass":
+   stops=[stop(0,bright,edge,.9*o.edge),stop(.07,bright,spec*.82,.8),stop(.16,bounce,power*.24,.25),base(.32),stop(.56,dark,depth*.46,.12),base(.78),stop(.93,high,power*.38,.38),stop(1,bright,edge,.9*o.edge)];break;
+  case "iridescent":
+   stops=Array.from({length:9},(_,i)=>{const t=i/8,c=spectralColor(t*.76+o.phase/360);return stop(t,c,power*(.36+.44*sharp)*(i===0||i===8?.65+.35*o.edge:1),i===0||i===8?o.edge*.65:.24);});break;
+  case "holographic":
+   stops=Array.from({length:13},(_,i)=>{const t=i/12,peak=i%3===1,c=spectralColor(t*1.25+o.phase/360),reflected=peak?surfaceMix(c,bright,.55*sharp):surfaceMix(c,dark,.32*sharp);return stop(t,reflected,power*(peak?.38+.57*sharp:.20+.37*sharp),peak?.78:o.edge*.35);});break;
+ }
+ return {axis,stops};
 }
