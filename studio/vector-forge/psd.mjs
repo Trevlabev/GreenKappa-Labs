@@ -71,7 +71,7 @@ export function comparePSDComposite(master,rebuilt){
  let changed=0,severe=0,sum=0,max=0;const pixels=master.length/4;
  for(let i=0;i<master.length;i+=4){
   const a=master[i+3]/255,b=rebuilt[i+3]/255;
-  const delta=Math.max(Math.abs(master[i+3]-rebuilt[i+3]),...([0,1,2].map(k=>Math.abs(master[i+k]*a-rebuilt[i+k]*b))));
+  const delta=Math.max(Math.abs(master[i+3]-rebuilt[i+3]),Math.abs(master[i]*a-rebuilt[i]*b),Math.abs(master[i+1]*a-rebuilt[i+1]*b),Math.abs(master[i+2]*a-rebuilt[i+2]*b));
   if(delta>5)changed++;if(delta>24)severe++;sum+=delta;max=Math.max(max,delta);
  }
  const changedFraction=changed/pixels,severeFraction=severe/pixels,mean=sum/pixels;

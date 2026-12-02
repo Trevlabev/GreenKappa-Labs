@@ -19,7 +19,7 @@ import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPol
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
-import {layerAtoms,isolatePSDLayer,repeatedCompositeCount,writeVerifiedPSD} from "./psd-export.mjs";
+import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
@@ -1204,7 +1204,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const atoms=layerAtoms(svg,mode==="components"?"components":"groups");
   if(!atoms.length)throw Error("Canvas is empty.");
   const per=mode==="compact"?Math.ceil(atoms.length/8):1,count=Math.ceil(atoms.length/per);
-  if(count>PSD_MAX_LAYERS)throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
+  if(count>(mode==="components"?PSD_COMPONENT_LIMIT:PSD_MAX_LAYERS))throw Error("Too many visible layers for the selected export mode.");
+  let storedPixels=w*h*2;
   const layers=[],composite=document.createElement("canvas");composite.width=w;composite.height=h;
   const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
   try{
@@ -1212,7 +1213,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     say("Rasterizing "+mode+" · layer "+(layers.length+1)+" / "+count+"…");
     const clone=isolatePSDLayer(svg,mode==="components"?"components":"groups",i,Math.min(i+per,atoms.length));
     const canvas=await rasterCanvas(clone,w,h);
-    try{cc.drawImage(canvas,0,0);const n=Math.min(per,atoms.length-i);layers.push({name:n>1?atoms[i].name+" + "+(n-1)+" grouped":atoms[i].name,rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});}
+    try{
+     cc.drawImage(canvas,0,0);
+     const n=Math.min(per,atoms.length-i),name=n>1?atoms[i].name+" + "+(n-1)+" grouped":atoms[i].name,rgba=canvas.getContext("2d").getImageData(0,0,w,h).data;
+     const layer=mode==="components"?cropPSDLayer(name,rgba,w,h):{name,rgba};
+     storedPixels+=layer.rgba.length/4;
+     if(mode==="components"&&storedPixels>PSD_STACK_PIXEL_BUDGET){
+      const e=Error("Component layers exceed the mobile pixel budget at this resolution.");e.code="PSD_PIXEL_BUDGET";e.estimatedPixels=w*h*2+(storedPixels-w*h*2)*count/(layers.length+1);throw e;
+     }
+     layers.push(layer);
+    }
     finally{canvas.width=canvas.height=1;}
    }
    const rebuilt=cc.getImageData(0,0,w,h).data;
@@ -1224,7 +1234,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!preparedPSDLayers)return null;
   const {w,h,layers}=preparedPSDLayers,l=layers[Number($("psd-layer-preview-select").value)];
   if(!l)return null;
-  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(l.rgba),w,h),0,0);return c;
+  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(l.rgba),l.width??w,l.height??h),l.left??0,l.top??0);return c;
  }
  function previewPSDLayer(){
   const c=selectedPSDLayerCanvas();if(!c)return;
@@ -1238,6 +1248,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function exposePSDLayers(w,h,layers){
   preparedPSDLayers={w,h,layers};$("psd-layer-preview-select").replaceChildren(...layers.map((l,i)=>new Option((i+1)+" · "+l.name,String(i))));$("psd-layer-preview-box").hidden=false;previewPSDLayer();
  }
+ $("psd-layer-mode").onchange=()=>{$("psd-component-range").hidden=$("psd-layer-mode").value!=="components";};
  function resetPSDLink(link){if(link.href.startsWith("blob:"))URL.revokeObjectURL(link.href);link.removeAttribute("href");link.hidden=true;}
  $("psd-exact-reference").onclick=async()=>{
   if(!preparedPSDReference)return;
@@ -1250,31 +1261,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   btn.disabled=true;resetPSDLink(link);exact.hidden=true;preparedPSDReference=null;preparedPSDLayers=null;$("psd-layer-preview-box").hidden=true;
   const say=m=>{notice.textContent=m;status(m);};say("Preparing transparent registered PSD layers…");
   try{
-   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),requested=$("psd-layer-mode").value;
-   let mode=requested==="auto"?"components":requested;
-   const componentCount=layerAtoms(svg,"components").length,groupCount=layerAtoms(svg,"groups").length;
+   const source=structuredClone(state),original=materialize(source.svg,source.effects),vb=parseViewBox(original.getAttribute("viewBox")),requested=$("psd-layer-mode").value;
+   let svg=original,mode=requested==="auto"?"components":requested,rangeLabel="";
+   const totalComponents=layerAtoms(original,"components").length,totalGroups=layerAtoms(original,"groups").length;
+   let componentCount=totalComponents,groupCount=totalGroups;
+   if(requested==="components"){
+    const range=componentRange(totalComponents,Number($("psd-component-start").value||1),Number($("psd-component-end").value||totalComponents));
+    if(range.count!==totalComponents){svg=isolatePSDLayer(original,"components",range.first,range.last);rangeLabel="Components "+(range.first+1)+"–"+range.last+" of "+totalComponents+". ";componentCount=range.count;groupCount=layerAtoms(svg,"groups").length;}
+   }
    if(mode==="components"&&componentCount>PSD_MAX_LAYERS&&requested==="auto")mode="groups";
    if(mode==="groups"&&groupCount>PSD_MAX_LAYERS&&requested==="auto")mode="compact";
    const count=mode==="components"?componentCount:mode==="compact"?Math.min(8,groupCount):groupCount;
    if(!count)throw Error("Canvas is empty.");
-   if(count>PSD_MAX_LAYERS)throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
-   const [w,h]=psdExportSize(vb,Number($("resolution").value),count),full=await rasterCanvas(svg.cloneNode(true),w,h);
-   let master;try{master=full.getContext("2d").getImageData(0,0,w,h).data;}finally{full.width=full.height=1;}
-   let result=await renderPSDStack(svg,mode,w,h,master,say);
+   if(count>(mode==="components"?PSD_COMPONENT_LIMIT:PSD_MAX_LAYERS))throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
+   const resolution=Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
+   let result,master,downsized=false;
+   for(let attempt=0;attempt<5;attempt++){
+    say(rangeLabel+"Preparing "+count+" "+mode+" at "+w+" × "+h+" px…");
+    const full=await rasterCanvas(svg.cloneNode(true),w,h);
+    try{master=full.getContext("2d").getImageData(0,0,w,h).data;}finally{full.width=full.height=1;}
+    try{result=await renderPSDStack(svg,mode,w,h,master,say);break;}
+    catch(e){
+     if(e.code!=="PSD_PIXEL_BUDGET"||attempt===4)throw e;
+     const edge=Math.max(w,h),ratio=vb[2]/vb[3],areaFactor=Math.min(ratio,1/ratio);
+     const safeEdge=Math.floor(Math.sqrt(PSD_STACK_PIXEL_BUDGET/((count+2)*areaFactor)));
+     const next=attempt===3?Math.min(edge-1,safeEdge):Math.min(edge-1,Math.floor(edge*Math.min(.8,Math.sqrt(PSD_STACK_PIXEL_BUDGET/e.estimatedPixels)*.90)));
+     [w,h]=componentExportSize(vb,resolution,Math.max(1,next));downsized=true;
+    }
+   }
+   if(!result)throw Error("Component export could not complete within the mobile pixel budget.");
    // Retry meaningful group boundaries only in Automatic. Keep explicit component
    // separation intact, and do not silently replace multiple layers by one.
-   if(requested==="auto"&&!result.comparison.acceptable&&mode==="components"&&groupCount>1&&groupCount<componentCount){
+   if(requested==="auto"&&!result.comparison.acceptable&&mode==="components"&&groupCount>1&&groupCount<componentCount&&w*h*(groupCount+2)<=PSD_STACK_PIXEL_BUDGET){
     const retry=await renderPSDStack(svg,"groups",w,h,master,say);
     if(retry.comparison.acceptable||retry.comparison.mean<result.comparison.mean)result=retry;
    }
-   const c=result.comparison,approximate=!c.acceptable,name=fileName("psd");
+   const c=result.comparison,approximate=!c.acceptable,name=rangeLabel?fileName("psd").replace(/\.psd$/i,"-components-"+$("psd-component-start").value+"-"+($("psd-component-end").value||totalComponents)+".psd"):fileName("psd");
    exposePSDLayers(w,h,result.layers);
-   if(repeatedCompositeCount(result.layers,master)>1)throw Error("More than one isolated source layer matches the complete artwork. Inspect the layer previews and save individual PNGs; refusing a duplicate-composite PSD.");
+   if(repeatedCompositeCount(result.layers,master,w,h)>1)throw Error("More than one isolated source layer matches the complete artwork. Inspect the layer previews and save individual PNGs; refusing a duplicate-composite PSD.");
    say("Encoding and verifying every named PSD layer and its alpha channel…");
    const blob=new Blob([await writeVerifiedPSD(w,h,result.layers,result.rebuilt)],{type:"image/vnd.adobe.photoshop"});
    lastExport={blob,name};$("share-last").disabled=false;link.href=URL.createObjectURL(blob);link.download=name;link.hidden=false;
    link.textContent=approximate?"Download separated PSD (appearance may differ)":"Download prepared PSD";
-   const metrics=(c.changedFraction*100).toFixed(2)+"% pixels differ by >5/255; "+(c.severeFraction*100).toFixed(2)+"% differ by >24/255.";
+   const metrics=rangeLabel+(downsized?"Resolution reduced to fit mobile memory. ":"")+(c.changedFraction*100).toFixed(2)+"% pixels differ by >5/255; "+(c.severeFraction*100).toFixed(2)+"% differ by >24/255.";
    if(approximate){
     preparedPSDReference={w,h,rgba:master,name:name.replace(/\.psd$/i,"-exact-appearance.psd")};exact.hidden=false;
     say("Layered PSD prepared with "+result.layers.length+" layers ("+result.mode+"), "+w+" × "+h+" px. Appearance warning: "+metrics+" Download the separated file to retain editing, or the exact appearance PSD for a single transparent layer.");

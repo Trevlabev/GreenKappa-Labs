@@ -48,3 +48,8 @@ One-time credential setup: in Cloudflare Worker Settings > Builds > Deploy Hooks
 ## v0.34.2.4 PSD isolation and compatibility
 
 The default writer uses the pinned ag-psd browser library, packaged locally at build time; no external runtime requests or artwork uploads. It physically removes unrelated renderable nodes from each SVG clone, retains ancestor transforms and definitions, and checks every decoded layer's dimensions, registration, alpha and visible RGB before offering the PSD. Inspect isolated layers and save them as transparent PNGs even if PSD validation fails. Duplicate full composites are rejected. Browser smoke tests exercise four independently colored transparent layers, including partial alpha. Existing native encoder remains for regression tests only. Actual Procreate import remains to be verified.
+
+
+## v0.34.2.5 individual-component PSD export
+
+Explicit individual mode supports 256 components per file, or an explicit consecutive range for larger projects. Each component is stored only within its alpha bounds, preserving its original artboard registration. The exporter adapts resolution if the cropped pixel budget is exceeded, keeps grouped and compact export limits unchanged, and reconstructs full-artboard previews/PNGs. Group-level masks/opacity/effect boundaries stay intact. Range exports contain only the selected components; do not mistake them for the complete design. Automatic mode keeps its former conservative 32-component threshold. The iPad's Procreate layer limit depends on device/canvas size; use ranges if necessary. Browser checks cover 40 distinct cropped components and the prior four-layer fixture, with an image-resource-aware PSD header check.

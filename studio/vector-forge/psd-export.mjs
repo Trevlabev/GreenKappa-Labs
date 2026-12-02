@@ -1,5 +1,6 @@
 // PSD interoperability. Only the local, self-hosted library sees artwork.
-import {comparePSDComposite} from "./psd.mjs";
+import {alphaBounds} from "./psd.mjs";
+export const PSD_COMPONENT_LIMIT=256,PSD_STACK_PIXEL_BUDGET=12000000;
 export function layerAtoms(svg,mode="groups"){
  const atoms=[];function walk(el,path=[]){
   for(const ch of [...el.children]){
@@ -16,8 +17,35 @@ export function isolatePSDLayer(svg,mode,first,last){
  parts.forEach(({el},i)=>{if(i<first||i>=last)el.remove();});
  return clone;
 }
-export function repeatedCompositeCount(layers,master){
- return layers.filter(l=>comparePSDComposite(master,l.rgba).acceptable).length;
+export function cropPSDLayer(name,rgba,w,h){
+ const box=alphaBounds(rgba,w,h),width=box.right-box.left,height=box.bottom-box.top;
+ if(width===w&&height===h)return {name,rgba,width,height,left:0,top:0};
+ const pixels=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++){const start=((y+box.top)*w+box.left)*4;pixels.set(rgba.subarray(start,start+width*4),y*width*4);}
+ return {name,rgba:pixels,width,height,left:box.left,top:box.top};
+}
+export function componentRange(total,start=1,end=total){
+ if(!Number.isInteger(total)||total<1||!Number.isInteger(start)||!Number.isInteger(end)||start<1||end<start||end>total)throw Error("Invalid component range. Found "+total+" visible components; choose a start and end within that range.");
+ const count=end-start+1;
+ if(count>PSD_COMPONENT_LIMIT)throw Error("Found "+total+" visible components. A single PSD supports up to "+PSD_COMPONENT_LIMIT+" here. Choose a component range of at most "+PSD_COMPONENT_LIMIT+" without merging individual components.");
+ return {first:start-1,last:end,count};
+}
+export function componentExportSize(vb,requested,maxEdge=1500){
+ const edge=Math.max(1,Math.min(1500,Math.floor(Number(requested)||1500),Math.floor(maxEdge)));
+ const ratio=vb[2]/vb[3];
+ return [Math.max(1,Math.floor(edge*Math.min(1,ratio))),Math.max(1,Math.floor(edge*Math.min(1,1/ratio)))];
+}
+export function repeatedCompositeCount(layers,master,w,h){
+ const target=cropPSDLayer("master",master,w,h);
+ // Require actual pixel equivalence; a tiny shape in a large blank canvas is not a duplicate.
+ let count=0;
+ for(const layer of layers){
+  const l=layer.width===undefined?cropPSDLayer(layer.name,layer.rgba,w,h):layer;
+  if(l.left!==target.left||l.top!==target.top||l.width!==target.width||l.height!==target.height)continue;
+  let same=true;for(let i=0;i<l.rgba.length;i+=4){const a=l.rgba[i+3];if(a!==target.rgba[i+3]||a&&(Math.abs(l.rgba[i]-target.rgba[i])*a/255>1||Math.abs(l.rgba[i+1]-target.rgba[i+1])*a/255>1||Math.abs(l.rgba[i+2]-target.rgba[i+2])*a/255>1)){same=false;break;}}
+  if(same)count++;
+ }
+ return count;
 }
 let libraryPromise;
 export function loadPSDLibrary(){
@@ -32,14 +60,18 @@ export function loadPSDLibrary(){
 }
 export async function writeVerifiedPSD(w,h,layers,merged){
  const lib=await loadPSDLibrary();
- const data=rgba=>({width:w,height:h,data:new Uint8ClampedArray(rgba)});
- const children=layers.map((l,i)=>({name:l.name.slice(0,100),id:i+1,top:0,left:0,opacity:1,blendMode:"normal",imageData:data(l.rgba)}));
+ const data=(rgba,width=w,height=h)=>({width,height,data:rgba instanceof Uint8ClampedArray?rgba:new Uint8ClampedArray(rgba)});
+ const children=layers.map((l,i)=>{
+  const width=l.width??w,height=l.height??h,left=l.left??0,top=l.top??0;
+  if(![width,height,left,top].every(Number.isInteger)||width<1||height<1||left<0||top<0||left+width>w||top+height>h||l.rgba.length!==width*height*4)throw Error("Invalid registered layer: "+l.name);
+  return {name:l.name.slice(0,100),id:i+1,top,left,bottom:top+height,right:left+width,opacity:1,blendMode:"normal",imageData:data(l.rgba,width,height)};
+ });
  const bytes=lib.writePsd({width:w,height:h,bitsPerChannel:8,children,imageData:data(merged)},{noBackground:true,trimImageData:false,compress:false});
  const decoded=lib.readPsd(bytes,{useImageData:true,skipCompositeImageData:true,skipThumbnail:true});
  if(decoded.width!==w||decoded.height!==h||decoded.children?.length!==layers.length)throw Error("PSD round-trip layer count or dimensions differ.");
  for(let i=0;i<layers.length;i++){
   const l=decoded.children[i],p=l.imageData,source=layers[i].rgba;
-  if(l.name!==children[i].name||!p||p.width!==w||p.height!==h||(l.left??0)!==0||(l.top??0)!==0||p.data.length!==source.length)throw Error("PSD round-trip layer registration failed: "+children[i].name);
+  if(l.name!==children[i].name||!p||p.width!==children[i].imageData.width||p.height!==children[i].imageData.height||(l.left??0)!==children[i].left||(l.top??0)!==children[i].top||p.data.length!==source.length)throw Error("PSD round-trip layer registration failed: "+children[i].name);
   for(let j=0;j<source.length;j+=4){
    const a=source[j+3],b=p.data[j+3];
    if(a!==b||a&&(Math.abs(source[j]-p.data[j])*a/255>1||Math.abs(source[j+1]-p.data[j+1])*a/255>1||Math.abs(source[j+2]-p.data[j+2])*a/255>1))throw Error("PSD round-trip pixel or alpha mismatch: "+children[i].name);
