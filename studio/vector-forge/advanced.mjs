@@ -246,3 +246,35 @@ export function conceptualPixelStudy(rgba,w,h,opts={}){
  if(!paths.length)throw Error("No conceptual pixel geometry generated.");
  return {paths,cells:total,colors:used.size,width:w,height:h,smoothClip:smooth.join(""),pixelClip:pixel.join(""),overlayClip:allowed.join(""),mode,fragments,facets,shifted,maxMove,bands:bands.length,protected:protect,scope:!!scope,bounds};
 }
+
+// Asset Core 002 / original computational thread profiles.
+// Direction is the longitudinal stitch axis, in local SVG screen coordinates.
+export const TEXTILE_PROFILES=Object.freeze({
+ satin:Object.freeze({spacing:1,length:1.85,overlap:.16,curve:.20,body:.63,sheen:.20,gloss:.88}),
+ tatami:Object.freeze({spacing:1.1,length:1.15,overlap:.08,curve:.08,body:.54,sheen:.17,gloss:.58}),
+ chenille:Object.freeze({spacing:1.35,length:.8,overlap:.30,curve:.48,body:.91,sheen:.23,gloss:.40}),
+ woven:Object.freeze({spacing:1.05,length:1.0,overlap:.12,curve:.04,body:.56,sheen:.14,gloss:.46})
+});
+export function textileField(bounds,settings={},boundary=[]){
+ const {x,y,width:w,height:h}=bounds||{};if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+ const type=Object.hasOwn(TEXTILE_PROFILES,settings.textile)?settings.textile:"satin",recipe=TEXTILE_PROFILES[type],bounded=(v,lo,hi,d)=>Number.isFinite(Number(v))?cap(Number(v),lo,hi):d;
+ const angle=bounded(settings.angle,0,180,35)*Math.PI/180,light=bounded(settings.lightAngle,0,360,315)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle),radius=Math.hypot(w,h)/2,cx=x+w/2,cy=y+h/2;
+ const density=bounded(settings.density,.5,2,1),curvature=bounded(settings.curvature,0,1,.65),shine=bounded(settings.sheen,0,1,.65),spacing=Math.max(bounded(settings.spacing,.5,50,4)*recipe.spacing/density,2*radius/19),step=Math.max(spacing*.8,bounded(settings.length,1,100,12)*recipe.length/density,2*radius/20);
+ const points=Array.isArray(boundary)?boundary.filter(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)).slice(0,181):[];
+ const groups={dark:"",body:"",glints:["","","",""],cross:""};let count=0;
+ const point=(u,v)=>[cx+u*cs-v*sn,cy+u*sn+v*cs];
+ const path=(center,dir,half,bend,offset)=>{const p=[-dir[1],dir[0]],c=[center[0]+p[0]*offset,center[1]+p[1]*offset];return "M"+xy([c[0]-dir[0]*half,c[1]-dir[1]*half])+"Q"+xy([c[0]+p[0]*bend,c[1]+p[1]*bend])+" "+xy([c[0]+dir[0]*half,c[1]+dir[1]*half]);};
+ for(let row=0,u=-radius;u<=radius;u+=spacing,row++)for(let v=-radius+(row%2)*step*.5;v<=radius;v+=step){
+  if(++count>480)throw Error("Textile stitch budget exceeded.");
+  const center=point(v,u);let dir=[cs,sn],near=-1,best=Infinity;
+  for(let j=1;j<points.length-1;j++){const d=(points[j][0]-center[0])**2+(points[j][1]-center[1])**2;if(d<best){best=d;near=j;}}
+  if(near>=0&&best<(spacing*3)**2){const p=points[near-1],q=points[near+1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);
+   if(l>1e-8&&l<spacing*8){let tangent=[dx/l,dy/l];if(tangent[0]*dir[0]+tangent[1]*dir[1]<0)tangent=tangent.map(v=>-v);dir=mix(dir,tangent,curvature*.85*(1-Math.sqrt(best)/(spacing*3)));const n=Math.hypot(...dir)||1;dir=dir.map(v=>v/n);}
+  }
+  const half=step*(1+recipe.overlap)*.5,bend=spacing*recipe.curve*(row%2?-1:1),side=(-dir[1]*Math.cos(light)+dir[0]*Math.sin(light))>=0?1:-1,level=Math.min(3,Math.floor(Math.abs(-dir[1]*Math.cos(light)+dir[0]*Math.sin(light))*4));
+  groups.dark+=path(center,dir,half,bend,0);groups.body+=path(center,dir,half*.96,bend,0);
+  groups.glints[level]+=path(center,dir,half*.86,bend,side*spacing*.17);
+  if(type==="woven"&&row%2===0)groups.cross+=path(center,[-dir[1],dir[0]],spacing*.48,0,0);
+ }
+ return {...groups,count,spacing,bodyWidth:spacing*recipe.body,sheenWidth:spacing*recipe.sheen,gloss:recipe.gloss*shine};
+}
