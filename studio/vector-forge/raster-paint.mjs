@@ -1,3 +1,4 @@
+import {dabPlanner,stampAlpha} from "./brush.mjs";
 // Bounded embedded PNG layers, with no external image references.
 export const RASTER_EDGE=1024,MAX_RASTER_LAYERS=8,MAX_PNG_CHARS=2200000;
 export function pngDimensions(uri){
@@ -14,4 +15,28 @@ export function paintRasterDab(ctx,p,opts){const {radius,alpha}=brushDab(p.p,opt
 export function hasEmbeddedRaster(svg){return typeof svg==="string"&&/<(?:[\w-]+:)?image\b/i.test(svg);}
 export function centerlineFrame(points,t){
  const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths.at(-1)+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));const d=lengths.at(-1)*Math.max(0,Math.min(1,t));let j=1;while(j<points.length-1&&lengths[j]<=d)j++;while(j<points.length-1&&lengths[j]===lengths[j-1])j++;const a=points[j-1],b=points[j],l=lengths[j]-lengths[j-1];if(l<=0)throw Error("Invalid centerline segment");const f=(d-lengths[j-1])/l;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,nx:-(b[1]-a[1])/l,ny:(b[0]-a[0])/l};
+}
+
+// Plan in artboard coordinates so brush size, stabilization and spacing are independent of bitmap resolution.
+export function createRasterStrokePlanner(settings,vb,w,h,emit){
+ if(!Array.isArray(vb)||vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>RASTER_EDGE||h>RASTER_EDGE||typeof emit!=="function")throw Error("Invalid raster stroke registration");
+ let count=0;const scale=w/vb[2];
+ return dabPlanner(settings,d=>{if(++count>16000)throw Error("Stroke dab budget reached. Lift the pen and continue in a new stroke.");emit({...rasterPoint(d,vb,w,h),diameter:d.diameter*scale,alpha:d.alpha,angle:d.angle,tiltX:d.tiltX,tiltY:d.tiltY});});
+}
+
+// A single reusable pigment/alpha stamp per stroke, with optional original brush assets.
+export function rasterStampMask(tip,grain,hardness=.85,grainStrength=.55){
+ if(tip?.kind==="brush")return stampAlpha(tip,grain,grainStrength);
+ const size=128,values=new Uint8ClampedArray(size*size),hard=Math.max(0,Math.min(.99,Number(hardness)||0));
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const r=Math.hypot((x+.5)/size-.5,(y+.5)/size-.5)*2;values[y*size+x]=Math.round(255*Math.max(0,Math.min(1,(1-r)/(1-hard))));}
+ return stampAlpha({kind:"brush",size,values},grain,grainStrength);
+}
+export function rasterStampGeometry(d,tiltShape=false){
+ const tilt=Math.min(1,Math.hypot(Number(d.tiltX)||0,Number(d.tiltY)||0)/90);
+ const width=Math.max(.5,d.diameter);
+ return {width,height:width*(tiltShape?1-.65*tilt:1),angle:Number.isFinite(d.angle)?d.angle:0};
+}
+export function drawRasterStamp(ctx,stamp,d,tiltShape=false){
+ const {width,height,angle}=rasterStampGeometry(d,tiltShape);
+ ctx.save();try{ctx.translate(d.x,d.y);ctx.rotate(angle);ctx.globalAlpha=Math.max(0,Math.min(1,d.alpha));ctx.imageSmoothingEnabled=true;ctx.drawImage(stamp,-width/2,-height/2,width,height);}finally{ctx.restore();}
 }
