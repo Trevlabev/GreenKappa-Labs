@@ -8,7 +8,7 @@ export function parseAnatomyUV(source){
  if(!indices.length)throw Error("No native UV body faces");const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<positions.length;i++){const j=i%3;lo[j]=Math.min(lo[j],positions[i]);hi[j]=Math.max(hi[j],positions[i]);}const extent=Math.max(...hi.map((x,i)=>x-lo[i]));if(!extent)throw Error("Degenerate mesh");for(let i=0;i<positions.length;i++)positions[i]-=(hi[i%3]+lo[i%3])/2;
  return {positions:new Float32Array(positions),uv:new Float32Array(uv),indices:new Uint16Array(indices),extent,vertices:pairs.size,faces,origin:lo.map((x,i)=>(x+hi[i])/2)};
 }
-export function uvDecal(canvas,image,{u,v,width,rotation,opacity}){if(![u,v,width,rotation,opacity].every(Number.isFinite)||u<0||u>1||v<0||v>1||width<.01||width>1||Math.abs(rotation)>180||opacity<0||opacity>1||!image||!(image.width>0&&image.height>0))throw Error("Invalid UV placement");const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);c.save();c.translate(u*w,(1-v)*h);c.rotate(rotation*Math.PI/180);c.globalAlpha=opacity;const x=width*w,y=x*image.height/image.width;c.drawImage(image,-x/2,-y/2,x,y);c.restore();}
+export function uvDecal(canvas,image,{u,v,width,rotation,opacity},clear=true){if(![u,v,width,rotation,opacity].every(Number.isFinite)||u<0||u>1||v<0||v>1||width<.01||width>1||Math.abs(rotation)>180||opacity<0||opacity>1||!image||!(image.width>0&&image.height>0))throw Error("Invalid UV placement");const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;if(clear)c.clearRect(0,0,w,h);c.save();c.translate(u*w,(1-v)*h);c.rotate(rotation*Math.PI/180);c.globalAlpha=opacity;const x=width*w,y=x*image.height/image.width;c.drawImage(image,-x/2,-y/2,x,y);c.restore();}
 export function drawUVGuide(canvas,mesh){const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);c.strokeStyle="#8b8892";c.lineWidth=.35;c.beginPath();for(let i=0;i<mesh.indices.length;i+=3){for(let j=0;j<3;j++){const k=mesh.indices[i+j]*2,x=mesh.uv[k]*w,y=(1-mesh.uv[k+1])*h;if(j)c.lineTo(x,y);else c.moveTo(x,y);}c.closePath();}c.stroke();}
 
 // Region views use the bundled MakeHuman joint landmarks and original surface triangles.
@@ -72,4 +72,19 @@ export function pickAnatomyUV(mesh,{yaw,pitch,aspect,x,y}){
  let hit=null,depth=-Infinity;
  for(let i=0;i<mesh.indices.length;i+=3){const [ia,ib,ic]=Array.from(mesh.indices.slice(i,i+3)),A=ia*3,B=ib*3,C=ic*3,ax=projected[A],ay=projected[A+1],bx=projected[B],by=projected[B+1],cx=projected[C],cy=projected[C+1],det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-12)continue;const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;if(Math.min(u,v,w)<-1e-7)continue;const z=u*projected[A+2]+v*projected[B+2]+w*projected[C+2];if(z<=depth)continue;depth=z;hit={u:u*mesh.uv[ia*2]+v*mesh.uv[ib*2]+w*mesh.uv[ic*2],v:u*mesh.uv[ia*2+1]+v*mesh.uv[ib*2+1]+w*mesh.uv[ic*2+1],triangle:i/3};}
  return hit;
+}
+
+export function drawNativeDecals(canvas,placements){
+ if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
+ canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+ for(const p of placements)if(p.visible!==false)uvDecal(canvas,p.image,p,false);
+}
+export function validateNativeLayout(data){
+ if(!data||data.format!=="inklith.anatomy-layout"||data.version!==1||!Object.hasOwn(REGION_NAMES,data.region)||typeof data.skin!=="string"||!/^#[0-9a-f]{6}$/i.test(data.skin)||!Array.isArray(data.placements)||data.placements.length>12)throw Error("Invalid anatomical layout");
+ let size=0;const ids=new Set();
+ for(const p of data.placements){
+ if(!p||typeof p.id!=="string"||!p.id||p.id.length>100||ids.has(p.id)||typeof p.name!=="string"||p.name.length>100||typeof p.visible!=="boolean"||!Object.hasOwn(REGION_NAMES,p.region)||typeof p.image!=="string"||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||p.image.length>3200000||![p.u,p.v,p.width,p.rotation,p.opacity].every(Number.isFinite)||p.u<0||p.u>1||p.v<0||p.v>1||p.width<.01||p.width>1||Math.abs(p.rotation)>180||p.opacity<0||p.opacity>1)throw Error("Invalid anatomical placement");
+ ids.add(p.id);size+=p.image.length;
+ }
+ if(size>16000000)throw Error("Anatomical layout exceeds image budget");return data;
 }
