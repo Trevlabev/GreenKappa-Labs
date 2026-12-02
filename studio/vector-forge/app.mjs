@@ -1,4 +1,4 @@
-import {createBrushSession,brushSettings} from "./brush.mjs";
+import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
@@ -181,7 +181,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5,tiltX:e.tiltX||0,tiltY:e.tiltY||0};}
 
- function currentBrushSettings(){return brushSettings({size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
+ function currentBrushSettings(){return brushSettings({size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,scatter:Number($("brush-scatter").value)/100,rotationJitter:Number($("brush-spin-jitter").value),pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
  function brushStatus(s){$("brush-status").textContent=s;status(s);}
  function brushTarget(svg,id){
   const el=lookup(svg,id);if(!el||el.localName!=="rect"||!(el.getAttribute("data-vf-label")||"").startsWith("Brush / "))return null;
@@ -295,7 +295,13 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
- for(const id of ["asset-pen-tip","asset-pen-grain","brush-size","brush-color","brush-flow","brush-opacity","brush-spacing","brush-rotation","brush-angle","brush-grain-strength","brush-stabilization","brush-pressure-size","brush-pressure-flow"])$(id).addEventListener("change",showBrushSample);
+ function applyTipDefaults(){
+  const tip=assetById($("asset-pen-tip").value),p=brushPreset(tip?.name||"");
+  $("brush-spacing").value=p.spacing*100;$("brush-flow").value=p.flow*100;$("brush-rotation").value=p.rotation;$("brush-scatter").value=p.scatter*100;$("brush-spin-jitter").value=p.rotationJitter;
+  showBrushSample();brushStatus("Loaded recommended dynamics for "+(tip?.name||"Round ink")+". Adjust any parameter to customize.");
+ }
+ $("asset-pen-tip").addEventListener("change",applyTipDefaults);$("brush-reset-tip").onclick=applyTipDefaults;
+ for(const id of ["asset-pen-grain","brush-size","brush-color","brush-flow","brush-opacity","brush-spacing","brush-rotation","brush-angle","brush-grain-strength","brush-stabilization","brush-pressure-size","brush-pressure-flow","brush-scatter","brush-spin-jitter"])$(id).addEventListener("change",showBrushSample);
  $("quick-export").onclick=()=>setPanel("export");
  $("layer-geometry").onclick=()=>setPanel("geometry");
  $("inspector-toggle").onclick=()=>{const collapsed=document.body.classList.toggle("inspector-collapsed");$("inspector-toggle").setAttribute("aria-expanded",String(!collapsed));$("inspector-toggle").textContent=collapsed?"Show":"Hide";resizeCanvas();};
