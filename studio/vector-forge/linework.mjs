@@ -5,12 +5,12 @@ const fmt=v=>Number(v.toFixed(2));
 const xy=p=>p.map(fmt).join(" ");
 const rect=(x,y,w,h)=>"M"+x+" "+y+"L"+(x+w)+" "+y+"L"+(x+w)+" "+(y+h)+"L"+x+" "+(y+h)+"Z";
 const neighbors4=(i,w,h)=>{const x=i%w,y=Math.floor(i/w);return [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1];};
-export function foregroundMask(rgba,w,h,background="light"){
+export function foregroundMask(rgba,w,h,background="light",settings={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||rgba.length!==w*h*4)throw Error("Linework sampling exceeds 320 × 320 pixels.");
  const n=w*h,mask=new Uint8Array(n),visited=new Uint8Array(n),queue=[];
  for(let i=0;i<n;i++)mask[i]=rgba[i*4+3]>=96?1:0;
  // Remove only border-connected near-neutral background; enclosed white eyes/highlights survive.
- const eligible=i=>{const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];return !mask[i]||background==="light"&&Math.min(r,g,b)>=224&&Math.max(r,g,b)-Math.min(r,g,b)<=32||background==="dark"&&Math.max(r,g,b)<=32;};
+ const cutoff=clamp(settings.backgroundTolerance,5,100,32);const eligible=i=>{const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];return !mask[i]||background==="light"&&Math.min(r,g,b)>=255-cutoff&&Math.max(r,g,b)-Math.min(r,g,b)<=cutoff||background==="dark"&&Math.max(r,g,b)<=cutoff;};
  if(background!=="alpha"){
   const push=i=>{if(i>=0&&!visited[i]&&eligible(i)){visited[i]=1;queue.push(i);}};
   for(let x=0;x<w;x++){push(x);push((h-1)*w+x);}
@@ -55,20 +55,20 @@ function components(mask,w,h,min){
 }
 export function extractLinework(rgba,w,h,opts={}){
  const mode=["contour","structural","full","tattoo","ink"].includes(opts.mode)?opts.mode:"tattoo";
- const mask=foregroundMask(rgba,w,h,opts.background||"light"),n=w*h;
+ const mask=components(foregroundMask(rgba,w,h,opts.background||"light",opts),w,h,Math.round(clamp(opts.minIsland,1,100,1))),n=w*h;
  const count=mask.reduce((a,b)=>a+b,0);if(!count)throw Error("No visible foreground. Try Alpha only or another background setting.");
  const smooth=opts.corners!=="angular",sensitivity=clamp(opts.sensitivity,10,90,45),detail=clamp(opts.detail,1,25,6);
  const scale=Math.max(w,h),outer=clamp(opts.outer,.15,3,1.1)*scale/100,inner=clamp(opts.inner,.10,2,.55)*scale/100;
- const paths=[],groups=new Map();
- const add=(group,d,width,fill="none",closed=false)=>{if(!d)return;paths.push({group,d,stroke:fill==="none"?"#000000":"none",width:fill==="none"?fmt(width):0,fill,closed});groups.set(group,(groups.get(group)||0)+1);};
- if(mode!=="ink"){
-  if(count===n)throw Error("No isolated silhouette: use a transparent or plain-background image, or use Existing black ink mode.");
-  for(const d of traceMask(components(mask,w,h,Math.max(1,Math.floor(detail/2))),w,h,smooth))add("Outer contour",d,outer,"none",true);
+ const paths=[],groups=new Map(),detailRatio=clamp(opts.detailRatio,.15,1,.55),simplification=clamp(opts.simplification,.25,3,1),edgeMode=["color","luma","chroma"].includes(opts.edgeMode)?opts.edgeMode:"color",enabled=new Set(opts.roles||["Outer contour","Structural lines","Detail lines","Existing black ink"]);
+ const add=(group,d,width,fill="none",closed=false)=>{if(!d||!enabled.has(group))return;paths.push({group,d,stroke:fill==="none"?"#000000":"none",width:fill==="none"?fmt(width):0,fill,closed});groups.set(group,(groups.get(group)||0)+1);};
+ if(mode!=="ink"&&enabled.has("Outer contour")){
+  if(count===n&&mode==="contour")throw Error("No isolated silhouette: use a transparent or plain-background image.");
+  if(count!==n)for(const d of traceMask(components(mask,w,h,Math.max(1,Math.floor(detail/2))),w,h,smooth))add("Outer contour",d,outer,"none",true);
  }
  // Preserve existing black ink as filled vector shapes, not a doubled outline.
  const ink=new Uint8Array(n);
- const inkThreshold=clamp(opts.inkThreshold,15,120,55);
- for(let i=0;i<n;i++){if(!mask[i])continue;const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];if(Math.max(r,g,b)<=inkThreshold)ink[i]=1;}
+ const inkThreshold=clamp(opts.inkThreshold,5,220,55);
+ for(let i=0;i<n;i++){if(!mask[i])continue;const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];if((opts.inkMode==="luma"?.2126*r+.7152*g+.0722*b:Math.max(r,g,b))<=inkThreshold)ink[i]=1;}
  if(mode==="ink"||opts.blackMasses===true){
   const cleaned=components(ink,w,h,Math.max(1,Math.floor(detail/2)));
   for(const d of traceMask(cleaned,w,h,smooth))add("Existing black ink",d,0,"#000000",true);
@@ -76,9 +76,9 @@ export function extractLinework(rgba,w,h,opts={}){
  if(mode==="ink"||mode==="contour"){if(!paths.length)throw Error("No linework detected. Adjust the black threshold or background.");return {paths,groups:[...groups],width:w,height:h,foreground:count};}
  // Color-aware Sobel gradients, mild smoothing, nonmaximum suppression and hysteresis.
  // Sample only interior foreground; silhouette is handled independently.
- const channels=Array.from({length:3},()=>new Float32Array(n));
- for(let i=0;i<n;i++){const k=i*4;channels[0][i]=rgba[k];channels[1][i]=rgba[k+1];channels[2][i]=rgba[k+2];}
- const blurred=channels.map(a=>{const b=a.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!mask[i])continue;let sum=a[i]*4,weight=4;for(const j of neighbors4(i,w,h))if(j>=0&&mask[j]){sum+=a[j];weight++;}b[i]=sum/weight;}return b;});
+ const channels=Array.from({length:edgeMode==="luma"?1:edgeMode==="chroma"?2:3},()=>new Float32Array(n));
+ for(let i=0;i<n;i++){const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];if(edgeMode==="luma")channels[0][i]=.2126*r+.7152*g+.0722*b;else if(edgeMode==="chroma"){channels[0][i]=(r-g)*.5;channels[1][i]=(b-g)*.5;}else{channels[0][i]=r;channels[1][i]=g;channels[2][i]=b;}}
+ const blurred=channels.map(a=>{if(opts.denoise===false)return a;const b=a.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!mask[i])continue;let sum=a[i]*4,weight=4;for(const j of neighbors4(i,w,h))if(j>=0&&mask[j]){sum+=a[j];weight++;}b[i]=sum/weight;}return b;});
  const mag=new Float32Array(n),dir=new Uint8Array(n);
  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
   const i=y*w+x;if(!mask[i]||neighbors4(i,w,h).some(j=>j<0||!mask[j]))continue;
@@ -109,8 +109,8 @@ export function extractLinework(rgba,w,h,opts={}){
  for(const chain of chains.slice(0,600)){
   const primary=chain.score>=high*1.22||chain.points.length>=scale*.13;
   if(!primary&&mode==="structural")continue;
-  const p=simplify(chain.points,mode==="tattoo"?1.15:mode==="structural"?1.3:.75),width=inner*(primary?1:.55);
-  if(mode==="tattoo"&&opts.strokeStyle==="tapered")add(primary?"Structural lines":"Detail lines",taperedOutline(p,width),0,"#000000",true);
+  const p=simplify(chain.points,(mode==="tattoo"?1.15:mode==="structural"?1.3:.75)*simplification),width=inner*(primary?1:detailRatio);
+  if(opts.strokeStyle==="tapered")add(primary?"Structural lines":"Detail lines",taperedOutline(p,width),0,"#000000",true);
   else add(primary?"Structural lines":"Detail lines",linePath(p,smooth),opts.strokeStyle==="uniform"?inner:width);
  }
  if(!paths.length)throw Error("No linework detected.");
