@@ -221,6 +221,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("material-state").textContent=e?`Active: ${e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
   }else $("material-state").textContent="Select a region.";
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;if(document.body.classList.contains("anatomy-workspace"))compositionButtons();
+  syncPhoneActions();
   $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=hasEmbeddedRaster(state.svg)?(state.svg.length/1000000).toFixed(2)+"/3 MB · Hybrid artwork is local-only; AI and shared revisions unavailable.":budgetMessage(budget);
  }
  let viewRotation=0;
@@ -236,7 +237,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next&&$("phone-sheet")){navPoints.clear();navStart=null;}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -411,9 +412,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(typeof matchMedia!=="function")return;
   const mobile=matchMedia("(max-width: 900px)").matches,body=document.body;
   if(route){body.classList.toggle("mobile-controls-closed",w==="studio"&&tab==="layers");body.classList.toggle("mobile-tools-closed",w!=="studio");}
+  phoneRoute(w,tab,route);
   const closed=body.classList.contains("mobile-controls-closed"),toolsClosed=body.classList.contains("mobile-tools-closed"),hasTools=WORKSPACES[w].tools.length>0&&stageFor(tab)==="artwork";
   $("mobile-controls").setAttribute("aria-expanded",String(!closed));if(mobile){$("inspector-toggle").setAttribute("aria-expanded",String(!closed));$("focus-mode").setAttribute("aria-pressed",String(closed&&toolsClosed));}$("mobile-controls").textContent=closed?"Controls":"Canvas";$("mobile-controls").setAttribute("aria-label",closed?"Show workspace controls":"Hide controls and expand canvas");
   $("mobile-tools").hidden=!hasTools;$("mobile-tools").setAttribute("aria-expanded",String(!toolsClosed));$("mobile-tools").textContent=toolsClosed?"Tools":"Hide tools";$("mobile-tools").setAttribute("aria-label",toolsClosed?"Show drawing tools":"Hide drawing tools");
+  syncPhoneChrome();
   if(mobile&&route){const nav=document.querySelector(".workspaces"),active=nav?.querySelector('button[data-workspace="'+w+'"]');if(active&&nav){const n=nav.getBoundingClientRect(),b=active.getBoundingClientRect();if(b.left<n.left||b.right>n.right)nav.scrollLeft+=b.left-n.left;}}
  }
 
@@ -421,13 +424,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(rasterStroke){cancelRasterStroke();render();}if(sculptDrag){sculptDrag=null;render();}if(transformDrag){transformDrag=null;render();}
   const w=routeFor(tab);if(!w)return;
   document.body.hidden=false;
-  const workspaceChanged=document.body.dataset.activeWorkspace!==w;activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=WORKSPACES[w].name;try{localStorage.setItem("inklith.workspace-tabs.v1",JSON.stringify(activeTabs));}catch{}
+  const workspaceChanged=document.body.dataset.activeWorkspace!==w,panelChanged=document.body.dataset.activePanel!==tab;activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=WORKSPACES[w].name;try{localStorage.setItem("inklith.workspace-tabs.v1",JSON.stringify(activeTabs));}catch{}
   for(const t of document.querySelectorAll(".tabs button[data-tab]")){t.hidden=!WORKSPACES[w].panels.includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
   for(const p of document.querySelectorAll(".inspector section[data-panel]"))p.hidden=p.dataset.panel!==tab;
   for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d"){compositionButtons();nativeLoad().catch(e=>nativeStatus(e.message));}else{$("undo").disabled=!history.length;$("redo").disabled=!future.length;}
-  workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";mobileChrome(w,tab,workspaceChanged);resizeCanvas();
+  workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";mobileChrome(w,tab,workspaceChanged||(isPhone()&&panelChanged));resizeCanvas();
  }
  for(const tab of document.querySelectorAll(".tabs button[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
  for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab){const same=activeWorkspace===w;tab.click();if(same&&mobileMedia.matches&&document.body.classList.contains("mobile-controls-closed")){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}}};
@@ -445,7 +448,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const id of ["asset-pen-grain","brush-size","brush-color","brush-flow","brush-opacity","brush-spacing","brush-rotation","brush-angle","brush-grain-strength","brush-stabilization","brush-pressure-size","brush-pressure-flow","brush-scatter","brush-spin-jitter"])$(id).addEventListener("change",showBrushSample);
  $("quick-export").onclick=()=>setPanel("export");
  $("layer-geometry").onclick=()=>setPanel("geometry");
- function toggleMobileControls(){const body=document.body;body.classList.remove("focus","inspector-collapsed");$("focus-mode").setAttribute("aria-pressed","false");body.classList.toggle("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}
+ function toggleMobileControls(){if(isPhone()&&$("phone-sheet")){setPhoneSheet(document.body.dataset.phoneSheet==="canvas"?"split":"canvas");return;}const body=document.body;body.classList.remove("focus","inspector-collapsed");$("focus-mode").setAttribute("aria-pressed","false");body.classList.toggle("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}
  $("mobile-controls").onclick=toggleMobileControls;$("mobile-tools").onclick=()=>{document.body.classList.toggle("mobile-tools-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();};
  const mobileMedia=matchMedia("(max-width: 900px)");mobileMedia.addEventListener?.("change",()=>{document.body.classList.remove("focus","inspector-collapsed");$("focus-mode").setAttribute("aria-pressed","false");mobileChrome(activeWorkspace,activeTabs[activeWorkspace],true);resizeCanvas();});
  $("inspector-toggle").onclick=()=>{if(mobileMedia.matches)return toggleMobileControls();const collapsed=document.body.classList.toggle("inspector-collapsed");$("inspector-toggle").setAttribute("aria-expanded",String(!collapsed));$("inspector-toggle").textContent=collapsed?"Show":"Hide";resizeCanvas();};
@@ -513,12 +516,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function openReview(){
   reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
-  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
+  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
  for(const b of document.querySelectorAll("[data-review]"))b.onclick=()=>setReviewView(b.dataset.review);
  $("review-open").onclick=openReview;$("review-close").onclick=closeReview;
  $("review-apply").onclick=()=>reviewKind==="local"?applyLocalFinish():$("ai-apply").click();$("review-discard").onclick=()=>reviewKind==="local"?discardLocalFinish():$("ai-discard").click();
- $("review-refine").onclick=()=>{setPanel("ai");if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
+ $("review-refine").onclick=()=>{setPanel("ai");if(isPhone())setPhoneSheet("controls");else if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
  function clearAI(keepGallery=false){if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
@@ -1155,8 +1158,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const p=[...navPoints.values()];if(!p.length){navStart=null;return;}
   const v=p.length===1?{...p[0],d:0,angle:0}:viewPair(p[0],p[1]);navStart={...v,zoom:Number($("zoom").value),rotation:viewRotation,left:vp.scrollLeft,top:vp.scrollTop,anchor:viewAnchor(v.x,v.y)};
  }
- vp.addEventListener("pointerdown",e=>{if(mode!=="pan"||navPoints.size>=2||e.button>0)return;e.preventDefault();vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
- vp.addEventListener("pointermove",e=>{if(mode!=="pan"||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const v=viewPair(p[0],p[1]);if(navStart.d<4)return;const next=viewGesture(navStart,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});$("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(navStart.anchor,v.x,v.y);drawNodes();});
+ vp.addEventListener("pointerdown",e=>{const touchSelect=isPhone()&&mode==="select"&&e.pointerType==="touch";if((mode!=="pan"&&!touchSelect)||navPoints.size>=2||e.button>0)return;if(!touchSelect||navPoints.size){e.preventDefault();}vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
+ vp.addEventListener("pointermove",e=>{if((mode!=="pan"&&!(isPhone()&&mode==="select"&&e.pointerType==="touch"))||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){if(mode!=="pan")return;vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const v=viewPair(p[0],p[1]);if(navStart.d<4)return;const next=viewGesture(navStart,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});$("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(navStart.anchor,v.x,v.y);drawNodes();});
  function endNav(e){if(navPoints.delete(e.pointerId))navSnapshot();}
  vp.addEventListener("pointerup",endNav);vp.addEventListener("pointercancel",endNav);vp.addEventListener("lostpointercapture",endNav);
  $("pan-mode").onclick=()=>{navPoints.clear();navStart=null;setMode("pan");};
@@ -1995,5 +1998,90 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("native-uv-view-export").onclick=()=>{if(nativeMesh){nativeDraw();if(!nativeDirty)canvasDownload(nativeCanvas,"inklith-surface-preview.png");}};
 
  for(const panel of ["color","geometry","linework"]){const section=document.querySelector('[data-panel="'+panel+'"]');for(const heading of [...section.children].filter(el=>el.tagName==="H3")){const title=heading.textContent,details=document.createElement("details"),summary=document.createElement("summary");details.className="inspector-module";details.open=["Sculptural ramp","Lineweight Sculptor","Lineweight architecture"].includes(title);summary.textContent=title;heading.replaceWith(details);details.append(summary);while(details.nextSibling&&!(details.nextSibling.nodeType===1&&["H3","DETAILS"].includes(details.nextSibling.tagName)))details.append(details.nextSibling);}}
+
+ // Phone shell: no cloned form state, no extra API calls, no change to the artwork document.
+ function isPhone(){return typeof matchMedia==="function"&&matchMedia("(max-width: 600px)").matches;}
+ function defaultPhoneSheet(w,tab){return w==="ai"?"controls":w==="studio"&&tab==="layers"?"canvas":"split";}
+ function phoneRoute(w,tab,route){if(!isPhone()||!$("phone-sheet"))return;const b=document.body;
+  if(route||!b.dataset.phoneSheet){const next=defaultPhoneSheet(w,tab);b.dataset.phoneSheet=next;b.classList.toggle("mobile-controls-closed",next==="canvas");}
+ }
+ function setPhoneSheet(next){if(!isPhone()||!$("phone-sheet")||!["canvas","split","controls"].includes(next))return;
+  const b=document.body;b.dataset.phoneSheet=next;b.classList.remove("focus","inspector-collapsed");b.classList.toggle("mobile-controls-closed",next==="canvas");
+  mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();
+ }
+ function syncPhoneChrome(){const group=$("phone-sheet");if(!group)return;const b=document.body;
+  if(!isPhone()){delete b.dataset.phoneSheet;b.classList.remove("phone-shell","phone-quick-director");restorePhonePrompt();return;}
+  b.classList.add("phone-shell");const closed=b.classList.contains("mobile-controls-closed");
+  if(closed)b.dataset.phoneSheet="canvas";else if(!["split","controls"].includes(b.dataset.phoneSheet))b.dataset.phoneSheet=defaultPhoneSheet(activeWorkspace,activeTabs[activeWorkspace])==="controls"?"controls":"split";
+  for(const btn of group.querySelectorAll("button[data-sheet]"))btn.setAttribute("aria-pressed",String(btn.dataset.sheet===b.dataset.phoneSheet));
+  const drag=$("phone-sheet-handle");if(drag)drag.setAttribute("aria-label","Change control sheet; swipe up to expand or down to collapse");
+  updatePhoneDirector();syncPhoneActions();
+ }
+ function restorePhonePrompt(){const marker=$("phone-prompt-origin"),prompt=$("ai-prompt")?.closest("label");if(marker&&prompt&&marker.nextElementSibling!==prompt)marker.after(prompt);}
+ function updatePhoneDirector(){const b=document.body,button=$("phone-director-settings");if(!button)return;
+  const advanced=$("ai-workflow").value==="advanced",quick=isPhone()&&!advanced&&button.dataset.expanded!=="true";
+  b.classList.toggle("phone-quick-director",quick);button.setAttribute("aria-expanded",String(!quick));button.textContent=quick?"All artistic settings":"Compact brief";
+  button.disabled=advanced;
+  const prompt=$("ai-prompt").closest("label"),task=$("ai-mode").closest("label");
+  if(isPhone()&&task.nextElementSibling!==prompt)task.after(prompt);else if(!isPhone())restorePhonePrompt();
+ }
+ function syncPhoneActions(){const row=$("phone-context-actions");if(!row||!isPhone())return;
+  const panel=activeTabs[activeWorkspace],review=!$("review-board").hidden;
+  let actions=[];
+  if(review)actions=[["review-close","Canvas"],["review-refine","Refine"],["review-apply","Apply"]];
+  else if(panel==="body3d")actions=[["native-uv-capture","Add tattoo"],["native-mode-move","Move"],["native-mode-orbit","Orbit"],["native-mode-stretch","Stretch"],["native-mode-rotate","Rotate"],["native-mode-pan","Pan"],["native-mode-warp","Warp"]];
+  else if(activeWorkspace==="studio")actions=selected?[["select-mode","Select"],["move-mode","Transform"],["layer-geometry","Geometry"],["duplicate","Duplicate"],["pan-mode","Navigate"],["mobile-tools","All tools"]]:[["select-mode","Select"],["draw-mode","Draw"],["brush-mode","Brush"],["pan-mode","Navigate"],["mobile-tools","All tools"]];
+  else if(activeWorkspace==="ai")actions=[["phone-brief-action","Brief"],["review-open","Review"],["ai-submit","Generate"]];
+  else if(stageFor(panel)==="artwork")actions=[["select-mode","Select"],["pan-mode","Navigate"],["mobile-tools","Tools"]];
+  const key=actions.map(a=>a[0]).join("|");if(row.dataset.key!==key){row.dataset.key=key;row.replaceChildren(...actions.map(([id,name])=>{const btn=document.createElement("button");btn.type="button";btn.dataset.source=id;btn.textContent=name;btn.onclick=()=>{
+    if(id==="phone-brief-action"){setPhoneSheet("controls");$("ai-prompt").focus({preventScroll:true});return;}
+    if(id==="ai-submit"){setPhoneSheet("controls");return $("ai-submit").click();}
+    const source=$(id);if(!source||source.disabled||source.hidden)return;
+    source.click();if(id==="layer-geometry"||id==="brush-mode")setPhoneSheet("split");
+    if(id==="review-open")setPhoneSheet("canvas");
+   };return btn;}));}
+  for(const btn of row.children){const id=btn.dataset.source,source=$(id);btn.hidden=id==="review-open"&&(!source||source.hidden)||id==="review-refine"&&source?.hidden;btn.disabled=id!=="phone-brief-action"&&(!source||source.disabled);const pressed=source?.getAttribute("aria-pressed");if(pressed!==null&&pressed!==undefined)btn.setAttribute("aria-pressed",pressed);else btn.removeAttribute("aria-pressed");}
+  row.hidden=!actions.length;
+ }
+ function installPhoneShell(){
+  const dock=document.querySelector(".mobile-dock"),inspector=$("studio-inspector"),ai=document.querySelector('[data-panel="ai"]');
+  const group=document.createElement("div");group.id="phone-sheet";group.setAttribute("role","group");group.setAttribute("aria-label","Workspace layout");
+  for(const [name,label] of [["canvas","Canvas"],["split","Split"],["controls","Controls"]]){const btn=document.createElement("button");btn.type="button";btn.dataset.sheet=name;btn.textContent=label;btn.setAttribute("aria-controls","studio-inspector");btn.onclick=()=>setPhoneSheet(name);group.append(btn);}
+  dock.prepend(group);
+  const row=document.createElement("div");row.id="phone-context-actions";row.setAttribute("role","group");row.setAttribute("aria-label","Contextual tools");dock.append(row);
+  const handle=document.createElement("button");handle.id="phone-sheet-handle";handle.type="button";handle.textContent="Swipe to resize";handle.setAttribute("aria-controls","studio-inspector");inspector.prepend(handle);
+  let swipe=null,suppressClick=false;
+  handle.addEventListener("pointerdown",e=>{if(!isPhone()||e.button>0||swipe)return;swipe={id:e.pointerId,y:e.clientY};handle.setPointerCapture(e.pointerId);});
+  handle.addEventListener("pointerup",e=>{if(swipe?.id!==e.pointerId)return;const dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dy)<30)return;suppressClick=true;const states=["canvas","split","controls"],i=states.indexOf(document.body.dataset.phoneSheet);setPhoneSheet(states[Math.max(0,Math.min(2,i+(dy<0?1:-1)))]);});
+  for(const type of ["pointercancel","lostpointercapture"])handle.addEventListener(type,()=>{swipe=null;});
+  handle.onclick=()=>{if(suppressClick){suppressClick=false;return;}setPhoneSheet(document.body.dataset.phoneSheet==="controls"?"split":"controls");};
+  handle.addEventListener("pointerdown",()=>{suppressClick=false;});
+  const prompt=$("ai-prompt").closest("label"),marker=document.createElement("span");marker.id="phone-prompt-origin";marker.hidden=true;prompt.before(marker);
+  const settings=document.createElement("button");settings.id="phone-director-settings";settings.type="button";settings.dataset.expanded="false";settings.setAttribute("aria-label","Toggle artistic settings");marker.after(settings);
+  settings.onclick=()=>{settings.dataset.expanded=String(settings.dataset.expanded!=="true");updatePhoneDirector();};
+  // Fold only supplementary artistic controls; finish, workflow, privacy and paid actions remain visible.
+  const start=$("ai-finish-renderer").closest("label"),end=marker;
+  for(let el=start;el&&el!==end;el=el.nextElementSibling)el.classList.add("phone-artistic-detail");
+  $("ai-workflow").addEventListener("change",updatePhoneDirector);
+  const media=matchMedia("(max-width: 600px)");media.addEventListener?.("change",()=>{if(!isPhone()){syncPhoneChrome();}else{phoneRoute(activeWorkspace,activeTabs[activeWorkspace],true);}mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();});
+  // Reflect source button changes rather than maintaining a second editing state.
+  let pending=false;const observer=new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;syncPhoneActions();});});
+  for(const id of ["review-board","review-open","review-refine","review-apply","ai-submit","mobile-tools","duplicate","layer-geometry","native-uv-capture","native-mode-move","native-mode-orbit","native-mode-stretch","native-mode-rotate","native-mode-pan","native-mode-warp","select-mode","move-mode","draw-mode","brush-mode","pan-mode"])if($(id))observer.observe($(id),{attributes:true,attributeFilter:["hidden","disabled","aria-pressed"]});
+  if(typeof ResizeObserver==="function"){const ro=new ResizeObserver(()=>{if(isPhone())resizeCanvas();});ro.observe($("viewport"));}
+  // Camera-only touch navigation in Body Studio: never intercept Move, Stretch, Rotate or Warp.
+  const touches=new Map();let cameraStart=null;
+  const snap=()=>{const points=[...touches.values()];if(!points.length){cameraStart=null;return;}const p=points.length===1?{...points[0],d:0}:viewPair(points[0],points[1]);cameraStart={...p,mode:nativeMode,yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),zoom:Number($("native-zoom").value),panX:nativePanX,panY:nativePanY};};
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  nativeCanvas.addEventListener("pointerdown",e=>{if(!isPhone()||e.pointerType!=="touch"||!["orbit","pan"].includes(nativeMode)||!nativeMesh||!compositionReady||compositionRestoring||nativeOrbit)return;e.preventDefault();e.stopImmediatePropagation();if(touches.size>=2)return;nativeCanvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});snap();},{capture:true});
+  nativeCanvas.addEventListener("pointermove",e=>{if(!touches.has(e.pointerId)||!cameraStart)return;e.preventDefault();e.stopImmediatePropagation();touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(nativeMode!==cameraStart.mode)return;const points=[...touches.values()],p=points.length===1?points[0]:viewPair(points[0],points[1]),dx=p.x-cameraStart.x,dy=p.y-cameraStart.y,rect=nativeCanvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+   if(points.length===2&&cameraStart.d>=4){$("native-zoom").value=clamp(Math.round(cameraStart.zoom*p.d/cameraStart.d),50,250);nativePanX=clamp(cameraStart.panX+2*dx/rect.width,-2.5,2.5);nativePanY=clamp(cameraStart.panY-2*dy/rect.height,-2.5,2.5);}
+   else if(cameraStart.mode==="orbit"){$("native-uv-yaw").value=((cameraStart.yaw+dx*.8+540)%360+360)%360-180;$("native-uv-pitch").value=clamp(cameraStart.pitch+dy*.4,-65,65);}
+   else{nativePanX=clamp(cameraStart.panX+2*dx/rect.width,-2.5,2.5);nativePanY=clamp(cameraStart.panY-2*dy/rect.height,-2.5,2.5);}nativeSchedule();
+  },{capture:true});
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])nativeCanvas.addEventListener(type,e=>{if(touches.delete(e.pointerId)){e.stopImmediatePropagation();snap();}},{capture:true});
+  syncPhoneChrome();
+ }
+ installPhoneShell();
+
  setPanel("layers");init().catch(e=>{status("Studio startup failed: "+e.message+" — reload or export a backup if possible.");});
 })();
