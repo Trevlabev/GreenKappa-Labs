@@ -1,3 +1,4 @@
+import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
@@ -382,12 +383,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
- function finishStatus(message){$(localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
+ function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
  function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
-  document.querySelector(".review-toolbar>strong").textContent=panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
+  document.querySelector(".review-toolbar>strong").textContent=panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
   $("review-refine").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
   $("review-after").replaceChildren(reviewClone(next,"local-after-"));
@@ -1149,6 +1150,58 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   for(const id of ["placement-x","placement-y","placement-scale","placement-angle","placement-opacity"])$(id).oninput=drawPlacement;
   $("placement-export").onclick=async()=>{try{if(!photo||!art)throw Error("Load a photo and capture artwork first.");download(await toBlob(pc),fileName("png"));output("placement-status","Local placement mockup exported.");}catch(e){output("placement-status",e.message);}};
   $("placement-clear").onclick=()=>{placementToken++;release(photo);release(art);photo=null;art=null;release(pc);pc.hidden=true;$("placement-load").value="";output("placement-status","Local photo and placement cleared.");};
+ }
+
+
+ // Geometry studies use a bounded alpha sampling grid and reconstruct editable paths.
+ // Source geometry, material effects and project history remain unchanged until approval.
+ if($("geometry-study-preview")){
+  $("geometry-study-preview").onclick=async()=>{
+   if(localBusy)return;localBusy=true;const btn=$("geometry-study-preview");btn.disabled=true;localSourcePanel="geometry";
+   const base=structuredClone(state),key=JSON.stringify(state),op=$("geometry-study-operation").value,paint=$("geometry-study-color").value;
+   try{
+    const original=parse(base.svg),list=regions(original),ids=layerSet.size?[...layerSet]:selected?[selected]:[];
+    if(!ids.length||ids.length>12)throw Error("Select one to twelve components using Layers checkboxes, or select one component.");
+    if(op==="subtract"&&!ids.includes(selected))throw Error("For subtraction, tap the base component while keeping it included in the checked batch.");
+    if(op==="subtract"){ids.splice(ids.indexOf(selected),1);ids.unshift(selected);}
+    if(["intersect","subtract","xor"].includes(op)&&ids.length<2)throw Error("Select at least two components.");
+    if(["taper","stroke"].includes(op)&&ids.length!==1)throw Error("Select exactly one component.");
+    const checked=ids.map(id=>lookup(original,id));if(checked.some(el=>!el||!list.includes(el)||el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]')))throw Error("Choose visible source components, not baked material effects.");
+    if(op==="taper"){
+     const el=checked[0];if(!["path","line","polyline"].includes(el.localName)||el.localName==="path"&&(/[zZ]/.test(el.getAttribute("d"))||(el.getAttribute("d").match(/[mM]/g)||[]).length!==1))throw Error("Choose a single open path, line or polyline. Closed shapes are not supported.");
+     if(el.closest("[mask],[clip-path]"))throw Error("Use an unmasked, unclipped centerline.");
+     const geo=sampledGeometry(el,240);if(!geo)throw Error("Centerline could not be sampled.");
+     const widths=["taper-start","taper-middle","taper-end"].map(id=>Number($(id).value));
+     const d=taperedContour(geo.points,...widths);
+     // Preserve the ancestor coordinate systems and original artboard. The study contains
+     // just the new outline; it is a separate draft, not a replacement in the saved master.
+     const svg=parse(base.svg),target=lookup(svg,el.id);
+     for(const other of regions(svg))if(other!==target)other.remove();
+     const shape=node("path",{id:uid(),d,fill:paint,stroke:"none","fill-rule":"evenodd","data-vf-label":"Tapered centerline",...(target.hasAttribute("transform")?{transform:target.getAttribute("transform")}:{})});
+     target.parentNode.replaceChild(shape,target);
+     const next={...base,name:treatmentName(base,"Tapered contour"),svg:serial(parse(serial(svg))),effects:{}};
+     showLocalFinish(next,key,"geometry","Editable sampled variable-width outline");return;
+    }
+    const vb=parseViewBox(original.getAttribute("viewBox")),pad=Math.max(vb[2],vb[3])*.12,box=[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad],edge=Number($("geometry-study-grid").value);
+    if(![160,240,320].includes(edge))throw Error("Invalid sampling resolution.");
+    const w=Math.max(1,Math.round(edge*box[2]/Math.max(box[2],box[3]))),h=Math.max(1,Math.round(edge*box[3]/Math.max(box[2],box[3]))),masks=[];
+    finishStatus("Sampling selected source geometry locally…");
+    for(const id of ids){
+     const svg=parse(base.svg),el=lookup(svg,id);
+     svg.setAttribute("viewBox",box.join(" "));for(const other of regions(svg))if(other!==el)other.setAttribute("display","none");
+     if(op==="stroke"){if(!el.getAttribute("stroke")||el.getAttribute("stroke")==="none")throw Error("Choose a component with an explicit visible stroke.");el.setAttribute("fill","none");}
+     const canvas=await rasterCanvas(svg,w,h);try{const data=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;masks.push(Uint8Array.from({length:w*h},(_,i)=>data[4*i+3]>=128?1:0));}finally{canvas.width=1;canvas.height=1;}
+    }
+    let mask=combineMasks(masks,w,h,["intersect","subtract","xor"].includes(op)?op:"union");
+    if(op==="offset"||op==="border"){const radius=Number($("geometry-study-offset").value);const altered=offsetMask(mask,w,h,radius);mask=op==="offset"?altered:combineMasks(radius>=0?[altered,mask]:[mask,altered],w,h,"subtract");}
+    if(!mask.some(Boolean))throw Error("No filled area remains. Adjust selection or offset.");
+    const result=traceRaster(maskRGBA(mask,w,h,paint),w,h,{colors:2,minArea:1,smoothing:$("geometry-study-smooth").checked}),traced=parse(result.svg);
+    const svg=node("svg",{viewBox:box.join(" ")}),group=groupLabel("Sampled "+op,{transform:gridTransform({vb:box,w,h})});
+    for(const el of regions(traced)){el.id=uid();el.setAttribute("data-vf-label","Geometry / "+op);group.append(el);}svg.append(group);
+    const next={...base,name:treatmentName(base,"Geometry "+op),svg:serial(parse(serial(svg))),effects:{}};
+    showLocalFinish(next,key,"geometry",result.regions+" editable regions · "+w+" × "+h+" sampled grid · approx. "+(Math.max(box[2],box[3])/edge).toFixed(2)+" artboard units per sample");
+   }catch(e){finishStatus("Geometry study unavailable: "+e.message);}finally{localBusy=false;btn.disabled=false;}
+  };
  }
 
  setPanel("layers");init();
