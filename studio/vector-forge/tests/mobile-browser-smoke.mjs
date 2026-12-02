@@ -3,10 +3,10 @@ import {createServer} from "node:http";
 import {readFile,stat} from "node:fs/promises";
 import {resolve,sep,extname} from "node:path";
 import {chromium,webkit} from "playwright";
-const root=process.cwd(),assets=resolve(root,"../asset-core");
+const root=resolve(process.cwd(),"worker/public"),assets=resolve(root,"asset-core");
 const mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json",".png":"image/png",".obj":"text/plain"};
 let paidCalls=0;
-const proposal={summary:"Mock candidate",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path id="vf-smoke" d="M 10 10 L 90 10 L 50 90 Z" fill="#682ad4"/></svg>',operations:[]};
+const proposal={summary:"Mock candidate",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path id="vf-smoke" data-vf-label="Phone smoke triangle" d="M 10 10 L 90 10 L 50 90 Z" fill="#682ad4"/></svg>',operations:[]};
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,"http://127.0.0.1");
@@ -26,7 +26,7 @@ await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const origin="http://127.0.0.1:"+server.address().port;
 try{
  for(const engine of [chromium,webkit]){
-  const browser=await engine.launch({headless:true});
+  const browser=await engine.launch(engine.name()==="chromium"?{headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}:{headless:true});
   try{
    const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2});
    const page=await context.newPage(),errors=[];
@@ -34,6 +34,7 @@ try{
    const sheet=state=>page.locator('[data-sheet="'+state+'"]');
    const state=expected=>page.waitForFunction(v=>document.body.dataset.phoneSheet===v,expected);
    await page.goto(origin,{waitUntil:"domcontentloaded"});
+   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
    await page.locator("#stage svg").waitFor({state:"visible"});
    await state("canvas");
    await sheet("split").click();await state("split");
@@ -55,7 +56,7 @@ try{
    await state("canvas");
    assert.equal(await page.locator("#review-original").isVisible(),false);
    await page.locator("#review-apply").click();
-   await page.locator("#stage #vf-smoke").waitFor({state:"attached"});
+   await page.locator('#stage [data-vf-label="Phone smoke triangle"]').waitFor({state:"attached"});
    await page.locator('[data-workspace="body"]').click();await state("split");
    await page.locator("#native-stage").waitFor({state:"visible"});
    await page.locator("#native-mode-orbit").click();
