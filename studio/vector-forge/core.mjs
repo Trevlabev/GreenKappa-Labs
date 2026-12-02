@@ -29,7 +29,7 @@ export function validPaint(value){return /^(?:none|transparent|currentColor|#[0-
 export function materialSettings(input={}){
  const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
  const type=["satin","tatami","binding","sticker","enamel"].includes(input.type)?input.type:"satin";
- return {type,angle:limit(input.angle,0,180,35),spacing:limit(input.spacing,.5,50,4),length:limit(input.length,1,100,12),strength:limit(input.strength,0,1,.5),width:limit(input.width,.5,100,8)};
+ return {type,angle:limit(input.angle,0,180,35),spacing:limit(input.spacing,.5,50,4),length:limit(input.length,1,100,12),strength:limit(input.strength,0,1,.5),width:limit(input.width,.5,100,8),...(["satin","tatami"].includes(type)&&["satin","tatami","chenille","woven"].includes(input.textile)?{textile:input.textile,density:limit(input.density,.5,2,1),curvature:limit(input.curvature,0,1,.65),sheen:limit(input.sheen,0,1,.65),lightAngle:limit(input.lightAngle,0,360,315)}:{})};
 }
 
 export function moveTransform(previous,dx,dy){

@@ -15,7 +15,7 @@ import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMet
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner} from "./finish-presets.mjs";
-import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
+import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
@@ -110,11 +110,29 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return true;
  }
 
+ function texturedThread(svg,el,e,g){
+  if(el.getAttribute("fill")==="none"||["line","polyline"].includes(el.localName)||el.hasAttribute("mask")||el.hasAttribute("clip-path"))return false;
+  const geo=sampledGeometry(el);if(!geo)return false;
+  const field=textileField(geo.bounds,e,geo.points);if(!field)return false;
+  const id=uid(),clip=node("clipPath",{id,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(el);
+  for(const a of ["transform","clip-path","mask","opacity","stroke-opacity","fill-opacity"])shape.removeAttribute(a);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");if(shape.hasAttribute("fill-rule"))shape.setAttribute("clip-rule",shape.getAttribute("fill-rule"));clip.append(shape);defs(svg).append(clip);
+  const local=node("g",{"clip-path":"url(#"+id+")",...(el.hasAttribute("transform")?{transform:el.getAttribute("transform")}:{})});
+  const baseColor=/^#[0-9a-f]{6}$/i.test(el.getAttribute("fill")||"")?el.getAttribute("fill"):null,thread=baseColor?colorRamp(baseColor,8,.9):null;
+  const add=(d,color,width,opacity)=>{if(d&&opacity>0)local.append(node("path",{d,fill:"none",stroke:color,"stroke-width":width,"stroke-opacity":opacity,"stroke-linecap":"round"}));};
+  add(field.dark,thread?.[4]||"#181426",field.bodyWidth*1.24,e.strength*.74);
+  add(field.body,thread?.[2]||"#c8bcc8",field.bodyWidth,e.strength*.46);
+  add(field.cross,thread?.[3]||"#625869",field.bodyWidth*.8,e.strength*.65);
+  for(let j=0;j<4;j++)add(field.glints[j],thread?.[0]||"#fff2d9",field.sheenWidth,e.strength*field.gloss*(.25+j*.25));
+  if(el.hasAttribute("opacity"))local.setAttribute("opacity",el.getAttribute("opacity"));g.append(local);
+  if(el.hasAttribute("stroke")&&el.getAttribute("stroke")!=="none"){const outline=cloneRegion(el);outline.setAttribute("fill","none");g.append(outline);}return true;
+ }
+
  function materialize(source,effects){
   const svg=parse(source);let advancedCount=0;for(const [id,raw] of Object.entries(effects)){
    const el=lookup(svg,id);if(!el||!regions(svg).includes(el)||el.closest('[display="none"],[visibility="hidden"]'))continue;
    const e=materialSettings(raw),parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
-   if(e.type==="satin"&&advancedCount<16&&curvedThread(svg,el,e,g)){advancedCount++;}
+   if(e.textile&&advancedCount<24&&texturedThread(svg,el,e,g)){advancedCount++;}
+   else if(e.type==="satin"&&advancedCount<16&&curvedThread(svg,el,e,g)){advancedCount++;}
    else if(e.type==="satin"||e.type==="tatami"){
     const key=uid(),s=e.spacing,l=e.length,pat=node("pattern",{id:key,patternUnits:"userSpaceOnUse",width:e.type==="tatami"?s*2:s,height:e.type==="tatami"?l*2:l,patternTransform:`rotate(${e.angle})`});
     if(e.type==="satin"){
@@ -639,7 +657,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    addShape(behind,"Perimeter surface",s.d,{fill,stroke:fill,"stroke-width":border*1.62});
    if(textile){
     // Stitch marks along the isolated perimeter, outside the original silhouette.
-    const outline=addShape(behind,"Raised stitched binding",s.d,{fill:"none",stroke:"#655b69","stroke-width":border*1.55,"stroke-dasharray":(border*.30)+" "+(border*.24),opacity:strength*.85});
+    const density=Math.max(.5,Math.min(2,Number(surface?.threadDensity)||1));
+    addShape(behind,"Stitched binding underlay",s.d,{fill:"none",stroke:"#302b35","stroke-width":border*1.7,opacity:strength});
+    const outline=addShape(behind,"Raised stitched binding",s.d,{fill:"none",stroke:"#655b69","stroke-width":border*1.55,"stroke-dasharray":(border*.30/density)+" "+(border*.24/density),opacity:strength*.85});
+    addShape(behind,"Binding thread sheen",s.d,{fill:"none",stroke:"#a49aaa","stroke-width":border*1.34,"stroke-dasharray":(border*.10/density)+" "+(border*.44/density),opacity:strength*.48});
     outline.setAttribute("stroke-linecap","butt");
     addShape(behind,"Dark inner binding",s.d,{fill,stroke:fill,"stroke-width":border*.78});
    }
@@ -666,8 +687,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
      candidates.push({el,geo,area,analysis});
     }
     candidates.sort((a,b)=>b.area-a.area);
-    for(const {el,geo,analysis} of candidates.slice(0,textile?56:metal?32:26)){
-     if(textile){const orientation=analysis.angle;effects[el.id]=materialSettings({type:analysis.stitch,angle:orientation,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.022),strength:Math.min(1,strength*.98),width:border*cell*.18});changed++;}
+    for(const {el,geo,analysis} of candidates.slice(0,textile?24:metal?32:26)){
+     if(textile){const orientation=analysis.angle,chosen=surface?.textile==="auto"||!surface?.textile?analysis.stitch:surface.textile,variant=["satin","tatami","chenille","woven"].includes(chosen)?chosen:analysis.stitch;effects[el.id]=materialSettings({type:variant==="satin"?"satin":"tatami",textile:variant,angle:orientation,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.014),strength:Math.min(1,strength*.98),width:border*cell*.18,density:surface?.threadDensity,curvature:surface?.threadCurvature,sheen:surface?.threadSheen,lightAngle:surface?.angle});changed++;}
      else{
       const recipe=materialBevel(type,surface?.angle??315,surface?.bevel??1,surface?.metalFinish),[x1,y1,x2,y2]=recipe.axis,gradId=uid(),grad=node("linearGradient",{id:gradId,x1,y1,x2,y2});
       for(const [offset,color] of recipe.stops)grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
@@ -897,7 +918,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
-  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
+  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
  }
  function hasBakedTreatment(base){
   const svg=parse(base.svg);
@@ -1198,7 +1219,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function materialAssetSettings(){
   const normal=assetById($("asset-material-normal")?.value),roughness=assetById($("asset-material-roughness")?.value),matched=activeCoreSurface&&normal?.id===activeCoreSurface.normalId&&roughness?.id===activeCoreSurface.roughnessId;
-  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
+  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{
