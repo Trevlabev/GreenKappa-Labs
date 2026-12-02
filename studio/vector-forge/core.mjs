@@ -27,6 +27,7 @@ export function exportSize(v,longEdge=3000){
 export function validPaint(value){return /^(?:none|transparent|currentColor|#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([\d\s.,%+-]+\)|hsla?\([\d\s.,%+-]+\)|url\(#[A-Za-z_][\w:.-]*\))$/i.test(String(value).trim());}
 
 export function materialSettings(input={}){
+ if(input?.type==="surface")return surfaceSettings(input);
  const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
  const type=["satin","tatami","binding","sticker","enamel"].includes(input.type)?input.type:"satin";
  return {type,angle:limit(input.angle,0,180,35),spacing:limit(input.spacing,.5,50,4),length:limit(input.length,1,100,12),strength:limit(input.strength,0,1,.5),width:limit(input.width,.5,100,8),...(["satin","tatami"].includes(type)&&["satin","tatami","chenille","woven"].includes(input.textile)?{textile:input.textile,density:limit(input.density,.5,2,1),curvature:limit(input.curvature,0,1,.65),sheen:limit(input.sheen,0,1,.65),lightAngle:limit(input.lightAngle,0,360,315)}:{})};
@@ -55,3 +56,48 @@ export function editablePath(d){
 }
 
 export function formatEditablePath(segments){return segments.map(s=>s.cmd+(s.values.length?s.values.map(v=>Number(v.toFixed(3))).join(" "):"")).join(" ");}
+
+// Material Forge component surface v1. Stored as an ordinary project effect.
+// All angles are in component-local SVG coordinates (not world-space normals).
+export const SURFACE_RECIPES=Object.freeze(Object.fromEntries([
+ ["matte","Matte bone / pigment","#e7dfcf",.92,0,.34,0],
+ ["porcelain","Glazed porcelain","#6552b8",.19,0,.66,0],
+ ["metal","Polished metal","#d6a553",.18,.91,.75,0],
+ ["glass","Tinted glass / resin","#418ce1",.13,.10,.62,.56],
+ ["rubber","Matte rubber","#693795",.82,0,.48,0],
+ ["custom","Custom surface","#8060aa",.45,.10,.55,0]
+].map(([id,label,color,roughness,metallic,relief,translucency])=>[id,Object.freeze({id,label,color,roughness,metallic,relief,translucency})])));
+const surfaceNumber=(v,min,max,d)=>v!==null&&v!==""&&Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):d;
+const unit=v=>Math.min(1,Math.max(0,v));
+export function surfaceSettings(raw={}){
+ const recipe=typeof raw.recipe==="string"&&Object.hasOwn(SURFACE_RECIPES,raw.recipe)?raw.recipe:"matte",p=SURFACE_RECIPES[recipe];
+ return {type:"surface",version:1,recipe,color:typeof raw.color==="string"&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color.toLowerCase():p.color,
+ roughness:surfaceNumber(raw.roughness,0,1,p.roughness),metallic:surfaceNumber(raw.metallic,0,1,p.metallic),relief:surfaceNumber(raw.relief,0,1,p.relief),translucency:surfaceNumber(raw.translucency,0,.85,p.translucency),
+ orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8)};
+}
+function surfaceMix(a,b,t){
+ return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-unit(t))+parseInt(b.slice(i,i+2),16)*unit(t)).toString(16).padStart(2,"0")).join("");
+}
+export function surfacePaint(raw){
+ const s=surfaceSettings(raw),theta=(s.lightAngle-s.orientation)*Math.PI/180,dx=Math.cos(theta)*50,dy=Math.sin(theta)*50;
+ const axis=[50+dx,50+dy,50-dx,50-dy].map(x=>Number(x.toFixed(4))+"%");
+ const diffuse=s.relief*s.intensity,sharp=(1-s.roughness)*s.intensity,metal=s.metallic;
+ const shadow=surfaceMix(s.color,"#111426",diffuse*(.40+.35*metal));
+ const ambient=surfaceMix(s.color,"#35334a",diffuse*(.10+.22*metal));
+ const diffuseLight=surfaceMix(s.color,"#fff1dc",diffuse*(.26+.12*(1-metal)));
+ const spec=surfaceMix(s.color,"#ffffff",unit(sharp*(.48+.46*metal)+diffuse*.12));
+ const deepReflection=surfaceMix(s.color,"#151a2c",sharp*metal*.70);
+ const width=.055+s.roughness*.24,center=.24,alpha=1-s.translucency;
+ const stop=(at,color,specular=0)=>({at:Number(at.toFixed(4)),color,alpha:Number(unit(alpha+s.translucency*specular).toFixed(4))});
+ if(s.intensity===0)return {axis,stops:[stop(0,s.color),stop(1,s.color)]};
+ // Broad diffuse bands for rough surfaces; narrow highlights and dark reflected bands for metal.
+ const stops=metal>.5?
+  [stop(0,ambient),stop(center-width*.65,diffuseLight),stop(center,spec,.9),stop(center+width*.65,ambient),stop(.54,deepReflection),stop(.68,s.color),stop(.83,surfaceMix(s.color,"#fff1dc",sharp*metal*.32),.2),stop(1,shadow)]:
+  [stop(0,diffuseLight,.18),stop(Math.max(.015,center-width*.72),diffuseLight,.18),stop(center,spec,.85),stop(center+width*.85,s.color),stop(.72,ambient),stop(1,shadow)];
+ return {axis,stops};
+}
+export function relightSurfaceEffects(effects,light){
+ const next={...effects};
+ for(const [id,value] of Object.entries(effects))if(value?.type==="surface")next[id]=surfaceSettings({...value,lightAngle:light.lightAngle,intensity:light.intensity});
+ return next;
+}

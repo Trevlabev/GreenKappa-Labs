@@ -20,7 +20,7 @@ import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
-import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
+import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects} from "./core.mjs";
 import {normalizePathData,isValidPathData} from "./svg-path.mjs";
 let phoneShellReady=false;
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
@@ -137,10 +137,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(el.hasAttribute("stroke")&&el.getAttribute("stroke")!=="none"){const outline=cloneRegion(el);outline.setAttribute("fill","none");g.append(outline);}return true;
  }
 
+ function sourceSurfaceFill(el){for(let p=el;p;p=p.parentElement)if(p.hasAttribute("fill"))return p.getAttribute("fill");return "#000000";}
+ function surfaceEligible(el){return !!el&&![ "line","polyline"].includes(el.localName)&&!["none","transparent"].includes(sourceSurfaceFill(el).trim().toLowerCase())&&!el.closest("[data-vf-owner]");}
  function materialize(source,effects){
   const svg=parse(source);let advancedCount=0;for(const [id,raw] of Object.entries(effects)){
    const el=lookup(svg,id);if(!el||!regions(svg).includes(el)||el.closest('[display="none"],[visibility="hidden"]'))continue;
-   const e=materialSettings(raw),parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
+   const e=materialSettings(raw);if(e.type==="surface"){if(surfaceEligible(el)){const paint=surfacePaint(e),key=uid(),[x1,y1,x2,y2]=paint.axis,gradient=node("linearGradient",{id:key,x1,y1,x2,y2});for(const s of paint.stops)gradient.append(node("stop",{offset:s.at,"stop-color":s.color,"stop-opacity":s.alpha}));defs(svg).append(gradient);el.setAttribute("fill","url(#"+key+")");}continue;}const parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
    if(e.textile&&advancedCount<24&&texturedThread(svg,el,e,g)){advancedCount++;}
    else if(e.type==="satin"&&advancedCount<16&&curvedThread(svg,el,e,g)){advancedCount++;}
    else if(e.type==="satin"||e.type==="tatami"){
@@ -218,9 +220,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
    for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
    $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;
-   const e=state.effects[selected];if(e){$("material-type").value=e.type;$("angle").value=e.angle;$("spacing").value=e.spacing;$("length").value=e.length;$("strength").value=e.strength*100;$("edge-width").value=e.width;}
-   $("material-state").textContent=e?`Active: ${e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
+   const e=state.effects[selected];if(e){$("material-type").value=e.type;if(e.type==="surface")writeSurfaceControls(e);else{$("angle").value=e.angle;$("spacing").value=e.spacing;$("length").value=e.length;$("strength").value=e.strength*100;$("edge-width").value=e.width;}}
+   $("material-state").textContent=e?`Active: ${e.type==="surface"?SURFACE_RECIPES[surfaceSettings(e).recipe].label:e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
   }else $("material-state").textContent="Select a region.";
+  syncComponentMaterial();
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;if(document.body.classList.contains("anatomy-workspace"))compositionButtons();
   syncPhoneActions();
   $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=hasEmbeddedRaster(state.svg)?(state.svg.length/1000000).toFixed(2)+"/3 MB · Hybrid artwork is local-only; AI and shared revisions unavailable.":budgetMessage(budget);
@@ -474,7 +477,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const k of ["fill","stroke"])$(k+"-color").oninput=()=>{$(k+"-value").value=$(k+"-color").value;};
  $("apply-color").onclick=()=>edit(el=>{const fill=$("fill-value").value.trim(),stroke=$("stroke-value").value.trim(),w=Number($("stroke-width").value);if(!validPaint(fill)||!validPaint(stroke)||!Number.isFinite(w)||w<0||w>200)throw Error("Use a valid paint and width 0–200.");el.setAttribute("fill",fill);el.setAttribute("stroke",stroke);el.setAttribute("stroke-width",w);el.setAttribute("opacity",Number($("opacity").value)/100);},"Color and contour updated.");
  $("gradient").onclick=()=>edit((el,svg)=>{const id=uid(),g=node("linearGradient",{id,x1:"0%",y1:"0%",x2:"90%",y2:"100%"});g.append(node("stop",{offset:"0%","stop-color":$("light-color").value}),node("stop",{offset:"100%","stop-color":$("shadow-color").value}));defs(svg).append(g);el.setAttribute("fill",`url(#${id})`);},"Sculptural gradient assigned.");
- $("apply-material").onclick=()=>{if(!selected)return status("Select a region.");const effect=materialSettings({type:$("material-type").value,angle:$("angle").value,spacing:$("spacing").value,length:$("length").value,strength:Number($("strength").value)/100,width:$("edge-width").value});$("show-effects").checked=true;setMode("select");commit({...state,effects:{...state.effects,[selected]:effect}});status("Material effect visible in Select mode; source geometry retained.");};
+ function readSurfaceControls(){return surfaceSettings({recipe:$("surface-recipe").value,color:$("surface-color").value,roughness:Number($("surface-roughness").value)/100,metallic:Number($("surface-metallic").value)/100,relief:Number($("surface-relief").value)/100,translucency:Number($("surface-translucency").value)/100,orientation:Number($("surface-orientation").value),lightAngle:Number($("surface-light-angle").value),intensity:Number($("surface-light-intensity").value)/100});}
+ function writeSurfaceControls(raw){const s=surfaceSettings(raw);$("surface-recipe").value=s.recipe;$("surface-color").value=s.color;for(const [id,v] of [["surface-roughness",s.roughness*100],["surface-metallic",s.metallic*100],["surface-relief",s.relief*100],["surface-translucency",s.translucency*100],["surface-orientation",s.orientation],["surface-light-angle",s.lightAngle],["surface-light-intensity",s.intensity*100]])$(id).value=String(Math.round(v));surfaceValues();}
+ function surfaceValues(){const s=readSurfaceControls();$("surface-values").textContent= "Roughness "+Math.round(s.roughness*100)+"% · metallic "+Math.round(s.metallic*100)+"% · relief "+Math.round(s.relief*100)+"% · translucency "+Math.round(s.translucency*100)+"% · orientation "+s.orientation+"° · light "+s.lightAngle+"° / "+Math.round(s.intensity*100)+"%";}
+ function syncComponentMaterial(){const surface=$("material-type").value==="surface";$("component-surface-controls").hidden=!surface;$("legacy-component-controls").hidden=surface;const count=state?Object.values(state.effects).filter(e=>e?.type==="surface").length:0;$("surface-relight").disabled=!count;$("surface-light-status").textContent=count+" assigned surface(s). Relight applies this angle and intensity to all of them in one undoable change; local surface orientation is retained.";surfaceValues();}
+ $("material-type").onchange=syncComponentMaterial;
+ $("surface-recipe").onchange=()=>{const old=readSurfaceControls();writeSurfaceControls({...SURFACE_RECIPES[$("surface-recipe").value],recipe:$("surface-recipe").value,orientation:old.orientation,lightAngle:old.lightAngle,intensity:old.intensity});};
+ for(const id of ["surface-color","surface-roughness","surface-metallic","surface-relief","surface-translucency","surface-orientation","surface-light-angle","surface-light-intensity"])$(id).addEventListener("input",surfaceValues);
+ $("surface-source-color").onclick=()=>{const el=state&&selectedElement();const fill=el&&sourceSurfaceFill(el);if(!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(fill||""))return status("Select a component with a solid hex fill, or choose a custom base color.");$("surface-color").value=fill.length===4?"#"+fill.slice(1).split("").map(c=>c+c).join(""):fill;surfaceValues();};
+ $("surface-use-whole-light").onclick=()=>{$("surface-light-angle").value=$("asset-light-angle").value;surfaceValues();status("Whole-art lighting angle copied. Apply or Relight all to commit.");};
+ $("surface-relight").onclick=()=>{try{if(!state)return;const before=state,light=readSurfaceControls(),effects=relightSurfaceEffects(before.effects,light);if(JSON.stringify(effects)===JSON.stringify(before.effects))return status("All assigned surfaces already use this light.");parse(serial(materialize(before.svg,effects)));commit({...before,effects});status("All component surfaces relit. Undo restores their previous lighting.");}catch(e){status("Relight rejected: "+e.message);}};
+ $("apply-material").onclick=()=>{if(!selected)return status("Select a region.");try{const surface=$("material-type").value==="surface",effect=surface?readSurfaceControls():materialSettings({type:$("material-type").value,angle:$("angle").value,spacing:$("spacing").value,length:$("length").value,strength:Number($("strength").value)/100,width:$("edge-width").value});if(surface&&!surfaceEligible(selectedElement()))throw Error("Select a filled vector component; line-only or generated decoration layers are not supported.");const next={...state,effects:{...state.effects,[selected]:effect}};if(surface)parse(serial(materialize(next.svg,next.effects)));$("show-effects").checked=true;setMode("select");commit(next);status(surface?"Component surface assigned. Source fill, geometry and outlines retained in the master; Remove effect restores the original appearance.":"Material effect visible in Select mode; source geometry retained.");}catch(e){status("Material assignment rejected: "+e.message);}};
  $("clear-material").onclick=()=>{if(!selected)return status("Select a region.");const effects={...state.effects};delete effects[selected];commit({...state,effects});status("Material removed; original geometry unchanged.");};
  $("undo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("undo");if(history.length){future.push(structuredClone(state));const prior=state.id;state=history.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
  $("redo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("redo");if(future.length){history.push(structuredClone(state));const prior=state.id;state=future.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
@@ -601,7 +614,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("whole-material-type").value=style;$("material-whole-tab").click();
    if(preset&&changed){$("whole-border").value=entry.settings.border*100;$("whole-relief").value=entry.settings.strength*100;}
   }
-  $("studio-style-description").textContent=component?"Apply form-directed stitches, edge binding, sticker borders or metal partitions to the selected component.":entry.guidance;
+  $("studio-style-description").textContent=component?"Assign an adjustable surface recipe, or apply form-directed stitches, edge binding, sticker borders and metal partitions to an individual component. Whole-art finishes remain separate.":entry.guidance;
  }
  if($("studio-style")){$("studio-style").onchange=()=>syncStudioStyle(true);syncStudioStyle(true);}
 

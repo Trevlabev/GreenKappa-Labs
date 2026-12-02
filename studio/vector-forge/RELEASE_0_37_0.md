@@ -1,0 +1,9 @@
+# INKLITHLite 0.37.0 — Material Forge component foundation
+
+Release candidate pending unified quality and deployment confirmation.
+
+Materials → Styles → Component materials & effects → Surface material. Select an existing filled vector shape. Recipes: matte bone/pigment, glazed porcelain, polished metal, tinted glass/resin, matte rubber, custom. Each effect stores normalized, bounded color, roughness, metallic response, form relief, translucency, local orientation and light angle/intensity. Use source solid fill or choose a new color. Apply changes the effect record, not the underlying SVG. Remove effect restores the original appearance. Relight all surfaces copies angle and intensity into all assigned surface records in a single undoable transaction without altering recipes, orientation or legacy effects. Whole-art lighting angle can be copied explicitly.
+
+Render/export uses a bounded editable SVG linear gradient on the original component (no duplicate translucent overlay or rasterization). Source stroke, opacity, geometry, transform, clip and mask are retained. Existing project normalization, sharing, undo and export paths carry these effect records; no document format migration or new paid API call. New surfaces are for filled vector regions, not raster layers or line-only shapes. Gradients are a stylized local-coordinate approximation, not physical materials, world-space lighting, real refraction or texture maps. Material texture scale, per-component normal/roughness asset sampling and shared physical light rigs are later stages. Existing whole-art effects and legacy component effects remain available; each component currently has one effect slot.
+
+Tests cover recipe normalization, bounded gradient generation, distinct response, legacy compatibility, relighting, and real browser assignment/restoration. Actual tattoo aesthetics, real-device Safari and Procreate acceptance remain separate.
