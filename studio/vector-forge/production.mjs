@@ -31,9 +31,34 @@ export function makePrintPDF(layout,images,mirrored=false){
  const line=(x,y,X,Y)=>pt(x)+" "+pt(y)+" m "+pt(X)+" "+pt(Y)+" l S\n";
  // Edge ticks and alignment ticks for overlapping pages; not automatic seam optimization.
  for(const [x,y] of [[m,yy],[m+t.w,yy],[m,yy+t.h],[m+t.w,yy+t.h]])s+=line(x-2,y,x+2,y)+line(x,y-2,x,y+2);
+ // Shared alignment marks in the margins at the midpoint of each overlapping strip.
+ const cross=(x,y)=>line(x-1.5,y,x+1.5,y)+line(x,y-1.5,x,y+1.5);
+ for(const other of layout.tiles){
+  if(other.row===t.row&&Math.abs(other.col-t.col)===1){const lo=Math.max(t.x,other.x),hi=Math.min(t.x+t.w,other.x+other.w);if(hi>lo){const x=m+(lo+hi)/2-t.x;s+=cross(x,yy-3)+cross(x,yy+t.h+3);}}
+  if(other.col===t.col&&Math.abs(other.row-t.row)===1){const lo=Math.max(t.y,other.y),hi=Math.min(t.y+t.h,other.y+other.h);if(hi>lo){const y=yy+t.h-((lo+hi)/2-t.y);s+=cross(m-3,y)+cross(m+t.w+3,y);}}
+ }
  s+=line(m,m-5,m+50,m-5)+line(m,m-6,m,m-4)+line(m+50,m-6,m+50,m-4);
  s+="BT /F1 8 Tf "+pt(m)+" "+pt(m-2)+" Td (50 mm check - actual size) Tj ET\n";
  s+="BT /F1 8 Tf "+pt(m+60)+" "+pt(m-5)+" Td (Page "+(i+1)+"/"+images.length+(mirrored?" - mirrored":"")+" - row "+(t.row+1)+" col "+(t.col+1)+") Tj ET";
  const b=encode(s);obj(id+2,"<< /Length "+b.length+" >>",b);});
  const start=offset;push("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");for(let i=1;i<offsets.length;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");push("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");const out=new Uint8Array(offset);let pos=0;for(const b of parts){out.set(b,pos);pos+=b.length;}return out;
+}
+
+// Horizontal and vertical enclosed transparent runs. This is a sampled warning
+// signal, not an exact geometric minimum or physical tattoo specification.
+export function gapMetrics(rgba,w,h,mmPerX,mmPerY,threshold){
+ if(rgba.length!==w*h*4||w*h>1000000||![mmPerX,mmPerY,threshold].every(v=>Number.isFinite(v)&&v>0))throw Error("Invalid gap sample");
+ let total=0,narrow=0,min=Infinity;
+ const run=(length,at,mm)=>{let started=false,gap=0;for(let j=0;j<length;j++){if(at(j)){if(started&&gap){total++;const size=gap*mm;min=Math.min(min,size);if(size<threshold)narrow++;}started=true;gap=0;}else if(started)gap++;}};
+ for(let y=0;y<h;y++)run(w,x=>rgba[(y*w+x)*4+3]>=128,mmPerX);
+ for(let x=0;x<w;x++)run(h,y=>rgba[(y*w+x)*4+3]>=128,mmPerY);
+ return {total,narrow,min:Number.isFinite(min)?min:null};
+}
+// Extract a color-family mask in encoded RGB with a user-selected tolerance.
+// Transparent and nonmatching pixels remain transparent.
+export function colorMask(rgba,hex,tolerance){
+ if(!/^#[0-9a-f]{6}$/i.test(hex))throw Error("Invalid color");tolerance=num(tolerance,0,441.7);
+ const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),out=new Uint8ClampedArray(rgba);
+ for(let i=0;i<out.length;i+=4){if(Math.hypot(out[i]-rgb[0],out[i+1]-rgb[1],out[i+2]-rgb[2])>tolerance)out[i+3]=0;}
+ return out;
 }
