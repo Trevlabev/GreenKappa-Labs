@@ -88,3 +88,64 @@ export function validateNativeLayout(data){
  }
  if(size>16000000)throw Error("Anatomical layout exceeds image budget");return data;
 }
+
+// Surface projection: native UV is the output address, never the artwork coordinate system.
+const sub3=(a,b)=>a.map((v,i)=>v-b[i]);
+const dot3=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit3=a=>{const n=Math.hypot(...a);return n>1e-10?a.map(x=>x/n):null;};
+const bary2=(a,b,c,x,y)=>{const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(d)<1e-14)return null;const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d;return [u,v,1-u-v];};
+const topologyCache=new WeakMap();
+export function surfaceTopology(mesh){
+ if(topologyCache.has(mesh))return topologyCache.get(mesh);
+ const verts=Array.from({length:mesh.positions.length/3},(_,i)=>Array.from(mesh.positions.slice(i*3,i*3+3)));
+ const welded=new Map(),ids=verts.map(p=>{const key=p.map(x=>Math.round(x*1e5)).join(",");if(!welded.has(key))welded.set(key,welded.size);return welded.get(key);});
+ const faces=[],edges=new Map();
+ for(let i=0;i<mesh.indices.length;i+=3){const ids0=Array.from(mesh.indices.slice(i,i+3)),p=ids0.map(j=>verts[j]),uv=ids0.map(j=>Array.from(mesh.uv.slice(j*2,j*2+2))),normal=unit3(cross3(sub3(p[1],p[0]),sub3(p[2],p[0]))),f={p,uv,normal,neighbors:[]};const fi=faces.push(f)-1;
+ for(let j=0;j<3;j++){const a=ids[ids0[j]],b=ids[ids0[(j+1)%3]];if(a===b)continue;const k=a<b?a+":"+b:b+":"+a;const list=edges.get(k)||[];for(const other of list){faces[other].neighbors.push(fi);f.neighbors.push(other);}list.push(fi);edges.set(k,list);}}
+ const result={faces,extent:mesh.extent};topologyCache.set(mesh,result);return result;
+}
+export function surfaceAnchor(top,u,v){
+ if(!Number.isFinite(u)||!Number.isFinite(v))return null;
+ for(let i=0;i<top.faces.length;i++){const f=top.faces[i];if(!f.normal)continue;const b=bary2(...f.uv,u,v);if(b&&Math.min(...b)>=-1e-6){return {face:i,point:[0,1,2].map(k=>b.reduce((s,w,j)=>s+w*f.p[j][k],0)),normal:f.normal};}}
+ return null;
+}
+export function surfacePatch(top,{u,v,width,rotation,aspect}){
+ if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||Math.abs(rotation)>180)throw Error("Invalid surface projection");
+ const anchor=surfaceAnchor(top,u,v);if(!anchor)return [];
+ const {point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right),angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),w=width*top.extent,h=w/aspect,depth=Math.min(top.extent*.18,Math.max(w,h)*.65);
+ const project=p=>{const d=sub3(p,point),x=dot3(d,right),y=-dot3(d,up);return [(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5,dot3(d,normal)];};
+ const queue=[anchor.face],seen=new Set(queue),out=[];
+ for(let k=0;k<queue.length;k++){const f=top.faces[queue[k]];if(!f.normal||dot3(f.normal,normal)<.12)continue;const q=f.p.map(project);
+ if([0,1,2].some(axis=>{const a=q.map(p=>p[axis]),lo=axis===2?-depth:0,hi=axis===2?depth:1;return Math.max(...a)<lo||Math.min(...a)>hi;}))continue;
+ out.push({uv:f.uv,xy:q.map(p=>p.slice(0,2)),z:q.map(p=>p[2]),depth});
+ for(const next of f.neighbors)if(!seen.has(next)){seen.add(next);queue.push(next);}}
+ return out;
+}
+// Rasterize each connected surface triangle in the destination UV atlas, sampling artwork in tangent space.
+// One sample per destination texel avoids transparent antialias cracks at shared triangle edges.
+export function rasterSurfacePatch(patch,source,sw,sh,w,h){
+ if(![sw,sh,w,h].every(n=>Number.isInteger(n)&&n>0&&n<=2048)||source.length!==sw*sh*4)throw Error("Invalid projection raster");
+ const out=new Uint8ClampedArray(w*h*4);
+ for(const f of patch){const uv=f.uv.map(([u,v])=>[u*w,(1-v)*h]),xs=uv.map(p=>p[0]),ys=uv.map(p=>p[1]);const minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(w-1,Math.ceil(Math.max(...xs))),minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(h-1,Math.ceil(Math.max(...ys)));
+ for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const b=bary2(...uv,x+.5,y+.5);if(!b||Math.min(...b)<-1e-7)continue;const sx=b.reduce((n,z,i)=>n+z*f.xy[i][0],0),sy=b.reduce((n,z,i)=>n+z*f.xy[i][1],0),z=b.reduce((n,z,i)=>n+z*f.z[i],0);if(sx<0||sx>1||sy<0||sy>1||Math.abs(z)>f.depth)continue;
+ const fx=sx*(sw-1),fy=sy*(sh-1),ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;const samples=[[ix,iy,(1-ax)*(1-ay)],[Math.min(ix+1,sw-1),iy,ax*(1-ay)],[ix,Math.min(iy+1,sh-1),(1-ax)*ay],[Math.min(ix+1,sw-1),Math.min(iy+1,sh-1),ax*ay]],o=(y*w+x)*4;
+ let alpha=0,r=0,g=0,bl=0;for(const [px,py,weight] of samples){const i=(py*sw+px)*4,a=source[i+3]*weight;alpha+=a;r+=source[i]*a;g+=source[i+1]*a;bl+=source[i+2]*a;}if(alpha>0){out[o]=r/alpha;out[o+1]=g/alpha;out[o+2]=bl/alpha;out[o+3]=alpha;}
+ }}
+ return out;
+}
+const projectionCache=new WeakMap();
+export function drawSurfaceDecals(canvas,mesh,placements){
+ if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
+ const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,top=surfaceTopology(mesh);ctx.clearRect(0,0,w,h);
+ for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.rotation,w,h].join("/");let cached=projectionCache.get(p);
+ if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=surfacePatch(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h),layer=canvas.ownerDocument.createElement("canvas");layer.width=w;layer.height=h;const lc=layer.getContext("2d"),im=lc.createImageData(w,h);im.data.set(pixels);lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer};projectionCache.set(p,cached);}
+ ctx.save();ctx.globalAlpha=p.opacity;ctx.drawImage(cached.layer,0,0);ctx.restore();}
+}
+export function validateSurfaceLayout(data){
+ if(!data||data.version!==2)throw Error("This workspace requires a version 2 surface layout. Open older UV layouts in v0.21; automatic conversion would change artwork placement.");
+ if(!Number.isFinite(data.bodyHeight)||data.bodyHeight<130||data.bodyHeight>220)throw Error("Invalid reference body height");
+ // Validate shared fields against the existing schema, allowing smaller surface widths.
+ if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1))throw Error("Invalid surface width");
+ validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});return data;
+}
