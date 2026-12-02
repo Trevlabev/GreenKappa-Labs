@@ -65,12 +65,15 @@ export function regionAnchor(mesh){
 }
 
 // Orthographic hit testing matches the WebGL vertex shader, resolving nearest visible surface.
-export function pickAnatomyUV(mesh,{yaw,pitch,aspect,x,y}){
- if(![yaw,pitch,aspect,x,y].every(Number.isFinite)||aspect<=0||mesh.extent<=0||Math.abs(x)>1||Math.abs(y)>1)return null;
- const a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),scale=1.7/mesh.extent,sx=scale/Math.max(1,aspect),sy=scale*Math.min(1,aspect),p=mesh.positions,projected=new Float64Array(p.length);
- for(let i=0;i<p.length;i+=3){const X=ca*p[i]+sa*p[i+2],Z=-sa*p[i]+ca*p[i+2];projected[i]=X*sx;projected[i+1]=(cb*p[i+1]-sb*Z)*sy;projected[i+2]=sb*p[i+1]+cb*Z;}
- let hit=null,depth=-Infinity;
- for(let i=0;i<mesh.indices.length;i+=3){const [ia,ib,ic]=Array.from(mesh.indices.slice(i,i+3)),A=ia*3,B=ib*3,C=ic*3,ax=projected[A],ay=projected[A+1],bx=projected[B],by=projected[B+1],cx=projected[C],cy=projected[C+1],det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-12)continue;const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;if(Math.min(u,v,w)<-1e-7)continue;const z=u*projected[A+2]+v*projected[B+2]+w*projected[C+2];if(z<=depth)continue;depth=z;hit={u:u*mesh.uv[ia*2]+v*mesh.uv[ib*2]+w*mesh.uv[ic*2],v:u*mesh.uv[ia*2+1]+v*mesh.uv[ib*2+1]+w*mesh.uv[ic*2+1],triangle:i/3};}
+const cameraCache=new WeakMap();
+export function pickAnatomyUV(mesh,{yaw,pitch,aspect,x,y,zoom=1,panX=0,panY=0}){
+ if(![yaw,pitch,aspect,x,y,zoom,panX,panY].every(Number.isFinite)||aspect<=0||zoom<=0||mesh.extent<=0||Math.abs(x)>1||Math.abs(y)>1)return null;
+ const key=[yaw,pitch,aspect,zoom,panX,panY].join("/");let cached=cameraCache.get(mesh);
+ if(!cached||cached.key!==key){const a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),scale=1.7*zoom/mesh.extent,sx=scale/Math.max(1,aspect),sy=scale*Math.min(1,aspect),p=mesh.positions,projected=new Float64Array(p.length);
+ for(let i=0;i<p.length;i+=3){const X=ca*p[i]+sa*p[i+2],Z=-sa*p[i]+ca*p[i+2];projected[i]=X*sx+panX;projected[i+1]=(cb*p[i+1]-sb*Z)*sy+panY;projected[i+2]=sb*p[i+1]+cb*Z;}cached={key,projected};cameraCache.set(mesh,cached);}
+ const projected=cached.projected,indices=mesh.indices,uv=mesh.uv;let hit=null,depth=-Infinity;
+ for(let i=0;i<indices.length;i+=3){const ia=indices[i],ib=indices[i+1],ic=indices[i+2],A=ia*3,B=ib*3,C=ic*3,ax=projected[A],ay=projected[A+1],bx=projected[B],by=projected[B+1],cx=projected[C],cy=projected[C+1];if(x<Math.min(ax,bx,cx)-1e-7||x>Math.max(ax,bx,cx)+1e-7||y<Math.min(ay,by,cy)-1e-7||y>Math.max(ay,by,cy)+1e-7)continue;
+ const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-12)continue;const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;if(Math.min(u,v,w)<-1e-7)continue;const z=u*projected[A+2]+v*projected[B+2]+w*projected[C+2];if(z<=depth)continue;depth=z;hit={u:u*uv[ia*2]+v*uv[ib*2]+w*uv[ic*2],v:u*uv[ia*2+1]+v*uv[ib*2+1]+w*uv[ic*2+1],triangle:i/3};}
  return hit;
 }
 
@@ -168,8 +171,37 @@ export function surfaceDecalAt(canvas,mesh,placements,u,v){
  return null;
 }
 // Project an anchor into normalized device coordinates using the same camera as the body renderer.
-export function surfaceScreenPoint(mesh,u,v,{yaw,pitch,aspect}){
+export function surfaceScreenPoint(mesh,u,v,{yaw,pitch,aspect,zoom=1,panX=0,panY=0}){
  const anchor=surfaceAnchor(surfaceTopology(mesh),u,v);if(!anchor)return null;
- const [x,y,z]=anchor.point,a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),X=ca*x+sa*z,Z=-sa*x+ca*z,scale=1.7/mesh.extent;
- return {x:X*scale/Math.max(1,aspect),y:(cb*y-sb*Z)*scale*Math.min(1,aspect)};
+ const [x,y,z]=anchor.point,a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),X=ca*x+sa*z,Z=-sa*x+ca*z,scale=1.7*zoom/mesh.extent;
+ return {x:X*scale/Math.max(1,aspect)+panX,y:(cb*y-sb*Z)*scale*Math.min(1,aspect)+panY};
+}
+
+// Keep the original body intact, move the camera's pivot to the selected anatomy.
+// Native coordinates and face ordering are unchanged, even across UV seams.
+export function anatomicalFocus(mesh,buckets,region){
+ if(region==="full")return {...mesh,region,depthExtent:mesh.extent*2,context:true};
+ const target=regionMesh(mesh,buckets,region);
+ let context=region;
+ if(/^[lr]-(upperarm|forearm|hand)$/.test(region))context=region[0]+"-arm";
+ else if(/^[lr]-(thigh|calf|foot)$/.test(region))context=region[0]+"-leg";
+ else if(region==="head"||region==="neck")context="headneck";
+ const refs=regionMesh(mesh,buckets,context),selected=new Set();
+ // Recover the translation by matching exact original UV and triangle topology, without changing regionMesh.
+ const keys=region==="headneck"?["head","neck"]:/^[lr]-arm$/.test(region)?["upperarm","forearm","hand"].map(k=>region[0]+"-"+k):/^[lr]-leg$/.test(region)?["thigh","calf","foot"].map(k=>region[0]+"-"+k):[region];
+ for(const key of keys)for(const id of buckets[key]||[])selected.add(id);
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const i of selected)for(let k=0;k<3;k++){const n=mesh.positions[i*3+k];lo[k]=Math.min(lo[k],n);hi[k]=Math.max(hi[k],n);}
+ if(!selected.size)throw Error("No anatomical focus vertices");
+ const center=lo.map((x,i)=>(x+hi[i])/2),positions=new Float32Array(mesh.positions.length);
+ for(let i=0;i<positions.length;i++)positions[i]=mesh.positions[i]-center[i%3];
+ const extent=Math.min(mesh.extent,Math.max(target.extent*1.65,refs.extent*.83,mesh.extent*.09));
+ return {...mesh,positions,extent,depthExtent:mesh.extent*2,region,context:true,focusCenter:center};
+}
+
+// Find a visible initial location within the selected anatomical focus, never a foreground neighbor.
+export function focusCameraAnchor(view,target,aspect){
+ const candidates=[0,30,-30,60,-60,90,-90,180];
+ for(const yaw of candidates){for(const [x,y] of [[0,0],[.12,0],[-.12,0],[0,.12],[0,-.12],[.22,.12],[-.22,.12],[.22,-.12],[-.22,-.12]]){const hit=pickAnatomyUV(view,{yaw,pitch:0,aspect,x,y});if(hit&&uvContains(target,hit.u,hit.v))return {yaw,pitch:0,u:hit.u,v:hit.v};}}
+ const [u,v]=regionAnchor(target);return {yaw:0,pitch:0,u,v};
 }

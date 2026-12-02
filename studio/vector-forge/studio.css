@@ -96,3 +96,5 @@ body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy
 @media print{.native-stage{display:none!important}}
 
 .native-gesture-tools{display:flex;gap:4px;flex-wrap:wrap}.native-gesture-tools button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.native-stage-toolbar #native-gesture-hint{flex:1;min-width:160px}.native-stage-model #native-uv-preview{touch-action:none}
+
+.native-camera-tools{display:flex;gap:4px;flex-wrap:wrap}.native-camera-tools button{min-width:38px}.native-stage-toolbar #native-gesture-hint{min-width:140px}.native-stage-model{background:radial-gradient(ellipse at center,#393a42,#1b1b20 78%)}
