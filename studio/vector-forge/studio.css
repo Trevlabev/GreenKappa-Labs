@@ -71,3 +71,13 @@ body:has(#reference[hidden]) .ik-empty-reference{display:grid}
 @media(max-width:760px){.ik-panel-heading img{width:52px;height:52px}.vf-brand .ik-header-mark{width:29px;height:31px}.ik-wordmark{width:94px}.vf-brand .ik-edition{font-size:9px}.ik-welcome-art img{max-height:130px}.tabs .ik-icon{width:15px;height:15px}}
 @media(max-width:390px){.vf-brand .ik-header-mark{width:23px;height:27px}.ik-wordmark{width:82px}.vf-brand{gap:5px}}
 @media print{.ik-offline,.ik-welcome-art{display:none!important}#stage .vf-selected{filter:none}}
+
+.ik-export-ready{display:none}
+[data-panel=export]:has(#share-last:not(:disabled)) .ik-export-ready{display:grid}
+.ik-style-art{display:grid;place-items:center;border:1px solid var(--edge);border-radius:8px;background:var(--ik-carbon);margin:8px 0}
+.ik-style-art img{width:100%;height:100px;object-fit:contain}
+.ik-style-art .ik-pixel-study{display:none}
+[data-panel=styles]:has(#studio-style option:is([value=sprite],[value=detailed],[value=disintegration],[value=glitch],[value=voxel],[value=hybrid],[value=tiles]):checked) .ik-material-study{display:none}
+[data-panel=styles]:has(#studio-style option:is([value=sprite],[value=detailed],[value=disintegration],[value=glitch],[value=voxel],[value=hybrid],[value=tiles]):checked) .ik-pixel-study{display:block}
+/* Keep identical outline geometry in the light identity; avoid a light-on-light header icon. */
+:root[data-theme=light] .vf-brand .ik-header-mark{filter:drop-shadow(0 0 0.4px #141417)}
