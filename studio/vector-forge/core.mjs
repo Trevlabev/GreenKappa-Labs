@@ -28,6 +28,7 @@ export function validPaint(value){return /^(?:none|transparent|currentColor|#[0-
 
 export function materialSettings(input={}){
  if(input?.type==="surface")return surfaceSettings(input);
+ if(input?.type==="fabricated")return fabricationSettings(input);
  const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;
  const type=["satin","tatami","binding","sticker","enamel"].includes(input.type)?input.type:"satin";
  return {type,angle:limit(input.angle,0,180,35),spacing:limit(input.spacing,.5,50,4),length:limit(input.length,1,100,12),strength:limit(input.strength,0,1,.5),width:limit(input.width,.5,100,8),...(["satin","tatami"].includes(type)&&["satin","tatami","chenille","woven"].includes(input.textile)?{textile:input.textile,density:limit(input.density,.5,2,1),curvature:limit(input.curvature,0,1,.65),sheen:limit(input.sheen,0,1,.65),lightAngle:limit(input.lightAngle,0,360,315)}:{})};
@@ -173,4 +174,28 @@ function componentOpticalPaint(s){
    stops=Array.from({length:13},(_,i)=>{const t=i/12,peak=i%3===1,c=spectralColor(t*1.25+o.phase/360),reflected=peak?surfaceMix(c,bright,.55*sharp):surfaceMix(c,dark,.32*sharp);return stop(t,reflected,power*(peak?.38+.57*sharp:.20+.37*sharp),peak?.78:o.edge*.35);});break;
  }
  return {axis,stops};
+}
+
+// Component-scale manufacturing studies; source SVG remains uncoated.
+export const FABRICATION_FAMILIES=Object.freeze({enamel:"Recessed enamel compartment",rubber:"Rounded rubber relief",vinyl:"Vinyl edge relief"});
+export function fabricationSettings(raw={}){
+ const family=Object.hasOwn(FABRICATION_FAMILIES,raw.family)?raw.family:"enamel";
+ return {type:"fabricated",version:1,family,metalFinish:["nickel","silver","gold","copper"].includes(raw.metalFinish)?raw.metalFinish:"nickel",width:surfaceNumber(raw.width,.5,12,3),depth:surfaceNumber(raw.depth,0,1,.6),strength:surfaceNumber(raw.strength,0,1,.75),lightAngle:surfaceNumber(raw.lightAngle,0,360,315)};
+}
+export function fabricationGeometry(raw,bounds){
+ const e=fabricationSettings(raw),span=Math.min(Number(bounds?.width),Number(bounds?.height));
+ if(!(span>0&&Number.isFinite(span)))return null;
+ const width=span*e.width/100,depth=e.depth,opacity=e.strength;
+ const profiles={
+  enamel:{shadow:2.8,edge:1.72,shine:.96,shadowAlpha:.65,edgeAlpha:.92,shineAlpha:.94},
+  rubber:{shadow:3.25,edge:2.10,shine:.78,shadowAlpha:.38,edgeAlpha:.48,shineAlpha:.33},
+  vinyl:{shadow:2.1,edge:1.25,shine:.55,shadowAlpha:.26,edgeAlpha:.80,shineAlpha:.64}
+ };
+ const p=profiles[e.family];
+ return {width,shadowWidth:width*Math.max(p.edge,p.shadow*(.55+.45*depth)),edgeWidth:width*p.edge,shineWidth:width*p.shine,shadowOpacity:opacity*p.shadowAlpha*depth,edgeOpacity:opacity*p.edgeAlpha,shineOpacity:opacity*p.shineAlpha};
+}
+export function componentTextileSettings(raw={},analysis=null){
+ const desired=["auto","satin","tatami","chenille","woven"].includes(raw.variant)?raw.variant:"auto",variant=desired==="auto"?analysis?.stitch==="satin"?"satin":"tatami":desired;
+ const angle=raw.autoDirection&&Number.isFinite(analysis?.angle)?analysis.angle:raw.angle;
+ return materialSettings({...raw,type:variant==="satin"?"satin":"tatami",textile:variant,angle,density:raw.density,curvature:raw.curvature,sheen:raw.sheen,lightAngle:raw.lightAngle});
 }
