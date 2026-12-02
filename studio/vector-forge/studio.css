@@ -113,9 +113,9 @@ body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy
 .workspace-quick-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-right:6px;border-right:1px solid var(--edge)}
 .workspace-quick-actions button{min-height:32px;padding:5px 8px;font-size:11px}
 body:not([data-workspace=studio]) .tool-rail{padding-top:10px}
-body[data-workspace=color] main,body[data-workspace=materials] main,body[data-workspace=ai] main,body[data-workspace=production] main{grid-template-columns:minmax(0,1fr) minmax(325px,410px)}
-body[data-workspace]:not([data-workspace=studio]).focus main{grid-template-columns:minmax(0,1fr)}
-body[data-workspace]:not([data-workspace=studio]).inspector-collapsed:not(.focus) main{grid-template-columns:minmax(0,1fr) 46px}
+body[data-active-workspace=color] main,body[data-active-workspace=materials] main,body[data-active-workspace=ai] main,body[data-active-workspace=production] main{grid-template-columns:minmax(0,1fr) minmax(325px,410px)}
+body[data-active-workspace]:not([data-workspace=studio]).focus main{grid-template-columns:minmax(0,1fr)}
+body[data-active-workspace]:not([data-workspace=studio]).inspector-collapsed:not(.focus) main{grid-template-columns:minmax(0,1fr) 46px}
 body.inspector-collapsed .inspector-title{display:none}
 .task-stage{grid-column:1/-1;grid-row:1/-1;min-width:0;min-height:0;overflow:auto;padding:clamp(16px,3vw,34px);background:var(--canvas);color:var(--ink)}
 body.task-workspace .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -170,3 +170,5 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* Hybrid paint and contour handles share the editable artboard. */
 #raster-layer-status{font-variant-numeric:tabular-nums}#raster-layer-list{min-height:42px}#stage [data-sculpt-handle]{cursor:ew-resize}#stage [data-vf-raster=paint]{pointer-events:none}.tool-rail button span{font-size:10px;line-height:1.15;text-align:center}.tool-rail button{flex-shrink:0}@media print{[data-vf-sculpt-overlay]{display:none!important}[data-vf-sculpt-preview-hidden]{visibility:visible!important}}
+/* Keep the mobile stage and inspector measurable even after workspace switches. */
+@media(max-width:760px){body[data-active-workspace] main{display:block;min-width:0;overflow:visible}body[data-active-workspace] .inspector{width:100%;min-width:0}body.task-workspace .workspace{display:block;height:auto;min-height:300px;overflow:visible}body.task-workspace .task-stage:not([hidden]){display:block;min-height:300px;max-height:none;overflow:visible}body.task-workspace .photo-stage:not([hidden]){display:flex}.workspaces button[data-workspace]{flex:0 0 auto;min-height:48px}}
