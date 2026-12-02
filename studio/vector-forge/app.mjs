@@ -386,7 +386,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
- function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;}
+ function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
@@ -610,11 +610,11 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  function readLineSettings(){return {mode:$("line-mode").value,background:$("line-background").value,outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value),backgroundTolerance:Number($("line-bg-tolerance").value),minIsland:Number($("line-island").value),edgeMode:$("line-edge-mode").value,inkMode:$("line-ink-mode").value,detailRatio:Number($("line-detail-ratio").value)/100,simplification:Number($("line-simplify").value)/100,denoise:$("line-denoise").checked,roles:[["line-role-outer","Outer contour"],["line-role-struct","Structural lines"],["line-role-detail","Detail lines"],["line-role-ink","Existing black ink"]].filter(([id])=>$(id).checked).map(([,name])=>name),color:$("line-color").value};}
  function buildLineworkFinish(base,sample,opts){
-   const result=extractLinework(sample.rgba,sample.w,sample.h,opts),pad=Math.max(3,Math.max(sample.w,sample.h)*.035),svg=node("svg",{viewBox:[-pad,-pad,sample.w+2*pad,sample.h+2*pad].join(" ")});
+   const result=extractLinework(sample.rgba,sample.w,sample.h,opts),pad=Math.max(3,Math.max(sample.w,sample.h)*.035),vb=sample.vb||[-pad,-pad,sample.w+2*pad,sample.h+2*pad],svg=node("svg",{viewBox:vb.join(" ")}),transform=sample.vb?gridTransform(sample):null;
    const title=node("title");title.textContent="Transparent linework study";svg.append(title);
    // Group by semantic line role, outer contour last so it remains visually dominant.
    for(const name of ["Existing black ink","Detail lines","Structural lines","Outer contour"]){
-    const entries=result.paths.filter(p=>p.group===name);if(!entries.length)continue;const g=groupLabel("Linework / "+name);
+    const entries=result.paths.filter(p=>p.group===name);if(!entries.length)continue;const g=groupLabel("Linework / "+name,transform?{transform}:{});
     for(let i=0;i<entries.length;i++){const p=entries[i];g.append(node("path",{id:uid(),"data-vf-label":name+" "+(i+1),d:p.d,fill:p.fill==="none"?"none":opts.color||"#000000",stroke:p.stroke==="none"?"none":opts.color||"#000000","stroke-width":p.width,"stroke-linecap":"round","stroke-linejoin":opts.corners==="angular"?"miter":"round","fill-rule":"evenodd"}));}
     svg.append(g);
    }
@@ -629,6 +629,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const opts=readLineSettings();
   try{
    finishStatus("Extracting silhouette and selected visible boundaries locally…");
+   if(opts.mode==="native"){if(source!=="artwork")throw Error("Native stroke isolation requires current SVG artwork.");const {next,message}=existingStrokeStudy(base,opts);showLocalFinish(next,key,"linework",message);return;}
    const sample=await lineInput(base,source,edge,file,reference);
    if(source==="reference"&&refURL!==reference||source==="upload"&&lineUpload!==file)throw Error("Image changed during extraction. Preview again.");
    const {next,message}=buildLineworkFinish(base,sample,opts);
@@ -643,8 +644,20 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function currentLineCandidate(){if(!localCandidate||localSourcePanel!=="linework"||JSON.stringify(state)!==localBase)throw Error("Preview the current linework again.");return structuredClone(localCandidate);}
  function lineExportName(candidate,ext){return (candidate.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"linework")+"."+ext;}
  $("line-export-svg").onclick=()=>{try{const next=currentLineCandidate();download(new Blob([next.svg],{type:"image/svg+xml;charset=utf-8"}),lineExportName(next,"svg"));finishStatus("Transparent linework SVG exported; original unchanged.");}catch(e){finishStatus(e.message);}};
- $("line-export-png").onclick=async()=>{let canvas;try{const next=currentLineCandidate(),svg=parse(next.svg),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));canvas=await rasterCanvas(svg,w,h);const ctx=canvas.getContext("2d",{willReadFrequently:true});if(ctx.getImageData(0,0,1,1).data[3]!==0)throw Error("Transparency check failed; PNG was not exported.");const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG allocation failed.");download(blob,lineExportName(next,"png"));finishStatus("Transparent PNG exported: "+w+" × "+h+" px; original unchanged.");}catch(e){finishStatus(e.message);}finally{if(canvas){canvas.width=1;canvas.height=1;}}};
+ $("line-export-png").onclick=async()=>{let canvas;try{const next=currentLineCandidate(),svg=parse(next.svg),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));canvas=await rasterCanvas(svg,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG allocation failed.");download(blob,lineExportName(next,"png"));finishStatus("Transparent PNG exported: "+w+" × "+h+" px; original unchanged.");}catch(e){finishStatus(e.message);}finally{if(canvas){canvas.width=1;canvas.height=1;}}};
 
+
+ $("line-export-role").onclick=()=>{try{const next=currentLineCandidate(),svg=parse(next.svg),role=$("line-export-role-select").value;let found=false;for(const g of svg.querySelectorAll("g[data-vf-label]")){const n=g.getAttribute("data-vf-label");if(n.startsWith("Linework / ")){if(n==="Linework / "+role)found=true;else g.remove();}}if(!found)throw Error("The candidate does not contain this role.");download(new Blob([serial(parse(serial(svg)))],{type:"image/svg+xml;charset=utf-8"}),lineExportName({...next,name:next.name+" "+role},"svg"));finishStatus("Registered transparent role exported.");}catch(e){finishStatus(e.message);}};
+ function existingStrokeStudy(base,opts){
+  const svg=parse(base.svg);let count=0;
+  const inherited=(el,k,fallback)=>{for(let p=el;p;p=p.parentElement){if(p.hasAttribute(k))return p.getAttribute(k);}return fallback;};
+  for(const el of regions(svg)){const stroke=inherited(el,"stroke","none"),width=inherited(el,"stroke-width","1");
+   if(stroke==="none"||Number(width)===0||el.closest('[display="none"],[visibility="hidden"]')){el.setAttribute("display","none");continue;}
+   el.setAttribute("fill","none");el.setAttribute("stroke",opts.color||"#000000");el.setAttribute("data-vf-label","Existing stroke / "+label(el));count++;
+  }
+  if(!count)throw Error("No visible SVG stroke geometry. Use a sampled extraction mode for filled artwork.");
+  return {next:{...base,name:treatmentName(base,"Native stroke isolation"),svg:serial(parse(serial(svg))),effects:{}},message:count+" native stroke components · original transforms, masks and stroke widths retained"};
+ }
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
@@ -741,7 +754,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    let result;
    if(p.family==="material")result=await buildMaterialFinish(clean,p.id,s.strength,s.border,assets?.material);
    else if(p.family==="pixel")result=await buildPixelFinish(clean,p.id,{mode:p.id,colors:s.colors,direction:"right",coverage:.27,protect:.35,intensity:.50,seed:17,...s,...assets?.pixel},s.edge);
-   else if(p.family==="linework")result=buildLineworkFinish(clean,await sampleArtwork(clean,request.lineEdge||s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy",...request.lineSettings,background:"alpha"});
+   else if(p.family==="linework")result=request.lineSettings?.mode==="native"?existingStrokeStudy(clean,request.lineSettings):buildLineworkFinish(clean,await sampleArtwork(clean,request.lineEdge||s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy",...request.lineSettings,background:"alpha"});
    else return {finished:null,note:""};
    // Validate both materialized render and ordinary editable source before accepting it.
    parse(serial(materialize(result.next.svg,result.next.effects)),true);
@@ -848,7 +861,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const prompt=("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary+"\nRefinement direction: "+direction).slice(0,8000);
+   const guide=aiFinishRequest?.artDirection||"",tail="\nRefinement direction: "+direction+"\nArtistic controls: "+guide;const prompt=(("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary).slice(0,Math.max(0,8000-tail.length))+tail).slice(0,8000);
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
@@ -1091,8 +1104,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     const sample=await sampleArtwork(base,320);
     const opts={...readLineSettings(),background:"alpha",color:"#000000"};
     // Reuse the approved linework renderer, then restore original artboard proportions.
-    const next=buildLineworkFinish(base,sample,opts).next;svg=parse(next.svg);
-    svg.setAttribute("viewBox","0 0 "+sample.w+" "+sample.h);
+    const next=(opts.mode==="native"?existingStrokeStudy(base,opts):buildLineworkFinish(base,sample,opts)).next;svg=parse(next.svg);
+    
    }
    const vb=parseViewBox(parse(base.svg).getAttribute("viewBox")),[w,h]=exportSize(vb,edge);
    const c=await rasterCanvas(svg,w,h);
@@ -1252,8 +1265,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  let bodyViewer=null,bodyAspect=1,bodyToken=0;const bodyCanvas=$("body3d-canvas");
  const bodyStatus=msg=>{$("body3d-status").textContent=msg;status(msg);};
  function renderBody(){
-  try{if(!bodyViewer)bodyViewer=createBodyViewer(bodyCanvas);const val=id=>Number($(id).value),width=val("body3d-width"),skin=$("body3d-skin").value,part=$("body3d-part").value;
-   bodyViewer.draw({part,length:val("body3d-length"),circ:val("body3d-circ"),width,height:width/bodyAspect,yaw:val("body3d-yaw"),pitch:val("body3d-pitch"),around:val("body3d-around"),vertical:val("body3d-vertical"),rotation:val("body3d-rotation"),opacity:val("body3d-opacity")/100,skin:[1,3,5].map(i=>parseInt(skin.slice(i,i+2),16)/255)});$("body3d-size").textContent=width.toFixed(1)+" × "+(width/bodyAspect).toFixed(1)+" cm (artboard, nominal template dimensions)";
+  try{if(!bodyViewer)bodyViewer=createBodyViewer(bodyCanvas);const val=id=>Number($(id).value),width=val("body3d-width");if(!Number.isFinite(width)||width<.5||width>180)throw Error("Artwork width must be .5–180 cm.");const skin=$("body3d-skin").value,part=$("body3d-part").value;
+   bodyViewer.draw({part,length:val("body3d-length"),circ:val("body3d-circ"),width,height:width/bodyAspect,yaw:val("body3d-yaw"),pitch:val("body3d-pitch"),around:val("body3d-around"),vertical:val("body3d-vertical"),rotation:val("body3d-rotation"),opacity:val("body3d-opacity")/100,skin:[1,3,5].map(i=>parseInt(skin.slice(i,i+2),16)/255)});$("body3d-size").textContent=width.toFixed(1)+" × "+(width/bodyAspect).toFixed(1)+" cm (artboard, nominal template dimensions)"+(width>val("body3d-circ")||width/bodyAspect>val("body3d-length")?" · Artwork exceeds template extent; visible portion only.":"");return true;
   }catch(e){bodyStatus("3D placement: "+e.message);}
  }
  $("body3d-part").onchange=()=>{const p=BODY_PARTS[$("body3d-part").value];$("body3d-length").value=p.length;$("body3d-circ").value=p.circ;renderBody();};
@@ -1261,7 +1274,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  document.querySelector('[data-tab="body3d"]').addEventListener("click",renderBody);
  $("body3d-capture").onclick=async()=>{const b=$("body3d-capture"),token=++bodyToken;b.disabled=true;let c;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),1200);c=await rasterCanvas(svg,w,h);if(token!==bodyToken)return;if(!bodyViewer)bodyViewer=createBodyViewer(bodyCanvas);bodyAspect=w/h;bodyViewer.setArtwork(c);renderBody();bodyStatus("Artwork wrapped onto approximate template. Rotate the model to inspect placement.");}catch(e){bodyStatus(e.message);}finally{if(c){c.width=1;c.height=1;}b.disabled=false;}};
  $("body3d-clear").onclick=()=>{bodyToken++;bodyViewer?.setArtwork(null);bodyAspect=1;renderBody();bodyStatus("Artwork cleared from 3D template.");};
- $("body3d-export").onclick=()=>{try{renderBody();if(!bodyViewer)throw Error("3D viewer unavailable.");bodyCanvas.toBlob(b=>{if(b)download(b,"inklith-placement-3d.png");else bodyStatus("Preview export unavailable.");},"image/png");}catch(e){bodyStatus(e.message);}};
+ $("body3d-export").onclick=()=>{try{if(!renderBody()||!bodyViewer)throw Error("3D viewer unavailable or invalid dimensions.");bodyCanvas.toBlob(b=>{if(b)download(b,"inklith-placement-3d.png");else bodyStatus("Preview export unavailable.");},"image/png");}catch(e){bodyStatus(e.message);}};
  let orbit=null;bodyCanvas.style.touchAction="none";bodyCanvas.addEventListener("pointerdown",e=>{orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:Number($("body3d-yaw").value),pitch:Number($("body3d-pitch").value)};bodyCanvas.setPointerCapture(e.pointerId);});
  bodyCanvas.addEventListener("pointermove",e=>{if(!orbit||orbit.id!==e.pointerId)return;$("body3d-yaw").value=((orbit.yaw+(e.clientX-orbit.x)*.8+540)%360+360)%360-180;$("body3d-pitch").value=Math.max(-65,Math.min(65,orbit.pitch+(e.clientY-orbit.y)*.4));renderBody();});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,()=>orbit=null);
