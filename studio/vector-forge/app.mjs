@@ -1,3 +1,4 @@
+import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework} from "./linework.mjs";
@@ -253,7 +254,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
- let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false;
+ let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false,aiMaster=null,aiFinished=null,aiFinishRequest={finish:"none",finishRenderer:"ai"},aiFinishNote="";
  let reviewView="compare",reviewKind="ai",localCandidate=null,localBase=null,localBusy=false,localSourcePanel="material";
  function closeReview(){$("review-board").classList.remove("linework-review");$("review-board").hidden=true;$("viewport").hidden=false;resizeCanvas();}
  function setReviewView(view){reviewView=view;for(const b of document.querySelectorAll("[data-review]"))b.setAttribute("aria-pressed",String(b.dataset.review===view));$("review-original").hidden=view==="candidate";$("review-candidate").hidden=view==="original";$("review-panes").classList.toggle("single",view!=="compare");}
@@ -279,8 +280,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("review-refine").onclick=()=>{setPanel("ai");$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;};
- function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){$("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;}
+ function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
+ function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
@@ -339,15 +340,8 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  $("material-whole-tab").onclick=()=>{$("whole-material-controls").hidden=false;$("region-material-controls").hidden=true;$("material-whole-tab").setAttribute("aria-pressed","true");$("material-region-tab").setAttribute("aria-pressed","false");};
  $("material-region-tab").onclick=()=>{$("whole-material-controls").hidden=true;$("region-material-controls").hidden=false;$("material-whole-tab").setAttribute("aria-pressed","false");$("material-region-tab").setAttribute("aria-pressed","true");};
- async function previewPixel(){
-  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;$("line-preview").disabled=true;localSourcePanel="pixel";
-  localCandidate=null;localBase=null;syncLineExports();
-  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value,conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual,selection=selected;
-  const val=(id,fallback)=>$(id)?Number($(id).value):fallback;
-  const settings={mode:type,colors:val("pixel-colors",24),direction:$("pixel-direction").value,coverage:val("pixel-coverage",27)/100,relief:val("pixel-relief",22)/100,intensity:val("pixel-intensity",50)/100,protect:val("pixel-protect",35)/100,seed:val("pixel-seed",17),cluster:val("pixel-cluster",2),travel:val("pixel-travel",5),bands:val("pixel-bands",4),shift:val("pixel-shift",4),chroma:val("pixel-chroma",50)/100,depth:val("pixel-depth",85)/100,angle:val("pixel-angle",38)};
-  const scope=$("pixel-scope")?.value||"directional",edge=val("pixel-grid",48);
-  try{
-   finishStatus(conceptual?"Constructing localized editable digital geometry…":"Reconstructing the artwork on an editable pixel grid…");
+ async function buildPixelFinish(base,type,settings,edge,scope="directional",selection=null){
+  const conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual;
    const sample=await sampleArtwork(base,edge);
    if(conceptual&&scope==="selected")settings.scopeMask=await selectedPixelMask(base,selection,sample);
    const p=conceptual?conceptualPixelStudy(sample.rgba,sample.w,sample.h,settings):pixelStudy(sample.rgba,sample.w,sample.h,settings);
@@ -371,7 +365,19 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }
    const next={...base,name:treatmentName(base,names[type]),svg:serial(parse(serial(svg))),effects:originalEffects};
    const stats=type==="disintegration"?" · "+p.fragments+" displaced blocks":type==="glitch"?" · "+p.bands+" signal bands":type==="voxel"?" · "+p.facets+" projected facets":"";
-   showLocalFinish(next,key,"pixel",p.width+" × "+p.height+" grid · "+p.cells+" converted cells · "+p.colors+" base colors"+stats+(next.svg.length>180000?" · local export only at this density":""));
+
+   return {next,message:p.width+" × "+p.height+" grid · "+p.cells+" converted cells · "+p.colors+" base colors"+stats+(next.svg.length>180000?" · local export only at this density":"")};
+ }
+ async function previewPixel(){
+  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;$("line-preview").disabled=true;localSourcePanel="pixel";
+  localCandidate=null;localBase=null;syncLineExports();
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value,conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual,selection=selected;
+  const val=(id,fallback)=>$(id)?Number($(id).value):fallback;
+  const settings={mode:type,colors:val("pixel-colors",24),direction:$("pixel-direction").value,coverage:val("pixel-coverage",27)/100,relief:val("pixel-relief",22)/100,intensity:val("pixel-intensity",50)/100,protect:val("pixel-protect",35)/100,seed:val("pixel-seed",17),cluster:val("pixel-cluster",2),travel:val("pixel-travel",5),bands:val("pixel-bands",4),shift:val("pixel-shift",4),chroma:val("pixel-chroma",50)/100,depth:val("pixel-depth",85)/100,angle:val("pixel-angle",38)};
+  const scope=$("pixel-scope")?.value||"directional",edge=val("pixel-grid",48);
+  try{
+   finishStatus(conceptual?"Constructing localized editable digital geometry…":"Reconstructing the artwork on an editable pixel grid…");
+   const {next,message}=await buildPixelFinish(base,type,settings,edge,scope,selection);showLocalFinish(next,key,"pixel",message);
   }catch(e){localCandidate=null;localBase=null;closeReview();finishStatus("Pixel preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;$("line-preview").disabled=false;}
  }
  $("pixel-preview").onclick=previewPixel;
@@ -382,11 +388,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function addShape(group,label,d,attrs={}){
   const el=node("path",{id:uid(),"data-vf-label":label,d,"fill-rule":"evenodd","stroke-linejoin":"round","stroke-linecap":"round",...attrs});group.append(el);return el;
  }
- async function previewWholeMaterial(){
-  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="material";
-  const base=structuredClone(state),key=JSON.stringify(state),type=$("whole-material-type").value,strength=Number($("whole-relief").value)/100,borderPct=Number($("whole-border").value)/100;
-  try{
-   finishStatus("Constructing perimeter and material geometry…");
+ async function buildMaterialFinish(base,type,strength,borderPct){
    // Build the silhouette from the base vector artwork, excluding previous material decorations.
    const sample=await sampleArtwork({...base,effects:{}},256),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
    const originalRegions=regions(svg),long=Math.max(vb[2],vb[3]),cell=Math.max(vb[2]/sample.w,vb[3]/sample.h),border=borderPct*Math.max(sample.w,sample.h),pad=border*cell*3.2;
@@ -446,8 +448,14 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const first=[...svg.children].find(ch=>!["defs","title","desc"].includes(ch.localName));svg.insertBefore(behind,first||null);if(front.childNodes.length)svg.append(front);
    svg.setAttribute("viewBox",[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad].join(" "));
    const next={...base,name:treatmentName(base,{diecut:"Vinyl sticker",peel:"Peeled sticker",layered:"Layered sticker",embroidered:"Embroidery patch",enamel:"Enamel pin",rubber:"Rubber patch"}[type]),svg:serial(parse(serial(svg))),effects};
-   showLocalFinish(next,key,"material","Whole-art perimeter"+(changed?" · "+changed+" treated regions":"")+" · independent vector geometry");
-  }catch(e){finishStatus("Material preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
+
+   return {next,message:"Whole-art perimeter"+(changed?" · "+changed+" treated regions":"")+" · independent vector geometry"};
+ }
+ async function previewWholeMaterial(){
+  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="material";
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("whole-material-type").value,strength=Number($("whole-relief").value)/100,borderPct=Number($("whole-border").value)/100;
+  try{finishStatus("Constructing perimeter and material geometry…");const {next,message}=await buildMaterialFinish(base,type,strength,borderPct);showLocalFinish(next,key,"material",message);}
+  catch(e){finishStatus("Material preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
  }
  $("whole-preview").onclick=previewWholeMaterial;
 
@@ -467,15 +475,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const url=URL.createObjectURL(file);
   try{const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Uploaded image could not be decoded."));im.src=url;});return sampleLineImage(im,edge);}finally{URL.revokeObjectURL(url);}
  }
- async function previewLinework(){
-  if(localBusy)return;localBusy=true;$("line-preview").disabled=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;
-  localCandidate=null;localBase=null;localSourcePanel="linework";syncLineExports();
-  const base=structuredClone(state),key=JSON.stringify(state),source=$("line-source").value,file=lineUpload,reference=refURL,edge=Number($("line-grid").value);
-  const opts={mode:$("line-mode").value,background:$("line-background").value,outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
-  try{
-   finishStatus("Extracting silhouette and selected visible boundaries locally…");
-   const sample=await lineInput(base,source,edge,file,reference);
-   if(source==="reference"&&refURL!==reference||source==="upload"&&lineUpload!==file)throw Error("Image changed during extraction. Preview again.");
+ function buildLineworkFinish(base,sample,opts){
    const result=extractLinework(sample.rgba,sample.w,sample.h,opts),pad=Math.max(3,Math.max(sample.w,sample.h)*.035),svg=node("svg",{viewBox:[-pad,-pad,sample.w+2*pad,sample.h+2*pad].join(" ")});
    const title=node("title");title.textContent="Transparent linework study";svg.append(title);
    // Group by semantic line role, outer contour last so it remains visually dominant.
@@ -485,7 +485,20 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     svg.append(g);
    }
    const next={...base,name:treatmentName(base,"Linework"),svg:serial(parse(serial(svg))),effects:{}};
-   showLocalFinish(next,key,"linework",result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background");
+
+   return {next,message:result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background"};
+ }
+ async function previewLinework(){
+  if(localBusy)return;localBusy=true;$("line-preview").disabled=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;
+  localCandidate=null;localBase=null;localSourcePanel="linework";syncLineExports();
+  const base=structuredClone(state),key=JSON.stringify(state),source=$("line-source").value,file=lineUpload,reference=refURL,edge=Number($("line-grid").value);
+  const opts={mode:$("line-mode").value,background:$("line-background").value,outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
+  try{
+   finishStatus("Extracting silhouette and selected visible boundaries locally…");
+   const sample=await lineInput(base,source,edge,file,reference);
+   if(source==="reference"&&refURL!==reference||source==="upload"&&lineUpload!==file)throw Error("Image changed during extraction. Preview again.");
+   const {next,message}=buildLineworkFinish(base,sample,opts);
+   showLocalFinish(next,key,"linework",message);
    // When tracing an uploaded reference, comparison uses the actual sampled source, not the unrelated editor canvas.
    if(source!=="artwork"){
     const srcCanvas=document.createElement("canvas");srcCanvas.width=sample.w;srcCanvas.height=sample.h;const ctx=srcCanvas.getContext("2d");const im=ctx.createImageData(sample.w,sample.h);im.data.set(sample.rgba);ctx.putImageData(im,0,0);srcCanvas.className="line-source-preview";$("review-before").replaceChildren(srcCanvas);
@@ -552,28 +565,81 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  $("ai-status").onclick=async()=>{setBusy(true);try{const s=await api("/api/ai/status");aiMessage(s.configured?"Connected · "+s.model:"AI service exists but the owner must configure the key and quota.");}catch(e){aiMessage("Connection unavailable: "+e.message);}finally{setBusy(false);}};
  $("ai-discard").onclick=()=>{clearAI();aiMessage("Proposal discarded; original unchanged.");};
+
+ function syncAIFinish(){
+  if(!$("ai-finish"))return;
+  const p=finishPreset($("ai-finish").value)||FINISH_PRESETS.none,task=$("ai-mode").value,restricted=task==="edit"&&$("ai-selected").checked;
+  const available=p.family!=="none"&&task!=="critique"&&!restricted;
+  $("ai-finish-renderer").disabled=!available;
+  if(!available)$("ai-finish-renderer").value="ai";
+  $("ai-finish-description").textContent=p.family==="none"?"No automatic treatment. Your creative brief directs the artwork.":p.guidance+(available?" Choose AI + local finish to construct the procedural treatment after the design.":" AI direction only for critique or selected-region revisions.");
+ }
+ if($("ai-finish")){
+  for(const id of ["ai-finish","ai-mode","ai-selected"])$(id).addEventListener("change",()=>{if(id==="ai-finish"&&$("ai-finish").value!=="none")$("ai-finish-renderer").value="procedural";syncAIFinish();});
+  $("ai-finish-renderer").onchange=syncAIFinish;syncAIFinish();
+ }
+ function readAIFinish(task,only){
+  return validateFinish($("ai-finish")?.value||"none",$("ai-finish-renderer")?.value||"ai",task,!!only);
+ }
+ function hasBakedTreatment(base){
+  const svg=parse(base.svg);
+  return [...svg.querySelectorAll("g[data-vf-label]")].some(el=>/^(Material perimeter and directional shadow|Material surface detail|Grid-aligned pixel color clusters|Raised pixel tiles|New School digital disintegration|Signal malfunction|Organic-to-voxel transformation|Linework \/ )/.test(el.getAttribute("data-vf-label")||""));
+ }
+ async function renderAIFinish(master,request){
+  const p=finishPreset(request.finish);
+  if(!master||!p||request.finishRenderer!=="procedural")return {finished:null,note:""};
+  try{
+   if(hasBakedTreatment(master))throw Error("This master already contains a baked treatment. Start from an uncoated design to avoid stacking finishes.");
+   const s=p.settings;
+   const clean={...master,effects:{}};
+   let result;
+   if(p.family==="material")result=await buildMaterialFinish(clean,p.id,s.strength,s.border);
+   else if(p.family==="pixel")result=await buildPixelFinish(clean,p.id,{mode:p.id,colors:s.colors,direction:"right",coverage:.27,protect:.35,intensity:.50,seed:17,...s},s.edge);
+   else if(p.family==="linework")result=buildLineworkFinish(clean,await sampleArtwork(clean,s.edge),{mode:"tattoo",background:"alpha",detail:6,sensitivity:50,outer:1.1,inner:.55,corners:"smooth",strokeStyle:"hierarchy"});
+   else return {finished:null,note:""};
+   // Validate both materialized render and ordinary editable source before accepting it.
+   parse(serial(materialize(result.next.svg,result.next.effects)),true);
+   return {finished:result.next,note:p.label+" · Local finish constructed. "+result.message};
+  }catch(e){return {finished:null,note:"Local finish could not be constructed: "+e.message+" The uncoated AI master remains available. No additional paid request was made."};}
+ }
+ function showAICandidateView(preferFinished=true){
+  aiCandidate=preferFinished&&aiFinished?aiFinished:aiMaster;
+  if(!aiCandidate)return;
+  if($("ai-finish-review")){$("ai-finish-review").hidden=!aiFinishNote;$("ai-finish-note").textContent=aiFinishNote;$("ai-finish-view").value=aiCandidate===aiFinished?"finished":"master";$("ai-finish-view").querySelector('[value="finished"]').disabled=!aiFinished;}
+  const preview=reviewClone(aiCandidate,"ai-inline-");$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;
+  $("ai-apply").disabled=false;$("ai-refine").disabled=false;$("review-open").hidden=false;
+  if(activeWorkspace==="ai")openReview();
+ }
+ if($("ai-finish-view"))$("ai-finish-view").onchange=()=>{
+  if(!aiMaster||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
+  showAICandidateView($("ai-finish-view").value==="finished");
+ };
+
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
   if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
+  let finishRequest;try{finishRequest=readAIFinish(task,only);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
   try{
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   aiCandidate=candidateFromProposal(data.proposal,base,task,only);aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
+   const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&finishRequest.finishRenderer==="procedural"?base:null);
+   const rendered=await renderAIFinish(master,finishRequest);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
+   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
-   if(aiCandidate){const preview=parse(serial(materialize(aiCandidate.svg,aiCandidate.effects)),true);$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;$("ai-apply").disabled=false;$("ai-refine").disabled=false;$("review-open").hidden=false;reviewView=window.innerWidth<=760?"candidate":"compare";if(activeWorkspace==="ai")openReview();}
+   if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
    const usage=data.usage||{};
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
-   aiMessage(aiCandidate?"Proposal ready. Inspect the preview before applying.":"Review complete; no artwork changes proposed.");
+   aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
   }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
  };
- $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate;clearAI();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage("Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
+ $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished)next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
 
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null;
@@ -620,7 +686,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  $("ai-refine").onclick=async()=>{
   if(!aiCandidate||JSON.stringify(state)!==aiBase){clearAI();return aiMessage("Candidate is stale. Request a fresh proposal.");}
-  const originalKey=aiBase,base=structuredClone(aiCandidate),oldSummary=$("ai-summary").textContent,scope=aiScope,requestSelected=scope||"";
+  const originalKey=aiBase,base=structuredClone(aiMaster||aiCandidate),oldSummary=$("ai-summary").textContent,scope=aiScope,requestSelected=scope||"";
   const direction=$("ai-refine-prompt").value.trim()||"Improve the proposed artwork while preserving the requested composition and protected regions. Correct visible construction defects and retain deliberate color architecture.";
   if(base.svg.length>180000)return aiMessage("Candidate exceeds refinement size limit.");
   setBusy(true);$("ai-refine").disabled=true;$("ai-apply").disabled=true;$("ai-discard").disabled=true;aiMessage("Requesting one paid render-informed refinement…");
@@ -629,12 +695,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const prompt=("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary+"\nRefinement direction: "+direction).slice(0,8000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
-   if(next){const preview=parse(serial(materialize(next.svg,next.effects)),true);$("ai-preview").replaceChildren(preview);aiCandidate=next;if(activeWorkspace==="ai")openReview();}
+   if(next){const rendered=await renderAIFinish(next,aiFinishRequest);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;showAICandidateView(true);}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
-   aiMessage(next?"Refined candidate ready. Original remains unchanged.":"Review returned no changes; previous candidate retained.");
+   aiMessage(next?(aiFinishNote&&!aiFinished?aiFinishNote:"Refined candidate ready. Original remains unchanged."):"Review returned no changes; previous candidate retained.");
   }catch(e){aiMessage("Refinement failed: "+e.message+" Previous candidate retained if still current.");}
   finally{setBusy(false);$("ai-discard").disabled=false;if(aiCandidate&&JSON.stringify(state)===aiBase){$("ai-apply").disabled=false;$("ai-refine").disabled=false;}else clearAI();}
  };
