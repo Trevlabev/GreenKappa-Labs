@@ -5,7 +5,7 @@ export const ASSET_FIELDS=["asset-color-palette","asset-pixel-palette","asset-pi
 export const DEFAULT_SETTINGS=Object.freeze({production:{unit:"in",sizeMM:152.4,overlapMM:10.16,gapMM:.508,strokeMM:.4064,paper:"letter",kind:"color",mirror:false,dark:45,resolution:512,map:"black",color:"#32b9af",tolerance:55,exportEdge:3000},appearance:{background:"white",gray:false,effects:true,material:"skin",detail:45},assets:{},tools:{materialStrength:20,lightAngle:315,ditherStrength:18}});
 const obj=x=>x&&typeof x==="object"&&!Array.isArray(x);
 const pick=(v,list,d)=>list.includes(v)?v:d;
-const num=(v,lo,hi,d)=>typeof v==="number"&&Number.isFinite(v)&&v>=lo&&v<=hi?v:d;
+const num=(v,lo,hi,d)=>typeof v==="number"&&Number.isFinite(v)&&v>=lo-1e-6&&v<=hi+1e-6?Math.max(lo,Math.min(hi,v)):d;
 const bool=(v,d)=>typeof v==="boolean"?v:d;
 const color=(v,d)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:d;
 export function normalizeSettings(raw){
@@ -23,7 +23,7 @@ export function makeDocument(project,extras={}){
 export function readDocument(raw,normalizeArtwork=x=>x){
  if(!obj(raw))throw Error("Invalid project document");
  if(raw.format===DOCUMENT_FORMAT&&raw.version===DOCUMENT_VERSION){
-  if(raw.id!==raw.artwork?.id)throw Error("Document identity mismatch");
+  if(raw.id!==raw.artwork?.id||!Object.hasOwn(raw,"anatomy")||!obj(raw.settings))throw Error("Invalid unified document identity or sections");
   return makeDocument(normalizeArtwork(raw.artwork),{anatomy:raw.anatomy,settings:raw.settings});
  }
  if(raw.format==="inklith.complete-project"&&raw.version===1)return makeDocument(normalizeArtwork(raw.project),{anatomy:raw.anatomy});
@@ -36,4 +36,12 @@ export async function readLocalDocument(db,id){
 export async function writeLocalDocument(db,document,{draft=true,named=false,updated=Date.now()}={}){
  // Both the canonical document and legacy artwork index/pointer commit atomically.
  return new Promise((resolve,reject)=>{const tx=db.transaction(["documents","projects"],"readwrite"),projects=tx.objectStore("projects");tx.objectStore("documents").put({id:document.id,document,updated});if(draft)projects.put({...document.artwork,id:"__draft",draftId:document.id,updated});if(named)projects.put({...document.artwork,updated});tx.oncomplete=()=>resolve(document);tx.onerror=()=>reject(tx.error||Error("Document save failed"));tx.onabort=()=>reject(tx.error||Error("Document save aborted"));});
+}
+
+export const SETTING_KEYS=Object.freeze({
+ "production-units":["production","unit"],"print-size":["production","sizeMM"],"print-overlap":["production","overlapMM"],"preflight-gap":["production","gapMM"],"preflight-stroke":["production","strokeMM"],"print-paper":["production","paper"],"print-kind":["production","kind"],"print-mirror":["production","mirror"],"preflight-black":["production","dark"],"preflight-resolution":["production","resolution"],"preflight-kind":["production","map"],"preflight-color":["production","color"],"preflight-tolerance":["production","tolerance"],"resolution":["production","exportEdge"],"background":["appearance","background"],"gray":["appearance","gray"],"show-effects":["appearance","effects"],"native-material":["appearance","material"],"native-detail":["appearance","detail"],"asset-material-strength":["tools","materialStrength"],"asset-light-angle":["tools","lightAngle"],"asset-dither-strength":["tools","ditherStrength"],...Object.fromEntries(ASSET_FIELDS.map(id=>[id,["assets",id]]))
+});
+export function mergeSettingChanges(saved,pending,changed){
+ const result=normalizeSettings(saved),next=normalizeSettings(pending);
+ for(const id of changed){const key=SETTING_KEYS[id];if(!key)continue;const [group,field]=key;if(Object.hasOwn(next[group],field))result[group][field]=next[group][field];else delete result[group][field];}return normalizeSettings(result);
 }
