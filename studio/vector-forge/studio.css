@@ -100,3 +100,57 @@ body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy
 .native-camera-tools{display:flex;gap:4px;flex-wrap:wrap}.native-camera-tools button{min-width:38px}.native-stage-toolbar #native-gesture-hint{min-width:140px}.native-stage-model{background:radial-gradient(ellipse at center,#393a42,#1b1b20 78%)}
 
 .transform-bar{grid-column:2;grid-row:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--edge);font-size:12px}.transform-bar label{display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap}.transform-bar #transform-status{color:var(--muted);font-size:11px}.workspace:has(.transform-bar:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}.workspace:has(.transform-bar:not([hidden])) .viewport,.workspace:has(.transform-bar:not([hidden])) .review-board{grid-row:3}.workspace:has(.transform-bar:not([hidden])) .canvasfoot{grid-row:4}.workspace:has(.transform-bar:not([hidden])) .tool-rail{grid-row:1/5}.workspace:has(.transform-bar:not([hidden])) #stage{touch-action:none}body.anatomy-workspace .transform-bar{display:none!important}body.anatomy-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-rows:minmax(0,1fr)}[data-vf-transform-handle]{cursor:crosshair}[data-vf-transform-handle="nw"],[data-vf-transform-handle="se"]{cursor:nwse-resize}[data-vf-transform-handle="ne"],[data-vf-transform-handle="sw"]{cursor:nesw-resize}[data-vf-transform-handle="n"],[data-vf-transform-handle="s"]{cursor:ns-resize}[data-vf-transform-handle="e"],[data-vf-transform-handle="w"]{cursor:ew-resize}@media(max-width:760px){.workspace:has(.transform-bar:not([hidden])){grid-template-rows:auto auto minmax(300px,51dvh) auto}.transform-bar{gap:6px;padding:6px}.transform-bar label{font-size:11px}.transform-bar #transform-status{flex-basis:100%}body.anatomy-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-rows:minmax(0,1fr)}}@media print{.transform-bar,[data-vf-transform-overlay]{display:none!important}}
+
+/* v0.28 task-oriented shell. Preserve the existing canvas and native body engines. */
+.workspaces{display:flex;align-items:stretch;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:4px;padding:5px 12px}
+.workspaces [data-workspace]{flex:1 0 auto;min-width:90px;justify-content:center;white-space:nowrap;padding:8px 12px}
+.workspaces #focus-mode{flex:0 0 auto;margin-left:auto;white-space:nowrap}
+.canvas-context,.inspector-title{display:flex;flex-direction:column;gap:4px;min-width:0}
+#canvas-context-description,#inspector-context{font-size:11px;color:var(--muted);font-weight:400;line-height:1.4}
+#canvas-context-label{font-weight:700;letter-spacing:.12em}
+.inspector-heading{padding:10px 14px}
+.tabs{gap:5px;padding:7px 12px}.tabs button{flex:1 1 auto;min-height:40px}
+.workspace-quick-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-right:6px;border-right:1px solid var(--edge)}
+.workspace-quick-actions button{min-height:32px;padding:5px 8px;font-size:11px}
+body:not([data-workspace=studio]) .tool-rail{padding-top:10px}
+body[data-workspace=color] main,body[data-workspace=materials] main,body[data-workspace=ai] main,body[data-workspace=production] main{grid-template-columns:minmax(0,1fr) minmax(325px,410px)}
+body[data-workspace]:not([data-workspace=studio]).focus main{grid-template-columns:minmax(0,1fr)}
+body[data-workspace]:not([data-workspace=studio]).inspector-collapsed:not(.focus) main{grid-template-columns:minmax(0,1fr) 46px}
+body.inspector-collapsed .inspector-title{display:none}
+.task-stage{grid-column:1/-1;grid-row:1/-1;min-width:0;min-height:0;overflow:auto;padding:clamp(16px,3vw,34px);background:var(--canvas);color:var(--ink)}
+body.task-workspace .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.task-workspace .tool-rail,body.task-workspace .canvasbar,body.task-workspace .canvasfoot,body.task-workspace #viewport,body.task-workspace #review-board,body.task-workspace #transform-bar{display:none!important}
+body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-rows:minmax(0,1fr)}
+.task-stage-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding-bottom:18px;margin-bottom:22px}
+.task-stage-header h1{font-size:clamp(23px,3vw,36px);letter-spacing:-.04em;margin:7px 0}
+.task-stage-header small{font-size:10px;letter-spacing:.16em;color:var(--muted)}
+.task-stage-header p{margin:0;color:var(--muted);font-size:13px}
+.project-stage-actions{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.project-stage-actions label{flex:1 1 170px;min-width:0;margin:0}
+.project-library,.shared-browser{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,185px),1fr));gap:14px;max-height:none;overflow:visible}
+.project-card.entry{display:flex;flex-direction:column;align-items:stretch;gap:8px;background:var(--panel);border:1px solid var(--edge);padding:9px;border-radius:9px}
+.project-card .project-open{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;text-align:left;padding:5px;background:transparent;border:0}
+.project-card .project-open strong{max-width:100%;overflow-wrap:anywhere}
+.project-card .project-open small{font-size:10px;color:var(--muted);font-weight:400}
+.project-thumbnail{width:100%;aspect-ratio:4/3;border-radius:5px;background:#f2eee7;display:grid;place-items:center;overflow:hidden;color:#67636a;font-size:11px}
+.project-thumbnail svg{width:100%;height:100%;max-height:150px;display:block}
+.project-card>button:last-child{font-size:11px;min-height:32px;align-self:flex-end}
+.shared-browser .entry{background:var(--panel);padding:12px;border:1px solid var(--edge);border-radius:8px;align-items:stretch}
+.shared-browser .entry>div{display:grid;gap:8px;min-width:0}
+.asset-stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.asset-stage-grid article{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:16px;min-width:0}
+.asset-stage-grid .asset-preview{min-height:220px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.asset-stage-grid .asset-preview:empty::after{content:"Select an asset in the inspector";color:var(--muted);font-size:12px}
+.asset-stage-grid .asset-preview svg,.asset-stage-grid .asset-preview img,.asset-stage-grid .asset-preview canvas{max-width:100%;max-height:300px;width:auto;height:auto;object-fit:contain}
+.asset-stage-grid .asset-preview canvas.asset-sample{width:min(100%,180px);image-rendering:auto}
+.asset-stage-grid .asset-swatch{width:35px;height:70px}
+.photo-stage{display:flex;flex-direction:column;gap:8px}.photo-stage-model{flex:1;min-height:180px;display:grid;place-items:center;overflow:hidden}
+.photo-stage-model #placement-canvas{max-width:100%;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain}
+.photo-empty{display:none;color:var(--muted);text-align:center;gap:8px}
+.photo-stage-model:has(#placement-canvas[hidden]) .photo-empty{display:grid}
+.inspector-module{border:1px solid var(--edge);border-radius:8px;margin:12px 0;padding:10px;background:var(--panel)}
+.inspector-module summary{font-size:13px;font-weight:700;cursor:pointer;min-height:28px;line-height:1.7}
+.inspector-module[open] summary{border-bottom:1px solid var(--edge);margin-bottom:10px;padding-bottom:6px}
+@media(max-width:1000px){.workspaces [data-workspace]{min-width:76px;padding:7px 9px;font-size:12px}}
+@media(max-width:760px){.workspaces{padding:4px;gap:3px}.workspaces [data-workspace]{flex:0 0 auto;min-width:70px;min-height:52px;padding:5px 8px;font-size:10px}.workspaces #focus-mode{flex:0 0 62px}.task-stage{padding:14px;max-height:none;min-height:300px}.task-stage-header{margin-bottom:14px;padding-bottom:14px}.task-stage-header h1{font-size:25px}.task-stage-header button{min-height:44px}.project-library,.shared-browser{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr))}.asset-stage-grid .asset-preview{min-height:150px}.photo-stage-model{min-height:240px;max-height:60dvh}.canvas-context #canvas-context-description{display:none}.workspace-quick-actions{flex-basis:100%;border:0}.workspace-quick-actions button{min-height:44px}.inspector-module summary{min-height:44px}}
+@media print{.task-stage{display:none!important}}
