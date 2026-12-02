@@ -63,3 +63,13 @@ export function regionAnchor(mesh){
  let best=null,score=-Infinity;for(let i=0;i<mesh.indices.length;i+=3){const ids=Array.from(mesh.indices.slice(i,i+3)),[a,b,c]=ids.map(id=>[mesh.uv[id*2],mesh.uv[id*2+1]]),area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));if(area<1e-12)continue;const dist=Math.hypot(...[0,1,2].map(k=>ids.reduce((s,id)=>s+mesh.positions[id*3+k],0)/3))/mesh.extent;const rank=Math.log(area)-2*dist;if(rank>score){score=rank;best=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3];}}
  if(!best)throw Error("No usable UV region");return best;
 }
+
+// Orthographic hit testing matches the WebGL vertex shader, resolving nearest visible surface.
+export function pickAnatomyUV(mesh,{yaw,pitch,aspect,x,y}){
+ if(![yaw,pitch,aspect,x,y].every(Number.isFinite)||aspect<=0||mesh.extent<=0||Math.abs(x)>1||Math.abs(y)>1)return null;
+ const a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),scale=1.7/mesh.extent,sx=scale/Math.max(1,aspect),sy=scale*Math.min(1,aspect),p=mesh.positions,projected=new Float64Array(p.length);
+ for(let i=0;i<p.length;i+=3){const X=ca*p[i]+sa*p[i+2],Z=-sa*p[i]+ca*p[i+2];projected[i]=X*sx;projected[i+1]=(cb*p[i+1]-sb*Z)*sy;projected[i+2]=sb*p[i+1]+cb*Z;}
+ let hit=null,depth=-Infinity;
+ for(let i=0;i<mesh.indices.length;i+=3){const [ia,ib,ic]=Array.from(mesh.indices.slice(i,i+3)),A=ia*3,B=ib*3,C=ic*3,ax=projected[A],ay=projected[A+1],bx=projected[B],by=projected[B+1],cx=projected[C],cy=projected[C+1],det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-12)continue;const u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det,v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det,w=1-u-v;if(Math.min(u,v,w)<-1e-7)continue;const z=u*projected[A+2]+v*projected[B+2]+w*projected[C+2];if(z<=depth)continue;depth=z;hit={u:u*mesh.uv[ia*2]+v*mesh.uv[ib*2]+w*mesh.uv[ic*2],v:u*mesh.uv[ia*2+1]+v*mesh.uv[ib*2+1]+w*mesh.uv[ic*2+1],triangle:i/3};}
+ return hit;
+}
