@@ -1,3 +1,4 @@
+import {validateAssetPack} from "../asset-core.mjs";
 // Private two-artist shared library. Only reachable through the authenticated Worker.
 const idOK=id=>typeof id==="string"&&/^vf-[\w-]{1,100}$/.test(id);
 const textOK=(v,n)=>typeof v==="string"&&v.length<=n;
@@ -26,6 +27,32 @@ export class StudioLibrary{
   if(request.method!=="POST")return response({error:"Method not allowed."},405);
   try{
    const b=await request.json(),action=b.action,store=this.state.storage;
+   // Keep a single owner-managed shared pack separate from projects and AI references.
+   // Chunk values conservatively below the storage per-value limit; publish atomically.
+   if(action==="getAssets"){
+    const pack=await store.transaction(async tx=>{
+     const meta=await tx.get("asset-pack:meta");if(!meta)return null;
+     if(!Number.isInteger(meta.parts)||meta.parts<1||meta.parts>80)throw Error("Shared asset index is invalid.");
+     const keys=Array.from({length:meta.parts},(_,i)=>"asset-pack:"+i),values=await tx.get(keys);
+     const chunks=keys.map(k=>values.get(k));if(chunks.some(v=>typeof v!=="string"))throw Error("Shared asset pack is incomplete.");
+     return {pack:JSON.parse(chunks.join("")),revision:meta.revision,updated:meta.updated};
+    });return response(pack||{pack:null,revision:0});
+   }
+   if(action==="saveAssets"){
+    if(b.role!=="owner")return response({error:"Only the studio owner can publish shared assets."},403);
+    const expected=Number(b.expectedRevision);if(!Number.isInteger(expected)||expected<0)throw Error("Invalid asset revision.");
+    const assets=validateAssetPack(b.pack);if(!assets.length)throw Error("The shared asset pack must not be empty.");
+    const canonical=JSON.stringify({format:"vector-forge-assets",version:1,assets});
+    if(new TextEncoder().encode(canonical).length>2000000)throw Error("Shared asset pack exceeds 2 MB.");
+    const chunks=[];for(let i=0;i<canonical.length;i+=28000)chunks.push(canonical.slice(i,i+28000));
+    const result=await store.transaction(async tx=>{
+     const old=await tx.get("asset-pack:meta");if((old?.revision||0)!==expected)return {conflict:true,latest:old?.revision||0};
+     for(let i=0;i<chunks.length;i++)await tx.put("asset-pack:"+i,chunks[i]);
+     for(let i=chunks.length;i<(old?.parts||0);i++)await tx.delete("asset-pack:"+i);
+     const meta={revision:expected+1,parts:chunks.length,count:assets.length,updated:new Date().toISOString()};
+     await tx.put("asset-pack:meta",meta);return {revision:meta.revision,count:meta.count,updated:meta.updated};
+    });return response(result,result.conflict?409:200);
+   }
    if(action==="list"){const [projects,references]=await Promise.all([store.get("projects"),store.get("references")]);return response({projects:projects||[],references:references||[]});}
    if(action==="get"){if(!idOK(b.id))throw Error("Invalid project ID.");const meta=(await store.get("projects")||[]).find(p=>p.id===b.id);if(!meta)return response({error:"Project not found."},404);const version=Number(b.revision??meta.revision);if(!Number.isInteger(version)||!meta.versions.includes(version))return response({error:"Revision not found."},404);return response({project:await store.get("p:"+b.id+":"+version),revision:version,latest:meta.revision});}
    if(action==="save"){
