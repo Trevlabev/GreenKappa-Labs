@@ -49,3 +49,27 @@ export function surfaceRelief(normal,roughness,angle=315,strength=.25){
  }
  return [...levels].map(([level,parts])=>({d:parts.join(""),fill:level>0?"#fff6e7":"#151020",opacity:Math.abs(level)/5*s}));
 }
+
+// Bounded editable vector lighting approximation, not a calibrated PBR renderer.
+// Normal maps use +Z toward the viewer; +Y points up. Azimuth is in screen coordinates.
+export function surfaceLighting({normal,roughness,height,metallic,angle=315,elevation=40,key=1,fill=.35,rim=.15,temperature=5600,strength=.2}={}){
+ if(!normal||normal.kind!=="normal"||!Number.isInteger(normal.size)||normal.size<4||normal.size>32||normal.values?.length!==normal.size*normal.size*3) return [];
+ const n=normal.size,cl=(v,lo,hi,d)=>Number.isFinite(Number(v))?clamp(Number(v),lo,hi):d;
+ const az=cl(angle,0,360,315)*Math.PI/180,el=cl(elevation,5,90,40)*Math.PI/180;
+ const k=cl(key,0,2,1),f=cl(fill,0,1,.35),r=cl(rim,0,1,.15),s=cl(strength,0,.65,.2),t=cl(temperature,2500,10000,5600);
+ if(!s)return [];
+ const L=[Math.cos(az)*Math.cos(el),-Math.sin(az)*Math.cos(el),Math.sin(el)],hn=Math.hypot(L[0],L[1],L[2]+1),H=[L[0]/hn,L[1]/hn,(L[2]+1)/hn];
+ const warm=t<4800?"#ffe1b8":t>6800?"#c8e7ff":"#fff6e7",shadow="#151020";
+ const map=(a,kind,x,y,d)=>a?.kind===kind&&Number.isInteger(a.size)&&a.size>=4&&a.size<=32&&a.values?.length===a.size*a.size?cl(a.values[Math.floor(((y%n+n)%n)*a.size/n)*a.size+Math.floor(((x%n+n)%n)*a.size/n)]/255,0,1,d):d;
+ const groups=new Map();
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=(y*n+x)*3,depth=map(height,"height",x,y,.5),hx=map(height,"height",x+1,y,depth)-map(height,"height",x-1,y,depth),hy=map(height,"height",x,y+1,depth)-map(height,"height",x,y-1,depth);
+  let nx=normal.values[i]/127.5-1-hx*.65,ny=normal.values[i+1]/127.5-1+hy*.65,nz=Math.max(.05,normal.values[i+2]/127.5-1),len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;
+  const rough=map(roughness,"roughness",x,y,.5),metal=map(metallic,"metallic",x,y,0);
+  const ndl=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]),ndh=Math.max(0,nx*H[0]+ny*H[1]+nz*H[2]),shine=(.06+.66*metal)*Math.pow(ndh,4+60*(1-rough)),baseShine=(.06+.66*metal)*Math.pow(Math.max(0,H[2]),4+60*(1-rough));
+  const edge=r*(1-nz)*.5,occlusion=(.5-depth)*.24,contrast=(k*(ndl-L[2])*(1-.45*metal)+k*(shine-baseShine)+edge-occlusion)/(1+f*1.7);
+  const level=Math.round(clamp(contrast,-1,1)*6);if(!level)continue;
+  const arr=groups.get(level)||[];arr.push("M"+x+" "+y+"h1v1h-1Z");groups.set(level,arr);
+ }
+ return [...groups].sort((a,b)=>a[0]-b[0]).map(([level,paths])=>({d:paths.join(""),fill:level>0?warm:shadow,opacity:Math.abs(level)/6*s,level}));
+}

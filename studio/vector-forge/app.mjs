@@ -6,21 +6,21 @@ import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gesture
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
-import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap} from "./asset-core-runtime.mjs";
+import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
-import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
+import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
-let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
+let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern image".split(" "));
@@ -678,12 +678,12 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    }
    const first=[...svg.children].find(ch=>!["defs","title","desc"].includes(ch.localName));svg.insertBefore(behind,first||null);
    if(surface?.normal){
-    const tiles=surfaceRelief(surface.normal,surface.roughness,surface.angle,surface.strength),n=surface.normal.size;
+    const tiles=surfaceLighting(surface),n=surface.normal.size;
     if(tiles.length){
      const pid=uid(),period=Math.max(2,Math.max(sample.w,sample.h)*.075),pat=node("pattern",{id:pid,patternUnits:"userSpaceOnUse",width:period,height:period,viewBox:"0 0 "+n+" "+n});
      for(const t of tiles)pat.append(node("path",{d:t.d,fill:t.fill,opacity:t.opacity}));
      defs(svg).append(pat);
-     const reliefGroup=groupLabel("Sampled normal-map vector relief",{transform});
+     const reliefGroup=groupLabel("Sampled material lighting and vector relief",{transform});
      addShape(reliefGroup,"Directional surface sample",s.d,{fill:"url(#"+pid+")",stroke:"none"});
      svg.append(reliefGroup);
     }
@@ -692,7 +692,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    svg.setAttribute("viewBox",[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad].join(" "));
    const next={...base,name:treatmentName(base,{diecut:"Vinyl sticker",peel:"Peeled sticker",layered:"Layered sticker",embroidered:"Embroidery patch",enamel:"Enamel pin",rubber:"Rubber patch"}[type]),svg:serial(parse(serial(svg))),effects};
 
-   return {next,message:"Whole-art perimeter"+(changed?" · "+changed+" treated regions":"")+" · independent vector geometry"+(surface?.normal?" · sampled directional relief requested":"")};
+   return {next,message:"Whole-art perimeter"+(changed?" · "+changed+" treated regions":"")+" · independent vector geometry"+(surface?.normal?" · sampled multi-map lighting requested":"")};
  }
  async function previewWholeMaterial(){
   if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="material";
@@ -1191,7 +1191,8 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   return {...(palette?{palette:palette.colors}:{}),...(dither?{dither,ditherStrength:Number($("asset-dither-strength").value)}:{})};
  }
  function materialAssetSettings(){
-  return {normal:assetById($("asset-material-normal")?.value),roughness:assetById($("asset-material-roughness")?.value),strength:Number($("asset-material-strength")?.value||20)/100,angle:Number($("asset-light-angle")?.value||315),depth:Number($("whole-depth")?.value||100)/100};
+  const normal=assetById($("asset-material-normal")?.value),roughness=assetById($("asset-material-roughness")?.value),matched=activeCoreSurface&&normal?.id===activeCoreSurface.normalId&&roughness?.id===activeCoreSurface.roughnessId;
+  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{
@@ -1535,10 +1536,13 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    if(coreRuntimeAssets.length+converted.filter(x=>!coreRuntimeAssets.some(y=>y.id===x.id)).length>220)throw Error("Session Core sample limit reached. Reload to release cached samples.");
    coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();
    if(key==="brush"){$("asset-pen-tip").value=converted[0].id;applyTipDefaults();settingsChanged();setPanel("brush");}
-   else{$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;settingsChanged();setPanel("styles");coreStatus("Material normal and roughness maps selected; apply a material finish. Height and metallic remain in the downloadable source record.");return;}
-  }else if(key==="light"){$("asset-light-angle").value=((a.key.azimuth%360)+360)%360;settingsChanged();$("line-weight-direction").value=a.key.azimuth;invalidateLineStudy();updateWeightPreview();coreStatus("Key azimuth transferred to material/lineweight controls. Other lighting settings remain reference data.");return;}
+   else{activeCoreSurface={normalId:converted[0].id,roughnessId:converted[1].id,height:{kind:"height",size:32,values:downsample64(decodeMap(a.maps.height,4096),1)},metallic:{kind:"metallic",size:32,values:downsample64(decodeMap(a.maps.metallic,4096),1)}};$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;$("surface-core-active").textContent=a.name+" · all four maps loaded";settingsChanged();setPanel("styles");coreStatus("Normal, roughness, height and metallic maps selected for the current session.");return;}
+  }else if(key==="light"){$("asset-light-angle").value=((a.key.azimuth%360)+360)%360;const v=(x,lo,hi,d)=>Number.isFinite(x)?Math.max(lo,Math.min(hi,x)):d;$("surface-elevation").value=v(a.key.elevation,5,90,40);$("surface-key").value=v(a.key.intensity,0,2,1)*100;$("surface-fill").value=v(a.fill?.intensity,0,1,.35)*100;$("surface-rim").value=v(a.rim?.intensity,0,1,.15)*100;$("surface-temperature").value=v(a.key.temperatureKelvin,2500,10000,5600);$("surface-rig-active").textContent=a.name;settingsChanged();$("line-weight-direction").value=a.key.azimuth;invalidateLineStudy();updateWeightPreview();setPanel("styles");coreStatus("Lighting rig transferred: key direction, elevation, intensity, fill, rim and temperature.");return;}
   coreStatus("Applied "+(a.name||a.id)+" to its workspace.");
  }catch(e){coreStatus(e.message);}finally{coreBusy=false;renderCoreItem();}};
+ $("surface-core-clear").onclick=()=>{activeCoreSurface=null;$("asset-material-normal").value="";$("asset-material-roughness").value="";$("surface-core-active").textContent="No four-map set selected";settingsChanged({target:$("asset-material-normal")});settingsChanged({target:$("asset-material-roughness")});};
+ for(const id of ["asset-material-normal","asset-material-roughness"])$(id).addEventListener("change",()=>{$("surface-core-active").textContent=activeCoreSurface&&$("asset-material-normal").value===activeCoreSurface.normalId&&$("asset-material-roughness").value===activeCoreSurface.roughnessId?"Four-map set active":"Independent map selection · height and metallic inactive";});
+ for(const id of ["asset-light-angle","surface-elevation","surface-key","surface-fill","surface-rim","surface-temperature"])$(id).addEventListener("input",()=>{$("surface-rig-active").textContent="Custom lighting";});
  $("core-contour-clear").onclick=()=>{coreContour=null;$("core-contour-active").textContent="Adaptive default";invalidateLineStudy();updateWeightPreview();};
  $("core-pressure-clear").onclick=()=>{corePressure=null;$("core-pressure-active").textContent="Default pressure response";showBrushSample();};
  // The acquired OBJ is a separate inspection model, not a replacement UV atlas for the sleeve planner.
