@@ -193,8 +193,19 @@
       "commit": "56a0d6a5220dd122c1acc62c7b10b0c93f538707",
       "workstream": "reconstruction",
       "disposition": "module-candidate",
-      "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "approvedForRuntime": false,
+      "snapshotVersion": "1.0.0",
+      "rootLicenseFinding": "MIT root text; workspace MIT OR Apache-2.0; transitive Rust dependency review pending",
+      "verifiedArchiveSha256": "2D9C8C4A3A8FC3FFBF8736033F3D5FCA11C3596148E93136B9A8AAAA01EBC0AB",
+      "researchBuild": {
+        "format": "exact source native CLI",
+        "files": 140,
+        "archiveBytes": 32521891,
+        "wasmInArchive": false,
+        "lock": "Cargo.lock",
+        "scope": "research only; synthetic inputs; no publication"
+      }
     },
     {
       "repository": "facebookresearch/segment-anything",

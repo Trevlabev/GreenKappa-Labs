@@ -24,6 +24,10 @@ on:
         description: Evaluate Paper.js candidate (research only)
         type: boolean
         default: false
+      trace_research:
+        description: Evaluate exact-source VTracer CLI (research only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -112,6 +116,40 @@ jobs:
           npx playwright install chromium --with-deps
       - name: Compare candidate Paper.js geometry against native sampled masks
         run: node build/compare-paper-geometry.mjs
+  trace-research:
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[trace-audit]')) || (github.event_name == 'workflow_dispatch' && inputs.trace_research))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Acquire and verify exact source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/inklith-vtracer
+          curl -fL --retry 2 --max-time 120 https://codeload.github.com/visioncortex/vtracer/zip/56a0d6a5220dd122c1acc62c7b10b0c93f538707 -o /tmp/inklith-vtracer/source.zip
+          echo '2d9c8c4a3a8fc3ffbf8736033f3d5fca11c3596148e93136b9a8aaaa01ebc0ab  /tmp/inklith-vtracer/source.zip' | sha256sum -c -
+          unzip -q /tmp/inklith-vtracer/source.zip -d /tmp/inklith-vtracer
+      - name: Build locked native CLI (research only)
+        run: |
+          rustc --version
+          cargo --version
+          cargo build --locked --release -p vtracer-cli --manifest-path /tmp/inklith-vtracer/vtracer-56a0d6a5220dd122c1acc62c7b10b0c93f538707/Cargo.toml
+      - name: Install isolated browser runner
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Compare native trace with VTracer stacked and cutout
+        run: node build/compare-vtracer.mjs /tmp/inklith-vtracer/vtracer-56a0d6a5220dd122c1acc62c7b10b0c93f538707/target/release/vtracer
   deploy-and-verify:
     needs: quality
     if: github.ref == 'refs/heads/feature/vector-forge-studio' && github.event_name != 'pull_request'

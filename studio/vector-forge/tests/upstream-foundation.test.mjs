@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {isValidPathData} from "../svg-path.mjs";
 import {readUpstreamRegistry,validateUpstreamRegistry,verifyPSDLock} from "../build/upstream-policy.mjs";
 const r=validateUpstreamRegistry(await readUpstreamRegistry());
-test("research archive metadata does not confer runtime approval",()=>{assert.equal(r.candidates.length,28);assert.equal(r.candidates.filter(c=>c.archiveIntegrity==="sha256-and-zip-verified").length,4);const copy=structuredClone(r);copy.candidates[0].approvedForRuntime=true;assert.throws(()=>validateUpstreamRegistry(copy));});
+test("research archive metadata does not confer runtime approval",()=>{assert.equal(r.candidates.length,28);assert.equal(r.candidates.filter(c=>c.archiveIntegrity==="sha256-and-zip-verified").length,5);const copy=structuredClone(r);copy.candidates[0].approvedForRuntime=true;assert.throws(()=>validateUpstreamRegistry(copy));});
 test("SVG ingress policy retains strict bounds and known typo normalization",async()=>{const cases=JSON.parse(await readFile(new URL("../build/path-policy-fixtures.json",import.meta.url),"utf8"));for(const c of cases)assert.equal(isValidPathData(c.d),c.expected,c.name);});
 test("PSD build checks exact graph and transitive integrity",()=>{
  const pin=r.existingRuntime[0],all=[{package:pin.package,version:pin.version,integrity:pin.rootIntegrity},...pin.dependencies],lock={lockfileVersion:3,packages:{"":{}}};
