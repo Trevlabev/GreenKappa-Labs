@@ -18,7 +18,7 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
-import {encodePSD} from "./psd.mjs";
+import {encodePSD,psdExportSize,PSD_MAX_LAYERS} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
@@ -1197,35 +1197,38 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));
   try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("Layer rasterization failed."));img.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas allocation failed.");ctx.drawImage(img,0,0,w,h);return canvas;}finally{URL.revokeObjectURL(url);}
  }
- function layerAtoms(svg){
-  const atoms=[];function walk(el){
-   for(const ch of [...el.children]){if(["defs","title","desc"].includes(ch.localName))continue;
-    const safe=ch.localName==="g"&&!["opacity","mask","clip-path"].some(k=>ch.hasAttribute(k))&&!ch.hasAttribute("data-vf-owner")&&!(ch.getAttribute("data-vf-label")||"").startsWith("Linework / ");
-    if(safe)walk(ch);else atoms.push(ch);
+ function layerAtoms(svg,mode="groups"){
+  const atoms=[];function walk(el,path=[]){
+   for(const ch of [...el.children]){if(["defs","title","desc"].includes(ch.localName)||ch.getAttribute("display")==="none"||ch.getAttribute("visibility")==="hidden")continue;
+    const own=ch.getAttribute("data-vf-label"),name=own||ch.id||ch.localName,trail=[...path,name];
+    const safe=ch.localName==="g"&&!["opacity","mask","clip-path"].some(k=>ch.hasAttribute(k))&&!ch.hasAttribute("data-vf-owner")&&!String(own||"").startsWith("Linework / ");
+    if(mode==="components"&&safe)walk(ch,trail);else atoms.push({el,name:trail.join(" / ")});
    }
   }walk(svg);return atoms;
  }
  $("export-psd").onclick=async()=>{
-  const btn=$("export-psd");btn.disabled=true;status("Preparing registered PSD layers…");
+  const btn=$("export-psd");btn.disabled=true;status("Preparing transparent registered PSD layers…");
   try{
-   const svg=materialize(state.svg,state.effects),vb=parseViewBox(svg.getAttribute("viewBox")),[w,h]=exportSize(vb,Math.min(1500,Number($("resolution").value)));
-   const atoms=layerAtoms(svg);if(!atoms.length)throw Error("Canvas is empty.");
-   const count=Math.min(8,atoms.length,Math.max(1,Math.floor(10000000/(w*h))-1)),per=Math.ceil(atoms.length/count),layers=[];
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),mode=$("psd-layer-mode").value;
+   const atoms=layerAtoms(svg,mode==="components"?"components":"groups");if(!atoms.length)throw Error("Canvas is empty.");
+   if(mode!=="compact"&&atoms.length>PSD_MAX_LAYERS)throw Error("Found "+atoms.length+" visible layers; limit is "+PSD_MAX_LAYERS+". Choose Top-level groups or Compact export; no layers silently merged.");
+   const per=mode==="compact"?Math.ceil(atoms.length/8):1,count=Math.ceil(atoms.length/per),[w,h]=psdExportSize(vb,Number($("resolution").value),count),layers=[];
    const full=await rasterCanvas(svg.cloneNode(true),w,h),merged=full.getContext("2d").getImageData(0,0,w,h).data;
    const composite=document.createElement("canvas");composite.width=w;composite.height=h;const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
-   for(let i=0;i<atoms.length;i+=per){
-    const clone=svg.cloneNode(true),parts=layerAtoms(clone);parts.forEach((el,j)=>{if(j<i||j>=i+per)el.setAttribute("display","none");});
-    const canvas=await rasterCanvas(clone,w,h);cc.drawImage(canvas,0,0);layers.push({name:atoms[i].getAttribute("data-vf-label")||"Artwork "+(layers.length+1),rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});canvas.width=1;canvas.height=1;
-   }
-   const rebuilt=cc.getImageData(0,0,w,h).data;let errors=0;
-   // Compare premultiplied RGB + alpha; tiny anti-aliasing rounding is allowed.
-   for(let i=0;i<merged.length;i+=4){const a=merged[i+3]/255,b=rebuilt[i+3]/255;if(Math.abs(merged[i+3]-rebuilt[i+3])>5||[0,1,2].some(k=>Math.abs(merged[i+k]*a-rebuilt[i+k]*b)>5))errors++;}
-   composite.width=1;composite.height=1;full.width=1;full.height=1;
-   if(errors>w*h*.002)throw Error("Layer recomposition differs from the master. Export PNG or simplify group opacity/masks.");
-   const bytes=encodePSD(w,h,layers,merged);download(new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),fileName("psd"));
-   status("Layered PSD prepared: "+layers.length+" registered raster layers, "+w+" × "+h+" px. SVG remains the editable vector master.");
+   try{
+    for(let i=0;i<atoms.length;i+=per){
+     const clone=svg.cloneNode(true),parts=layerAtoms(clone,mode==="components"?"components":"groups");parts.forEach(({el},j)=>{if(j<i||j>=i+per)el.setAttribute("display","none");});
+     const canvas=await rasterCanvas(clone,w,h);try{cc.drawImage(canvas,0,0);layers.push({name:per>1?atoms[i].name+" + "+(Math.min(per,atoms.length-i)-1)+" grouped":atoms[i].name,rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});}finally{canvas.width=1;canvas.height=1;}
+    }
+    const rebuilt=cc.getImageData(0,0,w,h).data;let errors=0;
+    for(let i=0;i<merged.length;i+=4){const a=merged[i+3]/255,b=rebuilt[i+3]/255;if(Math.abs(merged[i+3]-rebuilt[i+3])>5||[0,1,2].some(k=>Math.abs(merged[i+k]*a-rebuilt[i+k]*b)>5))errors++;}
+    if(errors>w*h*.002)throw Error("Layer recomposition differs from the master. Choose Top-level groups or export transparent PNG.");
+    const bytes=encodePSD(w,h,layers,merged);download(new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),fileName("psd"));
+    status("PSD prepared: "+layers.length+" transparent named layers, "+w+" × "+h+" px. In Procreate use Gallery → Import. Masks and group opacity are baked into each layer's alpha; hidden artwork excluded.");
+   }finally{composite.width=composite.height=full.width=full.height=1;}
   }catch(e){status("PSD export failed: "+e.message);}finally{btn.disabled=false;}
  };
+
 
 
  // Authenticated shared library. Local drafts remain available without network.
