@@ -1,4 +1,4 @@
-import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy} from "./advanced.mjs";
+import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
@@ -313,32 +313,65 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  const gridTransform=({vb,w,h})=>"translate("+vb[0]+" "+vb[1]+") scale("+(vb[2]/w)+" "+(vb[3]/h)+")";
  const groupLabel=(label,attrs={})=>node("g",{id:uid(),"data-vf-label":label,...attrs});
+ const conceptualModes=new Set(["disintegration","glitch","voxel"]);
  function setPixelControls(preset=false){
-  const type=$("pixel-mode").value;
-  $("pixel-hybrid-controls").hidden=type!=="hybrid";$("pixel-tile-controls").hidden=type!=="tiles";
-  if(preset){const choices={sprite:["32","12"],detailed:["64","24"],hybrid:["48","24"],tiles:["32","16"]};[$("pixel-grid").value,$("pixel-colors").value]=choices[type];}
+  const type=$("pixel-mode").value,conceptual=conceptualModes.has(type);
+  $("pixel-hybrid-controls").hidden=type!=="hybrid"&&!conceptual;$("pixel-tile-controls").hidden=type!=="tiles";
+  // Guards keep the previous shell functional during an incremental deployment.
+  if($("pixel-concept-controls")){
+   $("pixel-concept-controls").hidden=!conceptual;$("pixel-disintegration-controls").hidden=type!=="disintegration";$("pixel-glitch-controls").hidden=type!=="glitch";$("pixel-voxel-controls").hidden=type!=="voxel";
+   $("pixel-scope-hint").textContent=$("pixel-scope").value==="selected"?"Choose a housing component in Layers or on the canvas. Converted geometry is clipped to the sampled selected shape; overlapping visible features may need manual protection.":"Choose the side to transform. The remaining source paths stay intact.";
+  }
+  if(preset){const choices={sprite:["32","12"],detailed:["64","24"],hybrid:["48","24"],tiles:["32","16"],disintegration:["48","24"],glitch:["64","24"],voxel:["32","16"]};[$("pixel-grid").value,$("pixel-colors").value]=choices[type];
+   $("pixel-coverage").value=conceptual?type==="glitch"?45:27:50;
+   if(conceptual&&$("pixel-protect"))$("pixel-protect").value=35;
+  }
  }
- $("pixel-mode").onchange=()=>setPixelControls(true);setPixelControls();
+ $("pixel-mode").onchange=()=>setPixelControls(true);if($("pixel-scope"))$("pixel-scope").onchange=()=>setPixelControls();setPixelControls();
+ async function selectedPixelMask(base,id,sample){
+  const svg=parse(base.svg),el=lookup(svg,id);
+  if(!el||!regions(svg).includes(el))throw Error("Select one visible component before using Selected component scope.");
+  for(const part of regions(svg))if(part!==el)part.setAttribute("display","none");
+  const canvas=await rasterCanvas(svg,sample.w,sample.h);
+  try{const data=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,sample.w,sample.h).data;return Uint8Array.from({length:sample.w*sample.h},(_,i)=>data[4*i+3]>=96?1:0);}
+  finally{canvas.width=1;canvas.height=1;}
+ }
  $("material-whole-tab").onclick=()=>{$("whole-material-controls").hidden=false;$("region-material-controls").hidden=true;$("material-whole-tab").setAttribute("aria-pressed","true");$("material-region-tab").setAttribute("aria-pressed","false");};
  $("material-region-tab").onclick=()=>{$("whole-material-controls").hidden=true;$("region-material-controls").hidden=false;$("material-whole-tab").setAttribute("aria-pressed","false");$("material-region-tab").setAttribute("aria-pressed","true");};
  async function previewPixel(){
-  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;localSourcePanel="pixel";
-  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value;
+  if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;$("line-preview").disabled=true;localSourcePanel="pixel";
+  localCandidate=null;localBase=null;syncLineExports();
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value,conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual,selection=selected;
+  const val=(id,fallback)=>$(id)?Number($(id).value):fallback;
+  const settings={mode:type,colors:val("pixel-colors",24),direction:$("pixel-direction").value,coverage:val("pixel-coverage",27)/100,relief:val("pixel-relief",22)/100,intensity:val("pixel-intensity",50)/100,protect:val("pixel-protect",35)/100,seed:val("pixel-seed",17),cluster:val("pixel-cluster",2),travel:val("pixel-travel",5),bands:val("pixel-bands",4),shift:val("pixel-shift",4),chroma:val("pixel-chroma",50)/100,depth:val("pixel-depth",85)/100,angle:val("pixel-angle",38)};
+  const scope=$("pixel-scope")?.value||"directional",edge=val("pixel-grid",48);
   try{
-   finishStatus("Reconstructing the artwork on an editable pixel grid…");
-   const sample=await sampleArtwork(base,Number($("pixel-grid").value)),p=pixelStudy(sample.rgba,sample.w,sample.h,{mode:type,colors:Number($("pixel-colors").value),direction:$("pixel-direction").value,coverage:Number($("pixel-coverage").value)/100,relief:Number($("pixel-relief").value)/100});
-   const svg=parse(base.svg),originalEffects=type==="hybrid"?base.effects:{};
-   if(type==="hybrid"){
+   finishStatus(conceptual?"Constructing localized editable digital geometry…":"Reconstructing the artwork on an editable pixel grid…");
+   const sample=await sampleArtwork(base,edge);
+   if(conceptual&&scope==="selected")settings.scopeMask=await selectedPixelMask(base,selection,sample);
+   const p=conceptual?conceptualPixelStudy(sample.rgba,sample.w,sample.h,settings):pixelStudy(sample.rgba,sample.w,sample.h,settings);
+   const svg=parse(base.svg),originalEffects=preserve?base.effects:{};
+   if(preserve){
     const original=groupLabel("Preserved original New School artwork"),clipId=uid(),clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
     clip.append(node("path",{d:p.smoothClip,transform:gridTransform(sample),fill:"#fff"}));defs(svg).append(clip);
     for(const ch of [...svg.children])if(!["defs","title","desc"].includes(ch.localName))original.append(ch);
     original.setAttribute("clip-path","url(#"+clipId+")");svg.append(original);
    }else{for(const ch of [...svg.children])ch.remove();for(const a of [...svg.attributes])if(!["xmlns","viewBox","width","height"].includes(a.name))svg.removeAttribute(a.name);}
-   const grid=groupLabel(type==="tiles"?"Raised pixel tiles":"Grid-aligned pixel color clusters",{transform:gridTransform(sample),"shape-rendering":"crispEdges"});
+   const names={sprite:"Retro sprite",detailed:"Detailed pixels",hybrid:"Pixel transition",tiles:"Raised tiles",disintegration:"New School digital disintegration",glitch:"Signal malfunction",voxel:"Organic-to-voxel transformation"};
+   const grid=groupLabel(conceptual?names[type]:type==="tiles"?"Raised pixel tiles":"Grid-aligned pixel color clusters",{transform:gridTransform(sample),...(type!=="voxel"?{"shape-rendering":"crispEdges"}:{})});
+   if(conceptual){
+    // This clip is in the grid group's local coordinates, not the original artwork's units.
+    const clipId=uid(),clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});clip.append(node("path",{d:p.overlayClip,fill:"#fff"}));defs(svg).append(clip);grid.setAttribute("clip-path","url(#"+clipId+")");
+   }
    for(const pth of p.paths)grid.append(node("path",{id:uid(),"data-vf-label":pth.label,d:pth.d,fill:pth.fill,stroke:"none",...(pth.opacity===undefined?{}:{opacity:pth.opacity})}));svg.append(grid);
-   const next={...base,name:treatmentName(base,{sprite:"Retro sprite",detailed:"Detailed pixels",hybrid:"Pixel transition",tiles:"Raised tiles"}[type]),svg:serial(parse(serial(svg))),effects:originalEffects};
-   showLocalFinish(next,key,"pixel",p.width+" × "+p.height+" grid · "+p.cells+" visible cells · "+p.colors+" base colors");
-  }catch(e){finishStatus("Pixel preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
+   if(conceptual){
+    const [x,y,w,h]=sample.vb,pad=(p.maxMove+2)*Math.max(w/sample.w,h/sample.h);
+    svg.setAttribute("viewBox",[x-pad,y-pad,w+2*pad,h+2*pad].join(" "));
+   }
+   const next={...base,name:treatmentName(base,names[type]),svg:serial(parse(serial(svg))),effects:originalEffects};
+   const stats=type==="disintegration"?" · "+p.fragments+" displaced blocks":type==="glitch"?" · "+p.bands+" signal bands":type==="voxel"?" · "+p.facets+" projected facets":"";
+   showLocalFinish(next,key,"pixel",p.width+" × "+p.height+" grid · "+p.cells+" converted cells · "+p.colors+" base colors"+stats+(next.svg.length>180000?" · local export only at this density":""));
+  }catch(e){localCandidate=null;localBase=null;closeReview();finishStatus("Pixel preview unavailable: "+e.message);}finally{localBusy=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;$("line-preview").disabled=false;}
  }
  $("pixel-preview").onclick=previewPixel;
  function silhouettePath(sample){
