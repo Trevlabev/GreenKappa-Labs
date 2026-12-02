@@ -1,9 +1,10 @@
+import {interpolateCurve,curvePoints} from "./asset-core-runtime.mjs";
 // Brush Forge: sampled alpha deposition, independent of the vector pen.
 // All persisted artwork is safe SVG mask geometry; the transient raster is only a preview.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const num=(v,a,b,f)=>Number.isFinite(Number(v))?clamp(Number(v),a,b):f;
 export function brushSettings(o={}){
- return {size:num(o.size,1,160,24),spacing:num(o.spacing,.06,1,.18),flow:num(o.flow,.01,1,.8),opacity:num(o.opacity,.01,1,1),angle:num(o.angle,-180,180,0),rotation:["fixed","direction","tilt"].includes(o.rotation)?o.rotation:"fixed",pressureSize:o.pressureSize!==false,pressureFlow:o.pressureFlow===true,stabilization:num(o.stabilization,0,.85,.25),grainStrength:num(o.grainStrength,0,1,.55),scatter:num(o.scatter,0,.5,0),rotationJitter:num(o.rotationJitter,0,180,0)};
+ return {pressureCurve:o.pressureCurve?curvePoints(o.pressureCurve,0,1):null,size:num(o.size,1,160,24),spacing:num(o.spacing,.06,1,.18),flow:num(o.flow,.01,1,.8),opacity:num(o.opacity,.01,1,1),angle:num(o.angle,-180,180,0),rotation:["fixed","direction","tilt"].includes(o.rotation)?o.rotation:"fixed",pressureSize:o.pressureSize!==false,pressureFlow:o.pressureFlow===true,stabilization:num(o.stabilization,0,.85,.25),grainStrength:num(o.grainStrength,0,1,.55),scatter:num(o.scatter,0,.5,0),rotationJitter:num(o.rotationJitter,0,180,0)};
 }
 export function brushPreset(name=""){
  const n=String(name).toLowerCase();
@@ -28,7 +29,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 export function dabPlanner(settings,emit){
  const s=brushSettings(settings);let prev=null,carry=0,lastDab=null,rawLast=null,sequence=0;
  const random=(n,salt)=>{let z=Math.imul(n+1,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b);z=Math.imul(z^(z>>>16),0x7feb352d);return ((z^(z>>>15))>>>0)/4294967296;};
- const diameter=p=>s.size*(s.pressureSize?.25+.75*p.p:1);
+ const diameter=p=>s.size*(s.pressureSize?(s.pressureCurve?Math.max(.04,interpolateCurve(s.pressureCurve,p.p)):.25+.75*p.p):1);
  function dab(p,angle){
   const tilt=Math.hypot(p.tiltX,p.tiltY),rot=s.rotation==="direction"?angle:s.rotation==="tilt"&&tilt>3?Math.atan2(p.tiltY,p.tiltX):0;
   const i=sequence++,d=diameter(p),off=(random(i,1)*2-1)*s.scatter*d,spin=(random(i,2)*2-1)*s.rotationJitter*Math.PI/180;
