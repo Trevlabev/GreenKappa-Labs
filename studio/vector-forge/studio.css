@@ -114,8 +114,8 @@ body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy
 .workspace-quick-actions button{min-height:32px;padding:5px 8px;font-size:11px}
 body:not([data-workspace=studio]) .tool-rail{padding-top:10px}
 body[data-active-workspace=color] main,body[data-active-workspace=materials] main,body[data-active-workspace=ai] main,body[data-active-workspace=production] main{grid-template-columns:minmax(0,1fr) minmax(325px,410px)}
-body[data-active-workspace]:not([data-workspace=studio]).focus main{grid-template-columns:minmax(0,1fr)}
-body[data-active-workspace]:not([data-workspace=studio]).inspector-collapsed:not(.focus) main{grid-template-columns:minmax(0,1fr) 46px}
+body[data-active-workspace]:not([data-active-workspace=studio]).focus main{grid-template-columns:minmax(0,1fr)}
+body[data-active-workspace]:not([data-active-workspace=studio]).inspector-collapsed:not(.focus) main{grid-template-columns:minmax(0,1fr) 46px}
 body.inspector-collapsed .inspector-title{display:none}
 .task-stage{grid-column:1/-1;grid-row:1/-1;min-width:0;min-height:0;overflow:auto;padding:clamp(16px,3vw,34px);background:var(--canvas);color:var(--ink)}
 body.task-workspace .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -170,5 +170,43 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* Hybrid paint and contour handles share the editable artboard. */
 #raster-layer-status{font-variant-numeric:tabular-nums}#raster-layer-list{min-height:42px}#stage [data-sculpt-handle]{cursor:ew-resize}#stage [data-vf-raster=paint]{pointer-events:none}.tool-rail button span{font-size:10px;line-height:1.15;text-align:center}.tool-rail button{flex-shrink:0}@media print{[data-vf-sculpt-overlay]{display:none!important}[data-vf-sculpt-preview-hidden]{visibility:visible!important}}
+
 /* Keep the mobile stage and inspector measurable even after workspace switches. */
 @media(max-width:760px){body[data-active-workspace] main{display:block;min-width:0;overflow:visible}body[data-active-workspace] .inspector{width:100%;min-width:0}body.task-workspace .workspace{display:block;height:auto;min-height:300px;overflow:visible}body.task-workspace .task-stage:not([hidden]){display:block;min-height:300px;max-height:none;overflow:visible}body.task-workspace .photo-stage:not([hidden]){display:flex}.workspaces button[data-workspace]{flex:0 0 auto;min-height:48px}}
+
+.director-live-status{border:1px solid var(--edge);border-radius:7px;padding:10px;overflow-wrap:anywhere;line-height:1.5;font-size:13px} @media(max-width:760px){#ai-action-dock{position:sticky;bottom:0;padding-bottom:max(10px,env(safe-area-inset-bottom));z-index:12}#ai-message{overflow-wrap:anywhere;white-space:normal}#ai-submit,#ai-status{min-height:44px}}
+
+/* Mobile is a separate responsive shell; original controls are not duplicated. */
+.mobile-dock{display:none}
+@media screen and (max-width:900px){
+ body{height:100vh;height:100dvh;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;overflow:hidden}
+ .top{grid-row:1;gap:6px;padding:6px 10px;flex-wrap:wrap}
+ .top .vf-brand{flex:1 0 auto}.top .header-actions{flex:0 1 auto;gap:4px;margin-left:auto}.header-actions button{min-height:44px;padding:6px;font-size:11px}.header-actions .ui-icon{width:17px;height:17px}.account-menu summary{padding:10px 6px;min-height:44px;font-size:11px}
+ .project-heading{order:3;width:100%;flex:auto;border:0;padding:1px 0;display:flex;gap:8px;align-items:center}.project-heading strong{font-size:12px;min-width:0}.project-heading small{margin:0;flex:none;font-size:10px}
+ .workspaces{grid-row:4;position:relative;top:auto;z-index:10;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;border-top:1px solid var(--edge);border-bottom:0;padding:4px;gap:4px;align-items:center;scrollbar-width:thin}
+ .workspaces button[data-workspace],.workspaces #focus-mode{flex:0 0 68px;min-width:68px;min-height:48px;padding:4px 6px;flex-direction:column;font-size:10px;gap:3px;white-space:normal;margin:0}
+ body[data-active-workspace] main,body[data-active-workspace].focus main,body[data-active-workspace].inspector-collapsed main{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;min-height:0;overflow:hidden}
+ body[data-active-workspace] .workspace,body[data-active-workspace] .workspace:has(.transform-bar:not([hidden])){height:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden}
+ .tool-rail{grid-column:1;grid-row:1;flex-direction:row;align-items:center;justify-content:flex-start;gap:4px;padding:4px;border-right:0;border-bottom:1px solid var(--edge);overflow-x:auto;overflow-y:hidden}
+ .tool-rail button{width:58px;min-height:44px;font-size:10px;flex:none}
+ body[data-active-workspace] .workspace:has(.transform-bar:not([hidden])) .tool-rail{grid-row:1}
+ .canvasbar{grid-column:1;grid-row:2;padding:3px 8px;flex-wrap:nowrap}.canvasbar .actions{flex-wrap:nowrap}.canvasbar .artboard-label{font-size:9px;letter-spacing:.04em}.canvasbar #canvas-context-description{display:none}
+ .transform-bar{grid-column:1;grid-row:3;padding:3px 8px;overflow-x:auto;flex-wrap:nowrap;min-height:44px}.transform-bar strong,.transform-bar #transform-status{display:none}.transform-bar label{min-height:38px;flex:none}
+ .viewport,.review-board,body[data-active-workspace] .workspace:has(.transform-bar:not([hidden])) .viewport,body[data-active-workspace] .workspace:has(.transform-bar:not([hidden])) .review-board{grid-column:1;grid-row:4;min-height:0}
+ .viewport{padding:8px}
+ .canvasfoot,body[data-active-workspace] .workspace:has(.transform-bar:not([hidden])) .canvasfoot{grid-column:1;grid-row:5;flex-wrap:nowrap;overflow-x:auto;min-height:36px;padding:3px 8px;gap:8px}.canvasfoot label{flex:none}.workspace-quick-actions{flex:none;flex-wrap:nowrap}.workspace-quick-actions button{min-height:36px}
+ body.mobile-tools-closed .tool-rail,body.mobile-tools-closed .canvasfoot{display:none!important}
+ body[data-active-workspace] .inspector{grid-column:1;grid-row:2;width:100%;min-height:0;max-height:min(44dvh,460px);display:flex;overflow:hidden;border-top:1px solid var(--edge);border-left:0}
+ body.mobile-controls-closed[data-active-workspace] .inspector{display:none}
+ .inspector-heading{padding:3px 10px}.inspector-heading button{min-height:44px}.tabs{padding:3px 6px;flex-wrap:nowrap;overflow-x:auto;gap:3px}.tabs button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+ .panel-scroll{overflow:auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.inspector section{padding:10px 12px}.inspector section button,.inspector .file{min-height:44px}
+ body[data-active-workspace].task-workspace .workspace,body[data-active-workspace].anatomy-workspace .workspace{grid-template-rows:minmax(0,1fr);min-height:0;height:auto}
+ body.task-workspace .task-stage:not([hidden]){min-height:0;max-height:none;overflow:auto}
+ .task-stage{padding:12px}.task-stage-header{margin-bottom:12px;padding-bottom:10px}
+ body.anatomy-workspace .native-stage{min-height:0;overflow:hidden}.native-stage-toolbar{flex:none;display:flex;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px;padding:4px}.native-stage-toolbar strong{display:none}.native-stage-toolbar .grid2{display:flex;flex:none;margin:0;gap:4px}.native-stage-toolbar .native-camera-tools,.native-stage-toolbar .native-gesture-tools{flex:none;flex-wrap:nowrap}.native-stage-toolbar button{min-height:44px;white-space:nowrap;padding:5px 8px;font-size:11px}.native-stage-toolbar #native-gesture-hint{display:none}
+ .review-toolbar,.review-actions{padding:4px;gap:4px}.review-toolbar>strong,.review-actions>span{display:none}.review-toolbar button,.review-actions button{min-height:44px}.review-panes{padding:4px}
+ #ai-action-dock{position:static;flex:none;padding:5px 10px}#ai-action-dock .hint{max-height:3.1em;overflow:auto}#ai-action-dock small{display:none}
+ footer{grid-row:3;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;padding:3px 6px;min-width:0}.mobile-dock{display:flex;gap:4px;flex:none}.mobile-dock button{min-height:44px;font-size:11px;padding:5px 7px;white-space:nowrap}footer #status{min-width:0;max-height:3em;overflow:auto;line-height:1.4}footer #canvas-stats,footer>span:last-child{display:none}
+}
+@media screen and (max-width:900px) and (max-height:520px){body[data-active-workspace] .inspector{max-height:50dvh}.project-heading{display:none}.workspaces button[data-workspace],.workspaces #focus-mode{min-height:44px}.canvasfoot{display:none!important}}
+@media print{.mobile-dock{display:none!important}}

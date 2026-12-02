@@ -21,7 +21,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: studio/vector-forge
@@ -57,11 +57,11 @@ jobs:
             test -s worker/public/asset-core/vendor/makehuman/base.obj
           fi
           test -s worker/public/brand/design-tokens.css
-      - name: Install pinned browser test runner
+      - name: Install browser test runner on supported Ubuntu
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install chromium --with-deps
-      - name: Hybrid browser smoke test
+      - name: Desktop, phone and tablet browser workflows
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory worker/public > /tmp/inklith-http.log 2>&1 &
           server=$!
@@ -70,4 +70,5 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
             sleep 1
           done
+          node tests/mobile-workflows.smoke.mjs
           node tests/hybrid-browser.smoke.mjs
