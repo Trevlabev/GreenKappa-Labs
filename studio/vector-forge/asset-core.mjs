@@ -12,7 +12,7 @@ export function validateAssetPack(raw){
   const b={id:a.id,kind:a.kind,name:a.name,license:a.license,source:a.source,sha256:a.sha256.toLowerCase()};
   if(a.kind==="palette"){if(!Array.isArray(a.colors)||a.colors.length<2||a.colors.length>32||!a.colors.every(hex))throw Error("Invalid palette.");b.colors=a.colors.map(v=>v.toLowerCase());}
   else if(a.kind==="fixture"){if(typeof a.svg!=="string"||a.svg.length>600000||!/^<svg[\s>]/.test(a.svg.trim()))throw Error("Invalid fixture SVG.");b.svg=a.svg;}
-  else if(a.kind==="sprite"){if(typeof a.png!=="string"||a.png.length>180000||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(a.png))throw Error("Invalid sprite PNG.");b.png=a.png;}
+  else if(a.kind==="sprite"){if(typeof a.png!=="string"||a.png.length>180000||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(a.png)||a.png.length<44||a.png.length%4)throw Error("Invalid sprite PNG.");const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",header=[];for(let i=0;i<32;i+=4){const v=(alphabet.indexOf(a.png[i])<<18)|(alphabet.indexOf(a.png[i+1])<<12)|(alphabet.indexOf(a.png[i+2])<<6)|alphabet.indexOf(a.png[i+3]);header.push((v>>>16)&255,(v>>>8)&255,v&255);}const word=i=>header[i]*16777216+header[i+1]*65536+header[i+2]*256+header[i+3];if(word(8)!==13||word(12)!==0x49484452||word(16)<1||word(16)>256||word(20)<1||word(20)>256)throw Error("Sprite dimensions exceed the 256-pixel reference budget.");b.png=a.png;}
   else{
    const channels=a.kind==="normal"||a.kind==="arm"?3:1;
    if(!Number.isInteger(a.size)||a.size<4||a.size>32||!Array.isArray(a.values)||a.values.length!==a.size*a.size*channels||!a.values.every(v=>Number.isInteger(v)&&v>=0&&v<=255))throw Error("Invalid sampled map.");
