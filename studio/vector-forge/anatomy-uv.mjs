@@ -1,3 +1,4 @@
+import {validateWarp,warpBounds,compileWarp,inverseWarp,forwardWarp,warpDistortion,identityWarp} from "./surface-warp.mjs";
 // Preserve OBJ's explicit position/UV pairs, splitting vertices at UV seams.
 export function parseAnatomyUV(source){
  if(typeof source!=="string"||source.length>3000000)throw Error("OBJ too large");
@@ -113,26 +114,26 @@ export function surfaceAnchor(top,u,v){
  for(let i=0;i<top.faces.length;i++){const f=top.faces[i];if(!f.normal)continue;const b=bary2(...f.uv,u,v);if(b&&Math.min(...b)>=-1e-6){return {face:i,point:[0,1,2].map(k=>b.reduce((s,w,j)=>s+w*f.p[j][k],0)),normal:f.normal};}}
  return null;
 }
-export function surfacePatch(top,{u,v,width,rotation,aspect,height}){
+export function surfacePatch(top,{u,v,width,rotation,aspect,height,warp}){
  if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||(height!==undefined&&(!Number.isFinite(height)||height<=0||height>1))||Math.abs(rotation)>180)throw Error("Invalid surface projection");
  const anchor=surfaceAnchor(top,u,v);if(!anchor)return [];
  const {point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right),angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),w=width*top.extent,h=(height??width/aspect)*top.extent,depth=Math.min(top.extent*.18,Math.max(w,h)*.65);
  const project=p=>{const d=sub3(p,point),x=dot3(d,right),y=-dot3(d,up);return [(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5,dot3(d,normal)];};
- const queue=[anchor.face],seen=new Set(queue),out=[];
+ const domain=warpBounds(warp),queue=[anchor.face],seen=new Set(queue),out=[];
  for(let k=0;k<queue.length;k++){const f=top.faces[queue[k]];if(!f.normal||dot3(f.normal,normal)<.12)continue;const q=f.p.map(project);
- if([0,1,2].some(axis=>{const a=q.map(p=>p[axis]),lo=axis===2?-depth:0,hi=axis===2?depth:1;return Math.max(...a)<lo||Math.min(...a)>hi;}))continue;
+ if([0,1,2].some(axis=>{const a=q.map(p=>p[axis]),lo=axis===2?-depth:domain[axis][0],hi=axis===2?depth:domain[axis][1];return Math.max(...a)<lo||Math.min(...a)>hi;}))continue;
  out.push({uv:f.uv,xy:q.map(p=>p.slice(0,2)),z:q.map(p=>p[2]),depth});
  for(const next of f.neighbors)if(!seen.has(next)){seen.add(next);queue.push(next);}}
  return out;
 }
 // Rasterize each connected surface triangle in the destination UV atlas, sampling artwork in tangent space.
 // One sample per destination texel avoids transparent antialias cracks at shared triangle edges.
-export function rasterSurfacePatch(patch,source,sw,sh,w,h){
+export function rasterSurfacePatch(patch,source,sw,sh,w,h,warp){
  if(![sw,sh,w,h].every(n=>Number.isInteger(n)&&n>0&&n<=2048)||source.length!==sw*sh*4)throw Error("Invalid projection raster");
- const out=new Uint8ClampedArray(w*h*4);
+ const out=new Uint8ClampedArray(w*h*4),compiled=compileWarp(warp);
  for(const f of patch){const uv=f.uv.map(([u,v])=>[u*w,(1-v)*h]),xs=uv.map(p=>p[0]),ys=uv.map(p=>p[1]);const minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(w-1,Math.ceil(Math.max(...xs))),minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(h-1,Math.ceil(Math.max(...ys)));
- for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const b=bary2(...uv,x+.5,y+.5);if(!b||Math.min(...b)<-1e-7)continue;const sx=b.reduce((n,z,i)=>n+z*f.xy[i][0],0),sy=b.reduce((n,z,i)=>n+z*f.xy[i][1],0),z=b.reduce((n,z,i)=>n+z*f.z[i],0);if(sx<0||sx>1||sy<0||sy>1||Math.abs(z)>f.depth)continue;
- const fx=sx*(sw-1),fy=sy*(sh-1),ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;const samples=[[ix,iy,(1-ax)*(1-ay)],[Math.min(ix+1,sw-1),iy,ax*(1-ay)],[ix,Math.min(iy+1,sh-1),(1-ax)*ay],[Math.min(ix+1,sw-1),Math.min(iy+1,sh-1),ax*ay]],o=(y*w+x)*4;
+ for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const b=bary2(...uv,x+.5,y+.5);if(!b||Math.min(...b)<-1e-7)continue;const sx=b.reduce((n,z,i)=>n+z*f.xy[i][0],0),sy=b.reduce((n,z,i)=>n+z*f.xy[i][1],0),z=b.reduce((n,z,i)=>n+z*f.z[i],0);if(Math.abs(z)>f.depth)continue;const sourcePoint=inverseWarp(compiled,sx,sy);if(!sourcePoint)continue;
+ const fx=Math.max(0,Math.min(1,sourcePoint[0]))*(sw-1),fy=Math.max(0,Math.min(1,sourcePoint[1]))*(sh-1),ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;const samples=[[ix,iy,(1-ax)*(1-ay)],[Math.min(ix+1,sw-1),iy,ax*(1-ay)],[ix,Math.min(iy+1,sh-1),(1-ax)*ay],[Math.min(ix+1,sw-1),Math.min(iy+1,sh-1),ax*ay]],o=(y*w+x)*4;
  let alpha=0,r=0,g=0,bl=0;for(const [px,py,weight] of samples){const i=(py*sw+px)*4,a=source[i+3]*weight;alpha+=a;r+=source[i]*a;g+=source[i+1]*a;bl+=source[i+2]*a;}if(alpha>0){out[o]=r/alpha;out[o+1]=g/alpha;out[o+2]=bl/alpha;out[o+3]=alpha;}
  }}
  return out;
@@ -141,8 +142,8 @@ const projectionCache=new WeakMap();
 export function drawSurfaceDecals(canvas,mesh,placements){
  if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,top=surfaceTopology(mesh);ctx.clearRect(0,0,w,h);
- for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,p.projection,w,h].join("/");let cached=projectionCache.get(p);
- if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=(p.projection==="wrap"?conformSurfacePatch:surfacePatch)(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY};projectionCache.set(p,cached);}
+ for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,p.projection,JSON.stringify(p.warp||null),w,h].join("/");let cached=projectionCache.get(p);
+ if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=(p.projection==="wrap"?conformSurfacePatch:surfacePatch)(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h,p.warp),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY,patch};projectionCache.set(p,cached);}
  ctx.save();ctx.globalAlpha=p.opacity;ctx.drawImage(cached.layer,cached.x,cached.y);ctx.restore();}
 }
 export function validateSurfaceLayout(data){
@@ -150,7 +151,7 @@ export function validateSurfaceLayout(data){
  if(!Number.isFinite(data.bodyHeight)||data.bodyHeight<130||data.bodyHeight>220)throw Error("Invalid reference body height");
  // Validate shared fields against the existing schema, allowing smaller surface widths.
  if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1||(p.projection!==undefined&&!["wrap","planar"].includes(p.projection))||(p.height!==undefined&&(!Number.isFinite(p.height)||p.height<.002||p.height>1))))throw Error("Invalid surface width");
- validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});return data;
+ validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});for(const p of data.placements){if(p.warp!==undefined)validateWarp(p.warp);if(p.locked!==undefined&&typeof p.locked!=="boolean")throw Error("Invalid tattoo lock");}return data;
 }
 
 // Inches are a UI unit; the portable V2 schema retains centimetre reference height and model-relative dimensions.
@@ -239,10 +240,20 @@ export function surfaceWrapChart(top,u,v,radius){
  }
  cache.set(key,out);if(cache.size>4)cache.delete(cache.keys().next().value);return out;
 }
-export function conformSurfacePatch(top,{u,v,width,height,rotation,aspect}){
+export function conformSurfacePatch(top,{u,v,width,height,rotation,aspect,warp}){
  if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||(height!==undefined&&(!Number.isFinite(height)||height<=0||height>1))||Math.abs(rotation)>180)throw Error("Invalid surface projection");
- const w=width*top.extent,h=(height??width/aspect)*top.extent,a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),radius=Math.hypot(w,h)*.8;
- return surfaceWrapChart(top,u,v,radius).map(f=>({uv:f.uv,xy:f.xy.map(([x,y])=>[(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5]),z:[0,0,0],depth:1})).filter(f=>[0,1].every(k=>Math.min(...f.xy.map(p=>p[k]))<=1&&Math.max(...f.xy.map(p=>p[k]))>=0));
+ const w=width*top.extent,h=(height??width/aspect)*top.extent,a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),domain=warpBounds(warp),radius=Math.hypot(w,h)*(warp?1.3:.8);
+ return surfaceWrapChart(top,u,v,radius).map(f=>({uv:f.uv,xy:f.xy.map(([x,y])=>[(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5]),z:[0,0,0],depth:1})).filter(f=>[0,1].every(k=>Math.min(...f.xy.map(p=>p[k]))<=domain[k][1]&&Math.max(...f.xy.map(p=>p[k]))>=domain[k][0]));
 }
 export function normalizeTattooRotation(degrees){if(!Number.isFinite(degrees))throw Error("Invalid tattoo angle");return ((degrees+180)%360+360)%360-180;}
 export function rotationFromDrag(start,dx,snap=false){const n=normalizeTattooRotation(start+dx*.8);return snap?normalizeTattooRotation(Math.round(n/15)*15):n;}
+
+// Chart lookup is geometry-based, not a UV rectangle. Ambiguous overlaps are counted rather than hidden.
+export function tattooChart(mesh,p){const c=projectionCache.get(p);return c?.mesh===mesh?c.patch||[]:[];}
+export function chartToSurface(patch,x,y){let hit=null,count=0;for(const f of patch){const b=bary2(...f.xy,x,y);if(!b||Math.min(...b)<-1e-7)continue;const z=b.reduce((n,v,i)=>n+v*f.z[i],0);if(Math.abs(z)>f.depth)continue;const uv=[0,1].map(k=>b.reduce((n,v,i)=>n+v*f.uv[i][k],0));if(!hit||Math.abs(z)<Math.abs(hit.z))hit={u:uv[0],v:uv[1],z};if(Math.min(...b)>1e-5)count++;}return hit?{...hit,count}:null;}
+export function surfaceToChart(patch,u,v){for(const f of patch){const b=bary2(...f.uv,u,v);if(!b||Math.min(...b)<-1e-7)continue;const z=b.reduce((n,x,i)=>n+x*f.z[i],0);if(Math.abs(z)>f.depth)continue;return [0,1].map(k=>b.reduce((n,x,i)=>n+x*f.xy[i][k],0));}return null;}
+export function diagnoseWrap(patch,warp,source,sw,sh,res=21){
+ const compiled=compileWarp(warp),cells=[];let covered=0,opaque=0,overlap=0;
+ for(let j=0;j<res;j++)for(let i=0;i<res;i++){const x=(i+.5)/res,y=(j+.5)/res,alpha=source[(Math.min(sh-1,Math.floor(y*sh))*sw+Math.min(sw-1,Math.floor(x*sw)))*4+3];if(alpha<16){cells.push(0);continue;}opaque++;const q=forwardWarp(compiled,x,y),hit=q&&chartToSurface(patch,...q);if(hit){covered++;if(hit.count>1)overlap++;cells.push(hit.count>1?3:1);}else cells.push(2);}
+ return {res,cells,covered,opaque,overlap,distortion:warpDistortion(warp)};
+}
