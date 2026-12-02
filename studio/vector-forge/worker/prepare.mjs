@@ -1,3 +1,4 @@
+import {readUpstreamRegistry,validateUpstreamRegistry,verifyPSDLock} from "../build/upstream-policy.mjs";
 import {validateAssetPack} from "../asset-core.mjs";
 import {mkdir,copyFile,rm,access,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -9,16 +10,26 @@ const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
 for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","svg-path.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
 console.log("Prepared twenty-eight public-safe runtime files; no source, credentials or private references copied.");
-// Required, pinned browser PSD compatibility engine. Build-time only; no artwork leaves the browser.
+// Existing browser PSD engine, governed by the upstream registry.
+const registry=validateUpstreamRegistry(await readUpstreamRegistry()),psdPin=registry.existingRuntime[0];
 const psdTemp=await mkdtemp(join(tmpdir(),"inklith-psd-"));
 try{
- execFileSync("npm",["install","--prefix",psdTemp,"--no-save","--package-lock=false","--ignore-scripts","--no-audit","--no-fund","ag-psd@34.1.0"],{stdio:"inherit"});
- const packageRoot=join(psdTemp,"node_modules","ag-psd"),meta=JSON.parse(await readFile(join(packageRoot,"package.json"),"utf8"));
- if(meta.version!=="34.1.0")throw Error("Unexpected PSD library version.");
- await mkdir(join(out,"vendor"),{recursive:true});
- await copyFile(join(packageRoot,"dist","bundle.js"),join(out,"vendor","ag-psd.js"));
- await copyFile(join(packageRoot,"LICENSE"),join(out,"vendor","ag-psd-LICENSE.txt"));
- console.log("Packaged ag-psd 34.1.0 (local browser compatibility writer).");
+ await writeFile(join(psdTemp,"package.json"),JSON.stringify({name:"inklith-psd-runtime",version:"1.0.0",private:true,dependencies:{[psdPin.package]:psdPin.version}}));
+ execFileSync("npm",["install","--prefix",psdTemp,"--package-lock=true","--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],{stdio:"inherit"});
+ const lock=JSON.parse(await readFile(join(psdTemp,"package-lock.json"),"utf8")),actual=verifyPSDLock(lock,psdPin),vendor=join(out,"vendor");
+ await mkdir(vendor,{recursive:true});
+ for(const p of actual){
+  const pkg=join(psdTemp,"node_modules",p.package),meta=JSON.parse(await readFile(join(pkg,"package.json"),"utf8"));
+  if(meta.version!==p.version)throw Error("Unexpected installed dependency: "+p.package);
+  let license=null;for(const file of ["LICENSE","LICENSE.md","LICENSE.txt","LICENCE"]){try{license=await readFile(join(pkg,file),"utf8");break;}catch(e){if(e.code!=="ENOENT")throw e;}}
+  if(!license)throw Error("Missing runtime license: "+p.package);
+  await writeFile(join(vendor,p.package+"-LICENSE.txt"),license);
+ }
+ await copyFile(join(psdTemp,"node_modules",psdPin.package,psdPin.artifact),join(vendor,"ag-psd.js"));
+ await copyFile(join(here,"..","build","licenses","Apache-2.0.txt"),join(vendor,"Apache-2.0.txt"));
+ await writeFile(join(vendor,"PSD-DEPENDENCIES.json"),JSON.stringify({dependencies:actual,rootIntegrityPinned:!!psdPin.rootIntegrity},null,2));
+ console.log("Packaged existing ag-psd "+psdPin.version+" with verified transitive integrity and license inventory.");
+ console.log("PSD root package integrity (observed, not pre-pinned): "+actual[0].integrity);
 }finally{await rm(psdTemp,{recursive:true,force:true});}
 // The public release probe reports only the checked-out public Git commit, never credentials.
 let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD"],{cwd:here,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();if(/^[a-f0-9]{40}$/.test(candidate))releaseCommit=candidate;}catch{}

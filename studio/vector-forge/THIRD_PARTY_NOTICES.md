@@ -1,7 +1,7 @@
-# Third-party notices — initial alpha
+# INKLITH third-party notices
 
-The shipped runtime uses native browser APIs and original JavaScript/CSS/SVG. It does not bundle npm libraries, upstream source, public-domain textures, third-party artwork or private materials. The optional browser acceptance test uses Playwright (Apache-2.0 upstream; review installed transitive dependencies and lockfile before redistribution). Proposed production dependencies and licenses must be verified, pinned and recorded before integration. Keep the research repositories and private design assets out of this public repository.
+The original editing runtime uses native browser JavaScript/CSS/SVG. The existing production PSD adapter self-hosts ag-psd 34.1.0 (source tag commit a74425db6584cc07b1cc135e370916cb4eccfb32). The build includes the package license, base64-js and pako licenses, and Apache-2.0 text for the pdf.js CMYK coefficient attribution recorded in ag-psd's license. The ag-psd license explicitly excludes its repository images and brushes. No third-party fixture assets are shipped.
 
-## v0.4 optional local build
+The PSD build checks exact package versions, graph and the two upstream transitive SRI values; the top-level SRI is recorded from the generated lock and build log but not yet pre-pinned. A fully reproducible lock remains outstanding.
 
-Culori 4.0.2 (MIT) and Perfect Freehand 1.2.3 (MIT) are optional browser adapters; Vite 8.4.0 is a developer-only build tool. See build/build-vendor.mjs. Exact acquired versions are checked before building, and package LICENSE files must be copied with generated bundle. No third-party runtime bundle has been built or committed in this environment. Native fallback engines are original implementation. Audit the generated dependency tree and licenses before publishing. Private portfolio material is not redistributable by virtue of this application; it is not included in the repository.
+Optional local graphics build: Culori 4.0.2 (MIT), Perfect Freehand 1.2.3 (MIT), and developer-only Vite 8.4.0. See build/build-vendor.mjs. Playwright is test-only. The Asset Core has its own asset license records. No newly acquired upstream snapshot is approved. See build/upstream-registry.json for candidate provenance and review gates. Keep research archives and private artwork out of the runtime.
