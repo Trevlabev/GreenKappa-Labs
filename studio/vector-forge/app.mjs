@@ -1,3 +1,4 @@
+import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
 import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
@@ -341,22 +342,29 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export","print","preflight","placement","body3d"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
- let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
+ let activeWorkspace="studio",activeTabs=initialTabs();try{activeTabs=restoreTabs(JSON.parse(localStorage.getItem("inklith.workspace-tabs.v1")||"null"));}catch{}
+ const panelTitles={project:"Local projects",shared:"Shared library",layers:"Layers & objects",geometry:"Geometry",brush:"Brushes",linework:"Linework",trace:"Trace",color:"Color laboratory",styles:"Surface treatments",assets:"Asset browser",ai:"Creative brief",body3d:"Anatomical composition",placement:"Photo mockup",preflight:"Preflight",print:"Print setup",export:"Export"};
+ const quickActions={studio:[["layers","Layers"],["geometry","Geometry"],["linework","Linework"]],color:[["layers","Layers"],["assets","Color assets"]],materials:[["assets","Browse assets"],["styles","Treatments"]],ai:[["layers","Inspect layers"],["color","Color direction"]],production:[["preflight","Analyze"],["print","Print"],["export","Export"]]};
+ function workspaceChrome(w,tab){const spec=WORKSPACES[w],stage=stageFor(tab),special=stage!=="artwork";document.body.dataset.workspace=w;document.body.dataset.panel=tab;document.body.classList.toggle("task-workspace",special&&stage!=="body3d");$("canvas-context-label").textContent=spec.name.toUpperCase()+" / "+panelTitles[tab].toUpperCase();$("canvas-context-description").textContent=spec.description;$("inspector-context").textContent=panelTitles[tab];for(const b of document.querySelectorAll(".tool-rail button"))b.hidden=!spec.tools.includes(b.id);for(const id of ["project","shared","assets","placement"])$(id+"-stage").hidden=stage!==id;
+ const actions=$("workspace-quick-actions");actions.replaceChildren();for(const [target,label] of quickActions[w]||[]){const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed",String(target===tab));b.onclick=()=>document.querySelector('[data-tab="'+target+'"]').click();actions.append(b);}actions.hidden=!actions.childNodes.length;
+ if(state&&w!=="studio"&&mode!=="select"&&mode!=="pan")setMode("select");
+ }
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
   if(transformDrag){transformDrag=null;render();}
-  const w=Object.keys(groups).find(k=>groups[k].includes(tab));if(!w)return;
-  activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=workspaceNames[w];
-  for(const t of document.querySelectorAll("[data-tab]")){t.hidden=!groups[w].includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
+  const w=routeFor(tab);if(!w)return;
+  activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=WORKSPACES[w].name;try{localStorage.setItem("inklith.workspace-tabs.v1",JSON.stringify(activeTabs));}catch{}
+  for(const t of document.querySelectorAll("[data-tab]")){t.hidden=!WORKSPACES[w].panels.includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
   for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab;
   for(const b of document.querySelectorAll("[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d"){compositionButtons();nativeLoad().catch(e=>nativeStatus(e.message));}else{$("undo").disabled=!history.length;$("redo").disabled=!future.length;}
-  $("focus-mode").setAttribute("aria-pressed","false");$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
+  workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
  }
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
  for(const b of document.querySelectorAll("[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab)tab.click();};
+ for(const b of document.querySelectorAll("[data-jump]"))b.onclick=()=>document.querySelector('[data-tab="'+b.dataset.jump+'"]')?.click();
+ for(const b of document.querySelectorAll("[data-action]"))b.onclick=()=>$(b.dataset.action)?.click();
  $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
@@ -404,7 +412,9 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  function db(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open("greenKappaVectorForge-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("projects",{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});return dbPromise;}
  async function store(mode,fn){const database=await db();return new Promise((resolve,reject)=>{const tx=database.transaction("projects",mode),request=fn(tx.objectStore("projects"));tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error||request.error);tx.onabort=()=>reject(tx.error||Error("Storage aborted."));});}
  const storePut=o=>store("readwrite",s=>s.put(o));
- async function library(){try{const records=await store("readonly",s=>s.getAll()),box=$("library");box.replaceChildren();for(const p of records.filter(p=>p.id!=="__draft").sort((a,b)=>b.updated-a.updated)){const row=document.createElement("div");row.className="entry";const b=document.createElement("button");b.textContent=p.name;b.onclick=()=>{if(confirmReplace()){try{replace(normalized(p));status("Saved project opened.");}catch(e){status(e.message);}}};const del=document.createElement("button");del.textContent="Delete";del.onclick=async()=>{if(window.confirm("Delete this saved local project?")){try{await store("readwrite",s=>s.delete(p.id));await library();}catch(e){status(e.message);}}};row.append(b,del);box.append(row);}if(!box.childNodes.length){const empty=document.createElement("div");empty.className="ik-empty";const art=document.createElement("img");art.src="brand/05-empty-states/new-project.svg";art.alt="";const caption=document.createElement("span");caption.textContent="No saved projects yet.";empty.append(art,caption);box.append(empty);}}catch(e){$("library").textContent="Browser storage unavailable. Use project export.";status(e.message);}}
+ function filterProjects(){const q=$("project-search").value.trim().toLowerCase();for(const row of $("library").querySelectorAll("[data-project-name]"))row.hidden=!row.dataset.projectName.includes(q);}
+ $("project-search").oninput=filterProjects;
+ async function library(){try{const records=await store("readonly",s=>s.getAll()),box=$("library");box.replaceChildren();let previewCount=0;for(const p of records.filter(p=>p.id!=="__draft").sort((a,b)=>b.updated-a.updated)){const row=document.createElement("div");row.className="entry project-card";row.dataset.projectName=String(p.name||"").toLowerCase();const b=document.createElement("button");b.className="project-open";const preview=document.createElement("div");preview.className="project-thumbnail";try{if(p.svg.length<=180000&&previewCount++<24){preview.append(reviewClone({svg:p.svg,effects:{}},"project-card-"+uid()+"-"));}else preview.textContent="SVG artwork";}catch{preview.textContent="Artwork preview unavailable";}const title=document.createElement("strong");title.textContent=p.name;const date=document.createElement("small");date.textContent=Number.isFinite(p.updated)?new Date(p.updated).toLocaleString():"Saved project";b.append(preview,title,date);b.onclick=()=>{if(confirmReplace()){try{replace(normalized(p));setPanel("layers");status("Saved project opened.");}catch(e){status(e.message);}}};const del=document.createElement("button");del.textContent="Delete";del.onclick=async()=>{if(window.confirm("Delete this saved local project?")){try{await store("readwrite",s=>s.delete(p.id));await library();}catch(e){status(e.message);}}};row.append(b,del);box.append(row);}filterProjects();if(!box.childNodes.length){const empty=document.createElement("div");empty.className="ik-empty";const art=document.createElement("img");art.src="brand/05-empty-states/new-project.svg";art.alt="";const caption=document.createElement("span");caption.textContent="No saved projects yet.";empty.append(art,caption);box.append(empty);}}catch(e){$("library").textContent="Browser storage unavailable. Use project export.";status(e.message);}}
  $("save").onclick=async()=>{try{await storePut({...structuredClone(state),updated:Date.now()});await library();$("save-state").textContent="Saved to this device";status("Project saved to this device.");}catch(e){status("Save failed; export project JSON. "+e.message);}};
  function fileName(ext){return (state.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"vector-forge")+"."+ext;}
  function download(blob,name){lastExport={blob,name};$("share-last").disabled=false;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -1035,8 +1045,8 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   const result=await libraryAPI({action:"list"}),projects=$("shared-projects"),references=$("shared-references");projects.replaceChildren();references.replaceChildren();
   for(const p of result.projects.sort((a,b)=>b.updated.localeCompare(a.updated))){
    const row=document.createElement("div");row.className="entry";const block=document.createElement("div");block.style.flex="1";
-   const b=button(p.name+" · v"+p.revision,async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id});const next=normalized(data.project);replace(next);sharedVersions.set(next.id,data.revision);sharedStatus("Opened shared revision "+data.revision+".");}catch(e){sharedStatus(e.message);}});
-   block.append(b);const versions=document.createElement("select");versions.setAttribute("aria-label","Saved revisions for "+p.name);versions.replaceChildren(...p.versions.slice().reverse().map(v=>new Option("Revision "+v,v)));block.append(versions,button("Open as copy",async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id,revision:Number(versions.value)});replace({...normalized(data.project),id:uid(),name:data.project.name+" — copy"});sharedStatus("Opened historical revision as a new local copy.");}catch(e){sharedStatus(e.message);}}));row.append(block);projects.append(row);
+   const b=button(p.name+" · v"+p.revision,async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id});const next=normalized(data.project);replace(next);sharedVersions.set(next.id,data.revision);setPanel("layers");sharedStatus("Opened shared revision "+data.revision+".");}catch(e){sharedStatus(e.message);}});
+   block.append(b);const versions=document.createElement("select");versions.setAttribute("aria-label","Saved revisions for "+p.name);versions.replaceChildren(...p.versions.slice().reverse().map(v=>new Option("Revision "+v,v)));block.append(versions,button("Open as copy",async()=>{try{if(!confirmReplace())return;const data=await libraryAPI({action:"get",id:p.id,revision:Number(versions.value)});replace({...normalized(data.project),id:uid(),name:data.project.name+" — copy"});setPanel("layers");sharedStatus("Opened historical revision as a new local copy.");}catch(e){sharedStatus(e.message);}}));row.append(block);projects.append(row);
   }if(!projects.childNodes.length)projects.textContent="No shared projects yet.";
   for(const ref of result.references){
    const row=document.createElement("div");row.className="entry";
@@ -1099,7 +1109,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  }
  function refreshAssetControls(){
   if(!$("asset-library"))return;
-  const filter=$("asset-kind").value,old=$("asset-library").value,items=runtimeAssets.filter(a=>filter==="all"||a.kind===filter);
+  const filter=$("asset-kind").value,old=$("asset-library").value,query=$("asset-search").value.trim().toLowerCase(),items=runtimeAssets.filter(a=>(filter==="all"||a.kind===filter)&&(!query||(a.kind+" "+a.name+" "+a.id).toLowerCase().includes(query)));
   $("asset-library").replaceChildren(new Option("Choose asset…",""),...items.map(a=>new Option(a.kind+" · "+a.name,a.id)));
   if(items.some(a=>a.id===old))$("asset-library").value=old;
   for(const [id,kind,none] of [["asset-color-palette","palette","No palette"],["asset-pixel-palette","palette","Automatic palette"],["asset-pixel-dither","dither","No dithering"],["asset-pen-tip","brush","Round ink"],["asset-pen-grain","grain","No grain"],["asset-material-normal","normal","No surface sample"],["asset-material-roughness","roughness","Default roughness"]])fillAssetSelect(id,kind,none);
@@ -1160,7 +1170,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    });
    $("asset-sync").onclick=()=>syncSharedAssets(false);
   }
-  $("asset-kind").onchange=refreshAssetControls;$("asset-library").onchange=showAssetPreview;$("asset-color-palette").onchange=showAssetPalette;
+  $("asset-search").oninput=refreshAssetControls;$("asset-kind").onchange=refreshAssetControls;$("asset-library").onchange=showAssetPreview;$("asset-color-palette").onchange=showAssetPalette;
   $("asset-open").onclick=()=>{const a=assetById($("asset-library").value);if(!a)return;try{if(a.kind==="fixture"){if(confirmReplace()){replace(fresh(serial(parse(a.svg,true)),a.name));setPanel("layers");assetStatus("Fixture opened as an independent editable project.");}}else if(a.kind==="sprite"){if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(spriteBlob(a));$("reference").src=refURL;$("reference").hidden=false;$("reference-opacity").value=50;$("reference").style.opacity=.5;assetStatus("Sprite reference loaded locally; excluded from exports.");}}catch(e){assetStatus(e.message);}};
   $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:mergeAssets(localAssets,sharedAssets,builtInAssets)})],{type:"application/json"}),"VectorForge-local-assets.json");
  }
@@ -1446,6 +1456,8 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  async function coreFetch(path){const r=await fetch("./asset-core/"+path,{credentials:"same-origin",cache:"default"});if(!r.ok)throw Error("Asset pack unavailable ("+r.status+")");return r;}
  function corePicked(){const a=coreItems.find(x=>x.id===coreList.value);if(!a)throw Error("Load a pack and select an asset.");return a;}
  async function coreHash(value){const bytes=new TextEncoder().encode(value),digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");}
+ function filterCoreItems(){const q=$("core-search").value.trim().toLowerCase(),old=coreList.value,items=coreItems.filter(a=>!q||((a.name||"")+" "+a.id).toLowerCase().includes(q));coreList.replaceChildren(...items.map(a=>new Option(a.name||a.id,a.id)));if(items.some(a=>a.id===old))coreList.value=old;renderCoreItem();}
+ $("core-search").oninput=filterCoreItems;
  function renderCoreItem(){
   const a=coreItems.find(x=>x.id===coreList.value),v=$("core-preview");v.replaceChildren();$("core-use").disabled=!a||!["lineweight","pressure","color","shape","brush","material1","material2","material3","light"].includes(coreKey);$("core-download").disabled=!a;
   if(!a)return;
@@ -1460,7 +1472,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  coreList.onchange=renderCoreItem;
  $("core-load").onclick=async()=>{if(coreBusy)return;coreBusy=true;const button=$("core-load"),key=coreSelect.value;button.disabled=true;try{
   let items;if(key.startsWith("mypaint")){const data=await (await coreFetch("vendor/mypaint/"+(key==="mypaint1"?"ink-and-texture.json":"paint-and-dab.json"))).json();if(data.format!=="inklith.vendor.mypaint-settings"||data.version!==1||!Array.isArray(data.brushes)||data.brushes.length!==8)throw Error("Invalid brush reference pack");items=data.brushes.map((a,i)=>({...a,id:"mypaint-"+i}));}else{if(!Object.hasOwn(PACKS,key))throw Error("Unknown pack");items=validateCorePack(key,await (await coreFetch("original/"+PACKS[key][0])).json());}
-  coreItems=items;coreKey=key;coreList.replaceChildren(...items.map(a=>new Option(a.name||a.id,a.id)));renderCoreItem();coreStatus(items.length+" "+coreNames[key]+" loaded for this session.");
+  coreItems=items;coreKey=key;$("core-search").value="";filterCoreItems();coreStatus(items.length+" "+coreNames[key]+" loaded for this session.");
  }catch(e){coreStatus(e.message);}finally{coreBusy=false;button.disabled=false;}};
  $("core-download").onclick=()=>{try{const a=corePicked(),svg=["print","lettering","shape"].includes(coreKey)?a.svg:null;download(new Blob([svg||JSON.stringify(a,null,2)],{type:svg?"image/svg+xml":"application/json"}),a.id+(svg?".svg":".json"));}catch(e){coreStatus(e.message);}};
  $("core-use").onclick=async()=>{if(coreBusy)return;coreBusy=true;const btn=$("core-use");btn.disabled=true;try{const a=corePicked(),key=coreKey;
@@ -1596,5 +1608,6 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("native-uv-export").onclick=()=>{if(!nativeMesh||!nativePlacements.length)return nativeStatus("Add artwork first.");nativeDraw();if(!nativeDirty)canvasDownload(nativeAtlas,"inklith-surface-uv-texture.png");};
  $("native-uv-view-export").onclick=()=>{if(nativeMesh){nativeDraw();if(!nativeDirty)canvasDownload(nativeCanvas,"inklith-surface-preview.png");}};
 
+ for(const panel of ["color","geometry","linework"]){const section=document.querySelector('[data-panel="'+panel+'"]');for(const heading of [...section.children].filter(el=>el.tagName==="H3")){const title=heading.textContent,details=document.createElement("details"),summary=document.createElement("summary");details.className="inspector-module";details.open=["Sculptural ramp","Lineweight Sculptor","Lineweight architecture"].includes(title);summary.textContent=title;heading.replaceWith(details);details.append(summary);while(details.nextSibling&&!(details.nextSibling.nodeType===1&&["H3","DETAILS"].includes(details.nextSibling.tagName)))details.append(details.nextSibling);}}
  setPanel("layers");init();
 })();
