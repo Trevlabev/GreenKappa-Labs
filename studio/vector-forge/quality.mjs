@@ -1,11 +1,12 @@
 // Shared preflight helpers. Limits describe current contracts, not target architecture.
-export const LIMITS=Object.freeze({localSvg:3000000,remoteSvg:180000,sharedEffects:1500,sharedEffectChars:70000,prompt:8000});
+export const LIMITS=Object.freeze({localSvg:3000000,remoteSvg:180000,sharedSvg:600000,sharedBytes:850000,sharedEffects:1500,sharedEffectChars:70000,prompt:8000});
 export function documentBudget(project){
  if(!project||typeof project.svg!=="string")throw Error("Invalid project.");
  const svg=project.svg.length,effects=Object.keys(project.effects||{}).length,effectChars=JSON.stringify(project.effects||{}).length;
- return {svg,effects,effectChars,local:svg<=LIMITS.localSvg,ai:svg<=LIMITS.remoteSvg,shared:svg<=LIMITS.remoteSvg&&effects<=LIMITS.sharedEffects&&effectChars<=LIMITS.sharedEffectChars};
+ const sharedBytes=new TextEncoder().encode(JSON.stringify(project)).length;
+ return {svg,effects,effectChars,sharedBytes,local:svg<=LIMITS.localSvg,ai:svg<=LIMITS.remoteSvg,shared:svg<=LIMITS.sharedSvg&&sharedBytes<=LIMITS.sharedBytes&&effects<=LIMITS.sharedEffects&&effectChars<=LIMITS.sharedEffectChars};
 }
-export function budgetMessage(b){return b.svg.toLocaleString("en-US")+" SVG characters / "+LIMITS.remoteSvg.toLocaleString("en-US")+" remote limit"+(!b.local?" · exceeds local parser":!b.ai?" · local only: simplify before AI or sharing":!b.shared?" · shared effect budget exceeded":" · within size budgets");}
+export function budgetMessage(b){return b.svg.toLocaleString("en-US")+" SVG characters · AI "+(b.ai?"within limit":"over 180,000")+" · shared "+(b.shared?"within limit":"over SVG/effect/byte budget")+" (600,000 SVG chars max)"+(!b.local?" · exceeds local parser":"");}
 export function composeBrief(brief,controls="",limit=LIMITS.prompt){
  if(typeof brief!=="string"||!brief.trim()||typeof controls!=="string")throw Error("Creative brief required.");
  const text=brief+(controls?"\n\nArtistic controls:\n"+controls:"");
