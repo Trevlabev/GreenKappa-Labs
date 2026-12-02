@@ -65,3 +65,19 @@ export function materialRegion(points,bounds,fill){
  const structuralBlack=!!rgb&&Math.max(...rgb)<=48;
  return {angle,ratio,structuralBlack,stitch:ratio>=2.1?"satin":"tatami"};
 }
+
+const METAL_FINISHES=Object.freeze({nickel:["#15151c","#727580","#f0f0f4","#343641"],silver:["#444950","#a7b4c1","#f8fbff","#69717d"],gold:["#543718","#b88b3a","#fff0b5","#8c622b"],copper:["#4a2621","#b66b4d","#ffd1ae","#794332"]});
+export function materialBevel(type,angle=315,amount=1,metal="nickel"){
+ if(!["enamel","rubber"].includes(type))throw Error("Unsupported compartment bevel.");
+ const q=Math.max(.3,Math.min(2,Number.isFinite(Number(amount))?Number(amount):1)),a=(Number.isFinite(Number(angle))?Number(angle):315)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),axis=[50+50*c,50+50*s,50-50*c,50-50*s].map(v=>Number(v.toFixed(4))+"%");
+ const m=Object.hasOwn(METAL_FINISHES,metal)?METAL_FINISHES[metal]:METAL_FINISHES.nickel;
+ return {axis,width:q,edge:type==="enamel"?m[0]:"#222027",edgeWidth:type==="enamel"?1.25:1.1,stops:type==="enamel"?[[0,m[2]],[.18,m[1]],[.32,m[3]],[.54,m[0]],[.78,m[3]],[1,m[0]]]:[[0,"#d3c8d2"],[.24,"#92868f"],[.55,"#534b55"],[1,"#211d25"]],shine:type==="enamel"?.9:.38,inner:type==="enamel"?.6:.22};
+}
+export function vinylCorner(mask,w,h,corner="br"){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||mask?.length!==w*h*4)throw Error("Invalid vinyl silhouette.");
+ const signs={br:[1,1],bl:[-1,1],tr:[1,-1],tl:[-1,-1]},[sx,sy]=Object.hasOwn(signs,corner)?signs[corner]:signs.br;
+ let best=-Infinity,point=null;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(mask[(y*w+x)*4+3]<112)continue;const score=sx*x/w+sy*y/h;if(score>best){best=score;point=[x+.5,y+.5];}}
+ if(!point)throw Error("Artwork has no visible silhouette.");
+ return {point,sx,sy};
+}
