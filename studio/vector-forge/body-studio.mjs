@@ -10,7 +10,7 @@ export const BODY_PARTS={
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function bodyMesh(part,length,circ,segments=64,rings=64){
- const p=BODY_PARTS[part];if(!p||!Number.isFinite(length)||!Number.isFinite(circ)||length<5||length>100||circ<5||circ>180||!Number.isInteger(segments)||segments<8||segments>128||!Number.isInteger(rings)||rings<8||rings>128)throw Error("Invalid body template dimensions.");
+ const p=BODY_PARTS[part];if(!Object.hasOwn(BODY_PARTS,part)||!p||!Number.isFinite(length)||!Number.isFinite(circ)||length<5||length>100||circ<5||circ>180||!Number.isInteger(segments)||segments<8||segments>128||!Number.isInteger(rings)||rings<8||rings>128)throw Error("Invalid body template dimensions.");
  const positions=[],uv=[],indices=[],radius=circ/(2*Math.PI);
  function profile(v){let i=p.profile.findIndex(q=>q[0]>=v);if(i<=0)return p.profile[0].slice(1);const a=p.profile[i-1],b=p.profile[i],t=(v-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
  // Normalize reference elliptical cross-section to circumference at mid-length.
@@ -47,7 +47,7 @@ export function createBodyViewer(canvas){
 
 // UV layout coordinates: circumferential center in degrees, vertical center from bottom in percent.
 export function placementBounds(p,length,circ){
- const fields=[p.width,p.aspect,p.around,p.vertical,p.rotation,p.opacity,length,circ];if(!fields.every(Number.isFinite)||p.width<.5||p.width>180||p.aspect<=0||p.aspect>1000||p.around< -180||p.around>180||p.vertical<0||p.vertical>100||Math.abs(p.rotation)>180||p.opacity<0||p.opacity>1||length<5||length>100||circ<5||circ>180)throw Error("Invalid placement dimensions.");
+ const fields=[p.width,p.aspect,p.around,p.vertical,p.rotation,p.opacity,length,circ];if(!fields.every(Number.isFinite)||p.width<.5||p.width>180||p.aspect<.001||p.aspect>1000||p.around< -180||p.around>180||p.vertical<0||p.vertical>100||Math.abs(p.rotation)>180||p.opacity<0||p.opacity>1||length<5||length>100||circ<5||circ>180)throw Error("Invalid placement dimensions.");
  const height=p.width/p.aspect;if(height>1000)throw Error("Artwork aspect ratio too extreme.");
  const a=p.rotation*Math.PI/180,w=Math.abs(Math.cos(a))*p.width+Math.abs(Math.sin(a))*height,h=Math.abs(Math.sin(a))*p.width+Math.abs(Math.cos(a))*height;
  return {u:p.around/360+.5,v:1-p.vertical/100,w:p.width/circ,h:height/length,rotatedWidth:w/circ,rotatedHeight:h/length,clipped:h/length/2>Math.min(p.vertical/100,1-p.vertical/100),wraps:w>circ};
@@ -66,7 +66,7 @@ export function drawPlacementAtlas(canvas,placements,length,circ){
  }
 }
 export function validateLayout(data){
- if(!data||data.format!=="inklith.body-layout"||data.version!==1||!BODY_PARTS[data.part]||!/^#[a-f0-9]{6}$/i.test(data.skin||"")||!Number.isFinite(data.length)||data.length<5||data.length>100||!Number.isFinite(data.circ)||data.circ<5||data.circ>180||!Array.isArray(data.placements)||data.placements.length>12)throw Error("Unsupported or invalid body layout.");
+ if(!data||data.format!=="inklith.body-layout"||data.version!==1||!Object.hasOwn(BODY_PARTS,data.part)||!/^#[a-f0-9]{6}$/i.test(data.skin||"")||!Number.isFinite(data.length)||data.length<5||data.length>100||!Number.isFinite(data.circ)||data.circ<5||data.circ>180||!Array.isArray(data.placements)||data.placements.length>12)throw Error("Unsupported or invalid body layout.");
  const ids=new Set();let bytes=0;
  for(const p of data.placements){if(!p||typeof p.id!=="string"||p.id.length>100||ids.has(p.id)||typeof p.name!=="string"||p.name.length>100||typeof p.visible!=="boolean"||typeof p.image!=="string"||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||p.image.length>2500000)throw Error("Invalid placement asset.");ids.add(p.id);bytes+=p.image.length;placementBounds(p,data.length,data.circ);}
  if(bytes>16000000)throw Error("Layout exceeds asset size budget.");return data;
