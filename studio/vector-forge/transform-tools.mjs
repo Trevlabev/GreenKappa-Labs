@@ -23,3 +23,9 @@ export function gestureMatrix(kind,start,current,b,options={}){
 }
 export function svgMatrix(m){if(m.length!==6||!m.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e9))throw Error("Transform outside supported range");return "matrix("+m.map(n=>Number(n.toFixed(9))).join(" ")+")";}
 export function intersects(a,b){return a.x<=b.x+b.width&&a.x+a.width>=b.x&&a.y<=b.y+b.height&&a.y+a.height>=b.y;}
+
+// View-only rotation, in degrees, with shortest signed angular distance.
+export function normalizeViewAngle(a){return Number.isFinite(a)?((a+180)%360+360)%360-180:0;}
+export function viewPair(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y),angle:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI};}
+export function rotatedViewBounds(w,h,angle){const r=normalizeViewAngle(angle)*Math.PI/180,c=Math.abs(Math.cos(r)),s=Math.abs(Math.sin(r));return {width:Math.ceil(w*c+h*s-1e-9),height:Math.ceil(w*s+h*c-1e-9)};}
+export function viewGesture(start,current,{rotate=true,zoom=true}={}){if(start.d<4)return {angle:start.rotation,zoom:start.zoom};return {angle:normalizeViewAngle(start.rotation+(rotate?normalizeViewAngle(current.angle-start.angle):0)),zoom:Math.min(400,Math.max(50,Math.round(start.zoom*(zoom?current.d/start.d:1))))};}

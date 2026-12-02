@@ -14,6 +14,7 @@ try{
  await page.mouse.move(b.x+b.width*.3,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:8});await page.mouse.up();
  await page.locator("#status").filter({hasText:"Raster pigment applied."}).waitFor({state:"attached"});
  const painted=await layer.getAttribute("href");assert.notEqual(painted,initial);
+ await page.locator("#rotate-right").click();assert.equal(await page.locator("#rotation-value").textContent(),"15°");assert.equal(await layer.getAttribute("href"),painted);await page.locator("#rotate-left").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");await page.locator("#rotate-left").click();await page.locator("#fit").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");assert.equal(await layer.getAttribute("href"),painted);
  await page.locator("#raster-mask-add").click();const mask=page.locator('#stage mask > image[data-vf-raster="mask"]');await mask.waitFor({state:"attached"});const maskStart=await mask.getAttribute("href");
  await page.locator("#raster-mask-target").selectOption("mask");await page.locator("#raster-erase-mode").click();
  const b2=await canvas.boundingBox();await page.mouse.move(b2.x+b2.width*.5,b2.y+b2.height*.5);await page.mouse.down();await page.mouse.move(b2.x+b2.width*.58,b2.y+b2.height*.55,{steps:4});await page.mouse.up();
