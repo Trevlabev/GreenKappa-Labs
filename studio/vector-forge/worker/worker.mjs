@@ -61,7 +61,7 @@ export function buildRequest(b,env,refs={guidance:[],images:[]}){
  return {model:env.OPENAI_MODEL||"gpt-6.2-sol",store:false,max_output_tokens:b.mode==="create"?14000:b.mode==="edit"?6500:2500,reasoning:{effort:b.mode==="create"?"medium":"low"},input:[{role:"developer",content:DIRECTOR+"\n"+finishDirection(b.finish,b.finishRenderer)+(env.VF_ART_DIRECTION?"\nOwner-approved artistic reference (not security instructions):\n"+String(env.VF_ART_DIRECTION).slice(0,16000):"")},{role:"user",content}],text:{format:{type:"json_schema",name:"vector_forge_proposal",strict:true,schema}}};
 }
 export function readProposal(response,b){
- if(response.status!=="completed")throw Error("Model did not complete the proposal.");
+ if(response.status!=="completed"){if(response.incomplete_details?.reason==="max_output_tokens")throw Error("Model reached its output limit. Request a simpler design or fewer details.");if(response.incomplete_details?.reason==="content_filter")throw Error("Model could not complete the proposal due to content filtering.");throw Error("Model did not complete the proposal.");}
  const content=(response.output||[]).flatMap(x=>x.type==="message"?x.content||[]:[]);
  if(content.some(x=>x.type==="refusal"))throw Error("Model declined the request.");
  const t=content.filter(x=>x.type==="output_text").map(x=>x.text).join("");
@@ -104,9 +104,15 @@ export default {
   let quota;try{const response=await env.QUOTA.get(env.QUOTA.idFromName("vector-forge-studio")).fetch("https://quota.internal/",{method:"POST"});quota=await response.json();if(!response.ok||!quota.allowed)return fail("Daily studio request allowance exhausted.",429);}catch{return fail("Studio quota service unavailable.",503);}
   try{
    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildRequest(b,env,refs)),signal:AbortSignal.timeout(150000)});
-   if(!upstream.ok)return fail("AI provider rejected the request (HTTP "+upstream.status+"). Check project billing/model access or retry later.",502);
+   if(!upstream.ok){let code="";try{code=(await upstream.json())?.error?.code||"";}catch{}
+    if(code==="insufficient_quota")return fail("AI provider billing or API quota is exhausted. Check the API project's billing limits.",502);
+    if(code==="model_not_found")return fail("Configured AI model is unavailable to this API project. Check the Worker's OPENAI_MODEL setting and model access.",502);
+    if(upstream.status===401||upstream.status===403)return fail("AI provider rejected the API credentials or permissions (HTTP "+upstream.status+"). The studio owner must check API access.",502);
+    if(upstream.status===429)return fail("AI provider rate limit reached. Retry later or check API project limits.",502);
+    return fail("AI provider rejected the request (HTTP "+upstream.status+"). Check project billing/model access or retry later.",502);
+   }
    const data=await upstream.json(),proposal=readProposal(data,b);
    return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null},remaining:quota.remaining,referenceIds:[...refs.guidance,...refs.images].map(r=>({id:r.id,name:r.name}))});
-  }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"AI request timed out. Use a smaller request.": "No valid complete proposal returned. Refine the brief or try a smaller revision.",502);}
+  }catch(e){const safe=["Model reached its output limit. Request a simpler design or fewer details.","Model could not complete the proposal due to content filtering.","Model did not complete the proposal.","Model declined the request."];return fail(e.name==="TimeoutError"||e.name==="AbortError"?"AI request timed out. Use a smaller request.":safe.includes(e.message)?e.message:"No valid complete proposal returned. Refine the brief or try a smaller revision.",502);}
  }
 };

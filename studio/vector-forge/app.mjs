@@ -404,7 +404,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  document.documentElement.dataset.theme=theme.value;
  theme.onchange=()=>{document.documentElement.dataset.theme=theme.value;try{localStorage.setItem("vf-theme",theme.value);}catch{}};
  for(const b of document.querySelectorAll("[data-task]"))b.onclick=()=>{$("ai-mode").value=b.dataset.task;$("ai-mode").dispatchEvent(new Event("change"));};
- $("ai-mode").addEventListener("change",()=>{for(const b of document.querySelectorAll("[data-task]"))b.setAttribute("aria-pressed",String(b.dataset.task===$("ai-mode").value));});
+ $("ai-mode").addEventListener("change",()=>{for(const b of document.querySelectorAll("[data-task]"))b.setAttribute("aria-pressed",String(b.dataset.task===$("ai-mode").value));$("ai-create-context").hidden=$("ai-mode").value!=="create";});
 
  $("regions").onchange=()=>select($("regions").value);
  $("name").onchange=()=>{commit({...state,name:$("name").value.trim().slice(0,100)||"Untitled study"});};
@@ -469,7 +469,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("review-apply").onclick=()=>reviewKind==="local"?applyLocalFinish():$("ai-apply").click();$("review-discard").onclick=()=>reviewKind==="local"?discardLocalFinish():$("ai-discard").click();
  $("review-refine").onclick=()=>{setPanel("ai");$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
- const aiMessage=s=>{$("ai-message").textContent=s;};
+ const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
  function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
  function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
 
@@ -831,14 +831,16 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   const svg=materialize(base.svg,base.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),960);
   svg.setAttribute("width",w);svg.setAttribute("height",h);
   const url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));
-  try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("Canvas preview could not render."));img.src=url;});return jpegPreview(img);}finally{URL.revokeObjectURL(url);}
+  try{const img=new Image();await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Canvas preview timed out.")),12000);img.onload=()=>{clearTimeout(timer);resolve();};img.onerror=()=>{clearTimeout(timer);reject(Error("Canvas preview could not render."));};img.src=url;});return jpegPreview(img);}finally{URL.revokeObjectURL(url);}
  }
  async function api(path,options={}){
-  const res=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"no-store",...options});
+  let res;try{res=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"no-store",...options});}catch(e){throw Error(e.name==="AbortError"||e.name==="TimeoutError"?"Request timed out. Check your connection; a paid attempt may already have been counted.":"Network or session connection failed. Reopen the private studio and sign in if prompted.");}
+  if(res.status===401||res.status===403)throw Error("Studio session or permission rejected ("+res.status+"). Reopen the private studio and sign in if prompted.");
   if(!String(res.headers.get("content-type")||"").includes("application/json"))throw Error("Private AI server is not configured on this address.");
   const data=await res.json();if(!res.ok)throw Error(data.error||(data.conflict?"Revision conflict: latest shared version is "+data.latest:data.full?"Shared library capacity reached.":"Server returned an error."));return data;
  }
- $("ai-status").onclick=async()=>{setBusy(true);try{const s=await api("/api/ai/status");aiMessage(s.configured?"Connected · "+s.model:"AI service exists but the owner must configure the key and quota.");}catch(e){aiMessage("Connection unavailable: "+e.message);}finally{setBusy(false);}};
+ function aiSignal(ms){const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);return {signal:c.signal,dispose:()=>clearTimeout(timer)};}
+ $("ai-status").onclick=async()=>{setBusy(true);const control=aiSignal(12000);try{const s=await api("/api/ai/status",{signal:control.signal});aiMessage(s.configured?"Worker configured · "+s.model+" · provider access and remaining quota not verified.":"AI service exists but the owner must configure the key and quota.");}catch(e){aiMessage("Connection unavailable: "+e.message);}finally{control.dispose();setBusy(false);}};
  $("ai-discard").onclick=()=>{clearAI();aiMessage("Proposal discarded; original unchanged.");};
 
  function syncAIFinish(){
@@ -913,18 +915,20 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
 
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
-  const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
+  if(!state)return aiMessage("Project is still loading. Try again once the artwork appears.");
+  const base=structuredClone(state),baseKey=JSON.stringify(state),includeCanvas=task!=="create"||$("ai-include-canvas").checked,source=includeCanvas?base:{...base,svg:blank,effects:{}},requestSelected=task==="create"?"":selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
-  if(!documentBudget(base).ai)return aiMessage(budgetMessage(documentBudget(base))+". No paid request sent.");
+  if(!documentBudget(source).ai)return aiMessage(budgetMessage(documentBudget(source))+(task==="create"?". Turn off Include current artwork to create independently.":"")+". No paid request sent.");
   let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);directedPrompt=composeBrief(prompt,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
-  const localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;
-  clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
+  let localAssets;try{localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;}catch(e){return aiMessage("Local finish preparation failed: "+e.message+". No paid request sent.");}
+  clearAI();setBusy(true);aiMessage("Preparing creative brief…");let control=null,sent=false;
   try{
-   const images=[await scenePreview(base)];
+   const images=includeCanvas?[await scenePreview(source)]:[];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
-   const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
+   const context=includeCanvas?JSON.stringify({regions:regions(parse(source.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:source.effects}).slice(0,16000):"";
+   if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission. Try again.");
+   aiMessage("Generating editable SVG proposal · paid request submitted. Keep this page open.");control=aiSignal(175000);sent=true;
+   const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
@@ -935,7 +939,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    const usage=data.usage||{};
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
-  }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message);}finally{setBusy(false);}
+  }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message+(sent?"":" · No paid request sent."));}finally{control?.dispose();setBusy(false);}
  };
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished)next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 

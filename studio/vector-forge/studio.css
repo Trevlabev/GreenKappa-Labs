@@ -170,3 +170,5 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* Keep the mobile stage and inspector measurable even after workspace switches. */
 @media(max-width:760px){body[data-active-workspace] main{display:block;min-width:0;overflow:visible}body[data-active-workspace] .inspector{width:100%;min-width:0}body.task-workspace .workspace{display:block;height:auto;min-height:300px;overflow:visible}body.task-workspace .task-stage:not([hidden]){display:block;min-height:300px;max-height:none;overflow:visible}body.task-workspace .photo-stage:not([hidden]){display:flex}.workspaces button[data-workspace]{flex:0 0 auto;min-height:48px}}
+
+.director-live-status{border:1px solid var(--edge);border-radius:7px;padding:10px;overflow-wrap:anywhere;line-height:1.5;font-size:13px} @media(max-width:760px){#ai-action-dock{position:sticky;bottom:0;padding-bottom:max(10px,env(safe-area-inset-bottom));z-index:12}#ai-message{overflow-wrap:anywhere;white-space:normal}#ai-submit,#ai-status{min-height:44px}}
