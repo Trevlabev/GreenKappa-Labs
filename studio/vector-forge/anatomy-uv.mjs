@@ -110,10 +110,10 @@ export function surfaceAnchor(top,u,v){
  for(let i=0;i<top.faces.length;i++){const f=top.faces[i];if(!f.normal)continue;const b=bary2(...f.uv,u,v);if(b&&Math.min(...b)>=-1e-6){return {face:i,point:[0,1,2].map(k=>b.reduce((s,w,j)=>s+w*f.p[j][k],0)),normal:f.normal};}}
  return null;
 }
-export function surfacePatch(top,{u,v,width,rotation,aspect}){
- if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||Math.abs(rotation)>180)throw Error("Invalid surface projection");
+export function surfacePatch(top,{u,v,width,rotation,aspect,height}){
+ if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||(height!==undefined&&(!Number.isFinite(height)||height<=0||height>1))||Math.abs(rotation)>180)throw Error("Invalid surface projection");
  const anchor=surfaceAnchor(top,u,v);if(!anchor)return [];
- const {point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right),angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),w=width*top.extent,h=w/aspect,depth=Math.min(top.extent*.18,Math.max(w,h)*.65);
+ const {point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right),angle=rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),w=width*top.extent,h=(height??width/aspect)*top.extent,depth=Math.min(top.extent*.18,Math.max(w,h)*.65);
  const project=p=>{const d=sub3(p,point),x=dot3(d,right),y=-dot3(d,up);return [(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5,dot3(d,normal)];};
  const queue=[anchor.face],seen=new Set(queue),out=[];
  for(let k=0;k<queue.length;k++){const f=top.faces[queue[k]];if(!f.normal||dot3(f.normal,normal)<.12)continue;const q=f.p.map(project);
@@ -138,7 +138,7 @@ const projectionCache=new WeakMap();
 export function drawSurfaceDecals(canvas,mesh,placements){
  if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,top=surfaceTopology(mesh);ctx.clearRect(0,0,w,h);
- for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.rotation,w,h].join("/");let cached=projectionCache.get(p);
+ for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,w,h].join("/");let cached=projectionCache.get(p);
  if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=surfacePatch(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY};projectionCache.set(p,cached);}
  ctx.save();ctx.globalAlpha=p.opacity;ctx.drawImage(cached.layer,cached.x,cached.y);ctx.restore();}
 }
@@ -146,6 +146,30 @@ export function validateSurfaceLayout(data){
  if(!data||data.version!==2)throw Error("This workspace requires a version 2 surface layout. Open older UV layouts in v0.21; automatic conversion would change artwork placement.");
  if(!Number.isFinite(data.bodyHeight)||data.bodyHeight<130||data.bodyHeight>220)throw Error("Invalid reference body height");
  // Validate shared fields against the existing schema, allowing smaller surface widths.
- if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1))throw Error("Invalid surface width");
+ if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1||(p.height!==undefined&&(!Number.isFinite(p.height)||p.height<.002||p.height>1))))throw Error("Invalid surface width");
  validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});return data;
+}
+
+// Inches are a UI unit; the portable V2 schema retains centimetre reference height and model-relative dimensions.
+export const INCH_CM=2.54;
+export function inchesToModel(inches,bodyHeight){if(!Number.isFinite(inches)||inches<=0||!Number.isFinite(bodyHeight)||bodyHeight<=0)throw Error("Invalid size");return inches*INCH_CM/bodyHeight;}
+export function modelToInches(value,bodyHeight){return value*bodyHeight/INCH_CM;}
+export function decalDimensions(p){const height=p.height??p.width*p.image.height/p.image.width;return {width:p.width,height};}
+export function resizeSurfaceDecal(p,axis,value,locked=false){
+ if(!["width","height"].includes(axis)||!Number.isFinite(value))throw Error("Invalid resize");
+ const old=decalDimensions(p),clamp=n=>Math.max(.002,Math.min(1,n)),other=axis==="width"?"height":"width",next={...old,[axis]:clamp(value)};
+ if(locked){const ratio=Math.min(1/old.width,1/old.height,Math.max(.002/old.width,.002/old.height,next[axis]/old[axis]));return {width:old.width*ratio,height:old.height*ratio};}
+ return next;
+}
+export function surfaceDecalAt(canvas,mesh,placements,u,v){
+ const x=Math.max(0,Math.min(canvas.width-1,Math.floor(u*canvas.width))),y=Math.max(0,Math.min(canvas.height-1,Math.floor((1-v)*canvas.height)));
+ for(let i=placements.length-1;i>=0;i--){const p=placements[i],c=projectionCache.get(p);if(!p.visible||p.opacity<=0||!c||c.mesh!==mesh)continue;const lx=x-c.x,ly=y-c.y;if(lx<0||ly<0||lx>=c.layer.width||ly>=c.layer.height)continue;
+ if(c.layer.getContext("2d").getImageData(lx,ly,1,1).data[3]*p.opacity>15)return p;}
+ return null;
+}
+// Project an anchor into normalized device coordinates using the same camera as the body renderer.
+export function surfaceScreenPoint(mesh,u,v,{yaw,pitch,aspect}){
+ const anchor=surfaceAnchor(surfaceTopology(mesh),u,v);if(!anchor)return null;
+ const [x,y,z]=anchor.point,a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),X=ca*x+sa*z,Z=-sa*x+ca*z,scale=1.7/mesh.extent;
+ return {x:X*scale/Math.max(1,aspect),y:(cb*y-sb*Z)*scale*Math.min(1,aspect)};
 }
