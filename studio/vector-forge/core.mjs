@@ -199,3 +199,49 @@ export function componentTextileSettings(raw={},analysis=null){
  const angle=raw.autoDirection&&Number.isFinite(analysis?.angle)?analysis.angle:raw.angle;
  return materialSettings({...raw,type:variant==="satin"?"satin":"tatami",textile:variant,angle,density:raw.density,curvature:raw.curvature,sheen:raw.sheen,lightAngle:raw.lightAngle});
 }
+
+// Portable component material recipes. No project IDs, SVG or external dependencies.
+export const MATERIAL_RECIPE_LIMIT=32;
+export const MATERIAL_RECIPE_BYTES=16000;
+export function materialRecipe(name,effect){
+ if(typeof name!=="string"||!name.trim()||name.trim().length>80||/[\u0000-\u001f\u007f]/.test(name))throw Error("Recipe name must contain 1–80 printable characters.");
+ if(!effect||typeof effect!=="object"||Array.isArray(effect)||!["surface","fabricated","satin","tatami","binding","sticker","enamel"].includes(effect.type))throw Error("Unsupported component material recipe.");
+ if(["surface","fabricated"].includes(effect.type)&&effect.version!=null&&effect.version!==1)throw Error("Unsupported material effect version.");
+ if(effect.type==="surface"&&effect.texture!=null&&!normalizeSurfaceTexture(effect.texture))throw Error("Invalid captured surface map.");
+ if(effect.type==="surface"&&effect.optics!=null&&!componentOptics(effect.optics))throw Error("Unsupported optical profile.");
+ return {format:"inklith-material-recipe",version:1,name:name.trim(),effect:materialSettings(effect)};
+}
+export function parseMaterialRecipe(raw){
+ if(!raw||raw.format!=="inklith-material-recipe"||raw.version!==1)throw Error("Unsupported material recipe file.");
+ return materialRecipe(raw.name,raw.effect);
+}
+export function materialRecipeLibrary(raw){
+ if(!Array.isArray(raw)||raw.length>MATERIAL_RECIPE_LIMIT)throw Error("Invalid local recipe library.");
+ const recipes=raw.map(parseMaterialRecipe),names=new Set();
+ for(const p of recipes){const key=p.name.toLowerCase();if(names.has(key))throw Error("Duplicate recipe name.");names.add(key);}
+ return recipes;
+}
+export function upsertMaterialRecipe(library,raw,replace=false){
+ const list=materialRecipeLibrary(library),p=parseMaterialRecipe(raw),i=list.findIndex(x=>x.name.toLowerCase()===p.name.toLowerCase());
+ if(i>=0&&!replace)throw Error("A recipe with that name already exists.");
+ if(i<0&&list.length>=MATERIAL_RECIPE_LIMIT)throw Error("Maximum 32 saved component recipes.");
+ if(i>=0)list[i]=p;else list.push(p);return list;
+}
+export function builtinMaterialRecipes(){
+ const rig={elevation:40,key:1,fill:.35,rim:.15,temperature:5600};
+ const opt=(profile,environment="softbox",reflection=.8)=>({profile,environment,reflection,direction:0,phase:0,edge:.55});
+ return [
+ materialRecipe("Ivory / matte bone",{type:"surface",recipe:"matte",rig}),
+ materialRecipe("Violet glazed porcelain",{type:"surface",recipe:"porcelain",rig,optics:opt("ceramic")}),
+ materialRecipe("Warm polished gold",{type:"surface",recipe:"metal",rig,optics:opt("polished","horizon")}),
+ materialRecipe("Brushed silver",{type:"surface",recipe:"metal",color:"#acb5c7",roughness:.35,rig,optics:opt("brushed")}),
+ materialRecipe("Tinted blue glass",{type:"surface",recipe:"glass",rig,optics:opt("glass")}),
+ materialRecipe("Cyan–violet holographic foil",{type:"surface",recipe:"custom",color:"#476bbd",roughness:.12,metallic:.65,translucency:.3,rig,optics:opt("holographic","neon")}),
+ materialRecipe("Iridescent film",{type:"surface",recipe:"custom",color:"#9d8ac6",roughness:.24,metallic:.38,rig,optics:opt("iridescent")}),
+ materialRecipe("Satin embroidery",{type:"satin",textile:"satin",angle:35,density:1.2,curvature:.75,sheen:.75,strength:.85}),
+ materialRecipe("Woven embroidery",{type:"tatami",textile:"woven",angle:45,density:1.1,curvature:.55,sheen:.5,strength:.8}),
+ materialRecipe("Enamel / gold partition",{type:"fabricated",family:"enamel",metalFinish:"gold",width:3,depth:.65,strength:.8}),
+ materialRecipe("Matte molded rubber",{type:"fabricated",family:"rubber",width:4,depth:.65,strength:.8}),
+ materialRecipe("Vinyl inner edge",{type:"fabricated",family:"vinyl",width:2,depth:.4,strength:.75})
+ ];
+}
