@@ -502,7 +502,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return svg;
  }
  function openReview(){
-  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=false;
+  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
@@ -513,7 +513,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
  function clearAI(keepGallery=false){if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate;}if($("ai-workflow")){for(const id of ["ai-workflow","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
+ function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-image-aspect","ai-image-background","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
@@ -929,10 +929,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function syncAIFinish(){
   if(!$("ai-finish"))return;
   const p=finishPreset($("ai-finish").value)||FINISH_PRESETS.none,task=$("ai-mode").value,restricted=task==="edit"&&$("ai-selected").checked;
-  const available=p.family!=="none"&&task!=="critique"&&!restricted;
+  const imageNative=task==="create"&&$("ai-workflow").value==="advanced"&&$("ai-engine").value==="image";
+  const available=p.family!=="none"&&task!=="critique"&&!restricted&&!imageNative;
   $("ai-finish-renderer").disabled=!available;
   if(!available)$("ai-finish-renderer").value="ai";
-  $("ai-finish-description").textContent=p.family==="none"?"No automatic treatment. Your creative brief directs the artwork.":p.guidance+(available?" Choose AI + local finish to construct the procedural treatment after the design.":" AI direction only for critique or selected-region revisions.");
+  $("ai-finish-description").textContent=p.family==="none"?"No automatic treatment. Your creative brief directs the artwork.":p.guidance+(available?" Choose AI + local finish to construct the procedural treatment after the design.":imageNative?" Image-native finish is rendered by the image model.":" AI direction only for critique or selected-region revisions.");
  }
  if($("ai-finish")){
   for(const id of ["ai-finish","ai-mode","ai-selected"])$(id).addEventListener("change",()=>{if(id==="ai-finish"&&$("ai-finish").value!=="none")$("ai-finish-renderer").value="procedural";syncAIFinish();});
@@ -982,7 +983,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!aiCandidate)return;
   if($("ai-finish-review")){$("ai-finish-review").hidden=!aiFinishNote;$("ai-finish-note").textContent=aiFinishNote;$("ai-finish-view").value=aiCandidate===aiFinished?"finished":"master";$("ai-finish-view").querySelector('[value="finished"]').disabled=!aiFinished;}
   const preview=reviewClone(aiCandidate,"ai-inline-");$("ai-preview").replaceChildren(preview);$("ai-preview").hidden=false;
-  $("ai-apply").disabled=false;$("ai-refine").disabled=false;$("review-open").hidden=false;
+  $("ai-apply").disabled=false;$("ai-refine").disabled=hasEmbeddedRaster(aiMaster?.svg);$("review-open").hidden=false;
   if(activeWorkspace==="ai"){openReview();if(mobileMedia.matches){document.body.classList.add("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}}
  }
  if($("ai-master-export"))$("ai-master-export").onclick=()=>{
@@ -1000,7 +1001,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function syncCandidateGallery(){
   const bar=$("review-gallery");if(!bar)return;
   bar.hidden=reviewKind!=="ai"||!directorGallery.length;
-  const list=$("review-gallery-list");list.replaceChildren(...directorGallery.map((entry,i)=>new Option("Candidate "+(i+1),String(i))));
+  const list=$("review-gallery-list");list.replaceChildren(...directorGallery.map((entry,i)=>new Option("Candidate "+(i+1)+(hasEmbeddedRaster(entry.master?.svg)?" · image":" · vector"),String(i))));
   if(directorGalleryIndex>=0)list.value=String(directorGalleryIndex);
   list.disabled=directorBusy;$("review-gallery-add").disabled=directorBusy||directorGallery.length>=3;
   $("review-gallery-count").textContent=directorGallery.length+" / 3 alternatives · each generation uses 1 paid request";
@@ -1026,11 +1027,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function directorPlanKey(){return JSON.stringify({prompt:$("ai-prompt").value.trim(),finish:$("ai-finish").value,profile:$("ai-construction-profile").value,exaggeration:$("ai-exaggeration").value,black:$("ai-black-emphasis").value,detail:$("ai-detail-density").value});}
  function syncDirectorWorkflow(){
   const advanced=$("ai-workflow").value==="advanced",create=$("ai-mode").value==="create";
-  $("ai-plan-panel").hidden=!advanced||!create;$("ai-workflow-hint").textContent=advanced?(create?"Plan and approve a composition before generating. Optional AI planning consumes one additional request; manual planning is free.":"Advanced planning is currently for Create. Revise and Critique retain their existing workflow."):"Single-request generation, revision or critique. Existing controls and approval workflow are unchanged.";
+  $("ai-plan-panel").hidden=!advanced||!create;$("ai-engine-controls").hidden=!advanced||!create;$("ai-image-options").hidden=!advanced||!create||$("ai-engine").value!=="image";syncAIFinish();$("ai-workflow-hint").textContent=advanced?(create?"Plan and approve a composition before generating. Optional AI planning consumes one additional request; manual planning is free.":"Advanced planning is currently for Create. Revise and Critique retain their existing workflow."):"Single-request generation, revision or critique. Existing controls and approval workflow are unchanged.";
   $("ai-plan-approve").disabled=!$("ai-plan-text").value.trim()||$("ai-plan-text").value.trim().length>3000;
  }
  function invalidateDirectorPlan(){approvedDirectorPlan=null;$("ai-plan-status").textContent="Plan not approved. Review or edit the plan before approval.";syncDirectorWorkflow();}
- $("ai-workflow").onchange=syncDirectorWorkflow;$("ai-mode").addEventListener("change",syncDirectorWorkflow);
+ $("ai-workflow").onchange=syncDirectorWorkflow;$("ai-engine").onchange=syncDirectorWorkflow;$("ai-mode").addEventListener("change",syncDirectorWorkflow);
  for(const id of ["ai-prompt","ai-finish","ai-construction-profile","ai-exaggeration","ai-black-emphasis","ai-detail-density","ai-plan-text"])$(id).addEventListener("input",invalidateDirectorPlan);
  $("ai-plan-approve").onclick=()=>{try{const brief=$("ai-prompt").value.trim(),plan=$("ai-plan-text").value.trim();approvedPlanPrompt(brief,plan);approvedDirectorPlan={key:directorPlanKey(),text:plan};$("ai-plan-status").textContent="Plan approved for this brief. Generate proposal when ready.";}catch(e){$("ai-plan-status").textContent=e.message;}};
  $("ai-plan-request").onclick=async()=>{
@@ -1049,9 +1050,25 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){$("ai-plan-status").textContent="Planning failed: "+e.message+(sent?"":" · No paid request sent.");}finally{control?.dispose();setBusy(false);}
  };
  syncDirectorWorkflow();
+ async function imageNativeCandidate(data,base){
+  const src=data?.image;
+  if(typeof src!=="string"||src.length>12000022||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src))throw Error("Invalid generated image.");
+  const image=await imageFromURL(src),w=image.naturalWidth,h=image.naturalHeight;
+  if(![w,h].every(v=>Number.isInteger(v)&&v>0&&v<=1536)||w!==data.width||h!==data.height)throw Error("Generated image dimensions differ from the response.");
+  const vb=[0,0,w,h];let href=null,actual=null;
+  for(const edge of [1024,896,768,640,512,384,256]){
+   const [rw,rh]=rasterSize(vb,edge),c=rasterCanvasNew(rw,rh);
+   try{c.getContext("2d").drawImage(image,0,0,rw,rh);const uri=c.toDataURL("image/png");try{actual=pngDimensions(uri);href=uri;break;}catch{}}finally{c.width=c.height=1;}
+  }
+  if(!href)throw Error("Generated image exceeds the embedded raster budget.");
+  const svg=parse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+vb.join(" ")+'"/>'),layer=rasterImage(uid(),vb,href);layer.setAttribute("data-vf-label","AI image-native artwork");svg.append(layer);
+  return {master:{...base,name:treatmentName(base,"Image-native"),svg:serial(parse(serial(svg))),effects:{}},dimensions:actual.width+" × "+actual.height};
+ }
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   if(!state)return aiMessage("Project is still loading. Try again once the artwork appears.");
+  const imageNative=task==="create"&&$("ai-workflow").value==="advanced"&&$("ai-engine").value==="image";
+  if(imageNative&&($("ai-include-canvas").checked||$("ai-portfolio").checked||($("ai-reference").checked&&!$("reference").hidden)))return aiMessage("Image-native generation is text-only in this release. Disable current artwork, private portfolio and any loaded reference before generating. No paid request sent.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),includeCanvas=task!=="create"||$("ai-include-canvas").checked,source=includeCanvas?base:{...base,svg:blank,effects:{}},requestSelected=task==="create"?"":selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
   if(includeCanvas&&hasEmbeddedRaster(base.svg))return aiMessage("Hybrid projects are local-only for now. Turn off Include current artwork for independent Create, or use a vector-only copy for revision; no paid request sent.");
@@ -1063,6 +1080,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(keepAlternatives&&directorGallery.length>=3)return aiMessage("Three candidates already available. Apply or discard the gallery before starting another. No paid request sent.");
   const previousIndex=keepAlternatives?directorGalleryIndex:-1;clearAI(keepAlternatives);setBusy(true);aiMessage("Preparing creative brief…");let control=null,sent=false;
   try{
+   if(imageNative){
+    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission.");
+    aiMessage("Generating one image-native candidate · paid request submitted.");control=aiSignal(175000);sent=true;
+    const data=await api("/api/ai/image",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:directedPrompt,finish:finishRequest.finish,aspect:$("ai-image-aspect").value,background:$("ai-image-background").value})});
+    const imported=await imageNativeCandidate(data,base);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while generating.");
+    aiMaster=imported.master;aiFinished=null;aiFinishNote="";aiFinishRequest=finishRequest;aiLocalAssets=null;aiBase=baseKey;aiScope=null;aiOriginalPrompt=prompt;aiPortfolio=false;
+    $("ai-summary").textContent="Image-native candidate · "+imported.dimensions+" stored pixels. Paint, mask and transform this raster layer locally. Vector refinement and region-based material construction require reconstruction.";$("ai-usage").textContent=(data.model||"Image model")+" · one image request · "+(data.remaining??"unknown")+" requests remaining today. Image and vector request prices may differ.";$("ai-result").hidden=false;
+    reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;syncCandidateGallery();aiMessage("Image candidate ready. Inspect before applying. Original artwork unchanged.");return;
+   }
    const images=includeCanvas?[await scenePreview(source)]:[];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=includeCanvas?JSON.stringify({regions:regions(parse(source.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:source.effects}).slice(0,16000):"";
@@ -1082,7 +1108,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
   }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
  };
- $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished)next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
+ $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished||hasEmbeddedRaster(next.svg))next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
 
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null;

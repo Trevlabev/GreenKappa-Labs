@@ -26,6 +26,23 @@ async function readBody(request,max=2400000){
  const all=new Uint8Array(length);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length;}return JSON.parse(new TextDecoder().decode(all));
 }
 const imageOK=v=>typeof v==="string"&&v.length<=1100000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+// Separate, authenticated one-image generation contract. Never accepts image/reference uploads.
+export function validateImageInput(b){
+ if(!b||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>8000||typeof b.finish!=="string"||!finishPreset(b.finish)||!["square","portrait","landscape"].includes(b.aspect)||!["transparent","opaque"].includes(b.background)||Object.keys(b).some(k=>!["prompt","finish","aspect","background"].includes(k)))throw Error("Invalid text-only image generation request.");
+ return {prompt:b.prompt,finish:b.finish,aspect:b.aspect,background:b.background};
+}
+export function imageProviderRequest(b,env={}){
+ const p=finishPreset(b.finish),guidance=p?.family==="none"?"":p?.guidance||"";
+ return {model:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare",prompt:"Create an original artist-directed New School tattoo illustration. Prioritize expressive asymmetry, strong readable silhouette, intentional structural black, varied contour hierarchy, sculptural color planes, saturated chromatic shadows, material-specific reflections and legibility at tattoo scale. No mockup, skin, text or watermark unless explicitly requested. Preserve the artist's specified subject and composition. "+(b.background==="transparent"?"Isolate the design against a transparent background.":"Use a clean opaque background.")+"\n"+guidance+"\nArtist brief:\n"+b.prompt,n:1,size:{square:"1024x1024",portrait:"1024x1536",landscape:"1536x1024"}[b.aspect],quality:"medium",background:b.background,output_format:"png"};
+}
+export function validateGeneratedImage(data,aspect){
+ const s=data?.data?.[0]?.b64_json;
+ if(typeof s!=="string"||s.length>12000000||s.length<44||s.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))throw Error("Provider returned an invalid or oversized image.");
+ const h=atob(s.slice(0,44));if(h.length<24||[137,80,78,71,13,10,26,10].some((v,i)=>h.charCodeAt(i)!==v)||h.slice(12,16)!=="IHDR")throw Error("Provider did not return a PNG.");
+ const u=i=>h.charCodeAt(i)*16777216+h.charCodeAt(i+1)*65536+h.charCodeAt(i+2)*256+h.charCodeAt(i+3),width=u(16),height=u(20),expected={square:[1024,1024],portrait:[1024,1536],landscape:[1536,1024]}[aspect];
+ if(!expected||width!==expected[0]||height!==expected[1])throw Error("Provider returned unexpected image dimensions.");
+ return {image:"data:image/png;base64,"+s,width,height};
+}
 export function validateInput(b){
  if(!b||!MODES.has(b.mode)||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>8000||typeof b.svg!=="string"||b.svg.length>180000||typeof b.context!=="string"||b.context.length>16000||typeof b.selected!=="string"||b.selected.length>160||typeof b.selectedOnly!=="boolean"||b.selectedOnly&&!b.selected||!Array.isArray(b.images)||b.images.length>2||!b.images.every(imageOK))throw Error("Invalid request or artwork exceeds AI limits.");
  if(b.mode==="plan"&&(b.svg||b.selectedOnly||b.selected||b.context||b.images.length||b.portfolio===true||b.finishRenderer==="procedural"))throw Error("Planning accepts a text brief only; references and artwork belong to the separate generation request.");
@@ -98,13 +115,27 @@ export default {
     return json(await res.json(),res.status);
    }catch{return fail("Shared library request failed.",400);}
   }
-  if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,model:env.OPENAI_MODEL||"gpt-6.2-sol"});
-  if(url.pathname!=="/api/ai/propose"||request.method!=="POST")return fail("Not found.",404);
+  if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
+  if(!["/api/ai/propose","/api/ai/image"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
-  let b;try{b=validateInput(await readBody(request));}catch(e){return fail(e.message);}
+  const imageRequest=url.pathname==="/api/ai/image";
+  let b;try{b=imageRequest?validateImageInput(await readBody(request,64000)):validateInput(await readBody(request));}catch(e){return fail(e.message);}
   let refs={guidance:[],images:[]};if(b.portfolio){if(!env.LIBRARY)return fail("Private reference library is unavailable.",503);try{const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify({action:"retrieve",prompt:(b.prompt+" "+(finishPreset(b.finish)?.label||"")).slice(0,8000)})});if(!res.ok)throw Error();refs=await res.json();}catch{return fail("Private reference retrieval failed.",503);}}
   let quota;try{const response=await env.QUOTA.get(env.QUOTA.idFromName("vector-forge-studio")).fetch("https://quota.internal/",{method:"POST"});quota=await response.json();if(!response.ok||!quota.allowed)return fail("Daily studio request allowance exhausted.",429);}catch{return fail("Studio quota service unavailable.",503);}
+  if(imageRequest){
+   try{
+    const upstream=await fetch("https://api.openai.com/v1/images/generations",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(imageProviderRequest(b,env)),signal:AbortSignal.timeout(150000)});
+    if(!upstream.ok){let code="";try{code=(await upstream.json())?.error?.code||"";}catch{}
+     if(code==="insufficient_quota")return fail("Image provider billing or API quota is exhausted.",502);
+     if(code==="model_not_found"||upstream.status===401||upstream.status===403)return fail("Image model access or API permissions unavailable. Check OPENAI_IMAGE_MODEL and the API project.",502);
+     if(upstream.status===429)return fail("Image provider rate limit reached.",502);
+     return fail("Image provider rejected the request (HTTP "+upstream.status+"). Check model access, billing or content restrictions.",502);
+    }
+    const data=await readBody(upstream,12500000),result=validateGeneratedImage(data,b.aspect);
+    return json({...result,model:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare",remaining:quota.remaining});
+   }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Image generation timed out.":"No valid complete image returned.",502);}
+  }
   try{
    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildRequest(b,env,refs)),signal:AbortSignal.timeout(150000)});
    if(!upstream.ok){let code="";try{code=(await upstream.json())?.error?.code||"";}catch{}

@@ -31,3 +31,8 @@ Run node --test worker.test.mjs from this directory with a current Node version.
 ## v0.4 private shared library
 
 The v2 migration creates the `StudioLibrary` SQLite Durable Object. Preserve the `LIBRARY` binding and both migrations. The same authenticated origin and session checks protect `/api/library` and `/api/ai/*`. Both authorized studio users may edit reference records and save projects; revisions use expected-version conflict protection. Private library data is never bundled into static assets. Import the separately provided reference pack only after rights/consent review and successful private deployment. Portfolio inclusion is opt-in per AI proposal; retrieved images/notes are transmitted to OpenAI. The existing quota still applies to paid AI requests. Library storage and Worker requests may be billable according to Cloudflare plan. No live deployment verified. See ../RELEASE_0_4.md.
+
+
+## Optional image-native generation
+
+Advanced Create can use the OpenAI Image API (`/v1/images/generations`) with `OPENAI_IMAGE_MODEL` (default `gpt-image-2.5-flare`). Existing API secret, authentication and daily request allowance are reused. Model access and billing must be enabled in the owner API project. One medium-quality PNG per explicit request, transparent/opaque and square/portrait/landscape. Text only; no source artwork, portfolio or reference images are accepted. Results are returned as bounded PNG data and resized locally to fit the existing embedded raster limits. Image pricing differs from vector requests. No new secret or migration.
