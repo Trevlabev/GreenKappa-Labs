@@ -1,3 +1,4 @@
+import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
@@ -122,7 +123,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(g.childNodes.length)parent.insertBefore(g,el.nextSibling);
   }return svg;
  }
- function saveDraft(){let snapshot=structuredClone(state);$("save-state").textContent="Saving local draft…";storePut({...snapshot,id:"__draft",draftId:state.id,updated:Date.now()}).then(()=>{$("save-state").textContent="Local draft saved";}).catch(e=>{$("save-state").textContent="Local save unavailable";status("Autosave unavailable: "+e.message);});}
+ let draftSequence=0,draftQueue=Promise.resolve();
+ function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence;$("save-state").textContent="Saving local draft…";
+ draftQueue=draftQueue.catch(()=>{}).then(async()=>{if(seq!==draftSequence)return;try{await storePut({...snapshot,id:"__draft",draftId:snapshot.id,updated:Date.now()});if(seq===draftSequence)$("save-state").textContent="Local draft saved";}catch(e){if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";status("Autosave unavailable: "+e.message);}}});}
  function commit(next,select=selected){
   history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];state=next;selected=select;render();saveDraft();
  }
@@ -158,7 +161,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    $("material-state").textContent=e?`Active: ${e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
   }else $("material-state").textContent="Select a region.";
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;
-  $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;
+  $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=budgetMessage(budget);
  }
  function fit(){
   const svg=$("stage").querySelector("svg");if(!svg)return;
@@ -635,7 +638,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }
    const next={...base,name:treatmentName(base,"Linework"),svg:serial(parse(serial(svg))),effects:{}};
 
-   return {next,message:result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background"};
+   return {next,message:result.paths.length+" editable paths · "+result.groups.length+" line groups · transparent background · "+budgetMessage(documentBudget(next))};
  }
  async function previewLinework(){
   if(localBusy)return;localBusy=true;$("line-preview").disabled=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;
@@ -826,20 +829,20 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
-  if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
-  let finishRequest;try{finishRequest=readAIFinish(task,only);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
+  if(!documentBudget(base).ai)return aiMessage(budgetMessage(documentBudget(base))+". No paid request sent.");
+  let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);directedPrompt=composeBrief(prompt,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   const localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;
   clearAI();setBusy(true);aiMessage("Preparing artwork and requesting a paid AI proposal…");
   try{
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const directedPrompt=finishRequest.artDirection?(prompt.slice(0,Math.max(1,8000-finishRequest.artDirection.length-32))+"\n\nArtistic controls:\n"+finishRequest.artDirection).slice(0,8000):prompt;
+
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
-   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=directedPrompt;aiPortfolio=portfolioApproved;
+   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=prompt;aiPortfolio=portfolioApproved;
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
@@ -903,7 +906,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
-   const guide=aiFinishRequest?.artDirection||"",tail="\nRefinement direction: "+direction+"\nArtistic controls: "+guide;const prompt=(("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary).slice(0,Math.max(0,8000-tail.length))+tail).slice(0,8000);
+   const guide=aiFinishRequest?.artDirection||"";const prompt=composeBrief("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nRefinement direction: "+direction,guide);
    const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
@@ -991,7 +994,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   sharedStatus(result.projects.length+" shared projects · "+result.references.length+" approved references.");
  }
  $("shared-refresh").onclick=async()=>{if(libraryBusy)return;sharedBusy(true);try{await loadShared();}catch(e){sharedStatus(e.message);}finally{sharedBusy(false);}};
- $("shared-save").onclick=async()=>{if(libraryBusy)return;const snapshot=structuredClone(state);if(!window.confirm("Share this project with both authenticated studio artists?"))return;sharedBusy(true);try{
+ $("shared-save").onclick=async()=>{if(libraryBusy)return;const snapshot=structuredClone(state);if(!documentBudget(snapshot).shared)return sharedStatus(budgetMessage(documentBudget(snapshot))+". Save locally or export a project backup; no shared request sent.");if(!window.confirm("Share this project with both authenticated studio artists?"))return;sharedBusy(true);try{
   const data=await libraryAPI({action:"save",project:snapshot,expectedRevision:sharedVersions.get(snapshot.id)||0});sharedVersions.set(snapshot.id,data.meta.revision);await loadShared();sharedStatus("Shared revision "+data.meta.revision+" saved.");
  }catch(e){sharedStatus("Save failed: "+e.message+" If another revision exists, open the latest shared project or save a local copy under a new project ID.");}finally{sharedBusy(false);}};
  bindFile("private-ref-image",async f=>{if(f.size>20000000||!["image/png","image/jpeg","image/webp"].includes(f.type))throw Error("Choose a supported image under 20 MB.");privateImageFile=f;sharedStatus("Approved image selected: "+f.name);});
@@ -1142,7 +1145,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const makeCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};
   const release=c=>{if(c){c.width=1;c.height=1;}};
   function printPlan(){const s=sizeOf(),l=printTiles(s.width,s.height,$("print-paper").value,Number($("print-overlap").value));return {s,l};}
-  $("print-plan").onclick=()=>{try{const {s,l}=printPlan();output("print-status",s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm (artboard) · "+l.tiles.length+" page(s) · print at actual size.");}catch(e){output("print-status",e.message);}};
+  $("print-plan").onclick=()=>{try{const {s,l}=printPlan();output("print-status",s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm (artboard) · "+l.tiles.length+" page(s) · approx. "+Math.round(printResolution(Math.max(s.width,s.height)).ppi)+" ppi · print at actual size.");}catch(e){output("print-status",e.message);}};
   async function sourceCanvas(base,kind,edge){
    let svg=materialize(base.svg,base.effects);
    if(kind==="stencil"){
@@ -1161,7 +1164,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    let source,tile;const btn=$("print-pdf");btn.disabled=true;
    try{
     const base=structuredClone(state),{s,l}=printPlan(),kind=$("print-kind").value,mirror=$("print-mirror").checked;
-    const edge=Math.min(4500,Math.max(320,Math.round(Math.max(s.width,s.height)/25.4*300)));
+    const {edge}=printResolution(Math.max(s.width,s.height));
     output("print-status","Preparing "+l.tiles.length+" page(s) locally…");
     source=await sourceCanvas(base,kind,edge);const images=[];
     for(const t of l.tiles){
@@ -1191,11 +1194,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }finally{host.remove();}
   }
   $("preflight-run").onclick=async()=>{const b=$("preflight-run");b.disabled=true;try{
-   const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,blackThreshold());if(!m.visible)throw Error("No visible artwork.");
-   const pct=v=>(100*v).toFixed(1)+"%";const gap=Number($("preflight-gap").value),stroke=Number($("preflight-stroke").value);if(![gap,stroke].every(v=>Number.isFinite(v)&&v>0&&v<=20))throw Error("Review thresholds must be greater than 0 and at most 20 mm.");const g=gapMetrics(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,gap),st=explicitStrokeStats(base,s.scale,stroke);
-   $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/512).toFixed(2)+" mm/sample along long edge).";
+   const base=structuredClone(state),key=JSON.stringify(state),s=sizeOf(base),black=blackThreshold(),gap=Number($("preflight-gap").value),stroke=Number($("preflight-stroke").value),edge=Number($("preflight-resolution").value),sizeSetting=$("print-size").value; if(![512,768].includes(edge))throw Error("Invalid sample resolution.");const sample=await sampleArtwork(base,edge),m=pixelMetrics(sample.rgba,sample.w,sample.h,black);if(JSON.stringify(state)!==key||sizeSetting!==$("print-size").value||black!==blackThreshold()||gap!==Number($("preflight-gap").value)||stroke!==Number($("preflight-stroke").value)||edge!==Number($("preflight-resolution").value))throw Error("Artwork or settings changed during analysis. Run again.");if(!m.visible)throw Error("No visible artwork.");
+   const pct=v=>(100*v).toFixed(1)+"%";if(![gap,stroke].every(v=>Number.isFinite(v)&&v>0&&v<=20))throw Error("Review thresholds must be greater than 0 and at most 20 mm.");const g=gapMetrics(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,gap),st=explicitStrokeStats(base,s.scale,stroke),dt=darkThickness(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,stroke,black);
+   $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/edge).toFixed(2)+" mm/sample along long edge).";
    $("preflight-result").textContent+="\nEnclosed transparent scanline gaps below "+gap+" mm: "+g.narrow+" of "+g.total+" runs"+(g.min===null?"":" (smallest sampled "+g.min.toFixed(2)+" mm)")+"\nExplicit numeric strokes below "+stroke+" mm: "+st.thin+" of "+st.count+(st.min===null?"":" (smallest estimated "+st.min.toFixed(2)+" mm)");
-   output("preflight-status","Sampled analysis complete. Gap counts are runs, not unique defects; filled contours and inherited or non-scaling strokes are not measured.");
+   $("preflight-result").textContent+="\nDark-region ridge samples below "+stroke+" mm: "+dt.narrow+" of "+dt.ridges+(dt.min===null?" (no measurable dark regions)":" (smallest approximate "+dt.min.toFixed(2)+" mm)")+(dt.border?"\nDark artwork touches artboard edge; width estimates may be clipped.":"")+(dt.thresholdBelowSample?"\nReview threshold is below sample spacing; increase sample resolution or inspect manually.":"")+(st.count===0?"\nNo explicit numeric strokes measured; this is not a pass.":"");
+   output("preflight-status","Sampled review only. Ridge estimates include filled dark outlines, black masses and corners, not unique defects or exact contour widths. Inherited and non-scaling strokes are not individually measured.");
   }catch(e){output("preflight-status",e.message);}finally{b.disabled=false;}};
   $("preflight-map").onclick=async()=>{let c;const b=$("preflight-map");b.disabled=true;try{c=await sourceCanvas(structuredClone(state),$("preflight-kind").value,Math.min(1500,Number($("resolution").value)));download(await toBlob(c),fileName("png"));output("preflight-status","Transparent reference map exported.");}catch(e){output("preflight-status",e.message);}finally{release(c);b.disabled=false;}};
   $("layer-visibility").onclick=()=>edit((el,svg)=>{const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===el.id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}},"Component visibility changed. Undo restores the prior state.");
