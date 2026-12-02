@@ -165,7 +165,13 @@ export function extractLinework(rgba,w,h,opts={}){
   const p=simplify(chain.points,(mode==="tattoo"?1.15:mode==="structural"?1.3:.75)*simplification),width=inner*(primary?1:detailRatio);
   if(opts.strokeStyle==="adaptive"||opts.strokeStyle==="tapered"){
    const roleOpts=opts.strokeStyle==="adaptive"?{...opts,variance:clamp(opts.variance,0,.95,.55)*(primary?clamp(opts.structuralVariance,0,1,1):clamp(opts.detailVariance,0,1,.65))}:{...opts,variance:0};
-   const profile=lineWeightProfile(p,width,roleOpts,point=>{const x=Math.max(0,Math.min(w-1,Math.floor(point[0]))),y=Math.max(0,Math.min(h-1,Math.floor(point[1])));return clamp(mag[y*w+x]/(high||1)-1,-1,1,0);});
+   const profile=lineWeightProfile(p,width,roleOpts,(point,norm)=>{
+    const at=(x,y)=>Math.max(0,Math.min(h-1,Math.floor(y)))*w+Math.max(0,Math.min(w-1,Math.floor(x)));
+    const i=at(point[0],point[1]),a=at(point[0]+norm[0]*2,point[1]+norm[1]*2),b=at(point[0]-norm[0]*2,point[1]-norm[1]*2);
+    const lum=j=>.2126*rgba[4*j]+.7152*rgba[4*j+1]+.0722*rgba[4*j+2],delta=lum(b)-lum(a),angle=clamp(opts.shadowDirection,-180,180,90)*Math.PI/180;
+    const dot=norm[0]*Math.cos(angle)+norm[1]*Math.sin(angle),facing=Math.abs(delta)>12?dot*Math.sign(delta):2*Math.abs(dot)-1;
+    return {contrast:clamp(mag[i]/(high||1)-1,-1,1,0),facing};
+   });
    add(primary?"Structural lines":"Detail lines",variableOutline(profile),0,"#000000",true);
   }
   else add(primary?"Structural lines":"Detail lines",linePath(p,smooth),opts.strokeStyle==="uniform"?inner:width);
