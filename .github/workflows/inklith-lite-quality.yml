@@ -1,7 +1,7 @@
 name: INKLITHLite quality checks
 on:
   push:
-    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement, staging/inklith-lite-023-tattoo-manipulation, staging/inklith-lite-024-anatomical-realism, staging/inklith-lite-025-wrap-rotate, staging/inklith-lite-026-integrity, staging/inklith-lite-027-direct-manipulation, staging/inklith-lite-028-workspaces, staging/inklith-lite-029-surface-warp, staging/inklith-lite-030-document, staging/inklith-lite-031-hybrid-drawing]
+    branches: [feature/vector-forge-studio, 'staging/inklith-lite-*', 'hotfix/inklith-lite-*']
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'

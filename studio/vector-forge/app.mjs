@@ -14,7 +14,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
-import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion} from "./finish-presets.mjs";
+import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
@@ -621,6 +621,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const el=node("path",{id:uid(),"data-vf-label":label,d,"fill-rule":"evenodd","stroke-linejoin":"round","stroke-linecap":"round",...attrs});group.append(el);return el;
  }
  async function buildMaterialFinish(base,type,strength,borderPct,surface=null){
+   if(hasBakedTreatment(base))throw Error("Use the uncoated master to avoid stacking whole-art material treatments.");
    // Build the silhouette from the base vector artwork, excluding previous material decorations.
    const sample=await sampleArtwork({...base,effects:{}},320),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
    const originalRegions=regions(svg),long=Math.max(vb[2],vb[3]),cell=Math.max(vb[2]/sample.w,vb[3]/sample.h),border=borderPct*Math.max(sample.w,sample.h),profile=materialGeometry(type,surface?.angle??315,surface?.depth??1),pad=border*cell*Math.max(3.2,profile.depth+2.5,profile.shadows[0].distance+2);
@@ -643,9 +644,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     addShape(behind,"Dark inner binding",s.d,{fill,stroke:fill,"stroke-width":border*.78});
    }
    if(type==="peel"){
-    const [x,y]=s.anchor,b=s.bounds,depth=Math.min(Math.max(border*3.6,8),Math.max(6,Math.min(b.maxX-b.minX+1,b.maxY-b.minY+1)*.24)),clipId=uid();
+    const {point:[x,y],sx,sy}=vinylCorner(s.mask,sample.w,sample.h,surface?.peelCorner),b=s.bounds,peelScale=Math.max(.5,Math.min(1.8,Number(surface?.peelScale)||1)),depth=Math.min(Math.max(border*3.6*peelScale,5),Math.max(5,Math.min(b.maxX-b.minX+1,b.maxY-b.minY+1)*.32)),clipId=uid();
     const clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});clip.append(node("path",{d:s.d,fill:"#fff","clip-rule":"evenodd"}));defs(svg).append(clip);
-    const local=groupLabel("Localized curled vinyl corner",{"clip-path":"url(#"+clipId+")"});front.append(local);
+    const clipped=groupLabel("Vinyl silhouette clip",{"clip-path":"url(#"+clipId+")"});front.append(clipped);const local=groupLabel("Localized curled vinyl corner",{transform:"translate("+x+" "+y+") scale("+sx+" "+sy+") translate("+(-x)+" "+(-y)+")"});clipped.append(local);
     const a=[x-depth*1.2,y+depth*.12],z=[x+depth*.12,y-depth*1.2],tip=[x-depth*.56,y-depth*.48],gradId=uid();
     const grad=node("linearGradient",{id:gradId,x1:"0%",y1:"0%",x2:"100%",y2:"100%"});for(const [offset,color] of [["0%","#9d9693"],["43%","#eee8df"],["74%","#fffdf7"],["100%","#d3c9be"]])grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
     const q=p=>p.map(v=>Number(v.toFixed(3))).join(" ");
@@ -667,11 +668,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     candidates.sort((a,b)=>b.area-a.area);
     for(const {el,geo,analysis} of candidates.slice(0,textile?56:metal?32:26)){
      if(textile){const orientation=analysis.angle;effects[el.id]=materialSettings({type:analysis.stitch,angle:orientation,spacing:Math.max(.5,long*.007),length:Math.max(1,long*.022),strength:Math.min(1,strength*.98),width:border*cell*.18});changed++;}
-     else if(metal){effects[el.id]=materialSettings({type:"enamel",angle:35,spacing:4,length:12,strength,width:Math.max(.5,border*cell*.20)});changed++;}
      else{
-      // Matte edge relief in each region, not a reflective metal partition.
-      const rim=groupLabel("Molded compartment relief",{"data-vf-owner":el.id});
-      rim.append(coat(cloneRegion(el),"none","#1b1721",Math.max(.5,border*cell*.25),strength*.85),coat(cloneRegion(el),"none","#b2a8bd",Math.max(.5,border*cell*.10),strength*.32));
+      const recipe=materialBevel(type,surface?.angle??315,surface?.bevel??1,surface?.metalFinish),[x1,y1,x2,y2]=recipe.axis,gradId=uid(),grad=node("linearGradient",{id:gradId,x1,y1,x2,y2});
+      for(const [offset,color] of recipe.stops)grad.append(node("stop",{offset,"stop-color":color}));defs(svg).append(grad);
+      const width=Math.max(.35,Math.min(Math.min(geo.bounds.width,geo.bounds.height)*.12,border*cell*.25*recipe.width)),rim=groupLabel(metal?"Recessed enamel compartment bevel":"Rounded matte rubber compartment bevel",{"data-vf-owner":el.id});
+      const clipId=uid(),clip=node("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(el);
+      for(const k of ["transform","mask","clip-path","opacity","fill-opacity","stroke-opacity"])shape.removeAttribute(k);
+      shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");if(shape.hasAttribute("fill-rule"))shape.setAttribute("clip-rule",shape.getAttribute("fill-rule"));clip.append(shape);defs(svg).append(clip);
+      const inside=node("g",{"clip-path":"url(#"+clipId+")",...(el.hasAttribute("transform")?{transform:el.getAttribute("transform")}:{})}),inner=cloneRegion(el);inner.removeAttribute("transform");
+      inside.append(coat(inner,"none","#17131c",width*2.5,strength*recipe.inner));rim.append(inside);
+      rim.append(coat(cloneRegion(el),"none",recipe.edge,width*recipe.edgeWidth,strength*.95),coat(cloneRegion(el),"none","url(#"+gradId+")",width*.72,strength*recipe.shine));
       el.parentNode.insertBefore(rim,el.nextSibling);changed++;
      }
     }
@@ -891,7 +897,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
-  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
+  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
  }
  function hasBakedTreatment(base){
   const svg=parse(base.svg);
@@ -1192,7 +1198,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function materialAssetSettings(){
   const normal=assetById($("asset-material-normal")?.value),roughness=assetById($("asset-material-roughness")?.value),matched=activeCoreSurface&&normal?.id===activeCoreSurface.normalId&&roughness?.id===activeCoreSurface.roughnessId;
-  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
+  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{
