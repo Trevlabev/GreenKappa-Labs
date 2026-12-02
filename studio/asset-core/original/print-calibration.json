@@ -1,0 +1,209 @@
+{
+  "format": "inklith.asset-pack",
+  "version": 1,
+  "kind": "physical-print-calibration",
+  "origin": "Original procedural construction",
+  "status": "candidate; adapter and artist review required",
+  "assets": [
+    {
+      "id": "IK-CAL-A4-25",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 25,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L37 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 25 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-50",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 50,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L62 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 50 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-75",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 75,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L87 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 75 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-100",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 100,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L112 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 100 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-125",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 125,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L137 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 125 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-150",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 150,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L162 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22 M142 18V22 M147 18V22 M152 18V22 M157 18V22 M162 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 150 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-175",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 175,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L187 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22 M142 18V22 M147 18V22 M152 18V22 M157 18V22 M162 18V22 M167 18V22 M172 18V22 M177 18V22 M182 18V22 M187 18V22\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 175 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-190",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 190,
+      "orientation": "vertical",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L12 210 M10 20H14 M10 25H14 M10 30H14 M10 35H14 M10 40H14 M10 45H14 M10 50H14 M10 55H14 M10 60H14 M10 65H14 M10 70H14 M10 75H14 M10 80H14 M10 85H14 M10 90H14 M10 95H14 M10 100H14 M10 105H14 M10 110H14 M10 115H14 M10 120H14 M10 125H14 M10 130H14 M10 135H14 M10 140H14 M10 145H14 M10 150H14 M10 155H14 M10 160H14 M10 165H14 M10 170H14 M10 175H14 M10 180H14 M10 185H14 M10 190H14 M10 195H14 M10 200H14 M10 205H14 M10 210H14\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 190 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-200",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 200,
+      "orientation": "vertical",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L12 220 M10 20H14 M10 25H14 M10 30H14 M10 35H14 M10 40H14 M10 45H14 M10 50H14 M10 55H14 M10 60H14 M10 65H14 M10 70H14 M10 75H14 M10 80H14 M10 85H14 M10 90H14 M10 95H14 M10 100H14 M10 105H14 M10 110H14 M10 115H14 M10 120H14 M10 125H14 M10 130H14 M10 135H14 M10 140H14 M10 145H14 M10 150H14 M10 155H14 M10 160H14 M10 165H14 M10 170H14 M10 175H14 M10 180H14 M10 185H14 M10 190H14 M10 195H14 M10 200H14 M10 205H14 M10 210H14 M10 215H14 M10 220H14\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 200 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-A4-225",
+      "paper": "A4",
+      "widthMm": 210,
+      "heightMm": 297,
+      "referenceLengthMm": 225,
+      "orientation": "vertical",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210mm\" height=\"297mm\" viewBox=\"0 0 210 297\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L12 245 M10 20H14 M10 25H14 M10 30H14 M10 35H14 M10 40H14 M10 45H14 M10 50H14 M10 55H14 M10 60H14 M10 65H14 M10 70H14 M10 75H14 M10 80H14 M10 85H14 M10 90H14 M10 95H14 M10 100H14 M10 105H14 M10 110H14 M10 115H14 M10 120H14 M10 125H14 M10 130H14 M10 135H14 M10 140H14 M10 145H14 M10 150H14 M10 155H14 M10 160H14 M10 165H14 M10 170H14 M10 175H14 M10 180H14 M10 185H14 M10 190H14 M10 195H14 M10 200H14 M10 205H14 M10 210H14 M10 215H14 M10 220H14 M10 225H14 M10 230H14 M10 235H14 M10 240H14 M10 245H14\"/><rect x=\"178\" y=\"265\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · A4 · 225 mm reference</text><text x=\"12\" y=\"287\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-25",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 25,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L37 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 25 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-50",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 50,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L62 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 50 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-75",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 75,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L87 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 75 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-100",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 100,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L112 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 100 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-125",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 125,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L137 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 125 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-150",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 150,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L162 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22 M142 18V22 M147 18V22 M152 18V22 M157 18V22 M162 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 150 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-175",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 175,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L187 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22 M142 18V22 M147 18V22 M152 18V22 M157 18V22 M162 18V22 M167 18V22 M172 18V22 M177 18V22 M182 18V22 M187 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 175 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-190",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 190,
+      "orientation": "horizontal",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L202 20 M12 18V22 M17 18V22 M22 18V22 M27 18V22 M32 18V22 M37 18V22 M42 18V22 M47 18V22 M52 18V22 M57 18V22 M62 18V22 M67 18V22 M72 18V22 M77 18V22 M82 18V22 M87 18V22 M92 18V22 M97 18V22 M102 18V22 M107 18V22 M112 18V22 M117 18V22 M122 18V22 M127 18V22 M132 18V22 M137 18V22 M142 18V22 M147 18V22 M152 18V22 M157 18V22 M162 18V22 M167 18V22 M172 18V22 M177 18V22 M182 18V22 M187 18V22 M192 18V22 M197 18V22 M202 18V22\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 190 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-200",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 200,
+      "orientation": "vertical",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L12 220 M10 20H14 M10 25H14 M10 30H14 M10 35H14 M10 40H14 M10 45H14 M10 50H14 M10 55H14 M10 60H14 M10 65H14 M10 70H14 M10 75H14 M10 80H14 M10 85H14 M10 90H14 M10 95H14 M10 100H14 M10 105H14 M10 110H14 M10 115H14 M10 120H14 M10 125H14 M10 130H14 M10 135H14 M10 140H14 M10 145H14 M10 150H14 M10 155H14 M10 160H14 M10 165H14 M10 170H14 M10 175H14 M10 180H14 M10 185H14 M10 190H14 M10 195H14 M10 200H14 M10 205H14 M10 210H14 M10 215H14 M10 220H14\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 200 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    },
+    {
+      "id": "IK-CAL-Letter-225",
+      "paper": "Letter",
+      "widthMm": 215.9,
+      "heightMm": 279.4,
+      "referenceLengthMm": 225,
+      "orientation": "vertical",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"215.9mm\" height=\"279.4mm\" viewBox=\"0 0 215.9 279.4\"><g fill=\"none\" stroke=\"#141417\" stroke-width=\".25\"><path d=\"M12 20L12 245 M10 20H14 M10 25H14 M10 30H14 M10 35H14 M10 40H14 M10 45H14 M10 50H14 M10 55H14 M10 60H14 M10 65H14 M10 70H14 M10 75H14 M10 80H14 M10 85H14 M10 90H14 M10 95H14 M10 100H14 M10 105H14 M10 110H14 M10 115H14 M10 120H14 M10 125H14 M10 130H14 M10 135H14 M10 140H14 M10 145H14 M10 150H14 M10 155H14 M10 160H14 M10 165H14 M10 170H14 M10 175H14 M10 180H14 M10 185H14 M10 190H14 M10 195H14 M10 200H14 M10 205H14 M10 210H14 M10 215H14 M10 220H14 M10 225H14 M10 230H14 M10 235H14 M10 240H14 M10 245H14\"/><rect x=\"183.9\" y=\"247.39999999999998\" width=\"20\" height=\"20\"/></g><g fill=\"#141417\" font-family=\"sans-serif\" font-size=\"3.5\"><text x=\"12\" y=\"10\">INKLITH · Letter · 225 mm reference</text><text x=\"12\" y=\"269.4\">Actual size / 100% · verify with physical ruler</text></g></svg>",
+      "note": "Nominal SVG physical units; verify printer output."
+    }
+  ]
+}
