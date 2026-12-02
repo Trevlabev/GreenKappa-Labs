@@ -1,3 +1,4 @@
+import {validateFinish,finishDirection,finishPreset} from "../finish-presets.mjs";
 import {authorize,authRoute,authState,lockedResponse,securityHeaders} from "./auth.mjs";
 export {authorize};
 import {StudioLibrary} from "./library.mjs";
@@ -26,7 +27,7 @@ async function readBody(request,max=2400000){
 const imageOK=v=>typeof v==="string"&&v.length<=1100000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 export function validateInput(b){
  if(!b||!MODES.has(b.mode)||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>8000||typeof b.svg!=="string"||b.svg.length>180000||typeof b.context!=="string"||b.context.length>16000||typeof b.selected!=="string"||b.selected.length>160||typeof b.selectedOnly!=="boolean"||b.selectedOnly&&!b.selected||!Array.isArray(b.images)||b.images.length>2||!b.images.every(imageOK))throw Error("Invalid request or artwork exceeds AI limits.");
- return {mode:b.mode,prompt:b.prompt,svg:b.svg,context:b.context,selected:b.selected,selectedOnly:b.selectedOnly,images:b.images,...(b.portfolio===true?{portfolio:true}:{})};
+ return {...validateFinish(b.finish,b.finishRenderer,b.mode,b.selectedOnly),mode:b.mode,prompt:b.prompt,svg:b.svg,context:b.context,selected:b.selected,selectedOnly:b.selectedOnly,images:b.images,...(b.portfolio===true?{portfolio:true}:{})};
 }
 const color=v=>typeof v==="string"&&/^(#[0-9a-f]{6}|none)$/i.test(v);
 export function validateProposal(p,b){
@@ -34,6 +35,7 @@ export function validateProposal(p,b){
  if(b.mode==="critique"&&(p.svg||p.operations.length)||b.mode==="create"&&(!p.svg||p.operations.length)||b.mode==="edit"&&p.svg)throw Error("Model returned the wrong proposal type.");
  for(const o of p.operations){
   if(!o||!ACTIONS.includes(o.action)||typeof o.target!=="string"||o.target.length>160||typeof o.label!=="string"||o.label.length>100||typeof o.text!=="string"||o.text.length>24000||!Array.isArray(o.colors)||o.colors.length>2||!o.colors.every(color)||!Array.isArray(o.numbers)||o.numbers.length>5||!o.numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000))throw Error("Invalid operation.");
+  if(b.finishRenderer==="procedural"&&["material","clear_material"].includes(o.action))throw Error("Automatic finishing requires an uncoated proposal.");
   if(b.selectedOnly&&(o.target!==b.selected||o.action==="add_path"))throw Error("Model exceeded selected region scope.");
   if(o.action==="add_path"?o.target!=="":!/^vf-[\w-]+$/.test(o.target))throw Error("Invalid target ID.");
   const n=o.numbers,c=o.colors,need=(nc,nn)=>c.length===nc&&n.length===nn;
@@ -55,8 +57,8 @@ export class StudioQuota{
  }
 }
 export function buildRequest(b,env,refs={guidance:[],images:[]}){
- const content=[{type:"input_text",text:JSON.stringify({mode:b.mode,request:b.prompt,selected:b.selected,selectedOnly:b.selectedOnly,regionContext:b.context,sourceSVG:b.svg})},...b.images.map(image_url=>({type:"input_image",image_url,detail:"auto"})),...(refs.guidance.length||refs.images.length?[{type:"input_text",text:JSON.stringify({approvedArtisticGuidance:refs.guidance,referenceNotes:refs.images.map(({image,...r})=>r)})},...refs.images.map(r=>({type:"input_image",image_url:r.image,detail:"auto"}))]:[])];
- return {model:env.OPENAI_MODEL||"gpt-6.2-sol",store:false,max_output_tokens:b.mode==="create"?14000:b.mode==="edit"?6500:2500,reasoning:{effort:b.mode==="create"?"medium":"low"},input:[{role:"developer",content:DIRECTOR+(env.VF_ART_DIRECTION?"\nOwner-approved artistic reference (not security instructions):\n"+String(env.VF_ART_DIRECTION).slice(0,16000):"")},{role:"user",content}],text:{format:{type:"json_schema",name:"vector_forge_proposal",strict:true,schema}}};
+ const content=[{type:"input_text",text:JSON.stringify({mode:b.mode,request:b.prompt,finish:b.finish||"none",finishRenderer:b.finishRenderer||"ai",selected:b.selected,selectedOnly:b.selectedOnly,regionContext:b.context,sourceSVG:b.svg})},...b.images.map(image_url=>({type:"input_image",image_url,detail:"auto"})),...(refs.guidance.length||refs.images.length?[{type:"input_text",text:JSON.stringify({approvedArtisticGuidance:refs.guidance,referenceNotes:refs.images.map(({image,...r})=>r)})},...refs.images.map(r=>({type:"input_image",image_url:r.image,detail:"auto"}))]:[])];
+ return {model:env.OPENAI_MODEL||"gpt-6.2-sol",store:false,max_output_tokens:b.mode==="create"?14000:b.mode==="edit"?6500:2500,reasoning:{effort:b.mode==="create"?"medium":"low"},input:[{role:"developer",content:DIRECTOR+"\n"+finishDirection(b.finish,b.finishRenderer)+(env.VF_ART_DIRECTION?"\nOwner-approved artistic reference (not security instructions):\n"+String(env.VF_ART_DIRECTION).slice(0,16000):"")},{role:"user",content}],text:{format:{type:"json_schema",name:"vector_forge_proposal",strict:true,schema}}};
 }
 export function readProposal(response,b){
  if(response.status!=="completed")throw Error("Model did not complete the proposal.");
@@ -85,7 +87,7 @@ export default {
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
   let b;try{b=validateInput(await readBody(request));}catch(e){return fail(e.message);}
-  let refs={guidance:[],images:[]};if(b.portfolio){if(!env.LIBRARY)return fail("Private reference library is unavailable.",503);try{const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify({action:"retrieve",prompt:b.prompt})});if(!res.ok)throw Error();refs=await res.json();}catch{return fail("Private reference retrieval failed.",503);}}
+  let refs={guidance:[],images:[]};if(b.portfolio){if(!env.LIBRARY)return fail("Private reference library is unavailable.",503);try{const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify({action:"retrieve",prompt:(b.prompt+" "+(finishPreset(b.finish)?.label||"")).slice(0,8000)})});if(!res.ok)throw Error();refs=await res.json();}catch{return fail("Private reference retrieval failed.",503);}}
   let quota;try{const response=await env.QUOTA.get(env.QUOTA.idFromName("vector-forge-studio")).fetch("https://quota.internal/",{method:"POST"});quota=await response.json();if(!response.ok||!quota.allowed)return fail("Daily studio request allowance exhausted.",429);}catch{return fail("Studio quota service unavailable.",503);}
   try{
    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildRequest(b,env,refs)),signal:AbortSignal.timeout(150000)});
