@@ -1,7 +1,7 @@
 name: INKLITHLite quality checks
 on:
   push:
-    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement, staging/inklith-lite-023-tattoo-manipulation, staging/inklith-lite-024-anatomical-realism, staging/inklith-lite-025-wrap-rotate, staging/inklith-lite-026-integrity, staging/inklith-lite-027-direct-manipulation]
+    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement, staging/inklith-lite-023-tattoo-manipulation, staging/inklith-lite-024-anatomical-realism, staging/inklith-lite-025-wrap-rotate, staging/inklith-lite-026-integrity, staging/inklith-lite-027-direct-manipulation, staging/inklith-lite-028-workspaces]
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'
@@ -47,6 +47,7 @@ jobs:
           test -s worker/public/quality.mjs
           test -s worker/public/composition-state.mjs
           test -s worker/public/transform-tools.mjs
+          test -s worker/public/workspace-routes.mjs
           if test -f asset-core-runtime.mjs; then
             test -s worker/public/asset-core-runtime.mjs
             test -s worker/public/asset-core/original/lineweight-profiles.json
