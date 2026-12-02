@@ -14,7 +14,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
-import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner} from "./finish-presets.mjs";
+import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner,isOptical,opticalProfile} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
@@ -638,7 +638,40 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function addShape(group,label,d,attrs={}){
   const el=node("path",{id:uid(),"data-vf-label":label,d,"fill-rule":"evenodd","stroke-linejoin":"round","stroke-linecap":"round",...attrs});group.append(el);return el;
  }
+ function buildOpticalFinish(base,type,strength,surface={}){
+  if(hasBakedTreatment(base))throw Error("Use the uncoated master to avoid stacking whole-art material treatments.");
+  const svg=parse(base.svg),vb=parseViewBox(svg.getAttribute("viewBox")),long=Math.max(vb[2],vb[3]),candidates=[];
+  for(const el of regions(svg).slice(0,240)){
+   if(!el.id||el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]')||["line","polyline"].includes(el.localName))continue;
+   const color=el.getAttribute("fill");if(!/^#[0-9a-f]{6}$/i.test(color||""))continue;
+   const geo=sampledGeometry(el);if(!geo||geo.bounds.width*geo.bounds.height<long*long*.0008)continue;
+   const analysis=materialRegion(geo.points,geo.bounds,color);if(!analysis||analysis.structuralBlack)continue;
+   candidates.push({el,geo,analysis,color,area:geo.bounds.width*geo.bounds.height});
+  }
+  candidates.sort((a,b)=>b.area-a.area);let changed=0;
+  const gradient=(axis,stops)=>{const id=uid(),[x1,y1,x2,y2]=axis,g=node("linearGradient",{id,x1,y1,x2,y2});for(const s of stops)g.append(node("stop",{offset:s.at,"stop-color":s.color,"stop-opacity":s.alpha}));defs(svg).append(g);return "url(#"+id+")";};
+  for(const {el,geo,analysis,color} of candidates.slice(0,40)){
+   const p=opticalProfile(type,{color,angle:surface?.angle,orientation:analysis.angle,environment:surface?.opticalEnvironment,roughness:surface?.opticalRoughness,tint:surface?.opticalTint,phase:surface?.opticalPhase,intensity:strength*(surface?.opticalIntensity??1)});
+   const g=groupLabel("Optical material / "+type,{"data-vf-owner":el.id}),paint=cloneRegion(el),edge=cloneRegion(el),opacity=Number(el.getAttribute("opacity")??1),fillOpacity=Number(el.getAttribute("fill-opacity")??1);
+   paint.setAttribute("fill",gradient(p.axis,p.stops));paint.setAttribute("stroke","none");g.append(paint);
+   const width=Math.max(.15,Math.min(long*.009,Math.min(geo.bounds.width,geo.bounds.height)*.065))*p.edgeWidth;
+   edge.setAttribute("fill","none");edge.setAttribute("stroke",gradient(p.axis,p.edge));edge.setAttribute("stroke-width",width);edge.setAttribute("stroke-opacity",Number.isFinite(fillOpacity)?fillOpacity:1);edge.removeAttribute("stroke-dasharray");edge.removeAttribute("stroke-dashoffset");
+   const id=uid(),clip=node("clipPath",{id,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(el);
+   for(const k of ["transform","mask","clip-path","opacity","fill-opacity","stroke-opacity"])shape.removeAttribute(k);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");if(shape.hasAttribute("fill-rule"))shape.setAttribute("clip-rule",shape.getAttribute("fill-rule"));clip.append(shape);defs(svg).append(clip);
+   // Clip edge accents to the filled region in local coordinates, preserving the original outer stroke.
+   const wrapped=node("g",{"clip-path":"url(#"+id+")"}),local=node("g",el.hasAttribute("transform")?{transform:el.getAttribute("transform")}:{});
+   edge.removeAttribute("transform");edge.removeAttribute("clip-path");edge.removeAttribute("mask");wrapped.append(edge);local.append(wrapped);
+   if(el.hasAttribute("clip-path")||el.hasAttribute("mask")){ /* Paint clone already retains original mask/clip; avoid edge spill. */ }
+   else g.append(local);
+   if(el.hasAttribute("stroke")&&el.getAttribute("stroke")!=="none"){const outline=cloneRegion(el);outline.setAttribute("fill","none");g.append(outline);}
+   el.parentNode.insertBefore(g,el.nextSibling);changed++;
+  }
+  if(!changed)throw Error("No suitable colored vector regions. Use an uncoated artwork with explicit hex fills.");
+  const name={chrome:"Polished chrome",glass:"Colored glass / resin",iridescent:"Iridescent film"}[type];
+  return {next:{...base,name:treatmentName(base,name),svg:serial(parse(serial(svg))),effects:{...base.effects}},message:name+" · "+changed+" treated regions · editable optical layers; original contours retained"};
+ }
  async function buildMaterialFinish(base,type,strength,borderPct,surface=null){
+   if(isOptical(type))return buildOpticalFinish(base,type,strength,surface);
    if(hasBakedTreatment(base))throw Error("Use the uncoated master to avoid stacking whole-art material treatments.");
    // Build the silhouette from the base vector artwork, excluding previous material decorations.
    const sample=await sampleArtwork({...base,effects:{}},320),s=silhouettePath(sample),svg=parse(base.svg),vb=sample.vb;
@@ -918,11 +951,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
-  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
+  return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),materialGeometry:{angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100,opticalEnvironment:$("optical-environment").value,opticalRoughness:Number($("optical-roughness").value)/100,opticalTint:Number($("optical-tint").value)/100,opticalIntensity:Number($("optical-intensity").value)/100,opticalPhase:Number($("optical-phase").value)},artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
  }
  function hasBakedTreatment(base){
   const svg=parse(base.svg);
-  return [...svg.querySelectorAll("g[data-vf-label]")].some(el=>/^(Material perimeter and directional shadow|Material surface detail|Grid-aligned pixel color clusters|Raised pixel tiles|New School digital disintegration|Signal malfunction|Organic-to-voxel transformation|Linework \/ )/.test(el.getAttribute("data-vf-label")||""));
+  return [...svg.querySelectorAll("g[data-vf-label]")].some(el=>/^(Material perimeter and directional shadow|Material surface detail|Optical material \/ |Grid-aligned pixel color clusters|Raised pixel tiles|New School digital disintegration|Signal malfunction|Organic-to-voxel transformation|Linework \/ )/.test(el.getAttribute("data-vf-label")||""));
  }
  async function renderAIFinish(master,request,assets=null){
   const p=finishPreset(request.finish);
@@ -1219,7 +1252,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function materialAssetSettings(){
   const normal=assetById($("asset-material-normal")?.value),roughness=assetById($("asset-material-roughness")?.value),matched=activeCoreSurface&&normal?.id===activeCoreSurface.normalId&&roughness?.id===activeCoreSurface.roughnessId;
-  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100,elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
+  return {normal,roughness,...(matched?{height:activeCoreSurface.height,metallic:activeCoreSurface.metallic}:{}),strength:Number($("asset-material-strength").value)/100,angle:Number($("asset-light-angle").value),depth:Number($("whole-depth").value)/100,bevel:Number($("material-bevel").value)/100,metalFinish:$("material-metal-finish").value,peelCorner:$("material-peel-corner").value,peelScale:Number($("material-peel-scale").value)/100,textile:$("textile-variant").value,threadDensity:Number($("textile-density").value)/100,threadCurvature:Number($("textile-curvature").value)/100,threadSheen:Number($("textile-sheen").value)/100,opticalEnvironment:$("optical-environment").value,opticalRoughness:Number($("optical-roughness").value)/100,opticalTint:Number($("optical-tint").value)/100,opticalIntensity:Number($("optical-intensity").value)/100,opticalPhase:Number($("optical-phase").value),elevation:Number($("surface-elevation").value),key:Number($("surface-key").value)/100,fill:Number($("surface-fill").value)/100,rim:Number($("surface-rim").value)/100,temperature:Number($("surface-temperature").value)};
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{

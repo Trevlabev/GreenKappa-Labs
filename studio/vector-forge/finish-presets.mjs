@@ -7,6 +7,9 @@ const entries=[
  ["embroidered","Embroidered fabric patch","material","Use shape-specific thread flow, curved satin stitches for narrow ribbons, staggered fill stitches for broad planes, grouped thread colors and dark stitched edge binding. Preserve large color fields, eye expression and black structure. Avoid global texture stripes and microscopic stitch noise.",{border:.027,strength:.82}],
  ["enamel","Soft enamel pin","material","Use raised dark nickel/gunmetal partition geometry around recessed saturated enamel compartments, selective metallic specular edges, visible perimeter thickness and directional shadow. No default gold ornament. Do not claim manufacturing feasibility.",{border:.022,strength:.75}],
  ["rubber","Molded rubber patch","material","Use matte raised solid-color compartments, distinct rubber relief, restrained highlights and a bound perimeter. Preserve the major expressive forms; avoid metallic shine.",{border:.025,strength:.64}],
+ ["chrome","Polished chrome","material","Construct broad reflective metal planes with abrupt horizon bands, bright directional specular accents and dark reflected surroundings. Keep structural black and identity intact.",{border:.012,strength:.75}],
+ ["glass","Colored glass / resin","material","Construct a glass-like or resin-like optical illusion using colored interior shading, edge reflections and localized specular highlights. Retain readable contours; do not claim physical refraction.",{border:.012,strength:.70}],
+ ["iridescent","Iridescent film","material","Use controlled spectral bands related to orientation, colored reflections and selective contrast. Preserve the original silhouette and black structure rather than applying a uniform rainbow wash.",{border:.012,strength:.65}],
  ["sprite","Classic retro sprite","pixel","Use deliberate stepped pixel clusters, compact silhouette, limited palette, decisive dark structure and legible pixel shapes; avoid random noise.",{edge:32,colors:12}],
  ["detailed","Detailed pixel illustration","pixel","Design a denser grid-aligned illustration with purposeful color clusters, chromatic shading and clear silhouette, not simply blurred or downsampled shading.",{edge:64,colors:24}],
  ["hybrid","New School to pixel transition","pixel","Preserve organic New School curves on most of the character; transition a selected side to aligned pixels with an intentional stepped boundary.",{edge:48,colors:24,coverage:.35}],
@@ -80,4 +83,37 @@ export function vinylCorner(mask,w,h,corner="br"){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(mask[(y*w+x)*4+3]<112)continue;const score=sx*x/w+sy*y/h;if(score>best){best=score;point=[x+.5,y+.5];}}
  if(!point)throw Error("Artwork has no visible silhouette.");
  return {point,sx,sy};
+}
+
+// Asset Core 002: original analytic reflection environments. No HDRI or external images.
+export const OPTICAL_ENVIRONMENTS=Object.freeze({
+ softbox:Object.freeze(["#f6f8ff","#a3b2c8","#30394a","#121722","#d9e5f8","#667489"]),
+ horizon:Object.freeze(["#fff3de","#9bbbd6","#324d68","#201b2e","#d7b08b","#564233"]),
+ neon:Object.freeze(["#f4e4ff","#d05aff","#37215e","#141021","#32e6dd","#28618c"])
+});
+const opticalClamp=(v,a,b,d)=>Number.isFinite(Number(v))?Math.min(b,Math.max(a,Number(v))):d;
+export const isOptical=type=>["chrome","glass","iridescent"].includes(type);
+const rgbHex=c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null;
+const mixHex=(a,b,t)=>"#"+rgbHex(a).map((v,i)=>Math.round(v+(rgbHex(b)[i]-v)*t).toString(16).padStart(2,"0")).join("");
+export function opticalProfile(type,options={}){
+ if(!isOptical(type))throw Error("Unsupported optical finish.");
+ const color=rgbHex(options.color)?options.color:"#8295bb",env=Object.hasOwn(OPTICAL_ENVIRONMENTS,options.environment)?OPTICAL_ENVIRONMENTS[options.environment]:OPTICAL_ENVIRONMENTS.softbox;
+ const angle=(opticalClamp(options.angle,-360,360,315)+opticalClamp(options.orientation,0,180,0)*.25)*Math.PI/180;
+ const axis=[50+50*Math.cos(angle),50+50*Math.sin(angle),50-50*Math.cos(angle),50-50*Math.sin(angle)].map(v=>Number(v.toFixed(4))+"%");
+ const rough=opticalClamp(options.roughness,0,1,.2),intensity=opticalClamp(options.intensity,0,1,.7),tint=opticalClamp(options.tint,0,1,.55),bend=.025+rough*.12;
+ const stop=(at,c,alpha)=>({at,color:c,alpha:Math.min(1,Math.max(0,alpha*intensity))});
+ const tintColor=c=>mixHex(c,color,tint*.66);
+ let stops,edge;
+ if(type==="chrome"){
+  stops=[stop(0,tintColor(env[0]),.85),stop(.23,tintColor(env[1]),.72),stop(.46-bend,tintColor(env[2]),.8),stop(.46,tintColor(env[3]),.92),stop(.46+bend,tintColor(env[4]),.96),stop(.72,tintColor(env[5]),.72),stop(1,tintColor(env[0]),.87)];
+  edge=[stop(0,env[0],.95),stop(.38,env[2],.75),stop(.65,env[3],.9),stop(1,env[4],.8)];
+ }else if(type==="glass"){
+  stops=[stop(0,"#ffffff",.8),stop(.18,mixHex(color,"#ffffff",.48),.35),stop(.36,color,.08),stop(.58,mixHex(color,"#111426",.46),.43),stop(.82,color,.12),stop(1,"#ffffff",.72)];
+  edge=[stop(0,"#ffffff",.95),stop(.28,color,.4),stop(.58,mixHex(color,"#141724",.52),.82),stop(1,"#e8f8ff",.92)];
+ }else{
+  const spectral=["#a8e9ff","#637bff","#d650f2","#ff8fb4","#ffd993","#82efcc","#87a7ff"],shift=Math.round(opticalClamp(options.phase,0,360,0)/360*6);
+  stops=spectral.map((_,i)=>stop(i/6,mixHex(spectral[(i+shift)%7],color,tint*.65),.42+(.18*(1-rough))));
+  edge=[stop(0,"#f6faff",.85),stop(.46,spectral[(shift+3)%7],.65),stop(1,spectral[(shift+5)%7],.8)];
+ }
+ return {axis,stops,edge,edgeWidth:type==="glass"?1.2:type==="chrome"?.75:.55,glint:type==="chrome"?1-rough*.65:type==="glass"?.8:.5};
 }
