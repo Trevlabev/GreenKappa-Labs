@@ -1,4 +1,5 @@
-import {ASSET_LIMIT,validateAssetPack,tipProfile,brushPoints,surfaceRelief} from "./asset-core.mjs";
+import {createBrushSession,brushSettings} from "./brush.mjs";
+import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
@@ -14,7 +15,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  const serializer=new XMLSerializer();
  const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Vector Forge study</title></svg>';
  const sample=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Three-signal geometry study</title><defs><linearGradient id="vf-body-ramp" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#80e8de"/><stop offset=".35" stop-color="#14afbf"/><stop offset="1" stop-color="#26254f"/></linearGradient><radialGradient id="vf-red-ramp" cx="35%" cy="70%" r="90%"><stop stop-color="#ffb64e"/><stop offset=".45" stop-color="#f63934"/><stop offset="1" stop-color="#7e1644"/></radialGradient></defs><g transform="rotate(-10 200 270)"><path id="vf-body" data-vf-label="Housing silhouette" d="M110 61 Q190 30 276 82 L319 145 L302 223 L327 304 L292 387 Q310 462 212 508 L102 471 Q54 430 73 351 L53 282 L80 217 Q46 133 110 61Z" fill="url(#vf-body-ramp)" stroke="#12131b" stroke-width="13" stroke-linejoin="round"/><path id="vf-side" data-vf-label="Indigo side plane" d="M276 82 L319 145 L302 223 L327 304 L292 387 Q310 462 212 508 L215 462 Q270 415 247 370 L284 304 L254 220 L278 145Z" fill="#292454" stroke="#12131b" stroke-width="5"/><path id="vf-red-socket" data-vf-label="Red socket" d="M84 154 Q81 79 191 87 Q285 93 282 161 Q275 234 181 229 Q86 221 84 154Z" fill="#15131b"/><path id="vf-red-eye" data-vf-label="Red eye white" d="M99 150 Q159 178 267 132 Q278 203 196 216 Q111 219 99 150Z" fill="#f3d6b2" stroke="#14131a" stroke-width="6"/><ellipse id="vf-red-iris" data-vf-label="Red iris" cx="204" cy="172" rx="44" ry="37" fill="url(#vf-red-ramp)" stroke="#14131a" stroke-width="5"/><ellipse id="vf-red-pupil" cx="213" cy="167" rx="21" ry="27" fill="#14131a"/><ellipse id="vf-red-glint" cx="201" cy="153" rx="8" ry="11" fill="#fff2d0"/><path id="vf-red-lid" data-vf-label="Angry eyelid" d="M92 147 Q113 99 156 133 Q188 156 270 121 Q248 158 197 173 Q146 190 92 147Z" fill="#e63237" stroke="#14131a" stroke-width="6"/><path id="vf-red-visor" data-vf-label="Red visor" d="M76 142 Q67 69 176 69 Q259 59 290 126 Q208 90 149 111 Q105 117 76 142Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/><path id="vf-yellow-socket" d="M96 271 Q92 211 189 209 Q284 213 286 279 Q286 346 182 347 Q92 344 96 271Z" fill="#14131a"/><path id="vf-yellow-eye" data-vf-label="Yellow eye white" d="M111 266 Q165 253 273 253 Q287 330 189 333 Q117 329 111 266Z" fill="#f8dda7" stroke="#14131a" stroke-width="6"/><ellipse id="vf-yellow-iris" data-vf-label="Yellow iris" cx="207" cy="292" rx="42" ry="37" fill="#ffbf1d" stroke="#14131a" stroke-width="5"/><ellipse id="vf-yellow-pupil" cx="218" cy="285" rx="20" ry="27" fill="#14131a"/><ellipse id="vf-yellow-glint" cx="207" cy="269" rx="7" ry="10" fill="#fff3cc"/><path id="vf-yellow-lid" data-vf-label="Skeptical eyelid" d="M105 261 Q148 224 187 247 Q217 253 273 237 L274 261 Q200 278 105 261Z" fill="#e4a41b" stroke="#14131a" stroke-width="6"/><path id="vf-yellow-visor" data-vf-label="Yellow visor" d="M87 255 Q75 199 166 192 Q246 187 291 241 Q228 218 185 221 Q126 225 87 255Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/><path id="vf-green-socket" d="M92 385 Q91 329 184 326 Q278 323 289 390 Q289 473 189 475 Q93 470 92 385Z" fill="#14131a"/><path id="vf-green-eye" data-vf-label="Green eye white" d="M108 376 Q141 343 199 350 Q248 348 272 370 Q290 457 191 459 Q111 456 108 376Z" fill="#f3e0bb" stroke="#14131a" stroke-width="6"/><ellipse id="vf-green-iris" data-vf-label="Green iris" cx="208" cy="403" rx="46" ry="47" fill="#8cce23" stroke="#14131a" stroke-width="6"/><ellipse id="vf-green-pupil" cx="216" cy="395" rx="23" ry="29" fill="#14131a"/><ellipse id="vf-green-glint" cx="202" cy="379" rx="9" ry="13" fill="#fff3cb"/><path id="vf-green-lid" data-vf-label="Green lower lid" d="M111 422 Q178 472 270 415 Q246 468 190 469 Q136 468 111 422Z" fill="#63a520" stroke="#14131a" stroke-width="6"/><path id="vf-green-visor" data-vf-label="Green visor" d="M80 375 Q71 316 172 310 Q256 300 300 364 Q229 335 177 339 Q124 341 80 375Z" fill="url(#vf-body-ramp)" stroke="#14131a" stroke-width="8"/></g></svg>`;
- let count=0,mode="select",selected=null,history=[],future=[],state,refURL=null,draw=null,dbPromise=null,lastExport=null,drag=null;
+ let count=0,mode="select",selected=null,history=[],future=[],state,refURL=null,draw=null,dbPromise=null,lastExport=null,drag=null,brushActive=null,brushFrame=0,brushSampleGeneration=0;
  const uid=()=>`vf-${Date.now().toString(36)}-${(++count).toString(36)}-${Math.random().toString(36).slice(2,7)}`;
  const status=(s)=>{$("status").textContent=s;};
  const node=(tag,a={})=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(a))el.setAttribute(k,String(v));return el;};
@@ -165,7 +166,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){mode=next;$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","move","nodes","pan"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));render();status(mode==="pan"?"Drag with one finger to pan or pinch with two fingers to zoom.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag a region. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){cancelBrush();mode=next;$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag with one finger to pan or pinch with two fingers to zoom.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag a region. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
  function localPoint(e,el){const svg=$("stage").querySelector("svg"),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(el.getScreenCTM().inverse());}
  function drawNodes(){
   const svg=$("stage").querySelector("svg");if(!svg)return;svg.querySelectorAll("[data-vf-node-overlay]").forEach(el=>el.remove());if(mode!=="nodes")return;
@@ -178,22 +179,105 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    for(let j=0;j<v.length;j+=2){const h=node("g",{"data-vf-node":i+":"+j});h.append(node("circle",{cx:v[j],cy:v[j+1],r:r*3.7,fill:"transparent"}),node("circle",{cx:v[j],cy:v[j+1],r:r,fill:j===v.length-2?"#b4dfc0":"#ffe7a9",stroke:"#30251d","stroke-width":r*.3,"pointer-events":"none"}));g.append(h);}previous=end;
   }el.parentNode.append(g);
  }
- function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5};}
+ function point(e,svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5,tiltX:e.tiltX||0,tiltY:e.tiltY||0};}
+
+ function currentBrushSettings(){return brushSettings({size:$("brush-size").value,spacing:Number($("brush-spacing").value)/100,flow:Number($("brush-flow").value)/100,opacity:Number($("brush-opacity").value)/100,rotation:$("brush-rotation").value,angle:$("brush-angle").value,grainStrength:Number($("brush-grain-strength").value)/100,stabilization:Number($("brush-stabilization").value)/100,pressureSize:$("brush-pressure-size").checked,pressureFlow:$("brush-pressure-flow").checked});}
+ function brushStatus(s){$("brush-status").textContent=s;status(s);}
+ function brushTarget(svg,id){
+  const el=lookup(svg,id);if(!el||el.localName!=="rect"||!(el.getAttribute("data-vf-label")||"").startsWith("Brush / "))return null;
+  const m=(el.getAttribute("mask")||"").match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);const mask=m?lookup(svg,m[1]):null;
+  return mask?.localName==="mask"?{el,mask}:null;
+ }
+ function brushPoint(e,svg,target){
+  if(!target)return point(e,svg);
+  const q=localPoint(e,target.el);return {x:q.x,y:q.y,p:e.pointerType==="pen"&&e.pressure>0?e.pressure:.5,tiltX:e.tiltX||0,tiltY:e.tiltY||0};
+ }
+ function cancelBrush(){
+  if(brushFrame){cancelAnimationFrame(brushFrame);brushFrame=0;}
+  if(brushActive){brushActive.preview.remove();brushActive.session.dispose();brushActive=null;}
+ }
+ function updateBrushPreview(){
+  if(brushFrame)return;brushFrame=requestAnimationFrame(()=>{brushFrame=0;if(!brushActive)return;
+   try{brushActive.preview.setAttribute("href",brushActive.session.preview());}catch(e){cancelBrush();brushStatus("Brush preview failed: "+e.message);}
+  });
+ }
+ function startBrush(e,svg){
+  cancelBrush();const erase=mode==="erase";
+  let target=null,id=null,vb=parseViewBox(svg.getAttribute("viewBox"));
+  if(erase){
+   const hit=e.target.closest?.(shapes)?.id;id=brushTarget(svg,hit)?hit:selected;target=brushTarget(svg,id);
+   if(!target){brushStatus("Select or tap an existing Brush Forge stroke to erase. Vector artwork is unaffected.");return;}
+   select(id);vb=["x","y","width","height"].map(k=>Number(target.el.getAttribute(k)));
+   if(!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0){brushStatus("Stroke bounds are invalid.");return;}
+  }
+  const tip=assetById($("asset-pen-tip").value),grain=assetById($("asset-pen-grain").value),settings=currentBrushSettings(),color=$("brush-color").value;
+  const session=createBrushSession({vb,tip,grain,settings,color,erase});
+  const preview=node("image",{x:vb[0],y:vb[1],width:vb[2],height:vb[3],opacity:settings.opacity,preserveAspectRatio:"none","pointer-events":"none"});
+  (target?target.mask:svg).append(preview);
+  brushActive={session,preview,svg,target,id,erase,base:state,pointer:e.pointerId,color,name:tip?.name||"Round ink",vb,last:null};
+  try{const p=brushPoint(e,svg,target);brushActive.last=p;session.add(p);updateBrushPreview();$("stage").setPointerCapture(e.pointerId);}
+  catch(error){cancelBrush();brushStatus(error.message);}
+ }
+ function moveBrush(e){
+  const b=brushActive;if(!b||b.pointer!==e.pointerId)return;e.preventDefault();
+  try{const events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=brushPoint(event,b.svg,b.target);b.last=p;b.session.add(p);}updateBrushPreview();}
+  catch(error){cancelBrush();brushStatus(error.message);}
+ }
+ function brushMaskPaths(data,color){
+  const [x,y,w,h]=data.vb,g=node("g",{transform:"translate("+x+" "+y+") scale("+(w/data.w)+" "+(h/data.h)+")","shape-rendering":"crispEdges"});
+  for(const p of data.paths)g.append(node("path",{d:p.d,fill:color,opacity:p.opacity}));
+  return g;
+ }
+ function finishBrush(e){
+  const b=brushActive;if(!b||b.pointer!==e.pointerId)return;e.preventDefault();
+  try{
+   if(state!==b.base)throw Error("Artwork changed during the stroke; paint again.");
+   const final=brushPoint(e,b.svg,b.target);if(b.last&&Math.hypot(final.x-b.last.x,final.y-b.last.y)>.01){if(e.pressure===0)final.p=b.last.p;b.session.add(final);}
+   const remaining=Math.min(650000,MAX-state.svg.length-6000);
+   if(remaining<1500)throw Error("Project geometry budget reached. Save a copy or simplify artwork.");
+   const data=b.session.finish(remaining);if(!data){brushStatus("No visible pigment in this stroke.");return;}
+   const svg=parse(state.svg);let id=b.id;
+   if(b.erase){
+    const target=brushTarget(svg,id);if(!target)throw Error("Brush stroke no longer available.");
+    // A black alpha field over the white luminance mask removes pigment from this stroke only.
+    const paths=brushMaskPaths(data,"#000000");paths.setAttribute("opacity",data.opacity);target.mask.append(paths);
+   }else{
+    const [x,y,w,h]=data.vb,[bx,by,bw,bh]=data.bounds,dx=w/data.w,dy=h/data.h,rect=[x+bx*dx,y+by*dy,bw*dx,bh*dy],mid=uid();id=uid();
+    const mask=node("mask",{id:mid,maskUnits:"userSpaceOnUse",maskContentUnits:"userSpaceOnUse",x:rect[0],y:rect[1],width:rect[2],height:rect[3]});
+    mask.append(brushMaskPaths(data,"#ffffff"));defs(svg).append(mask);
+    svg.append(node("rect",{id,x:rect[0],y:rect[1],width:rect[2],height:rect[3],fill:b.color,opacity:data.opacity,mask:"url(#"+mid+")","data-vf-label":("Brush / "+b.name).slice(0,100)}));
+   }
+   const next={...state,svg:serial(parse(serial(svg)))};
+   cancelBrush();commit(next,id);brushStatus((b.erase?"Erased pigment from selected stroke.":"Textured stroke added.")+" "+data.dabs+" dabs · "+data.paths.length+" alpha levels"+(data.reduced?" · reduced sampling to fit geometry budget.":"."));
+  }catch(error){brushStatus("Brush stroke not applied: "+error.message);}
+  finally{cancelBrush();}
+ }
+ function showBrushSample(){
+  if(!$("brush-sample"))return;const generation=++brushSampleGeneration,tip=assetById($("asset-pen-tip").value),grain=assetById($("asset-pen-grain").value),s=currentBrushSettings(),color=$("brush-color").value;
+  const info=$("brush-tip-info");info.textContent=(tip?tip.name+" · "+tip.size+" × "+tip.size+" alpha mask":"Round ink · generated soft-edge tip")+(grain?" · grain: "+grain.name:"");
+  let session;try{
+   session=createBrushSession({vb:[0,0,240,72],tip,grain,settings:{...s,size:Math.min(43,Math.max(9,s.size)),pressureSize:s.pressureSize},color});
+   for(let i=0;i<=36;i++){const t=i/36;session.add({x:24+192*t,y:36+12*Math.sin(t*2*Math.PI),p:.3+.7*Math.sin(t*Math.PI),tiltX:25,tiltY:10});}
+   const url=session.preview(),img=new Image();img.onload=()=>{if(generation!==brushSampleGeneration)return;const ctx=$("brush-sample").getContext("2d");ctx.clearRect(0,0,240,72);ctx.globalAlpha=s.opacity;ctx.drawImage(img,0,0,240,72);ctx.globalAlpha=1;};img.src=url;
+  }catch(error){info.textContent="Brush sample unavailable: "+error.message;}finally{session?.dispose();}
+ }
+
  $("stage").addEventListener("pointerdown",e=>{
   if(mode==="pan"||!e.isPrimary)return;const svg=$("stage").querySelector("svg");if(!svg)return;
+  if(mode==="brush"||mode==="erase"){e.preventDefault();try{startBrush(e,svg);}catch(error){cancelBrush();brushStatus(error.message);}return;}
   if(mode==="nodes"){const handle=e.target.closest?.("[data-vf-node]");if(handle){const el=lookup(svg,selected),segments=editablePath(el?.getAttribute("d"));if(!segments)return;const [i,j]=handle.getAttribute("data-vf-node").split(":").map(Number);drag={kind:"node",id:e.pointerId,el,segments,i,j};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}select(e.target.closest?.(shapes)?.id||null);return;}
   if(mode==="move"){const id=e.target.closest?.(shapes)?.id;if(!id)return;select(id);const el=lookup(svg,id);if(!el)return;drag={kind:"move",id:e.pointerId,el,start:localPoint(e,el.parentNode),original:el.getAttribute("transform")||"",dx:0,dy:0};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}
   if(mode==="select"){const owner=e.target.closest?.("[data-vf-owner]");const shape=e.target.closest?.(shapes);select(owner?.getAttribute("data-vf-owner")||shape?.id||null);return;}
-  e.preventDefault();const p=point(e,svg),tip=assetById($("asset-pen-tip")?.value),opacity=tip?tipProfile(tip).density:1,path=node("path",{fill:$("pen-color").value,opacity});svg.append(path);draw={points:[p],path,id:e.pointerId,opacity};$("stage").setPointerCapture(e.pointerId);
+  e.preventDefault();const p=point(e,svg),path=node("path",{fill:$("pen-color").value,opacity:1});svg.append(path);draw={points:[p],path,id:e.pointerId,opacity:1};$("stage").setPointerCapture(e.pointerId);
  });
- $("stage").addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
- $("stage").addEventListener("pointerup",e=>{if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=penOutline(draw.points,Number($("pen-width").value)),opacity=draw.opacity??1;draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
- $("stage").addEventListener("pointercancel",()=>{draw?.path.remove();draw=null;if(drag){drag=null;render();}});
+ $("stage").addEventListener("pointermove",e=>{if(brushActive){moveBrush(e);return;}if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
+ $("stage").addEventListener("pointerup",e=>{if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=penOutline(draw.points,Number($("pen-width").value)),opacity=draw.opacity??1;draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
+ $("stage").addEventListener("pointercancel",()=>{cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
  $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);drawNodes();};window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared","assets"],studio:["layers","geometry","color","styles","linework","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
  let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
@@ -206,8 +290,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");
   $("focus-mode").setAttribute("aria-pressed","false");$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
  }
- for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>setPanel(tab.dataset.tab);
+ for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
  for(const b of document.querySelectorAll("[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab)tab.click();};
+ $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
+ $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
+ $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
+ for(const id of ["asset-pen-tip","asset-pen-grain","brush-size","brush-color","brush-flow","brush-opacity","brush-spacing","brush-rotation","brush-angle","brush-grain-strength","brush-stabilization","brush-pressure-size","brush-pressure-flow"])$(id).addEventListener("change",showBrushSample);
  $("quick-export").onclick=()=>setPanel("export");
  $("layer-geometry").onclick=()=>setPanel("geometry");
  $("inspector-toggle").onclick=()=>{const collapsed=document.body.classList.toggle("inspector-collapsed");$("inspector-toggle").setAttribute("aria-expanded",String(!collapsed));$("inspector-toggle").textContent=collapsed?"Show":"Hide";resizeCanvas();};
@@ -748,7 +836,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  // Optional audited, self-hosted browser bundle. The editor remains functional without it.
  let vendor=null,vendorAttempt=null;
  function loadVendor(){if(!vendorAttempt)vendorAttempt=import(new URL("./vendor/graphics.mjs",import.meta.url).href).then(m=>{vendor=m;showRamp();return m;}).catch(()=>null);return vendorAttempt;}
- function penOutline(points,width){const tip=assetById($("asset-pen-tip")?.value),grain=assetById($("asset-pen-grain")?.value);if(tip||grain)points=brushPoints(points,tip,grain);if(vendor?.pressureOutline){try{return vendor.pressureOutline(points,width)||strokeOutline(points,width);}catch{}}return strokeOutline(points,width);}
+ function penOutline(points,width){if(vendor?.pressureOutline){try{return vendor.pressureOutline(points,width)||strokeOutline(points,width);}catch{}}return strokeOutline(points,width);}
  $("deform-apply").onclick=()=>edit(el=>{if(el.localName!=="path")throw Error("Choose a path to deform.");const s=editablePath(el.getAttribute("d"));if(!s||s.length>5000)throw Error("Use a bounded absolute M/L/C/Q/Z path.");el.setAttribute("d",formatEditablePath(deformSegments(s,Number($("deform-amount").value)/100,$("deform-kind").value)));},"Organic deformation applied.");
  function currentRamp(){return colorRamp($("ramp-base").value,Number($("ramp-shift").value),Number($("ramp-chroma").value)/100,vendor?.colorAdapter||null);}
  function showRamp(){const values=currentRamp();$("ramp-swatches").replaceChildren(...values.map(color=>{const s=document.createElement("span");s.style.background=color;s.title=color;return s;}));$("ramp-swatches").setAttribute("aria-label",values.join(", ")+" ("+(vendor?.colorAdapter?"Culori":"native OKLCH")+")");}
@@ -869,10 +957,10 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const filter=$("asset-kind").value,old=$("asset-library").value,items=runtimeAssets.filter(a=>filter==="all"||a.kind===filter);
   $("asset-library").replaceChildren(new Option("Choose asset…",""),...items.map(a=>new Option(a.kind+" · "+a.name,a.id)));
   if(items.some(a=>a.id===old))$("asset-library").value=old;
-  for(const [id,kind,none] of [["asset-color-palette","palette","No palette"],["asset-pixel-palette","palette","Automatic palette"],["asset-pixel-dither","dither","No dithering"],["asset-pen-tip","brush","Standard vector pen"],["asset-pen-grain","grain","No grain modulation"],["asset-material-normal","normal","No surface sample"],["asset-material-roughness","roughness","Default roughness"]])fillAssetSelect(id,kind,none);
+  for(const [id,kind,none] of [["asset-color-palette","palette","No palette"],["asset-pixel-palette","palette","Automatic palette"],["asset-pixel-dither","dither","No dithering"],["asset-pen-tip","brush","Round ink"],["asset-pen-grain","grain","No grain"],["asset-material-normal","normal","No surface sample"],["asset-material-roughness","roughness","Default roughness"]])fillAssetSelect(id,kind,none);
   const counts={};for(const a of runtimeAssets)counts[a.kind]=(counts[a.kind]||0)+1;
   $("asset-counts").textContent=runtimeAssets.length+" available assets · "+builtInAssets.length+" built-in · "+sharedAssets.length+" shared"+(runtimeAssets.length?" · "+Object.entries(counts).map(([k,v])=>v+" "+k).join(" · "):" · import a prepared pack");
-  showAssetPreview();showAssetPalette();
+  showAssetPreview();showAssetPalette();showBrushSample();
  }
  function samplePreview(a){
   const canvas=document.createElement("canvas");canvas.width=canvas.height=a.size;canvas.className="asset-sample";const ctx=canvas.getContext("2d"),im=ctx.createImageData(a.size,a.size),rgb=a.kind==="normal"||a.kind==="arm";
@@ -893,7 +981,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function showAssetPalette(){
   const a=assetById($("asset-color-palette")?.value),box=$("asset-palette-swatches");if(!box)return;box.replaceChildren();
-  if(!a)return;for(const color of a.colors){const b=document.createElement("button");b.type="button";b.className="asset-swatch";b.style.background=color;b.title="Use "+color;b.setAttribute("aria-label","Use "+color);b.onclick=()=>{$("fill-color").value=color;$("fill-value").value=color;$("pen-color").value=color;$("ramp-base").value=color;showRamp();status("Palette color selected. Apply color to update the selected region.");};box.append(b);}
+  if(!a)return;for(const color of a.colors){const b=document.createElement("button");b.type="button";b.className="asset-swatch";b.style.background=color;b.title="Use "+color;b.setAttribute("aria-label","Use "+color);b.onclick=()=>{$("fill-color").value=color;$("fill-value").value=color;$("pen-color").value=color;$("brush-color").value=color;$("ramp-base").value=color;showRamp();showBrushSample();status("Palette color selected. Apply color to update the selected region.");};box.append(b);}
  }
  function pixelAssetSettings(){
   const palette=assetById($("asset-pixel-palette")?.value),dither=assetById($("asset-pixel-dither")?.value);
