@@ -1,0 +1,44 @@
+// Procedural body-part meshes; approximate anatomical templates, not scans.
+export const BODY_PARTS={
+ forearm:{label:"Forearm",length:26,circ:26,profile:[[0,.62,.49],[.08,.66,.52],[.24,.82,.68],[.54,1,.83],[.8,.94,.85],[1,.78,.74]]},
+ upperarm:{label:"Upper arm",length:30,circ:34,profile:[[0,.65,.62],[.14,.79,.71],[.42,1,.87],[.72,1.03,.95],[.9,.94,.9],[1,.77,.75]]},
+ calf:{label:"Calf",length:36,circ:37,profile:[[0,.48,.46],[.13,.52,.49],[.37,.86,.75],[.63,1.08,.93],[.82,.9,.84],[1,.73,.68]]},
+ thigh:{label:"Thigh",length:43,circ:56,profile:[[0,.66,.60],[.18,.78,.7],[.48,.94,.85],[.78,1.05,.96],[1,1.08,1.0]]},
+ torso:{label:"Torso",length:48,circ:90,profile:[[0,.84,.55],[.17,.76,.50],[.4,.7,.48],[.65,.93,.61],[.84,1.06,.63],[1,.86,.53]]}
+};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function bodyMesh(part,length,circ,segments=64,rings=64){
+ const p=BODY_PARTS[part];if(!p||!Number.isFinite(length)||!Number.isFinite(circ)||length<5||length>100||circ<5||circ>180||!Number.isInteger(segments)||segments<8||segments>128||!Number.isInteger(rings)||rings<8||rings>128)throw Error("Invalid body template dimensions.");
+ const positions=[],uv=[],indices=[],radius=circ/(2*Math.PI);
+ function profile(v){let i=p.profile.findIndex(q=>q[0]>=v);if(i<=0)return p.profile[0].slice(1);const a=p.profile[i-1],b=p.profile[i],t=(v-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
+ // Normalize reference elliptical cross-section to circumference at mid-length.
+ const [a,b]=profile(.5),per=Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b))),factor=2*Math.PI/per;
+ for(let j=0;j<=rings;j++){const v=j/rings,[rx,rz]=profile(v);for(let i=0;i<=segments;i++){const u=i/segments,angle=(u-.5)*2*Math.PI,cap=j===0||j===rings?.001:1;positions.push(Math.sin(angle)*rx*radius*factor*cap,(v-.5)*length,Math.cos(angle)*rz*radius*factor*cap);uv.push(u,v);}}
+ for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;indices.push(a,a+1,b,b,a+1,b+1);}
+ return {positions:new Float32Array(positions),uv:new Float32Array(uv),indices:new Uint16Array(indices),extent:Math.max(length,circ/Math.PI*2)};
+}
+export function placementUV(widthCm,heightCm,length,circ){
+ if(![widthCm,heightCm,length,circ].every(v=>Number.isFinite(v)&&v>0))throw Error("Invalid placement size.");
+ return [widthCm/circ,heightCm/length];
+}
+export function createBodyViewer(canvas){
+ const gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true});if(!gl)throw Error("WebGL is unavailable on this browser/device.");
+ const vs="attribute vec3 p;attribute vec2 uv;uniform vec2 camera;uniform vec2 scale;varying vec2 texUV;varying vec3 position;void main(){float a=camera.x,b=camera.y;vec3 q=vec3(cos(a)*p.x+sin(a)*p.z,p.y,-sin(a)*p.x+cos(a)*p.z);q=vec3(q.x,cos(b)*q.y-sin(b)*q.z,sin(b)*q.y+cos(b)*q.z);position=q;texUV=uv;gl_Position=vec4(q.x*scale.x,q.y*scale.y,-q.z*scale.y*.5,1.);}";
+ const fs="#extension GL_OES_standard_derivatives : enable\nprecision mediump float;varying vec2 texUV;varying vec3 position;uniform sampler2D art;uniform vec3 skin;uniform vec2 center;uniform vec2 size;uniform vec2 aspect;uniform float rotation;uniform float opacity;uniform float hasArt;void main(){vec2 d=vec2(fract(texUV.x-center.x+.5)-.5,texUV.y-center.y)*aspect;float c=cos(rotation),s=sin(rotation);d=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);vec2 q=d/(size*aspect)+.5;vec4 ink=texture2D(art,clamp(vec2(q.x,1.-q.y),0.,1.));float inside=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);vec3 color=mix(skin,ink.rgb,ink.a*inside*opacity*hasArt);vec3 n=normalize(cross(dFdx(position),dFdy(position)));if(n.z<0.)n=-n;float light=.58+.42*max(0.,dot(n,normalize(vec3(-.4,.55,1.))));gl_FragColor=vec4(color*light,1.);}";
+ if(!gl.getExtension("OES_standard_derivatives"))throw Error("This device lacks required WebGL shading support.");
+ function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(msg||"Shader compilation failed.");}return s;}
+ const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Body renderer could not link.");
+ gl.useProgram(program);const pb=gl.createBuffer(),ub=gl.createBuffer(),ib=gl.createBuffer(),tex=gl.createTexture();let count=0,extent=1,hasArt=false,meshKey="";
+ const loc=n=>gl.getUniformLocation(program,n),aLoc=n=>gl.getAttribLocation(program,n);
+ gl.bindTexture(gl.TEXTURE_2D,tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+ gl.enable(gl.DEPTH_TEST);gl.clearColor(.105,.105,.125,1);
+ return {setArtwork(source){gl.bindTexture(gl.TEXTURE_2D,tex);if(source){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);hasArt=true;}else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));hasArt=false;}},
+ draw(o){if(gl.isContextLost())throw Error("3D context lost; reopen studio.");const key=[o.part,o.length,o.circ].join("/");if(key!==meshKey){const m=bodyMesh(o.part,o.length,o.circ);extent=m.extent;count=m.indices.length;
+ gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.positions,gl.STATIC_DRAW);gl.enableVertexAttribArray(aLoc("p"));gl.vertexAttribPointer(aLoc("p"),3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,ub);gl.bufferData(gl.ARRAY_BUFFER,m.uv,gl.STATIC_DRAW);gl.enableVertexAttribArray(aLoc("uv"));gl.vertexAttribPointer(aLoc("uv"),2,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW);meshKey=key;}
+ const aspect=canvas.width/canvas.height,scale=1.7/extent,uv=placementUV(o.width,o.height,o.length,o.circ),rad=Math.PI/180;
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform2f(loc("camera"),o.yaw*rad,o.pitch*rad);gl.uniform2f(loc("scale"),scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform3f(loc("skin"),...o.skin);gl.uniform2f(loc("center"),o.around/360+.5,o.vertical/100);gl.uniform2f(loc("size"),...uv);gl.uniform2f(loc("aspect"),o.circ,o.length);gl.uniform1f(loc("rotation"),o.rotation*rad);gl.uniform1f(loc("opacity"),clamp(o.opacity,0,1));gl.uniform1f(loc("hasArt"),hasArt?1:0);gl.uniform1i(loc("art"),0);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);}
+ };
+}
