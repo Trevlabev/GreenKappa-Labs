@@ -1,0 +1,46 @@
+name: INKLITHLite quality checks
+on:
+  push:
+    branches: [feature/vector-forge-studio, staging/inklith-lite-018]
+    paths:
+      - 'studio/vector-forge/**'
+      - '.github/workflows/inklith-lite-quality.yml'
+  pull_request:
+    branches: [feature/vector-forge-studio]
+    paths:
+      - 'studio/vector-forge/**'
+      - '.github/workflows/inklith-lite-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: inklith-lite-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          find . -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+          find worker -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Complete Node regression suite
+        run: node --test tests/*.test.mjs worker/*.test.mjs
+      - name: Build private Worker asset bundle
+        run: node worker/prepare.mjs
+      - name: Verify packaged modules
+        run: |
+          test -s worker/public/index.html
+          test -s worker/public/app.mjs
+          test -s worker/public/quality.mjs
+          test -s worker/public/brand/design-tokens.css
