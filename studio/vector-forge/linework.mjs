@@ -112,7 +112,7 @@ export function extractLinework(rgba,w,h,opts={}){
     for(const ring of traced.contours){
      // Pixel boundaries have the occupied area on their right (screen coordinates).
      const contour=smooth?ring.map((p,i)=>{const a=ring[(i+ring.length-1)%ring.length],b=ring[(i+1)%ring.length];return [p[0]*.8+(a[0]+b[0])*.1,p[1]*.8+(a[1]+b[1])*.1];}):ring;
-     const profile=lineWeightProfile(contour,outer,opts,(p,n)=>{const x=Math.max(0,Math.min(w-1,Math.floor(p[0]+n[0]*2))),y=Math.max(0,Math.min(h-1,Math.floor(p[1]+n[1]*2))),i=(y*w+x)*4;const dark=1-(.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2])/255;return {contrast:2*dark-1,facing:-n[0]*Math.cos(angle)-n[1]*Math.sin(angle)};},true);
+     const profile=lineWeightProfile(contour,outer,{...opts,variance:clamp(opts.variance,0,.95,.55)*clamp(opts.outerVariance,0,1,1)},(p,n)=>{const x=Math.max(0,Math.min(w-1,Math.floor(p[0]+n[0]*2))),y=Math.max(0,Math.min(h-1,Math.floor(p[1]+n[1]*2))),i=(y*w+x)*4;const dark=1-(.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2])/255;return {contrast:2*dark-1,facing:-n[0]*Math.cos(angle)-n[1]*Math.sin(angle)};},true);
      add("Outer contour",variableOutline(profile),0,"#000000",true);
     }
    }else for(const d of traceMask(clean,w,h,smooth))add("Outer contour",d,outer,"none",true);
@@ -164,7 +164,7 @@ export function extractLinework(rgba,w,h,opts={}){
   if(!primary&&mode==="structural")continue;
   const p=simplify(chain.points,(mode==="tattoo"?1.15:mode==="structural"?1.3:.75)*simplification),width=inner*(primary?1:detailRatio);
   if(opts.strokeStyle==="adaptive"||opts.strokeStyle==="tapered"){
-   const roleOpts=opts.strokeStyle==="adaptive"?{...opts,variance:clamp(opts.variance,0,.95,.55)*(primary?1:clamp(opts.detailVariance,0,1,.65))}:{...opts,variance:0};
+   const roleOpts=opts.strokeStyle==="adaptive"?{...opts,variance:clamp(opts.variance,0,.95,.55)*(primary?clamp(opts.structuralVariance,0,1,1):clamp(opts.detailVariance,0,1,.65))}:{...opts,variance:0};
    const profile=lineWeightProfile(p,width,roleOpts,point=>{const x=Math.max(0,Math.min(w-1,Math.floor(point[0]))),y=Math.max(0,Math.min(h-1,Math.floor(point[1])));return clamp(mag[y*w+x]/(high||1)-1,-1,1,0);});
    add(primary?"Structural lines":"Detail lines",variableOutline(profile),0,"#000000",true);
   }
