@@ -53,6 +53,17 @@ function components(mask,w,h,min){
  for(let i=0;i<mask.length;i++){if(!mask[i]||seen[i])continue;const q=[i];seen[i]=1;for(let k=0;k<q.length;k++)for(const j of neighbors4(q[k],w,h))if(j>=0&&mask[j]&&!seen[j]){seen[j]=1;q.push(j);}if(q.length<min)for(const j of q)out[j]=0;}
  return out;
 }
+// Greedy endpoint joining, constrained to short gaps and compatible tangents.
+// A bridge is optional and must stay inside the foreground. Never bridges across transparency.
+export function joinLineChains(chains,mask,w,h,maxGap=0){
+ maxGap=Math.max(0,Math.min(8,Number(maxGap)||0));if(!maxGap||chains.length>600)return chains;
+ const work=chains.map(c=>({...c,points:c.points.slice()}));
+ const gapOK=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d>maxGap||d<.01)return false;for(let i=0;i<=Math.ceil(d*2);i++){const t=i/Math.ceil(d*2),x=Math.floor(a[0]+dx*t),y=Math.floor(a[1]+dy*t);if(x<0||x>=w||y<0||y>=h||!mask[y*w+x])return false;}return true;};
+ const tangent=(a,b,c)=>{const x=b[0]-a[0],y=b[1]-a[1],u=c[0]-b[0],v=c[1]-b[1];return (x*u+y*v)/(Math.hypot(x,y)*Math.hypot(u,v)||1);};
+ for(let i=0;i<work.length;i++){let a=work[i],best=null;for(let j=i+1;j<work.length;j++){const b=work[j];for(const ra of [false,true])for(const rb of [false,true]){const p=ra?a.points.slice().reverse():a.points,q=rb?b.points.slice().reverse():b.points;if(p.length<2||q.length<2)continue;const x=p.at(-1),y=q[0],d=Math.hypot(x[0]-y[0],x[1]-y[1]);if((!best||d<best.d)&&gapOK(x,y)&&tangent(p.at(-2),x,y)>.65&&tangent(x,y,q[1])>.65)best={j,p,q,d,score:b.score};}}
+  if(best){work[i]={points:best.p.concat(best.q),score:(a.score+best.score)/2};work.splice(best.j,1);i--;}}
+ return work;
+}
 export function extractLinework(rgba,w,h,opts={}){
  const mode=["contour","structural","full","tattoo","ink"].includes(opts.mode)?opts.mode:"tattoo";
  const mask=components(foregroundMask(rgba,w,h,opts.background||"light",opts),w,h,Math.round(clamp(opts.minIsland,1,100,1))),n=w*h;
@@ -105,8 +116,8 @@ export function extractLinework(rgba,w,h,opts={}){
  }
  for(let i=0;i<n;i++)if(edge[i]&&!seen[i]&&adjacent(i).filter(j=>edge[j]).length<=1)walk(i);
  for(let i=0;i<n;i++)if(edge[i]&&!seen[i])walk(i);
- chains.sort((a,b)=>b.points.length-a.points.length);
- for(const chain of chains.slice(0,600)){
+ const joined=joinLineChains(chains,mask,w,h,opts.joinGap);joined.sort((a,b)=>b.points.length-a.points.length);
+ for(const chain of joined.slice(0,600)){
   const primary=chain.score>=high*1.22||chain.points.length>=scale*.13;
   if(!primary&&mode==="structural")continue;
   const p=simplify(chain.points,(mode==="tattoo"?1.15:mode==="structural"?1.3:.75)*simplification),width=inner*(primary?1:detailRatio);
