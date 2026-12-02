@@ -91,3 +91,18 @@ test("advanced planning is text only and cannot return artwork operations",()=>{
 test("public release probe exposes only the fixed public commit, never private assets",async()=>{const commit="a".repeat(40),env={ASSETS:{fetch:async req=>{assert.equal(new URL(req.url).pathname,"/release.json");return new Response(JSON.stringify({commit,private:"not exposed"}));}}};const r=await worker.fetch(new Request("https://studio.example.test/api/release"),env);assert.equal(r.status,200);assert.deepEqual(await r.json(),{commit});assert.equal(r.headers.get("cache-control"),"no-store");const invalid=await worker.fetch(new Request("https://studio.example.test/api/release"),{ASSETS:{fetch:async()=>new Response(JSON.stringify({commit:"not a commit"}))}});assert.equal(invalid.status,503);assert.equal((await worker.fetch(new Request("https://studio.example.test/api/release",{method:"POST"}),env)).status,401);});
 
 test("complex vector construction and revision have independent bounded time budgets",()=>{assert.equal(proposalTimeoutMs("create"),300000);assert.equal(proposalTimeoutMs("edit"),240000);assert.equal(proposalTimeoutMs("plan"),150000);assert.equal(proposalTimeoutMs("critique"),150000);});
+
+test("restored Rebuild mode returns complete native vector proposals without changing protected regions",()=>{
+ const b=validateInput({...base,mode:"reconstruct",selectedOnly:false,selected:""});
+ const full={summary:"Rebuilt",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0 L10 0 L10 10 Z" fill="#000000"/></svg>',operations:[]};
+ assert.equal(validateProposal(full,b),full);
+ assert.throws(()=>validateInput({...b,selectedOnly:true,selected:"vf-region"}));
+ assert.throws(()=>validateProposal(full,{...b,selectedOnly:true}));
+ assert.throws(()=>validateProposal({...full,svg:"   "},b));
+ assert.throws(()=>validateProposal(full,{...b,mode:"edit"}));
+ const built=buildRequest(b,{});
+ assert.equal(built.max_output_tokens,14000);
+ assert.equal(built.reasoning.effort,"medium");
+ assert.equal(proposalTimeoutMs("reconstruct"),300000);
+ assert.match(built.input[0].content,/Reconstruct: return a complete new self-contained SVG/);
+});

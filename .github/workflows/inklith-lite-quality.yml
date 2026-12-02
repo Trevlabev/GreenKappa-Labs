@@ -1,22 +1,29 @@
-name: INKLITHLite quality checks
+name: INKLITH unified release
 on:
   push:
-    branches: [feature/vector-forge-studio, 'staging/inklith-lite-*', 'hotfix/inklith-lite-*']
+    branches: [feature/vector-forge-studio]
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'
+      - 'studio/inklith/**'
       - '.github/workflows/inklith-lite-quality.yml'
   pull_request:
     branches: [feature/vector-forge-studio]
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'
+      - 'studio/inklith/**'
       - '.github/workflows/inklith-lite-quality.yml'
   workflow_dispatch:
+    inputs:
+      webkit:
+        description: Run additional experimental WebKit checks
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: inklith-lite-quality-${{ github.ref }}
+  group: inklith-unified-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   quality:
@@ -38,6 +45,8 @@ jobs:
           find worker -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
       - name: Complete Node regression suite
         run: node --test tests/*.test.mjs worker/*.test.mjs
+      - name: Validate flagship document foundation
+        run: node --test ../inklith/document.test.mjs
       - name: Build private Worker asset bundle
         run: node worker/prepare.mjs
       - name: Verify packaged modules
@@ -72,3 +81,72 @@ jobs:
           done
           node tests/mobile-workflows.smoke.mjs
           node tests/hybrid-browser.smoke.mjs
+      - name: Optional WebKit diagnostic
+        if: github.event_name == 'workflow_dispatch' && inputs.webkit
+        run: |
+          npx playwright install webkit --with-deps
+          node tests/mobile-browser-smoke.mjs
+  deploy-and-verify:
+    needs: quality
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_COMMIT: ${{ github.sha }}
+      DEPLOY_HOOK: ${{ secrets.INKLITH_CLOUDFLARE_DEPLOY_HOOK }}
+    steps:
+      - name: Verify validated revision or trigger one production build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          target = os.environ["TARGET_COMMIT"]
+          branch_api = "https://api.github.com/repos/Trevlabev/GreenKappa-Labs/git/ref/heads/feature/vector-forge-studio"
+          site = "https://vector-forge-private.grenkappa459.workers.dev/api/release"
+          def head():
+              req = urllib.request.Request(branch_api, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept":"application/vnd.github+json","User-Agent":"inklith-deployment-guard"})
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  return json.load(r)["object"]["sha"]
+          def current():
+              try:
+                  req = urllib.request.Request(site + "?check=" + str(time.time_ns()), headers={"Cache-Control":"no-cache","Accept":"application/json"})
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      return json.load(r).get("commit")
+              except urllib.error.HTTPError as e:
+                  print("Release probe HTTP status:",e.code)
+                  return None
+              except (OSError, ValueError) as e:
+                  print("Release probe unavailable:",type(e).__name__)
+                  return None
+          def wait_for_target(attempts):
+              for i in range(attempts):
+                  if head() != target:
+                      raise SystemExit("Superseded by a newer production commit; release NOT verified.")
+                  observed = current()
+                  if observed == target:
+                      print("Verified live production commit:", target)
+                      return True
+                  print("Live revision:", observed if isinstance(observed,str) and re.fullmatch(r"[a-f0-9]{40}",observed) else "unavailable")
+                  if i + 1 < attempts: time.sleep(20)
+              return False
+          if wait_for_target(3):
+              raise SystemExit(0)
+          hook = os.environ.get("DEPLOY_HOOK","").strip()
+          if not re.fullmatch(r"https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[A-Za-z0-9_-]+",hook):
+              raise SystemExit("Automatic deployment not verified. Configure repository secret INKLITH_CLOUDFLARE_DEPLOY_HOOK with the production Worker Deploy Hook URL.")
+          if head() != target:
+              raise SystemExit("Production branch changed before fallback; no hook invoked.")
+          # Never log the URL or exception message: the URL is the credential.
+          try:
+              req = urllib.request.Request(hook, data=b"", method="POST", headers={"Accept":"application/json"})
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  payload=json.load(r)
+              if not payload.get("success"):
+                  raise ValueError("hook rejected")
+          except (OSError, ValueError):
+              raise SystemExit("Cloudflare rejected the fallback request or the connection failed. Check the hook configuration without exposing its URL.")
+          print("Cloudflare accepted the fallback build request. Verifying production revision.")
+          if not wait_for_target(24):
+              raise SystemExit("Fallback triggered, but live revision not verified within the job window. Inspect Cloudflare build logs.")
+          PY

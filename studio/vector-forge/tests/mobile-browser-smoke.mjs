@@ -32,7 +32,7 @@ try{
    const page=await context.newPage(),errors=[];
    page.on("pageerror",e=>errors.push(e.message));
    const sheet=state=>page.locator('[data-sheet="'+state+'"]');
-   const state=expected=>page.waitForFunction(v=>document.body.dataset.phoneSheet===v,expected);
+   const state=expected=>page.locator('body[data-phone-sheet="'+expected+'"]').waitFor({state:"attached"});
    await page.goto(origin,{waitUntil:"domcontentloaded"});
    await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
    await page.locator("#stage svg").waitFor({state:"visible"});
@@ -65,7 +65,7 @@ try{
    await sheet("canvas").click();await state("canvas");
    for(const width of [320,768,1280,390]){
     await page.setViewportSize({width,height:844});
-    await page.waitForFunction(w=>document.body.classList.contains("phone-shell")===(w<=600),width);
+    await page.locator(width<=600?"body.phone-shell":"body:not(.phone-shell)").waitFor({state:"attached"});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"horizontal page overflow at "+width);
    }
    assert.deepEqual(errors,[],"Uncaught browser errors: "+engine.name());
