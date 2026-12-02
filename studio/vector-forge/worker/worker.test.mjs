@@ -106,3 +106,17 @@ test("restored Rebuild mode returns complete native vector proposals without cha
  assert.equal(proposalTimeoutMs("reconstruct"),300000);
  assert.match(built.input[0].content,/Reconstruct: return a complete new self-contained SVG/);
 });
+
+test("advanced construction passes are mode-scoped and preserve existing defaults",()=>{
+ const create=validateInput({...base,mode:"create",selectedOnly:false,selected:"",stage:"structure"});
+ assert.equal(create.stage,"structure");
+ assert.match(buildRequest(create,{}).input[0].content,/EXPLICIT CONSTRUCTION PASS: Build a complete/);
+ const revision=validateInput({...base,mode:"edit",selectedOnly:false,selected:"",stage:"materials"});
+ assert.equal(revision.stage,"materials");
+ assert.match(buildRequest(revision,{}).input[0].content,/Differentiate materials/);
+ assert.throws(()=>validateInput({...base,mode:"edit",stage:"structure"}));
+ assert.throws(()=>validateInput({...revision,selectedOnly:true,selected:"vf-test"}));
+ assert.throws(()=>validateInput({...revision,stage:"__proto__"}));
+ assert.throws(()=>validateInput({...create,stage:"polish"}));
+ assert.equal(validateInput({...base}).stage,undefined);
+});

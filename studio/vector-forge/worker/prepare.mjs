@@ -25,7 +25,7 @@ let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD
 if(!releaseCommit&&/^[a-f0-9]{40}$/.test(process.env.WORKERS_CI_COMMIT_SHA||""))releaseCommit=process.env.WORKERS_CI_COMMIT_SHA;
 await writeFile(join(out,"release.json"),JSON.stringify({commit:releaseCommit}),"utf8");
 // Embed only the public source revision in the packaged version label; source HTML stays unchanged.
-if(releaseCommit){const file=join(out,"index.html"),html=await readFile(file,"utf8");await writeFile(file,html.replace("Lite <em>0.35.0</em>",`Lite <em title="Build ${releaseCommit}">0.35.0 · ${releaseCommit.slice(0,8)}</em>`),"utf8");}
+if(releaseCommit){const file=join(out,"index.html"),html=await readFile(file,"utf8");await writeFile(file,html.replace(/Lite <em>(\d+\.\d+\.\d+(?:\.\d+)?)<\/em>/,(_,version)=>`Lite <em title="Build ${releaseCommit}">${version} · ${releaseCommit.slice(0,8)}</em>`),"utf8");}
 
 // Optional self-hosted dependency bundle: copy only known runtime files and notices.
 try{const vendorFiles=["graphics.mjs","culori-LICENSE.txt","perfect-freehand-LICENSE.txt","BUILD.json"];for(const file of vendorFiles)await access(join(here,"..","vendor",file));await mkdir(join(out,"vendor"),{recursive:true});for(const file of vendorFiles)await copyFile(join(here,"..","vendor",file),join(out,"vendor",file));console.log("Included pinned local graphics bundle.");}catch(e){if(e.code==="ENOENT")console.log("Optional vendor bundle absent or incomplete; native engines remain available. Run build/build-vendor.mjs on developer machine.");else throw e;}

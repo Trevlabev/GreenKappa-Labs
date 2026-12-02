@@ -125,3 +125,35 @@ export function approvedPlanPrompt(brief,plan){
  if(p.length>3000)throw Error("Composition plan must be 3,000 characters or fewer.");
  return b+"\n\nArtist-approved composition plan (subordinate to original brief and safety constraints):\n"+p;
 }
+
+/** Explicit artist-directed passes; these helpers never submit requests. */
+export const CONSTRUCTION_STAGES=Object.freeze({
+ structure:Object.freeze({label:"Structural master",mode:"create",guidance:"Build a complete, coherent editable structural master: approved silhouette, pose, spatial relationships, perspective, named semantic components, primary occlusion and broad local color. Reserve intricate material reflections, secondary ornaments and small contour details for later passes. Do not omit required major subjects. Favor economical valid geometry; return a complete SVG, not fragments. This pass takes priority over finish detail."}),
+ materials:Object.freeze({label:"Material and lighting",mode:"edit",guidance:"Preserve composition, viewBox, identity, major silhouettes and primary geometry. Differentiate materials with surface-specific highlights, chromatic shadows, selective local gradients, coherent light direction and broad color planes. Use targeted operations and new editable paths only where needed. Keep large black occlusion masses; do not globally recolor, replace or flatten artwork. If a procedural finish is selected, preserve an uncoated master."}),
+ contours:Object.freeze({label:"Contour and depth",mode:"edit",guidance:"Preserve subject identity, approved composition, palette and material relationships. Improve overlaps, negative space, anatomy, variable-weight exterior and structural contours, tapered interior marks and readable details. Prioritize consequential defects within the operation budget. Avoid outlining every color boundary or generic decoration."}),
+ polish:Object.freeze({label:"Final artwork polish",mode:"edit",guidance:"Review the supplied rendering against the approved brief. Correct specific high-impact readability, optical consistency, missing details and construction defects. Preserve unrelated geometry and intentional asymmetry. If no safe improvement is necessary, return an empty operation list with a concise rationale."})
+});
+export function constructionStage(stage,mode,selectedOnly=false){
+ if(stage==null||stage==="")return "";
+ const p=Object.hasOwn(CONSTRUCTION_STAGES,stage)?CONSTRUCTION_STAGES[stage]:null;
+ if(!p||p.mode!==mode||selectedOnly)throw Error("Construction pass requires its matching unrestricted vector operation.");
+ return stage;
+}
+export function compositionAlternatives(raw){
+ const text=String(raw??"").trim();
+ if(!text)return [];
+ const numbered=[...text.matchAll(/(?:^|\n)\s*(?:\*\*)?([1-3])[.)]\s+/g)];
+ const labeled=[...text.matchAll(/(?:^|\s)(?:\*\*)?Alternative\s+([ABC])\s*[:.)]\s*/gi)];
+ const marks=numbered.length===3?numbered:labeled.length===3?labeled:[];
+ if(marks.length!==3||new Set(marks.map(m=>m[1].toUpperCase())).size!==3)return [];
+ const common=text.slice(0,marks[0].index).trim();
+ const parts=marks.map((m,i)=>{
+  let body=text.slice(m.index+m[0].length,marks[i+1]?.index??text.length).trim(),shared="";
+  if(i===2){const cut=body.search(/(?:^|\n)\s*(?:For any option|Shared constraints|Common constraints)\b/i);if(cut>=0){shared=body.slice(cut).trim();body=body.slice(0,cut).trim();}}
+  return {label:"Alternative "+(i+1),text:body,shared};
+ });
+ return parts.map(p=>({label:p.label,text:[common,p.text,parts[2].shared].filter(Boolean).join("\n\n")}));
+}
+export function constructionProgress(stages,stage,changed){
+ return changed&&stage?[...new Set([...stages,stage])]:[...stages];
+}
