@@ -210,3 +210,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 }
 @media screen and (max-width:900px) and (max-height:520px){body[data-active-workspace] .inspector{max-height:50dvh}.project-heading{display:none}.workspaces button[data-workspace],.workspaces #focus-mode{min-height:44px}.canvasfoot{display:none!important}}
 @media print{.mobile-dock{display:none!important}}
+
+/* Rotated paper has its own scrollable bounding box. Artwork and export are never transformed. */
+#paper-frame{position:relative;margin:0 auto;min-width:1px;min-height:1px}#paper-frame #paper{position:absolute;left:50%;top:50%;margin:0;transform-origin:center;transform:translate(-50%,-50%)}.view-gestures{font-size:11px;position:relative}.view-gestures summary{cursor:pointer;min-height:30px;display:flex;align-items:center}.view-gestures label{display:flex;align-items:center;gap:5px;margin:3px 0}@media print{#paper-frame{width:100%!important;height:100%!important}#paper-frame #paper{transform:translate(-50%,-50%)!important;box-shadow:none}}

@@ -2,7 +2,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -196,19 +196,20 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;if(document.body.classList.contains("anatomy-workspace"))compositionButtons();
   $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=hasEmbeddedRaster(state.svg)?(state.svg.length/1000000).toFixed(2)+"/3 MB · Hybrid artwork is local-only; AI and shared revisions unavailable.":budgetMessage(budget);
  }
+ let viewRotation=0;
  function fit(){
   const svg=$("stage").querySelector("svg");if(!svg)return;
   const v=parseViewBox(svg.getAttribute("viewBox")),vp=$("viewport"),z=Number($("zoom").value)/100;
   if(vp.hidden||vp.clientWidth<40||vp.clientHeight<40)return;
   const pad=2*parseFloat(getComputedStyle(vp).paddingLeft||"15"),factor=Math.min((vp.clientWidth-pad)/v[2],(vp.clientHeight-pad)/v[3]);
   $("zoom-value").textContent=Math.round(z*100)+"%";
-  $("paper").style.width=Math.max(1,Math.floor(v[2]*factor*z))+"px";$("paper").style.height=Math.max(1,Math.floor(v[3]*factor*z))+"px";drawTransforms();
+  const w=Math.max(1,Math.floor(v[2]*factor*z)),h=Math.max(1,Math.floor(v[3]*factor*z)),size=rotatedViewBounds(w,h,viewRotation),paper=$("paper"),frame=$("paper-frame");frame.style.width=size.width+"px";frame.style.height=size.height+"px";paper.style.width=w+"px";paper.style.height=h+"px";paper.style.transform="translate(-50%,-50%) rotate("+viewRotation+"deg)";$("rotation-value").textContent=Math.round(viewRotation)+"°";drawTransforms();
  }
  function render(){
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){cancelRasterStroke();cancelBrush();transformDrag=null;mode=next;$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag with one finger to pan or pinch with two fingers to zoom.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){cancelRasterStroke();cancelBrush();transformDrag=null;mode=next;$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -363,7 +364,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("stage").addEventListener("pointerup",e=>{if(finishRasterStroke(e)||finishSculptDrag(e)||finishTransformGesture(e))return;if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const d=penOutline(draw.points,Number($("pen-width").value)),opacity=draw.opacity??1;draw.path.remove();draw=null;if(!d)return;const svg=parse(state.svg),id=uid();svg.append(node("path",{id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");});
  $("stage").addEventListener("lostpointercapture",e=>{if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);});
  $("stage").addEventListener("pointercancel",e=>{if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
- $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;fit();$("viewport").scrollTo(0,0);drawNodes();};window.addEventListener("resize",()=>{fit();drawNodes();});
+ $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>setMode("move");$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
@@ -992,19 +993,20 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||refURL!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current reference again.");}const next=traceCandidate;discardTrace();$("reference-opacity").value=0;$("reference").style.opacity=0;commit(next,null);traceStatus("Editable reconstruction applied. Original reference retained for optional AI review.");};
  // Dedicated navigation mode avoids conflicting with Pencil drawing or node drags.
  const navPoints=new Map();let navStart=null;
- function navSnapshot(){
-  const vp=$("viewport"),p=[...navPoints.values()],rect=vp.getBoundingClientRect();
-  if(!p.length){navStart=null;return;}
-  const x=p.length===1?p[0].x:(p[0].x+p[1].x)/2,y=p.length===1?p[0].y:(p[0].y+p[1].y)/2;
-  const paper=$("paper"),pr=paper.getBoundingClientRect();
-  navStart={x,y,d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0,z:Number($("zoom").value),left:vp.scrollLeft,top:vp.scrollTop,fx:(x-pr.left)/Math.max(1,pr.width),fy:(y-pr.top)/Math.max(1,pr.height),rx:rect.left,ry:rect.top};
- }
  const vp=$("viewport");
- vp.addEventListener("pointerdown",e=>{if(mode!=="pan"||navPoints.size>=2)return;e.preventDefault();vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
- vp.addEventListener("pointermove",e=>{if(mode!=="pan"||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const x=(p[0].x+p[1].x)/2,y=(p[0].y+p[1].y)/2,d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(navStart.d<4)return;const z=Math.min(400,Math.max(50,Math.round(navStart.z*d/navStart.d)));$("zoom").value=z;fit();const pr=$("paper").getBoundingClientRect();vp.scrollLeft+=pr.left+pr.width*navStart.fx-x;vp.scrollTop+=pr.top+pr.height*navStart.fy-y;});
+ function viewAnchor(x,y){const svg=$("stage").querySelector("svg"),m=svg?.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m.inverse());}
+ function keepViewAnchor(p,x,y){const svg=$("stage").querySelector("svg"),m=svg?.getScreenCTM();if(!p||!m)return;const q=p.matrixTransform(m);vp.scrollLeft+=q.x-x;vp.scrollTop+=q.y-y;}
+ function turnView(delta){const r=vp.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,p=viewAnchor(x,y);viewRotation=normalizeViewAngle(viewRotation+delta);fit();keepViewAnchor(p,x,y);drawNodes();}
+ function navSnapshot(){
+  const p=[...navPoints.values()];if(!p.length){navStart=null;return;}
+  const v=p.length===1?{...p[0],d:0,angle:0}:viewPair(p[0],p[1]);navStart={...v,zoom:Number($("zoom").value),rotation:viewRotation,left:vp.scrollLeft,top:vp.scrollTop,anchor:viewAnchor(v.x,v.y)};
+ }
+ vp.addEventListener("pointerdown",e=>{if(mode!=="pan"||navPoints.size>=2||e.button>0)return;e.preventDefault();vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
+ vp.addEventListener("pointermove",e=>{if(mode!=="pan"||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const v=viewPair(p[0],p[1]);if(navStart.d<4)return;const next=viewGesture(navStart,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});$("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(navStart.anchor,v.x,v.y);drawNodes();});
  function endNav(e){if(navPoints.delete(e.pointerId))navSnapshot();}
  vp.addEventListener("pointerup",endNav);vp.addEventListener("pointercancel",endNav);vp.addEventListener("lostpointercapture",endNav);
  $("pan-mode").onclick=()=>{navPoints.clear();navStart=null;setMode("pan");};
+
 
 
  $("ai-refine").onclick=async()=>{
