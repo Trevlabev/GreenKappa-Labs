@@ -485,6 +485,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function png(white){let url;try{const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));svg.setAttribute("width",w);svg.setAttribute("height",h);url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml;charset=utf-8"}));const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error("Could not rasterize SVG."));im.src=url;});const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas allocation failed; choose smaller export.");if(white){ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);}ctx.drawImage(im,0,0,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG export failed; try a smaller size.");download(blob,fileName(white?"white.png":"transparent.png"));status(`PNG prepared: ${w} × ${h} px.`);canvas.width=1;canvas.height=1;}catch(e){status(e.message);}finally{if(url)URL.revokeObjectURL(url);}}
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
+ let directorGallery=[],directorGalleryIndex=-1,directorBusy=false;
  let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false,aiMaster=null,aiFinished=null,aiFinishRequest={finish:"none",finishRenderer:"ai"},aiFinishNote="",aiLocalAssets=null;
  let reviewView="compare",reviewKind="ai",localCandidate=null,localBase=null,localBusy=false,localSourcePanel="material";
  function closeReview(){$("review-board").classList.remove("linework-review");$("review-board").hidden=true;$("viewport").hidden=false;resizeCanvas();}
@@ -501,7 +502,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return svg;
  }
  function openReview(){
-  reviewKind="ai";$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=false;
+  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=false;
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
@@ -511,15 +512,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("review-refine").onclick=()=>{setPanel("ai");if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
- function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){if($("ai-workflow")){for(const id of ["ai-workflow","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
+ function clearAI(keepGallery=false){if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
+ function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate;}if($("ai-workflow")){for(const id of ["ai-workflow","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
  function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;if($("line-export-role-png"))$("line-export-role-png").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
-  localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
+  localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";syncCandidateGallery();$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
   document.querySelector(".review-toolbar>strong").textContent=panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
   $("review-refine").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
@@ -996,6 +997,31 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  };
 
  // The original workflow stays default. Advanced planning is opt-in, text-only and never auto-submits.
+ function syncCandidateGallery(){
+  const bar=$("review-gallery");if(!bar)return;
+  bar.hidden=reviewKind!=="ai"||!directorGallery.length;
+  const list=$("review-gallery-list");list.replaceChildren(...directorGallery.map((entry,i)=>new Option("Candidate "+(i+1),String(i))));
+  if(directorGalleryIndex>=0)list.value=String(directorGalleryIndex);
+  list.disabled=directorBusy;$("review-gallery-add").disabled=directorBusy||directorGallery.length>=3;
+  $("review-gallery-count").textContent=directorGallery.length+" / 3 alternatives · each generation uses 1 paid request";
+ }
+ function captureDirectorCandidate(){
+  return {master:aiMaster,finished:aiFinished,note:aiFinishNote,request:aiFinishRequest,assets:aiLocalAssets,base:aiBase,scope:aiScope,prompt:aiOriginalPrompt,portfolio:aiPortfolio,summary:$("ai-summary").textContent,usage:$("ai-usage").textContent,plan:$("ai-plan-text").value.trim()};
+ }
+ function restoreDirectorCandidate(index){
+  const item=directorGallery[index];if(!item||JSON.stringify(state)!==item.base){clearAI();return aiMessage("Candidate gallery is stale; the original artwork changed.");}
+  directorGalleryIndex=index;aiMaster=item.master;aiFinished=item.finished;aiFinishNote=item.note;aiFinishRequest=item.request;aiLocalAssets=item.assets;aiBase=item.base;aiScope=item.scope;aiOriginalPrompt=item.prompt;aiPortfolio=item.portfolio;
+  $("ai-summary").textContent=item.summary;$("ai-usage").textContent=item.usage;$("ai-result").hidden=false;
+  showAICandidateView(true);syncCandidateGallery();
+  aiMessage("Candidate "+(index+1)+" selected. Original artwork unchanged.");
+ }
+ $("review-gallery-list").onchange=()=>{if(!directorBusy)restoreDirectorCandidate(Number($("review-gallery-list").value));};
+ $("review-gallery-add").onclick=()=>{
+  if(directorBusy||directorGallery.length>=3)return;
+  closeReview();setPanel("ai");$("ai-workflow").value="advanced";$("ai-mode").value="create";$("ai-mode").dispatchEvent(new Event("change"));
+  if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}
+  $("ai-plan-text").focus();aiMessage("Edit and approve a different composition plan, then Generate proposal. One paid request; existing candidates stay available.");
+ };
  let approvedDirectorPlan=null;
  function directorPlanKey(){return JSON.stringify({prompt:$("ai-prompt").value.trim(),finish:$("ai-finish").value,profile:$("ai-construction-profile").value,exaggeration:$("ai-exaggeration").value,black:$("ai-black-emphasis").value,detail:$("ai-detail-density").value});}
  function syncDirectorWorkflow(){
@@ -1032,7 +1058,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!documentBudget(source).ai)return aiMessage(budgetMessage(documentBudget(source))+(task==="create"?". Turn off Include current artwork to create independently.":"")+". No paid request sent.");
   let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);let brief=prompt;if(task==="create"&&$("ai-workflow").value==="advanced"){if(!approvedDirectorPlan||approvedDirectorPlan.key!==directorPlanKey()||approvedDirectorPlan.text!==$("ai-plan-text").value.trim())throw Error("Approve a current composition plan first, or switch to Simple mode. No paid request sent.");brief=approvedPlanPrompt(prompt,approvedDirectorPlan.text);}directedPrompt=composeBrief(brief,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   let localAssets;try{localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;}catch(e){return aiMessage("Local finish preparation failed: "+e.message+". No paid request sent.");}
-  clearAI();setBusy(true);aiMessage("Preparing creative brief…");let control=null,sent=false;
+  const keepAlternatives=task==="create"&&$("ai-workflow").value==="advanced";
+  if(keepAlternatives&&directorGallery.length&&directorGallery[0].base!==baseKey){directorGallery=[];directorGalleryIndex=-1;}
+  if(keepAlternatives&&directorGallery.length>=3)return aiMessage("Three candidates already available. Apply or discard the gallery before starting another. No paid request sent.");
+  const previousIndex=keepAlternatives?directorGalleryIndex:-1;clearAI(keepAlternatives);setBusy(true);aiMessage("Preparing creative brief…");let control=null,sent=false;
   try{
    const images=includeCanvas?[await scenePreview(source)]:[];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
@@ -1049,8 +1078,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
    const usage=data.usage||{};
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
+   if(keepAlternatives&&aiMaster){directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;syncCandidateGallery();}
    aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
-  }catch(e){clearAI();aiMessage("AI proposal failed: "+e.message+(sent?"":" · No paid request sent."));}finally{control?.dispose();setBusy(false);}
+  }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
  };
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished)next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
@@ -1114,6 +1144,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const next=candidateFromProposal(data.proposal,base,"edit",scope);
    if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;showAICandidateView(true);}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
+   if(next&&directorGalleryIndex>=0&&directorGallery[directorGalleryIndex]?.base===aiBase){directorGallery[directorGalleryIndex]=captureDirectorCandidate();syncCandidateGallery();}
    aiMessage(next?(aiFinishNote&&!aiFinished?aiFinishNote:"Refined candidate ready. Original remains unchanged."):"Review returned no changes; previous candidate retained.");
   }catch(e){aiMessage("Refinement failed: "+e.message+" Previous candidate retained if still current.");}
   finally{setBusy(false);$("ai-discard").disabled=false;if(aiCandidate&&JSON.stringify(state)===aiBase){$("ai-apply").disabled=false;$("ai-refine").disabled=false;}else clearAI();}
