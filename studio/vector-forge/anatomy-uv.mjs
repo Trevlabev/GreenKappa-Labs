@@ -141,15 +141,15 @@ const projectionCache=new WeakMap();
 export function drawSurfaceDecals(canvas,mesh,placements){
  if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,top=surfaceTopology(mesh);ctx.clearRect(0,0,w,h);
- for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,w,h].join("/");let cached=projectionCache.get(p);
- if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=surfacePatch(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY};projectionCache.set(p,cached);}
+ for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,p.projection,w,h].join("/");let cached=projectionCache.get(p);
+ if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=(p.projection==="wrap"?conformSurfacePatch:surfacePatch)(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY};projectionCache.set(p,cached);}
  ctx.save();ctx.globalAlpha=p.opacity;ctx.drawImage(cached.layer,cached.x,cached.y);ctx.restore();}
 }
 export function validateSurfaceLayout(data){
  if(!data||data.version!==2)throw Error("This workspace requires a version 2 surface layout. Open older UV layouts in v0.21; automatic conversion would change artwork placement.");
  if(!Number.isFinite(data.bodyHeight)||data.bodyHeight<130||data.bodyHeight>220)throw Error("Invalid reference body height");
  // Validate shared fields against the existing schema, allowing smaller surface widths.
- if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1||(p.height!==undefined&&(!Number.isFinite(p.height)||p.height<.002||p.height>1))))throw Error("Invalid surface width");
+ if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1||(p.projection!==undefined&&!["wrap","planar"].includes(p.projection))||(p.height!==undefined&&(!Number.isFinite(p.height)||p.height<.002||p.height>1))))throw Error("Invalid surface width");
  validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});return data;
 }
 
@@ -205,3 +205,44 @@ export function focusCameraAnchor(view,target,aspect){
  for(const yaw of candidates){for(const [x,y] of [[0,0],[.12,0],[-.12,0],[0,.12],[0,-.12],[.22,.12],[-.22,.12],[.22,-.12],[-.22,-.12]]){const hit=pickAnatomyUV(view,{yaw,pitch:0,aspect,x,y});if(hit&&uvContains(target,hit.u,hit.v))return {yaw,pitch:0,u:hit.u,v:hit.v};}}
  const [u,v]=regionAnchor(target);return {yaw:0,pitch:0,u,v};
 }
+
+// Geodesic-like chart: unfold adjacent triangles in physical edge-length units.
+// Each welded vertex gets one chart coordinate. Shortest arrival paths avoid
+// repeatedly winding around a closed limb; incompatible branch-cut faces are rejected.
+const wrapCharts=new WeakMap(),wrapCoordinateCache=new WeakMap();
+export function surfaceWrapChart(top,u,v,radius){
+ if(![u,v,radius].every(Number.isFinite)||radius<=0)return [];const key=[u,v,radius].join("/");let cache=wrapCoordinateCache.get(top);if(!cache){cache=new Map();wrapCoordinateCache.set(top,cache);}if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit;}const anchor=surfaceAnchor(top,u,v);if(!anchor)return [];
+ const seed=top.faces[anchor.face],{point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right);
+ let topology=wrapCharts.get(top);
+ if(!topology){const map=new Map(),verts=[],faceIds=[],incident=[];for(let i=0;i<top.faces.length;i++){const ids=top.faces[i].p.map(p=>{const k=p.map(x=>Math.round(x*1e5)).join(",");if(!map.has(k)){map.set(k,verts.length);verts.push(p);incident.push([]);}return map.get(k);});faceIds.push(ids);for(const id of new Set(ids))incident[id].push(i);}topology={verts,faceIds,incident};wrapCharts.set(top,topology);}
+ const {verts,faceIds,incident}=topology,coords=new Map(),dist=new Map(),heap=[],visited=new Set(),out=[];
+ function push(e){let i=heap.length;heap.push(e);while(i){const p=(i-1)>>1;if(heap[p].d<=e.d)break;heap[i]=heap[p];i=p;}heap[i]=e;}
+ function pop(){const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=2*i+1;if(j+1<heap.length&&heap[j+1].d<heap[j].d)j++;if(heap[j].d>=last.d)break;heap[i]=heap[j];i=j;}heap[i]=last;}return first;}
+ const seedIds=faceIds[anchor.face];for(const id of seedIds){const d=sub3(verts[id],point);coords.set(id,[dot3(d,right),-dot3(d,up)]);dist.set(id,Math.hypot(...d));}
+ const offer=(face,d)=>{if(!visited.has(face)&&d<=radius+top.extent*.04)push({face,d});};
+ offer(anchor.face,0);
+ while(heap.length){const {face,d}=pop();if(visited.has(face))continue;const ids=faceIds[face],f=top.faces[face];if(!f.normal||new Set(ids).size!==3)continue;const known=ids.filter(id=>coords.has(id));if(known.length<2)continue;
+ if(known.length===2){
+ const [a,b]=known,c=ids.find(id=>id!==a&&id!==b),A=coords.get(a),B=coords.get(b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy),actual=Math.hypot(...sub3(verts[b],verts[a]));if(l<1e-9||actual<1e-9||l/actual<.65||l/actual>1.5){visited.add(face);continue;}
+ const ac=Math.hypot(...sub3(verts[c],verts[a])),bc=Math.hypot(...sub3(verts[c],verts[b])),along=(ac*ac-bc*bc+actual*actual)/(2*actual),perp=Math.sqrt(Math.max(0,ac*ac-along*along));
+ // Adjacent triangle winding fixes which side of the chart edge to unfold.
+ const ia=ids.indexOf(a),ib=ids.indexOf(b),sign=(ia+1)%3===ib?-1:1;
+ const X=A[0]+dx/l*along-dy/l*perp*sign,Y=A[1]+dy/l*along+dx/l*perp*sign;
+ coords.set(c,[X,Y]);dist.set(c,Math.min(dist.get(a)+ac,dist.get(b)+bc));
+ }
+ visited.add(face);const q=ids.map(id=>coords.get(id));if(q.some(p=>!p))continue;
+ let good=true;for(let j=0;j<3;j++){const k=(j+1)%3,real=Math.hypot(...sub3(verts[ids[j]],verts[ids[k]])),chart=Math.hypot(q[j][0]-q[k][0],q[j][1]-q[k][1]);if(real<1e-9||chart/real<.55||chart/real>1.8){good=false;break;}}
+ const signed=(q[1][0]-q[0][0])*(q[2][1]-q[0][1])-(q[1][1]-q[0][1])*(q[2][0]-q[0][0]);if(signed>=-1e-12)good=false;
+ if(!good)continue;
+ out.push({uv:f.uv,xy:q});
+ for(const next of f.neighbors){const shared=faceIds[next].filter(id=>ids.includes(id));if(shared.length<2)continue;const nd=Math.min(...shared.map(id=>dist.get(id)??Infinity));offer(next,nd);}
+ }
+ cache.set(key,out);if(cache.size>4)cache.delete(cache.keys().next().value);return out;
+}
+export function conformSurfacePatch(top,{u,v,width,height,rotation,aspect}){
+ if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||(height!==undefined&&(!Number.isFinite(height)||height<=0||height>1))||Math.abs(rotation)>180)throw Error("Invalid surface projection");
+ const w=width*top.extent,h=(height??width/aspect)*top.extent,a=rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),radius=Math.hypot(w,h)*.8;
+ return surfaceWrapChart(top,u,v,radius).map(f=>({uv:f.uv,xy:f.xy.map(([x,y])=>[(c*x+s*y)/w+.5,(-s*x+c*y)/h+.5]),z:[0,0,0],depth:1})).filter(f=>[0,1].every(k=>Math.min(...f.xy.map(p=>p[k]))<=1&&Math.max(...f.xy.map(p=>p[k]))>=0));
+}
+export function normalizeTattooRotation(degrees){if(!Number.isFinite(degrees))throw Error("Invalid tattoo angle");return ((degrees+180)%360+360)%360-180;}
+export function rotationFromDrag(start,dx,snap=false){const n=normalizeTattooRotation(start+dx*.8);return snap?normalizeTattooRotation(Math.round(n/15)*15):n;}
