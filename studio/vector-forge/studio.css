@@ -167,3 +167,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 #native-warp-grid{width:100%;height:auto;max-height:240px;display:block;background:#29292e;border-radius:6px;touch-action:none}
 #native-warp-grid [data-warp-point]{cursor:grab;touch-action:none}
 #native-diagnostic-map{display:block;width:100%;max-width:210px;height:auto;image-rendering:pixelated;margin:10px auto}
+
+/* Hybrid paint and contour handles share the editable artboard. */
+#raster-layer-status{font-variant-numeric:tabular-nums}#raster-layer-list{min-height:42px}#stage [data-sculpt-handle]{cursor:ew-resize}#stage [data-vf-raster=paint]{pointer-events:none}.tool-rail button span{font-size:10px;line-height:1.15;text-align:center}.tool-rail button{flex-shrink:0}@media print{[data-vf-sculpt-overlay]{display:none!important}[data-vf-sculpt-preview-hidden]{visibility:visible!important}}
