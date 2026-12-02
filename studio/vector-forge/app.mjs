@@ -193,7 +193,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared","assets"],studio:["layers","geometry","color","material","pixel","linework","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ const groups={library:["project","shared","assets"],studio:["layers","geometry","color","styles","linework","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
  let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
@@ -341,6 +341,25 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  $("material-whole-tab").onclick=()=>{$("whole-material-controls").hidden=false;$("region-material-controls").hidden=true;$("material-whole-tab").setAttribute("aria-pressed","true");$("material-region-tab").setAttribute("aria-pressed","false");};
  $("material-region-tab").onclick=()=>{$("whole-material-controls").hidden=true;$("region-material-controls").hidden=false;$("material-whole-tab").setAttribute("aria-pressed","false");$("material-region-tab").setAttribute("aria-pressed","true");};
+ let currentStudioStyle="";
+ function syncStudioStyle(preset=true){
+  const style=$("studio-style").value,entry=finishPreset(style),component=style==="component";
+  if(!component&&(!entry||!["material","pixel"].includes(entry.family)))return;
+  const pixel=entry?.family==="pixel";
+  if(localBusy&&currentStudioStyle){$("studio-style").value=currentStudioStyle;return status("Finish preview is running. Choose another style after it completes.");}
+  if(currentStudioStyle!==style&&localCandidate)discardLocalFinish();
+  const changed=currentStudioStyle!==style;currentStudioStyle=style;
+  $("style-material").hidden=!!pixel;$("style-pixel").hidden=!pixel;
+  if(pixel){$("pixel-mode").value=style;setPixelControls(preset&&changed);}
+  else if(component){$("material-region-tab").click();}
+  else{
+   $("whole-material-type").value=style;$("material-whole-tab").click();
+   if(preset&&changed){$("whole-border").value=entry.settings.border*100;$("whole-relief").value=entry.settings.strength*100;}
+  }
+  $("studio-style-description").textContent=component?"Apply form-directed stitches, edge binding, sticker borders or metal partitions to the selected component.":entry.guidance;
+ }
+ if($("studio-style")){$("studio-style").onchange=()=>syncStudioStyle(true);syncStudioStyle(true);}
+
  async function buildPixelFinish(base,type,settings,edge,scope="directional",selection=null){
   const conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual;
    const sample=await sampleArtwork(base,edge);
@@ -837,7 +856,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  // Device-local, license-gated asset library. Runtime payloads are deliberately compact
  // derivatives; original archives, HDRIs and unverified research stay on the PC.
- let runtimeAssets=[],localAssets=[],sharedAssets=[],sharedAssetRevision=0,assetDBPromise=null,assetPreviewURL=null,assetSyncBusy=false;
+ let runtimeAssets=[],localAssets=[],sharedAssets=[],builtInAssets=[],sharedAssetRevision=0,assetDBPromise=null,assetPreviewURL=null,assetSyncBusy=false;
  function assetById(id){return runtimeAssets.find(a=>a.id===id)||null;}
  const assetStatus=s=>{if($("asset-status"))$("asset-status").textContent=s;status(s);};
  function assetDB(){if(!assetDBPromise)assetDBPromise=new Promise((resolve,reject)=>{const req=indexedDB.open("greenKappaVectorForge-assets-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("packs");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});return assetDBPromise;}
@@ -852,7 +871,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(items.some(a=>a.id===old))$("asset-library").value=old;
   for(const [id,kind,none] of [["asset-color-palette","palette","No palette"],["asset-pixel-palette","palette","Automatic palette"],["asset-pixel-dither","dither","No dithering"],["asset-pen-tip","brush","Standard vector pen"],["asset-pen-grain","grain","No grain modulation"],["asset-material-normal","normal","No surface sample"],["asset-material-roughness","roughness","Default roughness"]])fillAssetSelect(id,kind,none);
   const counts={};for(const a of runtimeAssets)counts[a.kind]=(counts[a.kind]||0)+1;
-  $("asset-counts").textContent=runtimeAssets.length+" available assets · "+sharedAssets.length+" shared"+(runtimeAssets.length?" · "+Object.entries(counts).map(([k,v])=>v+" "+k).join(" · "):" · import a prepared pack");
+  $("asset-counts").textContent=runtimeAssets.length+" available assets · "+builtInAssets.length+" built-in · "+sharedAssets.length+" shared"+(runtimeAssets.length?" · "+Object.entries(counts).map(([k,v])=>v+" "+k).join(" · "):" · import a prepared pack");
   showAssetPreview();showAssetPalette();
  }
  function samplePreview(a){
@@ -914,7 +933,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  function makeAssetPack(assets){return {format:"vector-forge-assets",version:1,assets};}
  function mergeAssets(...lists){const merged=new Map();for(const list of lists)for(const a of list)merged.set(a.kind+":"+a.sha256,a);const ids=new Set();return [...merged.values()].map(a=>{let id=a.id;if(ids.has(id))id=a.kind+"-"+a.sha256;if(ids.has(id))throw Error("Asset identity collision.");ids.add(id);return id===a.id?a:{...a,id};});}
- function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets);refreshAssetControls();}
+ function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets);refreshAssetControls();}
  async function readAssetFile(file,limit){if(file.size>limit)throw Error("Asset pack exceeds the selected library size limit.");const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);return assets;}
  async function syncSharedAssets(strict=false){
   if(assetSyncBusy){if(strict)throw Error("Shared assets are already refreshing. Try again.");return;}
@@ -930,7 +949,12 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   }catch(e){$("asset-shared-state").textContent="Shared library unavailable: "+e.message;if(strict)throw e;}
   finally{assetSyncBusy=false;}
  }
- async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await syncSharedAssets(false);}
+ async function loadBuiltInAssets(){
+  try{const data=await api("./studio-assets-v1.json");const assets=validateAssetPack(data);for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);
+   builtInAssets=assets;combineAssetLibraries();$("asset-built-in-state").textContent=assets.length+" built-in assets loaded from the versioned studio collection.";
+  }catch(e){$("asset-built-in-state").textContent="Built-in collection unavailable in this deployment. Shared and device-local imports remain available.";}
+ }
+ async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await Promise.all([loadBuiltInAssets(),syncSharedAssets(false)]);}
 
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();await loadAssets();}
  setPanel("layers");init();
