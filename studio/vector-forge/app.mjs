@@ -22,7 +22,7 @@ import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings} from "./core.mjs";
 import {normalizePathData,isValidPathData} from "./svg-path.mjs";
-let phoneShellReady=false,componentMapSnapshot=null;
+let phoneShellReady=false,componentMapSnapshot=null,pixelProtectionProject=null,pixelProtectedIds=new Set();
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
@@ -241,7 +241,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const e=state.effects[selected];if(e){$("material-type").value=e.type;if(e.type==="surface")writeSurfaceControls(e);else if(e.type==="fabricated")writeFabricationControls(e);else{$("angle").value=e.angle;$("spacing").value=e.spacing;$("length").value=e.length;$("strength").value=e.strength*100;$("edge-width").value=e.width;$("component-thread-variant").value=e.textile||"";$("component-thread-auto").checked=false;$("component-thread-density").value=(e.density??1)*100;$("component-thread-curvature").value=(e.curvature??.65)*100;$("component-thread-sheen").value=(e.sheen??.65)*100;$("component-thread-light").value=e.lightAngle??315;}}
    $("material-state").textContent=e?`Active: ${e.type==="surface"?SURFACE_RECIPES[surfaceSettings(e).recipe].label:e.type==="fabricated"?FABRICATION_FAMILIES[fabricationSettings(e).family]:e.type}. Editing source geometry regenerates the effect.`:"No effect on selected region.";
   }else $("material-state").textContent="Select a region.";
-  syncComponentMaterial();
+  syncComponentMaterial();syncPixelProtection(svg);
   $("undo").disabled=!history.length;$("redo").disabled=!future.length;if(document.body.classList.contains("anatomy-workspace"))compositionButtons();
   syncPhoneActions();
   $("stats").textContent=`${list.length} editable regions · ${Object.keys(state.effects).length} material effects · ${svg.getAttribute("viewBox")} viewBox`;const budget=documentBudget(state);for(const id of ["project-budget","ai-budget","export-budget"])$(id).textContent=hasEmbeddedRaster(state.svg)?(state.svg.length/1000000).toFixed(2)+"/3 MB · Hybrid artwork is local-only; AI and shared revisions unavailable.":budgetMessage(budget);
@@ -613,20 +613,35 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   // Guards keep the previous shell functional during an incremental deployment.
   if($("pixel-concept-controls")){
    $("pixel-concept-controls").hidden=!conceptual;$("pixel-disintegration-controls").hidden=type!=="disintegration";$("pixel-glitch-controls").hidden=type!=="glitch";$("pixel-voxel-controls").hidden=type!=="voxel";
-   $("pixel-scope-hint").textContent=$("pixel-scope").value==="selected"?"Choose a housing component in Layers or on the canvas. Converted geometry is clipped to the sampled selected shape; overlapping visible features may need manual protection.":"Choose the side to transform. The remaining source paths stay intact.";
+   $("pixel-full-scope-wrap").hidden=$("pixel-scope").value!=="selected";$("pixel-coverage").disabled=conceptual&&$("pixel-scope").value==="selected"&&$("pixel-full-scope").checked;$("pixel-scope-hint").textContent=$("pixel-scope").value==="selected"?"Choose a component or use the Layers multi-selection. Conversion and displaced geometry stay inside the selected sampled region. Explicitly protect any overlapping features.":"Choose the side to transform. The remaining source paths stay intact.";
   }
   if(preset){const choices={sprite:["32","12"],detailed:["64","24"],hybrid:["48","24"],tiles:["32","16"],disintegration:["48","24"],glitch:["64","24"],voxel:["32","16"]};[$("pixel-grid").value,$("pixel-colors").value]=choices[type];
    $("pixel-coverage").value=conceptual?type==="glitch"?45:27:50;
    if(conceptual&&$("pixel-protect"))$("pixel-protect").value=35;
   }
  }
- $("pixel-mode").onchange=()=>setPixelControls(true);if($("pixel-scope"))$("pixel-scope").onchange=()=>setPixelControls();setPixelControls();
- async function selectedPixelMask(base,id,sample){
-  const svg=parse(base.svg),el=lookup(svg,id);
-  if(!el||!regions(svg).includes(el))throw Error("Select one visible component before using Selected component scope.");
-  for(const part of regions(svg))if(part!==el)part.setAttribute("display","none");
+ $("pixel-mode").onchange=()=>setPixelControls(true);if($("pixel-scope"))$("pixel-scope").onchange=()=>setPixelControls();$("pixel-full-scope").onchange=()=>setPixelControls();setPixelControls();
+ function pixelSelectionIds(){return layerSet.size?[...layerSet]:selected?[selected]:[];}
+ function syncPixelProtection(svg){
+  if(!state)return;if(pixelProtectionProject!==state.id){pixelProtectionProject=state.id;pixelProtectedIds.clear();}
+  const valid=new Map(regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>[el.id,el]));
+  for(const id of pixelProtectedIds)if(!valid.has(id))pixelProtectedIds.delete(id);
+  const list=$("pixel-protected-list"),old=list.value;list.replaceChildren(new Option(pixelProtectedIds.size?"Choose a protected component…":"No protected components",""),...[...pixelProtectedIds].map(id=>new Option(label(valid.get(id)),id)));if(pixelProtectedIds.has(old))list.value=old;
+  $("pixel-protect-remove").disabled=!list.value;$("pixel-protect-clear").disabled=!pixelProtectedIds.size;
+  $("pixel-protection-status").textContent=pixelProtectedIds.size?pixelProtectedIds.size+" protected component(s) · "+$("pixel-protection-padding").value+" cell margin. Protection affects this project's local digital previews only.":"No explicit protection. Central protection still applies.";
+ }
+ $("pixel-protected-list").onchange=()=>{$("pixel-protect-remove").disabled=!$("pixel-protected-list").value;};
+ $("pixel-protect-add").onclick=()=>{if(!state)return;const svg=parse(state.svg);syncPixelProtection(svg);const ids=pixelSelectionIds().filter(id=>{const el=lookup(svg,id);return el&&regions(svg).includes(el)&&!el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]');});if(!ids.length)return status("Select a visible vector component to protect.");const next=new Set([...pixelProtectedIds,...ids]);if(next.size>12)return status("Protection is limited to 12 components per preview.");pixelProtectedIds=next;syncPixelProtection(svg);status("Selection added to digital keep-out regions.");};
+ $("pixel-protect-remove").onclick=()=>{if(!state)return;pixelProtectedIds.delete($("pixel-protected-list").value);syncPixelProtection(parse(state.svg));};
+ $("pixel-protect-clear").onclick=()=>{if(!state)return;pixelProtectedIds.clear();syncPixelProtection(parse(state.svg));};
+ $("pixel-protection-padding").oninput=()=>{if(state)syncPixelProtection(parse(state.svg));};
+ async function selectedPixelMask(base,ids,sample,protect=false){
+  const svg=parse(base.svg),wanted=new Set(Array.isArray(ids)?ids:ids?[ids]:[]),all=regions(svg);
+  if(!wanted.size||wanted.size>12||[...wanted].some(id=>!all.some(el=>el.id===id&&!el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]'))))throw Error("Select up to 12 visible vector components for this mask.");
+  for(const part of all)if(!wanted.has(part.id))part.setAttribute("display","none");
+  for(const part of svg.querySelectorAll("image,[data-vf-owner]"))if(!part.closest("defs,clipPath,mask,pattern"))part.setAttribute("display","none");
   const canvas=await rasterCanvas(svg,sample.w,sample.h);
-  try{const data=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,sample.w,sample.h).data;return Uint8Array.from({length:sample.w*sample.h},(_,i)=>data[4*i+3]>=96?1:0);}
+  try{const data=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,sample.w,sample.h).data,mask=Uint8Array.from({length:sample.w*sample.h},(_,i)=>data[4*i+3]>=(protect?1:96)?1:0);if(!mask.some(Boolean))throw Error("Selected component mask is empty at this resolution. Increase grid resolution.");return mask;}
   finally{canvas.width=1;canvas.height=1;}
  }
  $("material-whole-tab").onclick=()=>{$("whole-material-controls").hidden=false;$("region-material-controls").hidden=true;$("material-whole-tab").setAttribute("aria-pressed","true");$("material-region-tab").setAttribute("aria-pressed","false");};
@@ -653,7 +668,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function buildPixelFinish(base,type,settings,edge,scope="directional",selection=null){
   const conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual;
    const sample=await sampleArtwork(base,edge);
-   if(conceptual&&scope==="selected")settings.scopeMask=await selectedPixelMask(base,selection,sample);
+   if(conceptual&&scope==="selected")settings.scopeMask=await selectedPixelMask(base,selection,sample);if(conceptual&&settings.protectedIds?.length)settings.protectionMask=await selectedPixelMask(base,settings.protectedIds,sample,true);
    const p=conceptual?conceptualPixelStudy(sample.rgba,sample.w,sample.h,settings):pixelStudy(sample.rgba,sample.w,sample.h,settings);
    const svg=parse(base.svg),originalEffects=preserve?base.effects:{};
    if(preserve){
@@ -676,15 +691,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const next={...base,name:treatmentName(base,names[type]),svg:serial(parse(serial(svg))),effects:originalEffects};
    const stats=type==="disintegration"?" · "+p.fragments+" displaced blocks":type==="glitch"?" · "+p.bands+" signal bands":type==="voxel"?" · "+p.facets+" projected facets":"";
 
-   return {next,message:p.width+" × "+p.height+" grid · "+p.cells+" converted cells · "+p.colors+" base colors"+stats+(next.svg.length>180000?" · local export only at this density":"")};
+   return {next,message:p.width+" × "+p.height+" grid · "+p.cells+" converted cells · "+p.colors+" base colors"+stats+(p.protectedCells?" · "+p.protectedCells+" protected grid cells":"")+(next.svg.length>180000?" · local export only at this density":"")};
  }
  async function previewPixel(){
   if(localBusy)return;localBusy=true;$("pixel-preview").disabled=true;$("whole-preview").disabled=true;$("line-preview").disabled=true;localSourcePanel="pixel";
   localCandidate=null;localBase=null;syncLineExports();
-  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value,conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual,selection=selected;
+  const base=structuredClone(state),key=JSON.stringify(state),type=$("pixel-mode").value,conceptual=conceptualModes.has(type),preserve=type==="hybrid"||conceptual,selection=pixelSelectionIds();
   const val=(id,fallback)=>$(id)?Number($(id).value):fallback;
   const settings={mode:type,colors:val("pixel-colors",24),direction:$("pixel-direction").value,coverage:val("pixel-coverage",27)/100,relief:val("pixel-relief",22)/100,intensity:val("pixel-intensity",50)/100,protect:val("pixel-protect",35)/100,seed:val("pixel-seed",17),cluster:val("pixel-cluster",2),travel:val("pixel-travel",5),bands:val("pixel-bands",4),shift:val("pixel-shift",4),chroma:val("pixel-chroma",50)/100,depth:val("pixel-depth",85)/100,angle:val("pixel-angle",38)};
-  const scope=$("pixel-scope")?.value||"directional",edge=val("pixel-grid",48);Object.assign(settings,pixelAssetSettings());
+  const scope=$("pixel-scope")?.value||"directional",edge=val("pixel-grid",48);syncPixelProtection(parse(base.svg));if(conceptual){settings.fullScope=scope==="selected"&&$("pixel-full-scope").checked;settings.protectedIds=[...pixelProtectedIds];settings.protectionPadding=val("pixel-protection-padding",1);}Object.assign(settings,pixelAssetSettings());
   try{
    finishStatus(conceptual?"Constructing localized editable digital geometry…":"Reconstructing the artwork on an editable pixel grid…");
    const {next,message}=await buildPixelFinish(base,type,settings,edge,scope,selection);showLocalFinish(next,key,"pixel",message);

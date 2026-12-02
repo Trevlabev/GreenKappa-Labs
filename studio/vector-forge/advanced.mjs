@@ -156,7 +156,7 @@ export function conceptualPixelStudy(rgba,w,h,opts={}){
  const bounded=(v,a,b,f)=>Number.isFinite(Number(v))?cap(Number(v),a,b):f;
  const direction=["left","right","top","bottom"].includes(opts.direction)?opts.direction:"right",axis=direction==="left"||direction==="right",rev=direction==="left"||direction==="top";
  const coverage=bounded(opts.coverage,.10,.65,.27),strength=bounded(opts.intensity,.05,1,.50),protect=bounded(opts.protect,0,.8,.35);
- const scope=opts.scopeMask;if(scope&&scope.length!==w*h)throw Error("Invalid selected-region mask.");
+ const scope=opts.scopeMask;if(scope&&scope.length!==w*h)throw Error("Invalid selected-region mask.");const protection=opts.protectionMask?expandPixelProtection(opts.protectionMask,w,h,opts.protectionPadding??1):null,fullScope=!!scope&&opts.fullScope===true;
  const seed=Math.round(bounded(opts.seed,0,9999,17));
  const hash=(x,y,s=0)=>{let z=Math.imul(x+157+s,374761393)^Math.imul(y+61+seed,668265263);z=Math.imul(z^(z>>>13),1274126177);return ((z^(z>>>16))>>>0)/4294967296;};
  const rect=(x,y,a=1,b=1)=>"M"+xy([x,y])+"L"+xy([x+a,y])+"L"+xy([x+a,y+b])+"L"+xy([x,y+b])+"Z";
@@ -164,10 +164,10 @@ export function conceptualPixelStudy(rgba,w,h,opts={}){
  const color=(rgb)=>"#"+rgb.map(v=>Math.round(cap(v,0,255)).toString(16).padStart(2,"0")).join("");
  const at=(x,y)=>x<0||x>=w||y<0||y>=h?-1:labels[y*w+x];
  const centerX=(minX+maxX+1)/2,centerY=(minY+maxY+1)/2;
- const protectedAt=(x,y)=>protect>0&&Math.abs(x+.5-centerX)<spanX*protect/2&&Math.abs(y+.5-centerY)<spanY*protect/2;
+ const protectedAt=(x,y)=>(protect>0&&Math.abs(x+.5-centerX)<spanX*protect/2&&Math.abs(y+.5-centerY)<spanY*protect/2)||!!(protection&&x>=0&&x<w&&y>=0&&y<h&&protection[y*w+x]);
  const permitted=(x,y)=>!protectedAt(x,y)&&(!scope||(x>=0&&x<w&&y>=0&&y<h&&scope[y*w+x]>0));
  const pos=(x,y)=>{const v=axis?x:y,lo=axis?minX:minY,span=axis?spanX:spanY;return rev?1-(v-lo+.5)/span:(v-lo+.5)/span;};
- const field=(x,y)=>{const cross=axis?y:x;const wave=[0,.035,-.025,.025,-.04,.01][Math.floor(cross/3)%6];return pos(x,y)>=1-coverage+wave;};
+ const field=(x,y)=>{if(fullScope)return true;const cross=axis?y:x;const wave=[0,.035,-.025,.025,-.04,.01][Math.floor(cross/3)%6];return pos(x,y)>=1-coverage+wave;};
  const mask=new Uint8Array(w*h),bandByRow=new Int16Array(h).fill(-1),bands=[];
  if(mode==="glitch"){
   const num=Math.round(bounded(opts.bands,1,9,4)),height=Math.max(1,Math.round(spanY*(.025+.065*strength)));
@@ -203,7 +203,7 @@ export function conceptualPixelStudy(rgba,w,h,opts={}){
   // Shared block offsets create coherent fragments with increased separation toward the edge.
   for(let by=0;by<h;by+=size)for(let bx=0;bx<w;bx+=size){
    const rows=[];for(let y=by;y<Math.min(h,by+size);y++)for(let x=bx;x<Math.min(w,bx+size);x++){if(mask[y*w+x])rows.push({x,y,c:at(x,y)});}
-   if(!rows.length)continue;const progress=cap((pos(bx+size/2,by+size/2)-(1-coverage))/Math.max(.1,coverage),0,1);
+   if(!rows.length)continue;const progress=fullScope?cap(pos(bx+size/2,by+size/2),0,1):cap((pos(bx+size/2,by+size/2)-(1-coverage))/Math.max(.1,coverage),0,1);
    const detach=progress>.30&&hash(bx,by,5)<strength*(.42+.58*progress);
    // Move an entire multi-color block coherently; never scatter unrelated single-pixel confetti.
    const distance=detach?Math.max(1,Math.round(travel*progress*(.55+.45*hash(bx,by,7)))):0;
@@ -244,7 +244,7 @@ export function conceptualPixelStudy(rgba,w,h,opts={}){
   }
  }
  if(!paths.length)throw Error("No conceptual pixel geometry generated.");
- return {paths,cells:total,colors:used.size,width:w,height:h,smoothClip:smooth.join(""),pixelClip:pixel.join(""),overlayClip:allowed.join(""),mode,fragments,facets,shifted,maxMove,bands:bands.length,protected:protect,scope:!!scope,bounds};
+ return {paths,cells:total,colors:used.size,width:w,height:h,smoothClip:smooth.join(""),pixelClip:pixel.join(""),overlayClip:allowed.join(""),mode,fragments,facets,shifted,maxMove,bands:bands.length,protected:protect,scope:!!scope,bounds,protectedCells:protection?protection.reduce((a,b)=>a+b,0):0,fullScope};
 }
 
 // Asset Core 002 / original computational thread profiles.
@@ -277,4 +277,14 @@ export function textileField(bounds,settings={},boundary=[]){
   if(type==="woven"&&row%2===0)groups.cross+=path(center,[-dir[1],dir[0]],spacing*.48,0,0);
  }
  return {...groups,count,spacing,bodyWidth:spacing*recipe.body,sheenWidth:spacing*recipe.sheen,gloss:recipe.gloss*shine};
+}
+
+// v0.37.4: exact grid-cell keep-outs with a bounded protective margin.
+export function expandPixelProtection(mask,w,h,padding=1){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>9216||mask?.length!==w*h)throw Error("Invalid protected-component mask.");
+ const radius=Math.round(cap(Number.isFinite(Number(padding))?Number(padding):1,0,4)),out=new Uint8Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]>0){
+  for(let yy=Math.max(0,y-radius);yy<=Math.min(h-1,y+radius);yy++)for(let xx=Math.max(0,x-radius);xx<=Math.min(w-1,x+radius);xx++)out[yy*w+xx]=1;
+ }
+ return out;
 }
