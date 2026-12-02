@@ -1,7 +1,7 @@
 name: INKLITHLite quality checks
 on:
   push:
-    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement, staging/inklith-lite-023-tattoo-manipulation, staging/inklith-lite-024-anatomical-realism, staging/inklith-lite-025-wrap-rotate, staging/inklith-lite-026-integrity, staging/inklith-lite-027-direct-manipulation, staging/inklith-lite-028-workspaces, staging/inklith-lite-029-surface-warp, staging/inklith-lite-030-document]
+    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets, staging/inklith-lite-020-sculpt, staging/inklith-lite-021-anatomy, staging/inklith-lite-022-surface-placement, staging/inklith-lite-023-tattoo-manipulation, staging/inklith-lite-024-anatomical-realism, staging/inklith-lite-025-wrap-rotate, staging/inklith-lite-026-integrity, staging/inklith-lite-027-direct-manipulation, staging/inklith-lite-028-workspaces, staging/inklith-lite-029-surface-warp, staging/inklith-lite-030-document, staging/inklith-lite-031-hybrid-drawing]
     paths:
       - 'studio/vector-forge/**'
       - 'studio/asset-core/**'
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: studio/vector-forge
@@ -50,6 +50,7 @@ jobs:
           test -s worker/public/workspace-routes.mjs
           test -s worker/public/surface-warp.mjs
           test -s worker/public/document-model.mjs
+          test -s worker/public/raster-paint.mjs
           if test -f asset-core-runtime.mjs; then
             test -s worker/public/asset-core-runtime.mjs
             test -s worker/public/asset-core/original/lineweight-profiles.json
@@ -70,3 +71,4 @@ jobs:
             sleep 1
           done
           node tests/mobile-workflows.smoke.mjs
+          node tests/hybrid-browser.smoke.mjs
