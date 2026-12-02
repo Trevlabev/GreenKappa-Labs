@@ -1198,7 +1198,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
      const next={...base,name:treatmentName(base,"Tapered contour"),svg:serial(parse(serial(svg))),effects:keep?base.effects:{}};
      showLocalFinish(next,key,"geometry","Editable sampled variable-width outline");return;
     }
-    const vb=parseViewBox(original.getAttribute("viewBox")),pad=Math.max(vb[2],vb[3])*.12,box=[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad],edge=Number($("geometry-study-grid").value);
+    const vb=parseViewBox(original.getAttribute("viewBox")),pad=Math.max(vb[2],vb[3])*((op==="offset"||op==="border")?.26:.04),box=[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad],edge=Number($("geometry-study-grid").value);
     if(![160,240,320].includes(edge))throw Error("Invalid sampling resolution.");
     const w=Math.max(1,Math.round(edge*box[2]/Math.max(box[2],box[3]))),h=Math.max(1,Math.round(edge*box[3]/Math.max(box[2],box[3]))),masks=[];
     finishStatus("Sampling selected source geometry locally…");
