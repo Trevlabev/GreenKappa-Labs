@@ -1,9 +1,9 @@
-# Vector Forge private AI deployment — development alpha
+# Inklith (formerly Vector Forge) private AI deployment — development alpha
 
 The browser UI and Worker code are committed to the development branch. This document does not establish live deployment or billing.
 
 ## Architecture and deployment (v0.5)
-Vector Forge uses its own two-account login, not Cloudflare Zero Trust. The Worker serves all runtime assets and APIs after checking an opaque server-side session. No private artwork or secrets in the public repository. The existing Agent Fault Worker is independent.
+Inklith uses its own two-account login, not Cloudflare Zero Trust. The Worker serves all runtime assets and APIs after checking an opaque server-side session. No private artwork or secrets in the public repository. The existing Agent Fault Worker is independent.
 
 - Worker name: vector-forge-private
 - Production branch: feature/vector-forge-studio
