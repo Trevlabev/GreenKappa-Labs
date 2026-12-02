@@ -1,4 +1,4 @@
-import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF} from "./production.mjs";
+import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
@@ -1077,7 +1077,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    }
    const vb=parseViewBox(parse(base.svg).getAttribute("viewBox")),[w,h]=exportSize(vb,edge);
    const c=await rasterCanvas(svg,w,h);
-   if(["black","gray","tones"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(referencePixels(im.data,kind,blackThreshold()));ctx.putImageData(im,0,0);}
+   if(["black","gray","tones","color-mask"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(kind==="color-mask"?colorMask(im.data,$("preflight-color").value,Number($("preflight-tolerance").value)):referencePixels(im.data,kind,blackThreshold()));ctx.putImageData(im,0,0);}
    return c;
   }
   $("print-pdf").onclick=async()=>{
@@ -1099,11 +1099,26 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     output("print-status","PDF exported · "+l.tiles.length+" pages · approx. "+Math.round(edge/Math.max(s.width,s.height)*25.4)+" ppi · verify the 50 mm calibration bar after printing.");
    }catch(e){output("print-status","Print preparation failed: "+e.message);}finally{release(source);release(tile);btn.disabled=false;}
   };
+
+  function explicitStrokeStats(base,scale,minimum){
+   const svg=parse(base.svg),host=document.createElement("div");host.style.cssText="position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none";host.append(svg);document.body.append(host);
+   try{const root=svg.getScreenCTM();if(!root)return {count:0,thin:0,min:null};const inv=root.inverse();let count=0,thin=0,min=Infinity;
+    for(const el of regions(svg)){
+     if(el.closest('[display="none"],[visibility="hidden"]')||el.getAttribute("vector-effect")==="non-scaling-stroke")continue;
+     const sw=el.getAttribute("stroke-width"),paint=el.getAttribute("stroke");
+     if(!sw||!/^[0-9]+(?:\.[0-9]+)?$/.test(sw)||!paint||paint==="none"||Number(sw)<=0)continue;
+     const matrix=el.getScreenCTM();if(!matrix)continue;const {a,b,c,d}=inv.multiply(matrix),sum=a*a+b*b+c*c+d*d,det=a*d-b*c;
+     const factor=Math.sqrt(Math.max(0,(sum-Math.sqrt(Math.max(0,sum*sum-4*det*det)))/2)),mm=Number(sw)*factor*scale;
+     if(!Number.isFinite(mm))continue;count++;if(mm<minimum)thin++;min=Math.min(min,mm);
+    }return {count,thin,min:Number.isFinite(min)?min:null};
+   }finally{host.remove();}
+  }
   $("preflight-run").onclick=async()=>{const b=$("preflight-run");b.disabled=true;try{
    const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,blackThreshold());if(!m.visible)throw Error("No visible artwork.");
-   const pct=v=>(100*v).toFixed(1)+"%";
+   const pct=v=>(100*v).toFixed(1)+"%";const gap=Number($("preflight-gap").value),stroke=Number($("preflight-stroke").value);if(![gap,stroke].every(v=>Number.isFinite(v)&&v>0&&v<=20))throw Error("Review thresholds must be greater than 0 and at most 20 mm.");const g=gapMetrics(sample.rgba,sample.w,sample.h,s.width/sample.w,s.height/sample.h,gap),st=explicitStrokeStats(base,s.scale,stroke);
    $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/512).toFixed(2)+" mm/sample along long edge).";
-   output("preflight-status","Sampled analysis complete. Inspect at physical size; no healing prediction or universal thresholds.");
+   $("preflight-result").textContent+="\nEnclosed transparent scanline gaps below "+gap+" mm: "+g.narrow+" of "+g.total+" runs"+(g.min===null?"":" (smallest sampled "+g.min.toFixed(2)+" mm)")+"\nExplicit numeric strokes below "+stroke+" mm: "+st.thin+" of "+st.count+(st.min===null?"":" (smallest estimated "+st.min.toFixed(2)+" mm)");
+   output("preflight-status","Sampled analysis complete. Gap counts are runs, not unique defects; filled contours and inherited or non-scaling strokes are not measured.");
   }catch(e){output("preflight-status",e.message);}finally{b.disabled=false;}};
   $("preflight-map").onclick=async()=>{let c;const b=$("preflight-map");b.disabled=true;try{c=await sourceCanvas(structuredClone(state),$("preflight-kind").value,Math.min(1500,Number($("resolution").value)));download(await toBlob(c),fileName("png"));output("preflight-status","Transparent reference map exported.");}catch(e){output("preflight-status",e.message);}finally{release(c);b.disabled=false;}};
   $("layer-visibility").onclick=()=>edit((el,svg)=>{const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===el.id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}},"Component visibility changed. Undo restores the prior state.");
