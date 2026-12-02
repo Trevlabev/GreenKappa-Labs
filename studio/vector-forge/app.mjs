@@ -1,4 +1,4 @@
-import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ} from "./asset-core-runtime.mjs";
+import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
@@ -1394,6 +1394,8 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   if(coreKey==="color"){for(const role of coreRoles){const b=document.createElement("span");b.className="asset-swatch";b.style.background=a.roles[role];b.title=role+" "+a.roles[role];v.append(b);}}
   else if(coreKey==="shape"){const s=node("svg",{viewBox:"0 0 100 100",width:110,height:110});s.append(node("path",{d:a.path,fill:"#F26C48","fill-rule":"evenodd"}));v.append(s);}
   else if(["lineweight","pressure"].includes(coreKey)){const s=node("svg",{viewBox:"0 0 200 90",width:200,height:90});s.append(node("polyline",{points:a.points.map(([x,y])=>[5+x*190,85-y*(coreKey==="pressure"?80:40)].join(",")).join(" "),stroke:"#F26C48","stroke-width":2,fill:"none"}));v.append(s);}
+  else if(coreKey==="brush"){v.append(samplePreview({kind:"brush",size:64,values:decodeMap(a.alpha,4096)}));}
+  else if(coreKey.startsWith("material")){v.append(samplePreview({kind:"normal",size:64,values:decodeMap(a.maps.normal,12288)}),samplePreview({kind:"roughness",size:64,values:decodeMap(a.maps.roughness,4096)}));}
   else{const p=document.createElement("p");p.textContent=a.name||a.id;v.append(p);}
   $("core-info").textContent=(a.name||a.id)+" · "+(coreKey.startsWith("mypaint")?"Upstream settings reference; not a compatible brush engine.":a.note||"Candidate Asset Core 001 resource; artist review required.");
  }
@@ -1413,7 +1415,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
    if(coreRuntimeAssets.length+converted.filter(x=>!coreRuntimeAssets.some(y=>y.id===x.id)).length>220)throw Error("Session Core sample limit reached. Reload to release cached samples.");
    coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();
    if(key==="brush"){$("asset-pen-tip").value=converted[0].id;applyTipDefaults();setPanel("brush");}
-   else{$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;coreStatus("Material normal and roughness maps selected; apply a material finish. Height and metallic remain in the downloadable source record.");return;}
+   else{$("asset-material-normal").value=converted[0].id;$("asset-material-roughness").value=converted[1].id;setPanel("styles");coreStatus("Material normal and roughness maps selected; apply a material finish. Height and metallic remain in the downloadable source record.");return;}
   }else if(key==="light"){$("asset-light-angle").value=((a.key.azimuth%360)+360)%360;$("line-weight-direction").value=a.key.azimuth;invalidateLineStudy();updateWeightPreview();coreStatus("Key azimuth transferred to material/lineweight controls. Other lighting settings remain reference data.");return;}
   coreStatus("Applied "+(a.name||a.id)+" to its workspace.");
  }catch(e){coreStatus(e.message);}finally{coreBusy=false;renderCoreItem();}};
