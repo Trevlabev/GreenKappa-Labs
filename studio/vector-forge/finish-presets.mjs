@@ -23,7 +23,7 @@ export const FINISH_PRESETS=Object.freeze(Object.fromEntries(entries.map(([id,la
 export const finishPreset=id=>typeof id==="string"&&Object.prototype.hasOwnProperty.call(FINISH_PRESETS,id)?FINISH_PRESETS[id]:null;
 export function validateFinish(id="none",renderer="ai",mode="create",selectedOnly=false){
  const p=finishPreset(id);if(!p||!["ai","procedural"].includes(renderer))throw Error("Unknown finish preset or rendering method.");
- if(renderer==="procedural"&&(p.family==="none"||mode==="critique"||selectedOnly))throw Error("Automatic whole-art finishing requires a finish and unrestricted Create or Revise mode.");
+ if(renderer==="procedural"&&(p.family==="none"||(mode==="critique"||mode==="plan")||selectedOnly))throw Error("Automatic whole-art finishing requires a finish and unrestricted Create or Revise mode.");
  return {finish:p.id,finishRenderer:renderer};
 }
 export function finishDirection(id,renderer){
@@ -116,4 +116,12 @@ export function opticalProfile(type,options={}){
   edge=[stop(0,"#f6faff",.85),stop(.46,spectral[(shift+3)%7],.65),stop(1,spectral[(shift+5)%7],.8)];
  }
  return {axis,stops,edge,edgeWidth:type==="glass"?1.2:type==="chrome"?.75:.55,glint:type==="chrome"?1-rough*.65:type==="glass"?.8:.5};
+}
+
+// Planning and generation are explicitly separate requests; no autonomous paid loop.
+export function approvedPlanPrompt(brief,plan){
+ const b=String(brief??"").trim(),p=String(plan??"").trim();
+ if(!b||!p)throw Error("A creative brief and approved composition plan are required.");
+ if(p.length>3000)throw Error("Composition plan must be 3,000 characters or fewer.");
+ return b+"\n\nArtist-approved composition plan (subordinate to original brief and safety constraints):\n"+p;
 }

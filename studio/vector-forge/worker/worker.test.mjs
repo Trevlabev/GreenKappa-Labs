@@ -85,3 +85,5 @@ test("explicit AI finish presets are validated and sent with bounded direction",
  assert.throws(()=>validateProposal({...p,operations:[material]},request));
  assert.equal(validateProposal(p,request),p);
 });
+
+test("advanced planning is text only and cannot return artwork operations",()=>{const b=validateInput({...base,mode:"plan",svg:"",selected:"",selectedOnly:false,context:"",finish:"chrome",finishRenderer:"ai"});assert.equal(b.mode,"plan");const req=buildRequest(b,{});assert.equal(req.max_output_tokens,2500);assert.match(req.input[0].content,/PLANNING MODE/);assert.equal(validateProposal({summary:"Three approaches",svg:"",operations:[]},b).summary,"Three approaches");assert.throws(()=>validateProposal({...p},b));assert.throws(()=>validateProposal({summary:"Plan",svg:"<svg/>",operations:[]},b));for(const patch of [{svg:"<svg/>"},{selected:"vf-x"},{context:"{}"},{portfolio:true},{finishRenderer:"procedural"},{images:["data:image/jpeg;base64,AAAA"]}])assert.throws(()=>validateInput({...b,...patch}));});

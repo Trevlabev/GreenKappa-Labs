@@ -14,7 +14,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
-import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner,isOptical,opticalProfile} from "./finish-presets.mjs";
+import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner,isOptical,opticalProfile,approvedPlanPrompt} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
@@ -512,7 +512,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
  function clearAI(){closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;}
- function setBusy(b){if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b)syncAIFinish();}
+ function setBusy(b){if($("ai-workflow")){for(const id of ["ai-workflow","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
@@ -995,6 +995,34 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   showAICandidateView($("ai-finish-view").value==="finished");
  };
 
+ // The original workflow stays default. Advanced planning is opt-in, text-only and never auto-submits.
+ let approvedDirectorPlan=null;
+ function directorPlanKey(){return JSON.stringify({prompt:$("ai-prompt").value.trim(),finish:$("ai-finish").value,profile:$("ai-construction-profile").value,exaggeration:$("ai-exaggeration").value,black:$("ai-black-emphasis").value,detail:$("ai-detail-density").value});}
+ function syncDirectorWorkflow(){
+  const advanced=$("ai-workflow").value==="advanced",create=$("ai-mode").value==="create";
+  $("ai-plan-panel").hidden=!advanced||!create;$("ai-workflow-hint").textContent=advanced?(create?"Plan and approve a composition before generating. Optional AI planning consumes one additional request; manual planning is free.":"Advanced planning is currently for Create. Revise and Critique retain their existing workflow."):"Single-request generation, revision or critique. Existing controls and approval workflow are unchanged.";
+  $("ai-plan-approve").disabled=!$("ai-plan-text").value.trim()||$("ai-plan-text").value.trim().length>3000;
+ }
+ function invalidateDirectorPlan(){approvedDirectorPlan=null;$("ai-plan-status").textContent="Plan not approved. Review or edit the plan before approval.";syncDirectorWorkflow();}
+ $("ai-workflow").onchange=syncDirectorWorkflow;$("ai-mode").addEventListener("change",syncDirectorWorkflow);
+ for(const id of ["ai-prompt","ai-finish","ai-construction-profile","ai-exaggeration","ai-black-emphasis","ai-detail-density","ai-plan-text"])$(id).addEventListener("input",invalidateDirectorPlan);
+ $("ai-plan-approve").onclick=()=>{try{const brief=$("ai-prompt").value.trim(),plan=$("ai-plan-text").value.trim();approvedPlanPrompt(brief,plan);approvedDirectorPlan={key:directorPlanKey(),text:plan};$("ai-plan-status").textContent="Plan approved for this brief. Generate proposal when ready.";}catch(e){$("ai-plan-status").textContent=e.message;}};
+ $("ai-plan-request").onclick=async()=>{
+  if($("ai-workflow").value!=="advanced"||$("ai-mode").value!=="create")return;
+  const brief=$("ai-prompt").value.trim();if(!brief)return aiMessage("Describe the requested design first.");
+  const key=directorPlanKey();let prompt;
+  try{const f=readAIFinish("create",null);prompt=composeBrief(brief,f.artDirection);}catch(e){return aiMessage(e.message);}
+  let control=null,sent=false;setBusy(true);$("ai-plan-status").textContent="Developing three composition alternatives…";
+  try{
+   control=aiSignal(175000);sent=true;
+   const r=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"plan",prompt,svg:"",context:"",selected:"",selectedOnly:false,images:[],portfolio:false,finish:$("ai-finish").value,finishRenderer:"ai"})});
+   if(directorPlanKey()!==key||$("ai-mode").value!=="create")throw Error("Brief changed during planning. Request a fresh plan or write one manually.");
+   const p=r.proposal;if(!p||typeof p.summary!=="string"||!p.summary.trim()||p.summary.length>3000||p.svg||!Array.isArray(p.operations)||p.operations.length)throw Error("Planning response invalid or too long. Write a manual plan or request another.");
+   approvedDirectorPlan=null;$("ai-plan-text").value=p.summary;
+   $("ai-plan-status").textContent="Alternatives ready · "+(r.remaining??"unknown")+" requests remaining today. Edit to select one approach, then approve. No artwork changed.";
+  }catch(e){$("ai-plan-status").textContent="Planning failed: "+e.message+(sent?"":" · No paid request sent.");}finally{control?.dispose();setBusy(false);}
+ };
+ syncDirectorWorkflow();
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   if(!state)return aiMessage("Project is still loading. Try again once the artwork appears.");
@@ -1002,7 +1030,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
   if(includeCanvas&&hasEmbeddedRaster(base.svg))return aiMessage("Hybrid projects are local-only for now. Turn off Include current artwork for independent Create, or use a vector-only copy for revision; no paid request sent.");
   if(!documentBudget(source).ai)return aiMessage(budgetMessage(documentBudget(source))+(task==="create"?". Turn off Include current artwork to create independently.":"")+". No paid request sent.");
-  let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);directedPrompt=composeBrief(prompt,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
+  let finishRequest,directedPrompt;try{finishRequest=readAIFinish(task,only);let brief=prompt;if(task==="create"&&$("ai-workflow").value==="advanced"){if(!approvedDirectorPlan||approvedDirectorPlan.key!==directorPlanKey()||approvedDirectorPlan.text!==$("ai-plan-text").value.trim())throw Error("Approve a current composition plan first, or switch to Simple mode. No paid request sent.");brief=approvedPlanPrompt(prompt,approvedDirectorPlan.text);}directedPrompt=composeBrief(brief,finishRequest.artDirection);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
   let localAssets;try{localAssets=$("ai-use-assets")?.checked?{material:materialAssetSettings(),pixel:pixelAssetSettings()}:null;}catch(e){return aiMessage("Local finish preparation failed: "+e.message+". No paid request sent.");}
   clearAI();setBusy(true);aiMessage("Preparing creative brief…");let control=null,sent=false;
   try{
