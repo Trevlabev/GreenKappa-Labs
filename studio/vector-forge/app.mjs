@@ -7,7 +7,7 @@ import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
-import {extractLinework} from "./linework.mjs";
+import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {encodePSD} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 (function studio(){
@@ -663,14 +663,19 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  for(const el of document.querySelectorAll('[data-panel="linework"] input,[data-panel="linework"] select'))if(!["line-preset","line-export-role-select"].includes(el.id))el.addEventListener("change",invalidateLineStudy);
 
 
+
  function updateWeightPreview(){
   const s=readLineSettings(),target=$("line-weight-preview");target.replaceChildren();
-  const samples=Array.from({length:51},(_,i)=>{const t=i/50,x=12+276*t,y=19+4*Math.sin(t*Math.PI*2);return [x,y];});
-  const weight=[s.outer,s.inner,s.inner*s.detailRatio],factors=[s.outerVariance,s.structuralVariance,s.detailVariance];
-  for(let j=0;j<3;j++){const p=samples.map(([x,y])=>[x,y+31*j]),w=weight[j]*5,adaptive=s.strokeStyle==="adaptive",taper=s.strokeStyle==="tapered"&&j!==0;const width=p.map((_,i)=>{const t=i/50,mod=adaptive?1+s.variance*factors[j]*Math.sin(t*Math.PI*2-Math.PI/2):1,edge=(adaptive||taper)&&s.taperLength?Math.min(1,t/s.taperLength,(1-t)/s.taperLength):1;return w*mod*(s.tipRatio+(1-s.tipRatio)*edge*edge*(3-2*edge))/2;});
-   const outline=p.map(([x,y],i)=>[x,y+width[i]]).concat(p.map(([x,y],i)=>[x,y-width[i]]).reverse());target.append(node("path",{d:"M"+outline.map(q=>q.map(x=>x.toFixed(2)).join(" ")).join("L")+"Z",fill:"#141417"}));}
-  $("line-weight-readout").textContent="Nominal outer / structural / detail: "+weight.map(v=>v.toFixed(2)+"%").join(" / ")+" of long edge. Profile preview illustrates open contours; closed adaptive contours do not taper at a seam.";
+  const samples=Array.from({length:51},(_,i)=>{const t=i/50;return [12+276*t,18+4*Math.sin(t*Math.PI*2)];});
+  const weight=[s.outer,s.inner,s.inner*(s.strokeStyle==="uniform"?1:s.detailRatio)],factors=[s.outerVariance,s.structuralVariance,s.detailVariance];
+  for(let j=0;j<3;j++){
+   const p=samples.map(([x,y])=>[x,y+31*j]),adaptive=s.strokeStyle==="adaptive",taper=s.strokeStyle==="tapered"&&j!==0;
+   const w=Math.max(.2,weight[j]*5),profile=lineWeightProfile(p,w,{...s,variance:adaptive?s.variance*factors[j]:0,taperLength:adaptive||taper?s.taperLength:0},(p,n)=>({contrast:Math.sin((p[0]-12)/276*2*Math.PI-Math.PI/2),facing:-(n[0]*Math.cos(s.shadowDirection*Math.PI/180)+n[1]*Math.sin(s.shadowDirection*Math.PI/180))}));
+   target.append(node("path",{d:variableOutline(profile),fill:"#141417","fill-rule":"evenodd"}));
+  }
+  $("line-weight-readout").textContent="Nominal outer / structural / detail: "+weight.map(v=>v.toFixed(2)+"%").join(" / ")+" of long edge. Example open profiles use the same algorithm on synthetic geometry; closed adaptive contours do not taper at a seam.";
  }
+
  for(const el of document.querySelectorAll('[data-panel="linework"] input,[data-panel="linework"] select'))el.addEventListener("input",updateWeightPreview);
  updateWeightPreview();
  function currentLineCandidate(){if(!localCandidate||localSourcePanel!=="linework"||JSON.stringify(state)!==localBase)throw Error("Preview the current linework again.");return structuredClone(localCandidate);}
