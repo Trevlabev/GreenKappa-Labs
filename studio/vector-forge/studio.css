@@ -20,3 +20,6 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;bo
 
 /* Inklith identity: neutral artwork surround; accent only for active controls. */
 .vf-brand strong{font-weight:800;letter-spacing:.015em}.vf-brand small{letter-spacing:.14em}.vf-brand>svg{width:34px;height:36px;flex:none}.vf-brand em{letter-spacing:0;font-weight:400}@media(max-width:390px){.vf-brand>svg{width:25px;height:28px}}
+
+/* INKLITHLite shares the flagship mark and palette. */
+.vf-brand .lite-suffix{color:var(--accent);font-weight:400;letter-spacing:0}
