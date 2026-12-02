@@ -6,7 +6,7 @@ const project={version:1,id:"vf-sample",name:"Study",svg:"<svg/>",effects:{}};
 const guide={id:"vf-guidance-01",name:"Governing standards",tags:"composition",kind:"guidance",notes:"Artist approval.",image:""};
 const ref={id:"vf-ref-one",name:"Eye study",tags:"eye ocular expression",kind:"image",notes:"Visible contour",image:"data:image/jpeg;base64,AAAA"};
 const metal={...ref,id:"vf-ref-two",name:"Metal study",tags:"metal machinery"};
-test("private library record constraints and meaningful tag retrieval",()=>{assert.deepEqual(projectInput(project),project);assert.deepEqual(referenceInput(ref),ref);assert.throws(()=>referenceInput({...ref,image:"https://example.com/img.jpg"}));assert.throws(()=>projectInput({...project,svg:"x".repeat(180001)}));assert.deepEqual(chooseReferences([guide,ref,metal],"Make the eye more expressive").images.map(x=>x.id),[ref.id]);assert.equal(chooseReferences([guide,ref,metal],"new tattoo design").images.length,0);});
+test("private library record constraints and meaningful tag retrieval",()=>{assert.deepEqual(projectInput(project),project);assert.deepEqual(referenceInput(ref),ref);assert.throws(()=>referenceInput({...ref,image:"https://example.com/img.jpg"}));assert.throws(()=>projectInput({...project,svg:"x".repeat(600001)}));assert.deepEqual(chooseReferences([guide,ref,metal],"Make the eye more expressive").images.map(x=>x.id),[ref.id]);assert.equal(chooseReferences([guide,ref,metal],"new tattoo design").images.length,0);});
 test("shared projects prevent stale overwrite and retain historical revisions",async()=>{const values=new Map();const tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),delete:async k=>values.delete(k)};const service=new StudioLibrary({storage:{...tx,transaction:f=>f(tx)}},{});const call=async b=>{const res=await service.fetch(new Request("https://library.internal/",{method:"POST",body:JSON.stringify(b)}));return {status:res.status,data:await res.json()};};
  assert.equal((await call({action:"save",project,expectedRevision:0,editor:"one"})).data.meta.revision,1);
  assert.equal((await call({action:"save",project:{...project,name:"Next"},expectedRevision:1,editor:"two"})).data.meta.revision,2);
@@ -42,4 +42,19 @@ test("owner-managed shared assets preserve permissions, revisions, and chunked p
  assert.equal(values.get("asset-pack:meta").parts,1);
  assert.equal(values.has("asset-pack:1"),false);
  assert.equal((await call({action:"getAssets"})).data.pack.assets[0].id,palette.id);
+});
+
+test("large shared revisions round-trip, retain old inline versions and prune chunks",async()=>{
+ const values=new Map(),tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),delete:async k=>values.delete(k)},service=new StudioLibrary({storage:{...tx,transaction:f=>f(tx)}},{});
+ const call=async b=>{const res=await service.fetch(new Request("https://library.internal/",{method:"POST",body:JSON.stringify(b)}));return {status:res.status,data:await res.json()};};
+ const big={...project,svg:"<svg><desc>"+"a".repeat(350000)+"</desc></svg>"};
+ assert.equal((await call({action:"save",project,expectedRevision:0})).status,200);
+ assert.equal((await call({action:"save",project:big,expectedRevision:1})).status,200);
+ assert.ok(values.get("p:"+project.id+":2").parts>1);
+ assert.deepEqual((await call({action:"get",id:project.id,revision:1})).data.project,project);
+ assert.deepEqual((await call({action:"get",id:project.id,revision:2})).data.project,big);
+ assert.equal((await call({action:"save",project:big,expectedRevision:1})).status,409);
+ for(let revision=2;revision<=9;revision++)assert.equal((await call({action:"save",project,expectedRevision:revision})).status,200);
+ assert.equal(values.has("p:"+project.id+":2:0"),false);
+ assert.equal((await call({action:"get",id:project.id,revision:2})).status,404);
 });
