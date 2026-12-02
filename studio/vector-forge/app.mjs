@@ -827,7 +827,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(res.status===401&&authenticatedStudio){location.replace("/login");return;}
    if(!res.ok||!String(res.headers.get("content-type")||"").includes("application/json"))return;
    const data=await res.json();if(!["owner","artist"].includes(data.role))return;
-   authenticatedStudio=true;$("sign-out").hidden=false;$("sign-out").textContent="Sign out ("+data.role+")";
+   authenticatedStudio=true;$("sign-out").hidden=false;$("sign-out").textContent="Sign out ("+data.role+")";if($("asset-owner-controls"))$("asset-owner-controls").hidden=data.role!=="owner";
   }catch{}finally{sessionCheckPending=false;}
  }
  $("sign-out").onclick=async()=>{try{const res=await fetch("/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error"});if(!res.ok)throw Error("Sign-out failed. Try again.");location.replace("/login");}catch(e){status(e.message);}};
@@ -837,7 +837,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  // Device-local, license-gated asset library. Runtime payloads are deliberately compact
  // derivatives; original archives, HDRIs and unverified research stay on the PC.
- let runtimeAssets=[],assetDBPromise=null,assetPreviewURL=null;
+ let runtimeAssets=[],localAssets=[],sharedAssets=[],sharedAssetRevision=0,assetDBPromise=null,assetPreviewURL=null,assetSyncBusy=false;
  function assetById(id){return runtimeAssets.find(a=>a.id===id)||null;}
  const assetStatus=s=>{if($("asset-status"))$("asset-status").textContent=s;status(s);};
  function assetDB(){if(!assetDBPromise)assetDBPromise=new Promise((resolve,reject)=>{const req=indexedDB.open("greenKappaVectorForge-assets-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("packs");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});return assetDBPromise;}
@@ -852,7 +852,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   if(items.some(a=>a.id===old))$("asset-library").value=old;
   for(const [id,kind,none] of [["asset-color-palette","palette","No palette"],["asset-pixel-palette","palette","Automatic palette"],["asset-pixel-dither","dither","No dithering"],["asset-pen-tip","brush","Standard vector pen"],["asset-pen-grain","grain","No grain modulation"],["asset-material-normal","normal","No surface sample"],["asset-material-roughness","roughness","Default roughness"]])fillAssetSelect(id,kind,none);
   const counts={};for(const a of runtimeAssets)counts[a.kind]=(counts[a.kind]||0)+1;
-  $("asset-counts").textContent=runtimeAssets.length+" local assets"+(runtimeAssets.length?" · "+Object.entries(counts).map(([k,v])=>v+" "+k).join(" · "):" · import a prepared pack");
+  $("asset-counts").textContent=runtimeAssets.length+" available assets · "+sharedAssets.length+" shared"+(runtimeAssets.length?" · "+Object.entries(counts).map(([k,v])=>v+" "+k).join(" · "):" · import a prepared pack");
   showAssetPreview();showAssetPalette();
  }
  function samplePreview(a){
@@ -863,7 +863,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function spriteBlob(a){return new Blob([Uint8Array.from(atob(a.png),v=>v.charCodeAt(0))],{type:"image/png"});}
  function showAssetPreview(){
   if(assetPreviewURL){URL.revokeObjectURL(assetPreviewURL);assetPreviewURL=null;}
-  const a=assetById($("asset-library").value),box=$("asset-preview");box.replaceChildren();$("asset-open").disabled=!a||!["fixture","sprite"].includes(a.kind);$("asset-info").textContent=a?[a.license,a.source,"Source SHA-256: "+a.sha256].join(" · "):"Assets remain local to this browser.";
+  const a=assetById($("asset-library").value),box=$("asset-preview");box.replaceChildren();$("asset-open").disabled=!a||!["fixture","sprite"].includes(a.kind);$("asset-info").textContent=a?[a.license,a.source,"Source SHA-256: "+a.sha256].join(" · "):"Shared assets are available to both studio accounts; local imports remain on this device.";
   if(!a)return;
   try{
    if(a.kind==="fixture"){box.append(reviewClone({svg:a.svg,effects:{}},"fixture-"));}
@@ -885,21 +885,52 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  }
  if($("asset-import")){
   bindFile("asset-import",async file=>{
-   if(file.size>ASSET_LIMIT)throw Error("Asset pack exceeds the 16 MB input limit. Prepare a smaller pack.");
-   const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));
-   // Validate SVG with the existing strict editor parser before accepting any fixture.
-   for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);
-   const merged=new Map(runtimeAssets.map(a=>[a.kind+":"+a.sha256,a]));
-   for(const a of assets)merged.set(a.kind+":"+a.sha256,a);
-   const next={format:"vector-forge-assets",version:1,assets:[...merged.values()]};
-   validateAssetPack(next);if(JSON.stringify(next).length>ASSET_LIMIT)throw Error("Merged asset library exceeds 16 MB.");
-   await assetStore(true,next);runtimeAssets=next.assets;refreshAssetControls();assetStatus("Imported "+assets.length+" records; "+runtimeAssets.length+" unique local assets.");
+   const assets=await readAssetFile(file,ASSET_LIMIT);
+   const next=makeAssetPack(mergeAssets(localAssets,assets));
+   validateAssetPack(next);if(JSON.stringify(next).length>ASSET_LIMIT)throw Error("Merged local asset library exceeds 16 MB.");
+   await assetStore(true,next);localAssets=next.assets;combineAssetLibraries();assetStatus("Imported "+assets.length+" local records. "+runtimeAssets.length+" total available.");
   });
+  if($("asset-publish")){
+   bindFile("asset-publish",async file=>{
+    const assets=await readAssetFile(file,2000000);
+    if(!assets.length)throw Error("Choose a nonempty pack.");
+    // Refresh revision before confirmation, so publication cannot silently overwrite concurrent changes.
+    await syncSharedAssets(true);
+    const pack=makeAssetPack(mergeAssets(sharedAssets,assets));validateAssetPack(pack);
+    if(new TextEncoder().encode(JSON.stringify(pack)).length>2000000)throw Error("Merged shared pack exceeds 2 MB.");
+    if(!window.confirm("Publish "+pack.assets.length+" approved assets to the private shared studio? Both accounts will be able to access them."))return;
+    $("asset-publish").disabled=true;
+    try{
+     const data=await api("/api/assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pack,expectedRevision:sharedAssetRevision})});
+     await syncSharedAssets(true);
+     assetStatus("Published revision "+data.revision+" · "+data.count+" shared assets available to both accounts.");
+    }finally{$("asset-publish").disabled=false;}
+   });
+   $("asset-sync").onclick=()=>syncSharedAssets(false);
+  }
   $("asset-kind").onchange=refreshAssetControls;$("asset-library").onchange=showAssetPreview;$("asset-color-palette").onchange=showAssetPalette;
   $("asset-open").onclick=()=>{const a=assetById($("asset-library").value);if(!a)return;try{if(a.kind==="fixture"){if(confirmReplace()){replace(fresh(serial(parse(a.svg,true)),a.name));setPanel("layers");assetStatus("Fixture opened as an independent editable project.");}}else if(a.kind==="sprite"){if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(spriteBlob(a));$("reference").src=refURL;$("reference").hidden=false;$("reference-opacity").value=50;$("reference").style.opacity=.5;assetStatus("Sprite reference loaded locally; excluded from exports.");}}catch(e){assetStatus(e.message);}};
   $("asset-export").onclick=()=>download(new Blob([JSON.stringify({format:"vector-forge-assets",version:1,assets:runtimeAssets})],{type:"application/json"}),"VectorForge-local-assets.json");
  }
- async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)runtimeAssets=validateAssetPack(raw);refreshAssetControls();}catch(e){assetStatus("Local assets unavailable: "+e.message);}}
+ function makeAssetPack(assets){return {format:"vector-forge-assets",version:1,assets};}
+ function mergeAssets(...lists){const merged=new Map();for(const list of lists)for(const a of list)merged.set(a.kind+":"+a.sha256,a);const ids=new Set();return [...merged.values()].map(a=>{let id=a.id;if(ids.has(id))id=a.kind+"-"+a.sha256;if(ids.has(id))throw Error("Asset identity collision.");ids.add(id);return id===a.id?a:{...a,id};});}
+ function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets);refreshAssetControls();}
+ async function readAssetFile(file,limit){if(file.size>limit)throw Error("Asset pack exceeds the selected library size limit.");const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);return assets;}
+ async function syncSharedAssets(strict=false){
+  if(assetSyncBusy){if(strict)throw Error("Shared assets are already refreshing. Try again.");return;}
+  assetSyncBusy=true;
+  try{
+   const data=await api("/api/assets");
+   if(!Number.isInteger(data.revision)||data.revision<0)throw Error("Invalid shared asset response.");
+   const assets=data.pack?validateAssetPack(data.pack):[];
+   for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);
+   sharedAssets=assets;sharedAssetRevision=data.revision;combineAssetLibraries();
+   $("asset-shared-state").textContent=sharedAssets.length?"Shared revision "+sharedAssetRevision+" · "+sharedAssets.length+" assets":"No shared asset pack published yet.";
+   assetStatus("Shared asset library refreshed.");
+  }catch(e){$("asset-shared-state").textContent="Shared library unavailable: "+e.message;if(strict)throw e;}
+  finally{assetSyncBusy=false;}
+ }
+ async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await syncSharedAssets(false);}
 
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();await loadAssets();}
  setPanel("layers");init();
