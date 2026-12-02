@@ -386,7 +386,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
- function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;}
+ function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;if($("line-export-role-png"))$("line-export-role-png").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
@@ -632,6 +632,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(opts.mode==="native"){if(source!=="artwork")throw Error("Native stroke isolation requires current SVG artwork.");const {next,message}=existingStrokeStudy(base,opts);showLocalFinish(next,key,"linework",message);return;}
    const sample=await lineInput(base,source,edge,file,reference);
    if(source==="reference"&&refURL!==reference||source==="upload"&&lineUpload!==file)throw Error("Image changed during extraction. Preview again.");
+   if(JSON.stringify(readLineSettings())!==JSON.stringify(opts)||$("line-source").value!==source||Number($("line-grid").value)!==edge)throw Error("Settings changed during extraction. Preview again.");
    const {next,message}=buildLineworkFinish(base,sample,opts);
    showLocalFinish(next,key,"linework",message);
    // When tracing an uploaded reference, comparison uses the actual sampled source, not the unrelated editor canvas.
@@ -641,13 +642,20 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   }catch(e){localCandidate=null;localBase=null;syncLineExports();closeReview();finishStatus("Linework unavailable: "+e.message);}finally{localBusy=false;$("line-preview").disabled=false;$("pixel-preview").disabled=false;$("whole-preview").disabled=false;}
  }
  $("line-preview").onclick=previewLinework;
+ const linePresets={bold:{mode:"tattoo",outer:1.5,inner:.75,detail:9,sensitivity:42,style:"hierarchy",ratio:45,join:2,black:true},fine:{mode:"full",outer:.45,inner:.25,detail:3,sensitivity:60,style:"uniform",ratio:70,join:1,black:false},structural:{mode:"structural",outer:1,inner:.55,detail:8,sensitivity:48,style:"tapered",ratio:50,join:2,black:false},stencil:{mode:"tattoo",outer:.65,inner:.35,detail:9,sensitivity:45,style:"hierarchy",ratio:50,join:2,black:false},ink:{mode:"ink",outer:1,inner:.5,detail:4,sensitivity:45,style:"hierarchy",ratio:55,join:0,black:true}};
+ $("line-preset-apply").onclick=()=>{const p=linePresets[$("line-preset").value];if(!p)return;for(const [id,value] of [["line-mode",p.mode],["line-outer",p.outer],["line-inner",p.inner],["line-detail",p.detail],["line-sensitivity",p.sensitivity],["line-style",p.style],["line-detail-ratio",p.ratio],["line-join-gap",p.join]])$(id).value=value;$("line-black").checked=p.black;for(const id of ["line-role-outer","line-role-struct","line-role-detail","line-role-ink"])$(id).checked=true;invalidateLineStudy();$("line-status").textContent="Preset loaded. Review and preview before applying.";};
+ function invalidateLineStudy(){if(localSourcePanel==="linework"&&localCandidate){localCandidate=null;localBase=null;syncLineExports();closeReview();$("line-status").textContent="Settings changed. Preview linework again.";}}
+ for(const el of document.querySelectorAll('[data-panel="linework"] input,[data-panel="linework"] select'))if(!["line-preset","line-export-role-select"].includes(el.id))el.addEventListener("change",invalidateLineStudy);
+
  function currentLineCandidate(){if(!localCandidate||localSourcePanel!=="linework"||JSON.stringify(state)!==localBase)throw Error("Preview the current linework again.");return structuredClone(localCandidate);}
  function lineExportName(candidate,ext){return (candidate.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"linework")+"."+ext;}
  $("line-export-svg").onclick=()=>{try{const next=currentLineCandidate();download(new Blob([next.svg],{type:"image/svg+xml;charset=utf-8"}),lineExportName(next,"svg"));finishStatus("Transparent linework SVG exported; original unchanged.");}catch(e){finishStatus(e.message);}};
  $("line-export-png").onclick=async()=>{let canvas;try{const next=currentLineCandidate(),svg=parse(next.svg),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));canvas=await rasterCanvas(svg,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG allocation failed.");download(blob,lineExportName(next,"png"));finishStatus("Transparent PNG exported: "+w+" × "+h+" px; original unchanged.");}catch(e){finishStatus(e.message);}finally{if(canvas){canvas.width=1;canvas.height=1;}}};
 
 
- $("line-export-role").onclick=()=>{try{const next=currentLineCandidate(),svg=parse(next.svg),role=$("line-export-role-select").value;let found=false;for(const g of svg.querySelectorAll("g[data-vf-label]")){const n=g.getAttribute("data-vf-label");if(n.startsWith("Linework / ")){if(n==="Linework / "+role)found=true;else g.remove();}}if(!found)throw Error("The candidate does not contain this role.");download(new Blob([serial(parse(serial(svg)))],{type:"image/svg+xml;charset=utf-8"}),lineExportName({...next,name:next.name+" "+role},"svg"));finishStatus("Registered transparent role exported.");}catch(e){finishStatus(e.message);}};
+ function isolatedLineRole(){const next=currentLineCandidate(),svg=parse(next.svg),role=$("line-export-role-select").value;let found=false;for(const g of svg.querySelectorAll("g[data-vf-label]")){const n=g.getAttribute("data-vf-label");if(n.startsWith("Linework / ")){if(n==="Linework / "+role)found=true;else g.remove();}}if(!found)throw Error("The candidate does not contain this role.");return {svg:serial(parse(serial(svg))),name:next.name+" "+role};}
+ $("line-export-role").onclick=()=>{try{const next=isolatedLineRole();download(new Blob([next.svg],{type:"image/svg+xml;charset=utf-8"}),lineExportName(next,"svg"));finishStatus("Registered transparent role exported.");}catch(e){finishStatus(e.message);}};
+ $("line-export-role-png").onclick=async()=>{let canvas;try{const next=isolatedLineRole(),svg=parse(next.svg),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),Number($("resolution").value));canvas=await rasterCanvas(svg,w,h);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG encoding failed.");download(blob,lineExportName(next,"png"));finishStatus("Registered transparent role PNG exported.");}catch(e){finishStatus(e.message);}finally{if(canvas){canvas.width=1;canvas.height=1;}}};
  function existingStrokeStudy(base,opts){
   const svg=parse(base.svg);let count=0;
   const inherited=(el,k,fallback)=>{for(let p=el;p;p=p.parentElement){if(p.hasAttribute(k))return p.getAttribute(k);}return fallback;};
