@@ -18,7 +18,7 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
-import {encodePSD,psdExportSize,PSD_MAX_LAYERS} from "./psd.mjs";
+import {encodePSD,psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
@@ -1206,30 +1206,66 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    }
   }walk(svg);return atoms;
  }
- $("export-psd").onclick=async()=>{
-  const btn=$("export-psd"),notice=$("psd-export-status"),link=$("psd-save-link");btn.disabled=true;link.hidden=true;if(link.href.startsWith("blob:"))URL.revokeObjectURL(link.href);link.removeAttribute("href");const say=m=>{notice.textContent=m;status(m);};say("Preparing transparent registered PSD layers…");
+ // Prepare a candidate stack with its own true merged preview. Never use the master
+ // as a misleading thumbnail for a materially different separated layer stack.
+ async function renderPSDStack(svg,mode,w,h,master,say){
+  const atoms=layerAtoms(svg,mode==="components"?"components":"groups");
+  if(!atoms.length)throw Error("Canvas is empty.");
+  const per=mode==="compact"?Math.ceil(atoms.length/8):1,count=Math.ceil(atoms.length/per);
+  if(count>PSD_MAX_LAYERS)throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
+  const layers=[],composite=document.createElement("canvas");composite.width=w;composite.height=h;
+  const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
   try{
-   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),requestedMode=$("psd-layer-mode").value;
-   let mode=requestedMode==="auto"?"components":requestedMode,atoms=layerAtoms(svg,mode==="components"?"components":"groups"),fallback="";
-   if(mode==="components"&&atoms.length>PSD_MAX_LAYERS&&requestedMode==="auto"){mode="groups";atoms=layerAtoms(svg,"groups");fallback="Grouped by top-level objects. ";}
-   if(atoms.length>PSD_MAX_LAYERS&&requestedMode==="auto"){mode="compact";fallback="More than 32 groups; compact grouping used. ";}
-   if(!atoms.length)throw Error("Canvas is empty.");
-   if(mode!=="compact"&&atoms.length>PSD_MAX_LAYERS)throw Error("Found "+atoms.length+" visible layers; choose Automatic or Compact export.");
-   const per=mode==="compact"?Math.ceil(atoms.length/8):1,count=Math.ceil(atoms.length/per),[w,h]=psdExportSize(vb,Number($("resolution").value),count),layers=[];
-   const full=await rasterCanvas(svg.cloneNode(true),w,h),merged=full.getContext("2d").getImageData(0,0,w,h).data;
-   const composite=document.createElement("canvas");composite.width=w;composite.height=h;const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
-   try{
-    for(let i=0;i<atoms.length;i+=per){
-     const clone=svg.cloneNode(true),parts=layerAtoms(clone,mode==="components"?"components":"groups");parts.forEach(({el},j)=>{if(j<i||j>=i+per)el.setAttribute("display","none");});
-     const canvas=await rasterCanvas(clone,w,h);try{cc.drawImage(canvas,0,0);layers.push({name:per>1?atoms[i].name+" + "+(Math.min(per,atoms.length-i)-1)+" grouped":atoms[i].name,rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});}finally{canvas.width=1;canvas.height=1;}
-    }
-    const rebuilt=cc.getImageData(0,0,w,h).data;let errors=0;
-    for(let i=0;i<merged.length;i+=4){const a=merged[i+3]/255,b=rebuilt[i+3]/255;if(Math.abs(merged[i+3]-rebuilt[i+3])>5||[0,1,2].some(k=>Math.abs(merged[i+k]*a-rebuilt[i+k]*b)>5))errors++;}
-    if(errors>w*h*.002)throw Error("Layer recomposition differs from the master. Choose Top-level groups or export transparent PNG.");
-    const bytes=encodePSD(w,h,layers,merged),blob=new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),name=fileName("psd");
-    lastExport={blob,name};$("share-last").disabled=false;link.href=URL.createObjectURL(blob);link.download=name;link.hidden=false;
-    say(fallback+"PSD ready: "+layers.length+" transparent named layers, "+w+" × "+h+" px, "+(blob.size/1048576).toFixed(2)+" MB. Tap Download prepared PSD or Share last export.");
-   }finally{composite.width=composite.height=full.width=full.height=1;}
+   for(let i=0;i<atoms.length;i+=per){
+    say("Rasterizing "+mode+" · layer "+(layers.length+1)+" / "+count+"…");
+    const clone=svg.cloneNode(true),parts=layerAtoms(clone,mode==="components"?"components":"groups");
+    parts.forEach(({el},j)=>{if(j<i||j>=i+per)el.setAttribute("display","none");});
+    const canvas=await rasterCanvas(clone,w,h);
+    try{cc.drawImage(canvas,0,0);const n=Math.min(per,atoms.length-i);layers.push({name:n>1?atoms[i].name+" + "+(n-1)+" grouped":atoms[i].name,rgba:canvas.getContext("2d").getImageData(0,0,w,h).data});}
+    finally{canvas.width=canvas.height=1;}
+   }
+   const rebuilt=cc.getImageData(0,0,w,h).data;
+   return {mode,layers,rebuilt,comparison:comparePSDComposite(master,rebuilt)};
+  }finally{composite.width=composite.height=1;}
+ }
+ let preparedPSDReference=null;
+ function resetPSDLink(link){if(link.href.startsWith("blob:"))URL.revokeObjectURL(link.href);link.removeAttribute("href");link.hidden=true;}
+ $("psd-exact-reference").onclick=()=>{
+  if(!preparedPSDReference)return;
+  const {w,h,rgba,name}=preparedPSDReference;
+  try{const bytes=encodePSD(w,h,[{name:"Exact appearance (flattened)",rgba}],rgba);download(new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),name);$("psd-export-status").textContent="Exact appearance PSD prepared as one transparent raster layer. The separated PSD remains available via its download link.";}
+  catch(e){$("psd-export-status").textContent="Exact appearance export failed: "+e.message;}
+ };
+ $("export-psd").onclick=async()=>{
+  const btn=$("export-psd"),notice=$("psd-export-status"),link=$("psd-save-link"),exact=$("psd-exact-reference");
+  btn.disabled=true;resetPSDLink(link);exact.hidden=true;preparedPSDReference=null;
+  const say=m=>{notice.textContent=m;status(m);};say("Preparing transparent registered PSD layers…");
+  try{
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),requested=$("psd-layer-mode").value;
+   let mode=requested==="auto"?"components":requested;
+   const componentCount=layerAtoms(svg,"components").length,groupCount=layerAtoms(svg,"groups").length;
+   if(mode==="components"&&componentCount>PSD_MAX_LAYERS&&requested==="auto")mode="groups";
+   if(mode==="groups"&&groupCount>PSD_MAX_LAYERS&&requested==="auto")mode="compact";
+   const count=mode==="components"?componentCount:mode==="compact"?Math.min(8,groupCount):groupCount;
+   if(!count)throw Error("Canvas is empty.");
+   if(count>PSD_MAX_LAYERS)throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
+   const [w,h]=psdExportSize(vb,Number($("resolution").value),count),full=await rasterCanvas(svg.cloneNode(true),w,h);
+   let master;try{master=full.getContext("2d").getImageData(0,0,w,h).data;}finally{full.width=full.height=1;}
+   let result=await renderPSDStack(svg,mode,w,h,master,say);
+   // Retry meaningful group boundaries only in Automatic. Keep explicit component
+   // separation intact, and do not silently replace multiple layers by one.
+   if(requested==="auto"&&!result.comparison.acceptable&&mode==="components"&&groupCount>1&&groupCount<componentCount){
+    const retry=await renderPSDStack(svg,"groups",w,h,master,say);
+    if(retry.comparison.acceptable||retry.comparison.mean<result.comparison.mean)result=retry;
+   }
+   const c=result.comparison,approximate=!c.acceptable,name=fileName("psd"),blob=new Blob([encodePSD(w,h,result.layers,result.rebuilt)],{type:"image/vnd.adobe.photoshop"});
+   lastExport={blob,name};$("share-last").disabled=false;link.href=URL.createObjectURL(blob);link.download=name;link.hidden=false;
+   link.textContent=approximate?"Download separated PSD (appearance may differ)":"Download prepared PSD";
+   const metrics=(c.changedFraction*100).toFixed(2)+"% pixels differ by >5/255; "+(c.severeFraction*100).toFixed(2)+"% differ by >24/255.";
+   if(approximate){
+    preparedPSDReference={w,h,rgba:master,name:name.replace(/\.psd$/i,"-exact-appearance.psd")};exact.hidden=false;
+    say("Layered PSD prepared with "+result.layers.length+" layers ("+result.mode+"), "+w+" × "+h+" px. Appearance warning: "+metrics+" Download the separated file to retain editing, or the exact appearance PSD for a single transparent layer.");
+   }else say("PSD ready: "+result.layers.length+" transparent named layers ("+result.mode+"), "+w+" × "+h+" px, "+(blob.size/1048576).toFixed(2)+" MB. "+metrics+" Tap Download prepared PSD or Share last export.");
   }catch(e){say("PSD export failed: "+e.message);}finally{btn.disabled=false;}
  };
 

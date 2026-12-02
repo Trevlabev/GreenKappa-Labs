@@ -63,3 +63,17 @@ export function encodePSD(width,height,layers,merged){
  for(const row of compositeRows)append(u16(row.length));for(const row of compositeRows)append(row);
  const output=new Uint8Array(size);let off=0;for(const a of chunks){output.set(a,off);off+=a.length;}return output;
 }
+
+// Compare visible premultiplied color, not undefined RGB under transparent pixels.
+// Distinguish minor rasterization variation from material compositing differences.
+export function comparePSDComposite(master,rebuilt){
+ if(!master||!rebuilt||!master.length||master.length!==rebuilt.length||master.length%4)throw Error("Invalid PSD comparison data.");
+ let changed=0,severe=0,sum=0,max=0;const pixels=master.length/4;
+ for(let i=0;i<master.length;i+=4){
+  const a=master[i+3]/255,b=rebuilt[i+3]/255;
+  const delta=Math.max(Math.abs(master[i+3]-rebuilt[i+3]),...([0,1,2].map(k=>Math.abs(master[i+k]*a-rebuilt[i+k]*b))));
+  if(delta>5)changed++;if(delta>24)severe++;sum+=delta;max=Math.max(max,delta);
+ }
+ const changedFraction=changed/pixels,severeFraction=severe/pixels,mean=sum/pixels;
+ return {pixels,changed,severe,changedFraction,severeFraction,mean,max,acceptable:severe===0&&mean<=1||severeFraction<=.0005&&changedFraction<=.01&&mean<=.25};
+}
