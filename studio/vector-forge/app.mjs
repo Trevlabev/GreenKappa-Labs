@@ -1207,11 +1207,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }walk(svg);return atoms;
  }
  $("export-psd").onclick=async()=>{
-  const btn=$("export-psd");btn.disabled=true;status("Preparing transparent registered PSD layers…");
+  const btn=$("export-psd"),notice=$("psd-export-status"),link=$("psd-save-link");btn.disabled=true;link.hidden=true;if(link.href.startsWith("blob:"))URL.revokeObjectURL(link.href);link.removeAttribute("href");const say=m=>{notice.textContent=m;status(m);};say("Preparing transparent registered PSD layers…");
   try{
-   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),mode=$("psd-layer-mode").value;
-   const atoms=layerAtoms(svg,mode==="components"?"components":"groups");if(!atoms.length)throw Error("Canvas is empty.");
-   if(mode!=="compact"&&atoms.length>PSD_MAX_LAYERS)throw Error("Found "+atoms.length+" visible layers; limit is "+PSD_MAX_LAYERS+". Choose Top-level groups or Compact export; no layers silently merged.");
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox")),requestedMode=$("psd-layer-mode").value;
+   let mode=requestedMode==="auto"?"components":requestedMode,atoms=layerAtoms(svg,mode==="components"?"components":"groups"),fallback="";
+   if(mode==="components"&&atoms.length>PSD_MAX_LAYERS&&requestedMode==="auto"){mode="groups";atoms=layerAtoms(svg,"groups");fallback="Grouped by top-level objects. ";}
+   if(atoms.length>PSD_MAX_LAYERS&&requestedMode==="auto"){mode="compact";fallback="More than 32 groups; compact grouping used. ";}
+   if(!atoms.length)throw Error("Canvas is empty.");
+   if(mode!=="compact"&&atoms.length>PSD_MAX_LAYERS)throw Error("Found "+atoms.length+" visible layers; choose Automatic or Compact export.");
    const per=mode==="compact"?Math.ceil(atoms.length/8):1,count=Math.ceil(atoms.length/per),[w,h]=psdExportSize(vb,Number($("resolution").value),count),layers=[];
    const full=await rasterCanvas(svg.cloneNode(true),w,h),merged=full.getContext("2d").getImageData(0,0,w,h).data;
    const composite=document.createElement("canvas");composite.width=w;composite.height=h;const cc=composite.getContext("2d",{willReadFrequently:true});if(!cc)throw Error("Unable to allocate compositing canvas.");
@@ -1223,10 +1226,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const rebuilt=cc.getImageData(0,0,w,h).data;let errors=0;
     for(let i=0;i<merged.length;i+=4){const a=merged[i+3]/255,b=rebuilt[i+3]/255;if(Math.abs(merged[i+3]-rebuilt[i+3])>5||[0,1,2].some(k=>Math.abs(merged[i+k]*a-rebuilt[i+k]*b)>5))errors++;}
     if(errors>w*h*.002)throw Error("Layer recomposition differs from the master. Choose Top-level groups or export transparent PNG.");
-    const bytes=encodePSD(w,h,layers,merged);download(new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),fileName("psd"));
-    status("PSD prepared: "+layers.length+" transparent named layers, "+w+" × "+h+" px. In Procreate use Gallery → Import. Masks and group opacity are baked into each layer's alpha; hidden artwork excluded.");
+    const bytes=encodePSD(w,h,layers,merged),blob=new Blob([bytes],{type:"image/vnd.adobe.photoshop"}),name=fileName("psd");
+    lastExport={blob,name};$("share-last").disabled=false;link.href=URL.createObjectURL(blob);link.download=name;link.hidden=false;
+    say(fallback+"PSD ready: "+layers.length+" transparent named layers, "+w+" × "+h+" px, "+(blob.size/1048576).toFixed(2)+" MB. Tap Download prepared PSD or Share last export.");
    }finally{composite.width=composite.height=full.width=full.height=1;}
-  }catch(e){status("PSD export failed: "+e.message);}finally{btn.disabled=false;}
+  }catch(e){say("PSD export failed: "+e.message);}finally{btn.disabled=false;}
  };
 
 
