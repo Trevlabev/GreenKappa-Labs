@@ -614,7 +614,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  }
 
 
- function readWeightSettings(){return {profilePoints:coreContour?.points||null,variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
+ function readWeightSettings(){return {profilePoints:$("line-style").value==="adaptive"?coreContour?.points||null:null,variance:Number($("line-weight-variance").value)/100,outerVariance:Number($("line-weight-outer").value)/100,structuralVariance:Number($("line-weight-struct").value)/100,detailVariance:Number($("line-weight-detail").value)/100,taperLength:Number($("line-weight-taper").value)/100,tipRatio:Number($("line-weight-tip").value)/100,shadowDirection:Number($("line-weight-direction").value),directional:Number($("line-weight-directional").value)/100};}
  const weightPresets={
   subtle:{strokeStyle:"adaptive",outer:.9,inner:.55,detailRatio:.65,variance:.25,outerVariance:1,structuralVariance:.8,detailVariance:.5,taperLength:.16,tipRatio:.55,directional:.6},
   expressive:{strokeStyle:"adaptive",outer:1.5,inner:.7,detailRatio:.38,variance:.65,outerVariance:1,structuralVariance:1,detailVariance:.65,taperLength:.25,tipRatio:.2,directional:.7},
@@ -780,7 +780,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
   if(lineSettings&&weightPresets[weightChoice])Object.assign(lineSettings,weightPresets[weightChoice],{profilePoints:null});
   if(lineSettings&&lines!=="none"&&lines!=="studio")lineSettings.mode=lines;
   const notes=[];
-  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
+  if(weightChoice!=="none")notes.push(weightDirectionText(weightChoice));if(coreContour&&weightChoice==="studio"&&$("line-style").value==="adaptive")notes.push("Open contour width profile "+coreContour.name+": "+JSON.stringify(coreContour.points)+". Interpolate along arc length; these multipliers replace the standard endpoint taper. Do not use on closed contours.");
   if(mode!=="none")notes.push("Color direction: "+mode+"; palette "+(palette.length?palette.join(", "):curve.join(", "))+". Preserve deliberate value hierarchy, substantial structural black and hue relationships; use specified colors as artistic constraints.");
   if(lines!=="none"||request.finish==="linework")notes.push("Linework direction: "+lines+". Use confident differentiated outer, structural and detail contours, transparent negative space, avoid doubling existing black. "+(lineSettings?"Studio settings: "+JSON.stringify(lineSettings):""));
   return {...request,weightChoice,colorMode:mode,colorPalette:palette,colorCurve:curve,lineSettings,lineEdge:Number($("line-grid").value),artDirection:notes.join("\n"),localColor:mode==="locked"&&task!=="critique"&&!only};
