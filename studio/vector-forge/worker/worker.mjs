@@ -65,17 +65,15 @@ export function validateProposal(p,b){
  for(const o of p.operations)if(["path","add_path"].includes(o.action))o.text=normalizePathData(o.text);
  return p;
 }
-// A single serialized quota object bounds paid attempts across the two users/locations.
-// Daily quota is a request count, not a dollar budget. No prompt content is stored.
+// Preserve the existing Durable Object binding and authentication storage.
+// Generation is explicitly user-initiated and has no studio daily request ceiling.
 export class StudioQuota{
  constructor(state,env){this.state=state;this.env=env;}
  async fetch(request){
   if(new URL(request.url).pathname==="/auth")return authState(request,this.state.storage);
   if(request.method!=="POST")return new Response(null,{status:405});
-  const limit=Math.max(1,Math.min(100,Math.floor(Number(this.env.DAILY_REQUEST_LIMIT)||20)));
-  const day=new Date().toISOString().slice(0,10);
-  const result=await this.state.storage.transaction(async tx=>{let record=await tx.get("quota");if(!record||record.day!==day)record={day,count:0};if(record.count>=limit)return {allowed:false,remaining:0};record.count++;await tx.put("quota",record);return {allowed:true,remaining:limit-record.count};});
-  return json(result,result.allowed?200:429);
+  // Compatibility response for older internal callers; never consult the old counter.
+  return json({allowed:true,remaining:null});
  }
 }
 export function buildRequest(b,env,refs={guidance:[],images:[]}){
@@ -127,14 +125,14 @@ export default {
     return json(await res.json(),res.status);
    }catch{return fail("Shared library request failed.",400);}
   }
-  if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
+  if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,dailyLimit:null,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
   if(!["/api/ai/propose","/api/ai/image"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
   const imageRequest=url.pathname==="/api/ai/image";
   let b;try{b=imageRequest?validateImageInput(await readBody(request,64000)):validateInput(await readBody(request));}catch(e){return fail(e.message);}
   let refs={guidance:[],images:[]};if(b.portfolio){if(!env.LIBRARY)return fail("Private reference library is unavailable.",503);try{const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify({action:"retrieve",prompt:(b.prompt+" "+(finishPreset(b.finish)?.label||"")).slice(0,8000)})});if(!res.ok)throw Error();refs=await res.json();}catch{return fail("Private reference retrieval failed.",503);}}
-  let quota;try{const response=await env.QUOTA.get(env.QUOTA.idFromName("vector-forge-studio")).fetch("https://quota.internal/",{method:"POST"});quota=await response.json();if(!response.ok||!quota.allowed)return fail("Daily studio request allowance exhausted.",429);}catch{return fail("Studio quota service unavailable.",503);}
+  // No application daily generation quota. Authentication, validation and provider limits still apply.
   if(imageRequest){
    try{
     const upstream=await fetch("https://api.openai.com/v1/images/generations",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(imageProviderRequest(b,env)),signal:AbortSignal.timeout(150000)});
@@ -145,7 +143,7 @@ export default {
      return fail("Image provider rejected the request (HTTP "+upstream.status+"). Check model access, billing or content restrictions.",502);
     }
     const data=await readBody(upstream,12500000),result=validateGeneratedImage(data,b.aspect);
-    return json({...result,model:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare",remaining:quota.remaining});
+    return json({...result,model:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare",remaining:null});
    }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Image generation timed out.":"No valid complete image returned.",502);}
   }
   try{
@@ -158,7 +156,7 @@ export default {
     return fail("AI provider rejected the request (HTTP "+upstream.status+"). Check project billing/model access or retry later.",502);
    }
    const data=await upstream.json(),proposal=readProposal(data,b);
-   return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null},remaining:quota.remaining,referenceIds:[...refs.guidance,...refs.images].map(r=>({id:r.id,name:r.name}))});
+   return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null},remaining:null,referenceIds:[...refs.guidance,...refs.images].map(r=>({id:r.id,name:r.name}))});
   }catch(e){const safe=["Model reached its output limit. Request a simpler design or fewer details.","Model could not complete the proposal due to content filtering.","Model did not complete the proposal.","Model declined the request."];return fail(e.name==="TimeoutError"||e.name==="AbortError"?"AI request timed out. Use a smaller request.":safe.includes(e.message)?e.message:"No valid complete proposal returned. Refine the brief or try a smaller revision.",502);}
  }
 };
