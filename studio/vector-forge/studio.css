@@ -94,3 +94,5 @@ body.anatomy-workspace .tool-rail,body.anatomy-workspace .canvasbar,body.anatomy
 .native-stage-model #native-uv-preview{width:min(100cqw,calc(100cqh * .923076923))!important;height:auto!important;max-width:100%;max-height:100%;object-fit:contain;cursor:crosshair;user-select:none;-webkit-user-select:none}
 @media(max-width:760px){body.anatomy-workspace .workspace{height:58dvh;min-height:300px;grid-template-rows:minmax(0,1fr)}.native-stage-toolbar{gap:6px;padding:6px}.native-stage-toolbar strong{font-size:13px}.native-stage-toolbar button{min-height:36px;padding:5px 8px}.native-stage-toolbar .hint{flex-basis:100%}}
 @media print{.native-stage{display:none!important}}
+
+.native-gesture-tools{display:flex;gap:4px;flex-wrap:wrap}.native-gesture-tools button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.native-stage-toolbar #native-gesture-hint{flex:1;min-width:160px}.native-stage-model #native-uv-preview{touch-action:none}
