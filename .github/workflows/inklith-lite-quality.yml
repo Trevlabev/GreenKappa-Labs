@@ -1,14 +1,16 @@
 name: INKLITHLite quality checks
 on:
   push:
-    branches: [feature/vector-forge-studio, staging/inklith-lite-018]
+    branches: [feature/vector-forge-studio, staging/inklith-lite-018, staging/inklith-lite-019-assets]
     paths:
       - 'studio/vector-forge/**'
+      - 'studio/asset-core/**'
       - '.github/workflows/inklith-lite-quality.yml'
   pull_request:
     branches: [feature/vector-forge-studio]
     paths:
       - 'studio/vector-forge/**'
+      - 'studio/asset-core/**'
       - '.github/workflows/inklith-lite-quality.yml'
   workflow_dispatch:
 permissions:
@@ -43,4 +45,9 @@ jobs:
           test -s worker/public/index.html
           test -s worker/public/app.mjs
           test -s worker/public/quality.mjs
+          if test -f asset-core-runtime.mjs; then
+            test -s worker/public/asset-core-runtime.mjs
+            test -s worker/public/asset-core/original/lineweight-profiles.json
+            test -s worker/public/asset-core/vendor/makehuman/base.obj
+          fi
           test -s worker/public/brand/design-tokens.css
