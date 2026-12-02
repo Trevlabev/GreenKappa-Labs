@@ -209,9 +209,9 @@ export function focusCameraAnchor(view,target,aspect){
 // Geodesic-like chart: unfold adjacent triangles in physical edge-length units.
 // Each welded vertex gets one chart coordinate. Shortest arrival paths avoid
 // repeatedly winding around a closed limb; incompatible branch-cut faces are rejected.
-const wrapCharts=new WeakMap();
+const wrapCharts=new WeakMap(),wrapCoordinateCache=new WeakMap();
 export function surfaceWrapChart(top,u,v,radius){
- const anchor=surfaceAnchor(top,u,v);if(!anchor||!Number.isFinite(radius)||radius<=0)return [];
+ if(![u,v,radius].every(Number.isFinite)||radius<=0)return [];const key=[u,v,radius].join("/");let cache=wrapCoordinateCache.get(top);if(!cache){cache=new Map();wrapCoordinateCache.set(top,cache);}if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit;}const anchor=surfaceAnchor(top,u,v);if(!anchor)return [];
  const seed=top.faces[anchor.face],{point,normal}=anchor,up0=Math.abs(normal[1])>.95?[0,0,1]:[0,1,0],right=unit3(cross3(up0,normal)),up=cross3(normal,right);
  let topology=wrapCharts.get(top);
  if(!topology){const map=new Map(),verts=[],faceIds=[],incident=[];for(let i=0;i<top.faces.length;i++){const ids=top.faces[i].p.map(p=>{const k=p.map(x=>Math.round(x*1e5)).join(",");if(!map.has(k)){map.set(k,verts.length);verts.push(p);incident.push([]);}return map.get(k);});faceIds.push(ids);for(const id of new Set(ids))incident[id].push(i);}topology={verts,faceIds,incident};wrapCharts.set(top,topology);}
@@ -237,7 +237,7 @@ export function surfaceWrapChart(top,u,v,radius){
  out.push({uv:f.uv,xy:q});
  for(const next of f.neighbors){const shared=faceIds[next].filter(id=>ids.includes(id));if(shared.length<2)continue;const nd=Math.min(...shared.map(id=>dist.get(id)??Infinity));offer(next,nd);}
  }
- return out;
+ cache.set(key,out);if(cache.size>4)cache.delete(cache.keys().next().value);return out;
 }
 export function conformSurfacePatch(top,{u,v,width,height,rotation,aspect}){
  if(![u,v,width,rotation,aspect].every(Number.isFinite)||width<=0||width>1||aspect<=0||(height!==undefined&&(!Number.isFinite(height)||height<=0||height>1))||Math.abs(rotation)>180)throw Error("Invalid surface projection");
