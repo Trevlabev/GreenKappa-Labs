@@ -102,10 +102,11 @@ export function pixelStudy(rgba,w,h,opts={}){
  const points=[...hist.values()].map(p=>({rgb:p.rgb.map(v=>v/p.n),n:p.n}));
  function measure(a){const lo=[255,255,255],hi=[0,0,0];let total=0;for(const p of a){total+=p.n;for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p.rgb[k]);hi[k]=Math.max(hi[k],p.rgb[k]);}}const range=hi.map((v,k)=>v-lo[k]),axis=range.indexOf(Math.max(...range));return {a,total,axis,score:range[axis]*Math.sqrt(total)};}
  let boxes=[measure(points)];while(boxes.length<limit){boxes.sort((a,b)=>b.score-a.score);const i=boxes.findIndex(b=>b.score>0&&b.a.length>1);if(i<0)break;const box=boxes.splice(i,1)[0],a=box.a.sort((p,q)=>p.rgb[box.axis]-q.rgb[box.axis]);let k=1,total=a[0].n;while(k<a.length-1&&total<box.total/2){total+=a[k].n;k++;}boxes.push(measure(a.slice(0,k)),measure(a.slice(k)));}
- const palette=boxes.map(b=>[0,1,2].map(k=>Math.round(b.a.reduce((s,p)=>s+p.rgb[k]*p.n,0)/b.total)));
+ const fixed=opts.palette;if(fixed!==undefined&&(!Array.isArray(fixed)||fixed.length<2||fixed.length>32||!fixed.every(v=>/^#[0-9a-f]{6}$/i.test(v))))throw Error("Invalid locked pixel palette.");
+ const palette=fixed?fixed.map(v=>[1,3,5].map(k=>parseInt(v.slice(k,k+2),16))):boxes.map(b=>[0,1,2].map(k=>Math.round(b.a.reduce((s,p)=>s+p.rgb[k]*p.n,0)/b.total)));
  const hex=rgb=>"#"+rgb.map(v=>Math.round(cap(v,0,255)).toString(16).padStart(2,"0")).join("");
  const labels=new Int16Array(w*h).fill(-1),cache=new Map();
- for(let i=0;i<labels.length;i++){if(!visible[i])continue;const rgb=[rgba[4*i],rgba[4*i+1],rgba[4*i+2]],key=(rgb[0]>>3)*1024+(rgb[1]>>3)*32+(rgb[2]>>3);if(!cache.has(key)){let best=0,d=Infinity;palette.forEach((p,j)=>{const e=.27*(rgb[0]-p[0])**2+.5*(rgb[1]-p[1])**2+.23*(rgb[2]-p[2])**2;if(e<d){d=e;best=j;}});cache.set(key,best);}labels[i]=cache.get(key);}
+ for(let i=0;i<labels.length;i++){if(!visible[i])continue;const d=opts.dither,validDither=d&&Number.isInteger(d.size)&&d.size>=4&&d.size<=32&&Array.isArray(d.values)&&d.values.length===d.size*d.size;const offset=validDither?((d.values[(Math.floor(i/w)%d.size)*d.size+(i%w)%d.size]/255)-.5)*cap(Number(opts.ditherStrength)||0,0,48):0;const rgb=[rgba[4*i],rgba[4*i+1],rgba[4*i+2]].map(v=>Math.round(cap(v+offset,0,255))),key=(rgb[0]>>3)*1024+(rgb[1]>>3)*32+(rgb[2]>>3);if(!cache.has(key)){let best=0,d=Infinity;palette.forEach((p,j)=>{const e=.27*(rgb[0]-p[0])**2+.5*(rgb[1]-p[1])**2+.23*(rgb[2]-p[2])**2;if(e<d){d=e;best=j;}});cache.set(key,best);}labels[i]=cache.get(key);}
  // Resolve isolated color speckles in the low-resolution sprite only.
  if(mode==="sprite"){const prior=labels.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,c=prior[i];if(c<0)continue;const neighbors=[prior[i-1],prior[i+1],prior[i-w],prior[i+w]];if(neighbors.includes(c))continue;const votes=new Map();for(const v of neighbors)if(v>=0)votes.set(v,(votes.get(v)||0)+1);const best=[...votes].sort((a,b)=>b[1]-a[1])[0];if(best?.[1]>=3)labels[i]=best[0];}}
  const vertical=direction==="left"||direction==="right";
@@ -150,7 +151,7 @@ export function alphaStudy(rgba,w,h){
 // The untouched source is retained by the studio as native vector geometry.
 export function conceptualPixelStudy(rgba,w,h,opts={}){
  const mode=opts.mode;if(!["disintegration","glitch","voxel"].includes(mode))throw Error("Unknown conceptual pixel treatment.");
- const raw=pixelStudy(rgba,w,h,{mode:"detailed",colors:opts.colors,returnGrid:true}),{labels,palette,bounds}=raw;
+ const raw=pixelStudy(rgba,w,h,{mode:"detailed",colors:opts.colors,palette:opts.palette,dither:opts.dither,ditherStrength:opts.ditherStrength,returnGrid:true}),{labels,palette,bounds}=raw;
  const {minX,minY,maxX,maxY}=bounds,spanX=maxX-minX+1,spanY=maxY-minY+1;
  const bounded=(v,a,b,f)=>Number.isFinite(Number(v))?cap(Number(v),a,b):f;
  const direction=["left","right","top","bottom"].includes(opts.direction)?opts.direction:"right",axis=direction==="left"||direction==="right",rev=direction==="left"||direction==="top";
