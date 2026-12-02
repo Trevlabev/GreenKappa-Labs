@@ -1,3 +1,4 @@
+import {interpolateCurve} from "./asset-core-runtime.mjs";
 // Local linework extraction. All output is editable path geometry; no embedded images.
 import {traceRaster} from "./trace-core.mjs";
 const clamp=(v,a,b,f)=>Number.isFinite(Number(v))?Math.max(a,Math.min(b,Number(v))):f;
@@ -61,7 +62,7 @@ export function lineWeightProfile(points,width,settings={},sample=()=>0,closed=f
  const raw=pts.map((p,i)=>{const [nx,ny]=normals[i],dot=nx*Math.cos(direction)+ny*Math.sin(direction);const signal=sample(p,normals[i]);const contrast=typeof signal==="number"?signal:signal.contrast||0;const orient=typeof signal==="object"&&Number.isFinite(signal.facing)?signal.facing:2*Math.abs(dot)-1;return clamp((1-directional)*contrast+directional*orient,-1,1,0);});
  // Local smoothing prevents abrupt pixel-driven weight chatter.
  const smoothed=raw.map((_,i)=>{let sum=0,den=0;for(let k=-2;k<=2;k++){const idx=closed?(i+k+raw.length)%raw.length:Math.max(0,Math.min(raw.length-1,i+k)),v=3-Math.abs(k);sum+=raw[idx]*v;den+=v;}return sum/den;});
- const widths=pts.map((p,i)=>{const t=i/n,edge=closed||!taper?1:Math.min(1,Math.min(t,1-t)/taper),ease=edge*edge*(3-2*edge);let v=width*(1+strength*smoothed[i])*(tip+(1-tip)*ease);
+ const widths=pts.map((p,i)=>{const t=i/n,edge=closed||!taper?1:Math.min(1,Math.min(t,1-t)/taper),ease=edge*edge*(3-2*edge);let v=width*(1+strength*smoothed[i])*(tip+(1-tip)*ease);if(!closed&&settings.profilePoints){v=width*(1+strength*smoothed[i])*interpolateCurve(settings.profilePoints,t);}
  // Conservative local radius cap at sharp reversals; does not guarantee a simple polygon.
  const a=get(i-1),b=get(i+1),u=[p[0]-a[0],p[1]-a[1]],z=[b[0]-p[0],b[1]-p[1]],ul=Math.hypot(...u),zl=Math.hypot(...z);if(ul>.001&&zl>.001){const angle=Math.acos(clamp((u[0]*z[0]+u[1]*z[1])/(ul*zl),-1,1,1));if(angle>1.1)v=Math.min(v,Math.max(width*.12,Math.min(ul,zl)*1.6));}return Math.max(width*.04,v);});
  return {points:pts,normals,widths,closed};
