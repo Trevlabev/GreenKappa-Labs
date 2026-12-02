@@ -22,6 +22,7 @@ import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "./core.mjs";
 import {normalizePathData,isValidPathData} from "./svg-path.mjs";
+let phoneShellReady=false;
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
 (function studio(){
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
@@ -237,7 +238,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){if(mode!==next&&$("phone-sheet")){navPoints.clear();navStart=null;}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -407,6 +408,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  let resizeFrame=0;
  function resizeCanvas(){if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;fit();drawNodes();});}
+ function isPhone(){return typeof matchMedia==="function"&&matchMedia("(max-width: 600px)").matches;}
  // Mobile controls are independent of desktop inspector/focus state.
  function mobileChrome(w,tab,route=false){
   if(typeof matchMedia!=="function")return;
@@ -2000,16 +2002,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const panel of ["color","geometry","linework"]){const section=document.querySelector('[data-panel="'+panel+'"]');for(const heading of [...section.children].filter(el=>el.tagName==="H3")){const title=heading.textContent,details=document.createElement("details"),summary=document.createElement("summary");details.className="inspector-module";details.open=["Sculptural ramp","Lineweight Sculptor","Lineweight architecture"].includes(title);summary.textContent=title;heading.replaceWith(details);details.append(summary);while(details.nextSibling&&!(details.nextSibling.nodeType===1&&["H3","DETAILS"].includes(details.nextSibling.tagName)))details.append(details.nextSibling);}}
 
  // Phone shell: no cloned form state, no extra API calls, no change to the artwork document.
- function isPhone(){return typeof matchMedia==="function"&&matchMedia("(max-width: 600px)").matches;}
  function defaultPhoneSheet(w,tab){return w==="ai"?"controls":w==="studio"&&tab==="layers"?"canvas":"split";}
- function phoneRoute(w,tab,route){if(!isPhone()||!$("phone-sheet"))return;const b=document.body;
+ function phoneRoute(w,tab,route){if(!phoneShellReady||!isPhone()||!$("phone-sheet"))return;const b=document.body;
   if(route||!b.dataset.phoneSheet){const next=defaultPhoneSheet(w,tab);b.dataset.phoneSheet=next;b.classList.toggle("mobile-controls-closed",next==="canvas");}
  }
- function setPhoneSheet(next){if(!isPhone()||!$("phone-sheet")||!["canvas","split","controls"].includes(next))return;
+ function setPhoneSheet(next){if(!phoneShellReady||!isPhone()||!$("phone-sheet")||!["canvas","split","controls"].includes(next))return;
   const b=document.body;b.dataset.phoneSheet=next;b.classList.remove("focus","inspector-collapsed");b.classList.toggle("mobile-controls-closed",next==="canvas");
   mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();
  }
- function syncPhoneChrome(){const group=$("phone-sheet");if(!group)return;const b=document.body;
+ function syncPhoneChrome(){const group=$("phone-sheet");if(!phoneShellReady||!group)return;const b=document.body;
   if(!isPhone()){delete b.dataset.phoneSheet;b.classList.remove("phone-shell","phone-quick-director");restorePhonePrompt();return;}
   b.classList.add("phone-shell");const closed=b.classList.contains("mobile-controls-closed");
   if(closed)b.dataset.phoneSheet="canvas";else if(!["split","controls"].includes(b.dataset.phoneSheet))b.dataset.phoneSheet=defaultPhoneSheet(activeWorkspace,activeTabs[activeWorkspace])==="controls"?"controls":"split";
@@ -2025,7 +2026,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const prompt=$("ai-prompt").closest("label"),task=$("ai-mode").closest("label");
   if(isPhone()&&task.nextElementSibling!==prompt)task.after(prompt);else if(!isPhone())restorePhonePrompt();
  }
- function syncPhoneActions(){const row=$("phone-context-actions");if(!row||!isPhone())return;
+ function syncPhoneActions(){const row=$("phone-context-actions");if(!phoneShellReady||!row||!isPhone())return;
   const panel=activeTabs[activeWorkspace],review=!$("review-board").hidden;
   let actions=[];
   if(review)actions=[["review-close","Canvas"],["review-refine","Refine"],["review-apply","Apply"]];
@@ -2044,20 +2045,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   row.hidden=!actions.length;
  }
  function installPhoneShell(){
-  const dock=document.querySelector(".mobile-dock"),inspector=$("studio-inspector"),ai=document.querySelector('[data-panel="ai"]');
-  const group=document.createElement("div");group.id="phone-sheet";group.setAttribute("role","group");group.setAttribute("aria-label","Workspace layout");
-  for(const [name,label] of [["canvas","Canvas"],["split","Split"],["controls","Controls"]]){const btn=document.createElement("button");btn.type="button";btn.dataset.sheet=name;btn.textContent=label;btn.setAttribute("aria-controls","studio-inspector");btn.onclick=()=>setPhoneSheet(name);group.append(btn);}
-  dock.prepend(group);
-  const row=document.createElement("div");row.id="phone-context-actions";row.setAttribute("role","group");row.setAttribute("aria-label","Contextual tools");dock.append(row);
-  const handle=document.createElement("button");handle.id="phone-sheet-handle";handle.type="button";handle.textContent="Swipe to resize";handle.setAttribute("aria-controls","studio-inspector");inspector.prepend(handle);
+  const ai=document.querySelector('[data-panel="ai"]'),group=$("phone-sheet"),handle=$("phone-sheet-handle");
+  for(const btn of group.querySelectorAll("button[data-sheet]")){btn.setAttribute("aria-controls","studio-inspector");btn.onclick=()=>setPhoneSheet(btn.dataset.sheet);}
   let swipe=null,suppressClick=false;
   handle.addEventListener("pointerdown",e=>{if(!isPhone()||e.button>0||swipe)return;swipe={id:e.pointerId,y:e.clientY};handle.setPointerCapture(e.pointerId);});
   handle.addEventListener("pointerup",e=>{if(swipe?.id!==e.pointerId)return;const dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dy)<30)return;suppressClick=true;const states=["canvas","split","controls"],i=states.indexOf(document.body.dataset.phoneSheet);setPhoneSheet(states[Math.max(0,Math.min(2,i+(dy<0?1:-1)))]);});
   for(const type of ["pointercancel","lostpointercapture"])handle.addEventListener(type,()=>{swipe=null;});
   handle.onclick=()=>{if(suppressClick){suppressClick=false;return;}setPhoneSheet(document.body.dataset.phoneSheet==="controls"?"split":"controls");};
   handle.addEventListener("pointerdown",()=>{suppressClick=false;});
-  const prompt=$("ai-prompt").closest("label"),marker=document.createElement("span");marker.id="phone-prompt-origin";marker.hidden=true;prompt.before(marker);
-  const settings=document.createElement("button");settings.id="phone-director-settings";settings.type="button";settings.dataset.expanded="false";settings.setAttribute("aria-label","Toggle artistic settings");marker.after(settings);
+  const marker=$("phone-prompt-origin"),settings=$("phone-director-settings");
   settings.onclick=()=>{settings.dataset.expanded=String(settings.dataset.expanded!=="true");updatePhoneDirector();};
   // Fold only supplementary artistic controls; finish, workflow, privacy and paid actions remain visible.
   const start=[...ai.children].find(el=>el.tagName==="H3"&&el.textContent.trim()==="Artistic controls"),end=marker;
@@ -2079,7 +2075,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    else{nativePanX=clamp(cameraStart.panX+2*dx/rect.width,-2.5,2.5);nativePanY=clamp(cameraStart.panY-2*dy/rect.height,-2.5,2.5);}nativeSchedule();
   },{capture:true});
   for(const type of ["pointerup","pointercancel","lostpointercapture"])nativeCanvas.addEventListener(type,e=>{if(touches.delete(e.pointerId)){e.stopImmediatePropagation();snap();}},{capture:true});
-  syncPhoneChrome();
+  phoneShellReady=true;syncPhoneChrome();
  }
  installPhoneShell();
 
