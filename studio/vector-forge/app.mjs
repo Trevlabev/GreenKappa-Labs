@@ -1167,6 +1167,22 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     if(["intersect","subtract","xor"].includes(op)&&ids.length<2)throw Error("Select at least two components.");
     if(["taper","stroke"].includes(op)&&ids.length!==1)throw Error("Select exactly one component.");
     const checked=ids.map(id=>lookup(original,id));if(checked.some(el=>!el||!list.includes(el)||el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]')))throw Error("Choose visible source components, not baked material effects.");
+    if(op==="clip"){
+     if(ids.length<2||!ids.includes(selected))throw Error("Check at least two adjacent siblings and tap the intended clipping shape.");
+     const clipper=lookup(original,selected),parent=clipper.parentNode,ordered=[...parent.children],positions=checked.map(e=>ordered.indexOf(e)).sort((a,b)=>a-b);
+     if(checked.some(e=>e.parentNode!==parent)||positions[positions.length-1]-positions[0]+1!==positions.length)throw Error("Clipping requires adjacent sibling components.");
+     if(["line","polyline"].includes(clipper.localName)||clipper.getAttribute("fill")==="none"||clipper.hasAttribute("mask")||clipper.hasAttribute("clip-path"))throw Error("Use a filled unclipped shape as the clip.");
+     if(checked.some(e=>base.effects[e.id]||[...original.querySelectorAll("[data-vf-owner]")].some(g=>g.getAttribute("data-vf-owner")===e.id)))throw Error("Use uncoated components for clipping.");
+     const id=uid(),clip=node("clipPath",{id,clipPathUnits:"userSpaceOnUse"}),shape=cloneRegion(clipper);
+     for(const k of ["fill-opacity","stroke-opacity","opacity","display","visibility","stroke-width","stroke-dasharray","stroke-dashoffset","stroke-linecap","stroke-linejoin","stroke-miterlimit","vector-effect"])shape.removeAttribute(k);
+     shape.setAttribute("fill","#000000");shape.setAttribute("stroke","none");shape.setAttribute("clip-rule",clipper.getAttribute("fill-rule")||"nonzero");
+     clip.append(shape);defs(original).append(clip);
+     const g=groupLabel("Clipped artwork",{"clip-path":"url(#"+id+")"});parent.insertBefore(g,ordered[positions[0]]);
+     for(const i of positions){const e=ordered[i];if(e!==clipper)g.append(e);}
+     clipper.setAttribute("display","none"); // Keep the clipping source recoverable in the draft.
+     const next={...base,name:treatmentName(base,"Clipping study"),svg:serial(parse(serial(original)))};
+     showLocalFinish(next,key,"geometry","Native SVG clipping group · editable source artwork retained · clipping template hidden");return;
+    }
     if(op==="taper"){
      const el=checked[0];if(!["path","line","polyline"].includes(el.localName)||el.localName==="path"&&(/[zZ]/.test(el.getAttribute("d"))||(el.getAttribute("d").match(/[mM]/g)||[]).length!==1))throw Error("Choose a single open path, line or polyline. Closed shapes are not supported.");
      if(el.closest("[mask],[clip-path]"))throw Error("Use an unmasked, unclipped centerline.");
@@ -1175,11 +1191,11 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
      const d=taperedContour(geo.points,...widths);
      // Preserve the ancestor coordinate systems and original artboard. The study contains
      // just the new outline; it is a separate draft, not a replacement in the saved master.
-     const svg=parse(base.svg),target=lookup(svg,el.id);
-     for(const other of regions(svg))if(other!==target)other.remove();
+     const svg=parse(base.svg),target=lookup(svg,el.id),keep=$("geometry-study-keep").checked;
+     if(!keep)for(const other of regions(svg))if(other!==target)other.remove();
      const shape=node("path",{id:uid(),d,fill:paint,stroke:"none","fill-rule":"evenodd","data-vf-label":"Tapered centerline",...(target.hasAttribute("transform")?{transform:target.getAttribute("transform")}:{})});
-     target.parentNode.replaceChild(shape,target);
-     const next={...base,name:treatmentName(base,"Tapered contour"),svg:serial(parse(serial(svg))),effects:{}};
+     if(keep)target.parentNode.insertBefore(shape,target.nextSibling);else target.parentNode.replaceChild(shape,target);
+     const next={...base,name:treatmentName(base,"Tapered contour"),svg:serial(parse(serial(svg))),effects:keep?base.effects:{}};
      showLocalFinish(next,key,"geometry","Editable sampled variable-width outline");return;
     }
     const vb=parseViewBox(original.getAttribute("viewBox")),pad=Math.max(vb[2],vb[3])*.12,box=[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad],edge=Number($("geometry-study-grid").value);
@@ -1196,9 +1212,9 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
     if(op==="offset"||op==="border"){const radius=Number($("geometry-study-offset").value);const altered=offsetMask(mask,w,h,radius);mask=op==="offset"?altered:combineMasks(radius>=0?[altered,mask]:[mask,altered],w,h,"subtract");}
     if(!mask.some(Boolean))throw Error("No filled area remains. Adjust selection or offset.");
     const result=traceRaster(maskRGBA(mask,w,h,paint),w,h,{colors:2,minArea:1,smoothing:$("geometry-study-smooth").checked}),traced=parse(result.svg);
-    const svg=node("svg",{viewBox:box.join(" ")}),group=groupLabel("Sampled "+op,{transform:gridTransform({vb:box,w,h})});
+    const keep=$("geometry-study-keep").checked,svg=keep?parse(base.svg):node("svg",{viewBox:box.join(" ")}),group=groupLabel("Sampled "+op,{transform:gridTransform({vb:box,w,h})});if(keep)svg.setAttribute("viewBox",box.join(" "));
     for(const el of regions(traced)){el.id=uid();el.setAttribute("data-vf-label","Geometry / "+op);group.append(el);}svg.append(group);
-    const next={...base,name:treatmentName(base,"Geometry "+op),svg:serial(parse(serial(svg))),effects:{}};
+    const next={...base,name:treatmentName(base,"Geometry "+op),svg:serial(parse(serial(svg))),effects:keep?base.effects:{}};
     showLocalFinish(next,key,"geometry",result.regions+" editable regions · "+w+" × "+h+" sampled grid · approx. "+(Math.max(box[2],box[3])/edge).toFixed(2)+" artboard units per sample");
    }catch(e){finishStatus("Geometry study unavailable: "+e.message);}finally{localBusy=false;btn.disabled=false;}
   };
