@@ -4,7 +4,7 @@ import worker,{authorize,validateInput,validateProposal,buildRequest,readProposa
 const base={mode:"edit",prompt:"Recolor red iris",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>',context:"{}",selected:"vf-red-iris",selectedOnly:true,images:[]};
 const op={action:"fill",target:"vf-red-iris",label:"",text:"",colors:["#ff3355"],numbers:[]};
 const p={summary:"Red iris recolored.",svg:"",operations:[op]};
-test("strict request boundaries",()=>{assert.deepEqual(validateInput(base),base);assert.throws(()=>validateInput({...base,prompt:""}));assert.throws(()=>validateInput({...base,images:["https://example.com/image.jpg"]}));assert.throws(()=>validateInput({...base,svg:"a".repeat(180001)}));assert.throws(()=>validateInput({...base,selected:""}));});
+test("strict request boundaries",()=>{assert.deepEqual(validateInput(base),{finish:"none",finishRenderer:"ai",...base});assert.throws(()=>validateInput({...base,prompt:""}));assert.throws(()=>validateInput({...base,images:["https://example.com/image.jpg"]}));assert.throws(()=>validateInput({...base,svg:"a".repeat(180001)}));assert.throws(()=>validateInput({...base,selected:""}));});
 test("edit proposal scope, paint and mode",()=>{assert.equal(validateProposal(p,base),p);assert.throws(()=>validateProposal({...p,operations:[{...op,target:"vf-green"}]},base));assert.throws(()=>validateProposal({...p,operations:[{...op,colors:["url(https://example.com)"]}]},base));assert.throws(()=>validateProposal({...p,svg:"<svg/>"},base));assert.throws(()=>validateProposal(p,{...base,mode:"critique"}));});
 test("structured API request with bounded output",()=>{const r=buildRequest(base,{});assert.equal(r.model,"gpt-6.2-sol");assert.equal(r.store,false);assert.equal(r.text.format.strict,true);assert.equal(r.max_output_tokens,6500);assert.equal(buildRequest({...base,mode:"create"},{}).max_output_tokens,14000);assert.equal(buildRequest({...base,mode:"critique"},{}).max_output_tokens,2500);});
 test("no model partial or refusal is applied",()=>{const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(p)}]}]};assert.deepEqual(readProposal(response,base),p);assert.throws(()=>readProposal({...response,status:"incomplete"},base));assert.throws(()=>readProposal({status:"completed",output:[{type:"message",content:[{type:"refusal",refusal:"No."}]}]},base));});
@@ -66,3 +66,22 @@ test("authentication rate limit and session expiration",async()=>{
  assert.equal((await call({action:"check",hash,generation},now)).role,null);
 });
 test("quota refuses requests after allowance",async()=>{const values=new Map();const tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v)};const quota=new StudioQuota({storage:{transaction:fn=>fn(tx)}},{DAILY_REQUEST_LIMIT:"2"});const req=new Request("https://quota.internal/",{method:"POST"});assert.deepEqual(await (await quota.fetch(req)).json(),{allowed:true,remaining:1});assert.deepEqual(await (await quota.fetch(req)).json(),{allowed:true,remaining:0});assert.equal((await quota.fetch(req)).status,429);});
+
+test("explicit AI finish presets are validated and sent with bounded direction",()=>{
+ const request=validateInput({...base,selectedOnly:false,finish:"embroidered",finishRenderer:"procedural"});
+ assert.equal(request.finish,"embroidered");assert.equal(request.finishRenderer,"procedural");
+ const built=buildRequest(request,{});
+ assert.match(built.input[0].content,/curved satin stitches/);
+ assert.match(built.input[0].content,/uncoated, editable color master/);
+ const payload=JSON.parse(built.input[1].content[0].text);
+ assert.equal(payload.finish,"embroidered");assert.equal(payload.finishRenderer,"procedural");assert.equal(built.store,false);
+ assert.throws(()=>validateInput({...base,finish:"unknown"}));
+ assert.throws(()=>validateInput({...base,finish:"__proto__"}));
+ assert.throws(()=>validateInput({...base,finish:"enamel",finishRenderer:"procedural"}));
+ assert.throws(()=>validateInput({...base,selectedOnly:false,mode:"critique",finish:"enamel",finishRenderer:"procedural"}));
+ assert.throws(()=>validateInput({...base,selectedOnly:false,finish:"none",finishRenderer:"procedural"}));
+ assert.equal(validateInput({...base,finish:"enamel",finishRenderer:"ai"}).finish,"enamel");
+ const material={action:"material",target:"vf-red-iris",label:"",text:"satin",colors:[],numbers:[35,4,12,.7,5]};
+ assert.throws(()=>validateProposal({...p,operations:[material]},request));
+ assert.equal(validateProposal(p,request),p);
+});
