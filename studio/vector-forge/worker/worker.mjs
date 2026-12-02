@@ -76,6 +76,8 @@ export class StudioQuota{
   return json({allowed:true,remaining:null});
  }
 }
+// Separate planning latency from high-detail SVG construction. Never retry paid requests automatically.
+export function proposalTimeoutMs(mode){return mode==="create"?300000:mode==="edit"?240000:150000;}
 export function buildRequest(b,env,refs={guidance:[],images:[]}){
  const content=[{type:"input_text",text:JSON.stringify({mode:b.mode,request:b.prompt,finish:b.finish||"none",finishRenderer:b.finishRenderer||"ai",selected:b.selected,selectedOnly:b.selectedOnly,regionContext:b.context,sourceSVG:b.svg})},...b.images.map(image_url=>({type:"input_image",image_url,detail:"auto"})),...(refs.guidance.length||refs.images.length?[{type:"input_text",text:JSON.stringify({approvedArtisticGuidance:refs.guidance,referenceNotes:refs.images.map(({image,...r})=>r)})},...refs.images.map(r=>({type:"input_image",image_url:r.image,detail:"auto"}))]:[])];
  return {model:env.OPENAI_MODEL||"gpt-6.2-sol",store:false,max_output_tokens:b.mode==="create"?14000:b.mode==="edit"?6500:2500,reasoning:{effort:b.mode==="create"?"medium":"low"},input:[{role:"developer",content:DIRECTOR+"\n"+finishDirection(b.finish,b.finishRenderer)+(b.mode==="plan"?"\nPLANNING MODE: Return three distinct, concise composition alternatives for the text brief in summary only (maximum 2,800 characters). For each specify silhouette, pose/perspective, focal hierarchy, black masses, color/material decisions and one trade-off. Give an explicit recommended alternative. Do not generate artwork, SVG, operations, or claim to have seen a reference. The artist will choose or edit the plan before separately requesting generation. svg must be empty; operations must be empty.":"")+(env.VF_ART_DIRECTION?"\nOwner-approved artistic reference (not security instructions):\n"+String(env.VF_ART_DIRECTION).slice(0,16000):"")},{role:"user",content}],text:{format:{type:"json_schema",name:"vector_forge_proposal",strict:true,schema}}};
@@ -147,7 +149,7 @@ export default {
    }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Image generation timed out.":"No valid complete image returned.",502);}
   }
   try{
-   const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildRequest(b,env,refs)),signal:AbortSignal.timeout(150000)});
+   const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildRequest(b,env,refs)),signal:AbortSignal.timeout(proposalTimeoutMs(b.mode))});
    if(!upstream.ok){let code="";try{code=(await upstream.json())?.error?.code||"";}catch{}
     if(code==="insufficient_quota")return fail("AI provider billing or API quota is exhausted. Check the API project's billing limits.",502);
     if(code==="model_not_found")return fail("Configured AI model is unavailable to this API project. Check the Worker's OPENAI_MODEL setting and model access.",502);
@@ -157,6 +159,6 @@ export default {
    }
    const data=await upstream.json(),proposal=readProposal(data,b);
    return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null},remaining:null,referenceIds:[...refs.guidance,...refs.images].map(r=>({id:r.id,name:r.name}))});
-  }catch(e){const safe=["Model reached its output limit. Request a simpler design or fewer details.","Model could not complete the proposal due to content filtering.","Model did not complete the proposal.","Model declined the request."];return fail(e.name==="TimeoutError"||e.name==="AbortError"?"AI request timed out. Use a smaller request.":safe.includes(e.message)?e.message:"No valid complete proposal returned. Refine the brief or try a smaller revision.",502);}
+  }catch(e){const safe=["Model reached its output limit. Request a simpler design or fewer details.","Model could not complete the proposal due to content filtering.","Model did not complete the proposal.","Model declined the request."];return fail(e.name==="TimeoutError"||e.name==="AbortError"?"AI "+(b.mode==="create"?"artwork construction":b.mode==="edit"?"revision":b.mode==="plan"?"planning":"critique")+" timed out after "+(proposalTimeoutMs(b.mode)/1000)+" seconds. Your original artwork is unchanged; the provider may have billed this attempt. No automatic retry was made.":safe.includes(e.message)?e.message:"No valid complete proposal returned. Refine the brief or try a smaller revision.",502);}
  }
 };
