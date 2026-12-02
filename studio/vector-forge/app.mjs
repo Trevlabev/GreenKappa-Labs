@@ -1015,7 +1015,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   let control=null,sent=false;setBusy(true);$("ai-plan-status").textContent="Developing three composition alternatives…";
   try{
    control=aiSignal(175000);sent=true;
-   const r=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"plan",prompt,svg:blank,context:"",selected:"",selectedOnly:false,images:[],portfolio:false,finish:$("ai-finish").value,finishRenderer:"ai"})});
+   const r=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"plan",prompt,svg:"",context:"",selected:"",selectedOnly:false,images:[],portfolio:false,finish:$("ai-finish").value,finishRenderer:"ai"})});
    if(directorPlanKey()!==key||$("ai-mode").value!=="create")throw Error("Brief changed during planning. Request a fresh plan or write one manually.");
    const p=r.proposal;if(!p||typeof p.summary!=="string"||!p.summary.trim()||p.summary.length>3000||p.svg||!Array.isArray(p.operations)||p.operations.length)throw Error("Planning response invalid or too long. Write a manual plan or request another.");
    approvedDirectorPlan=null;$("ai-plan-text").value=p.summary;

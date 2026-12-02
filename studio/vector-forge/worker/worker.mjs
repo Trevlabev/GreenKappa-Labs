@@ -28,12 +28,13 @@ async function readBody(request,max=2400000){
 const imageOK=v=>typeof v==="string"&&v.length<=1100000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 export function validateInput(b){
  if(!b||!MODES.has(b.mode)||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>8000||typeof b.svg!=="string"||b.svg.length>180000||typeof b.context!=="string"||b.context.length>16000||typeof b.selected!=="string"||b.selected.length>160||typeof b.selectedOnly!=="boolean"||b.selectedOnly&&!b.selected||!Array.isArray(b.images)||b.images.length>2||!b.images.every(imageOK))throw Error("Invalid request or artwork exceeds AI limits.");
- if(b.mode==="plan"&&(b.selectedOnly||b.selected||b.context||b.images.length||b.portfolio===true||b.finishRenderer==="procedural"))throw Error("Planning accepts a text brief only; references and artwork belong to the separate generation request.");
+ if(b.mode==="plan"&&(b.svg||b.selectedOnly||b.selected||b.context||b.images.length||b.portfolio===true||b.finishRenderer==="procedural"))throw Error("Planning accepts a text brief only; references and artwork belong to the separate generation request.");
  return {...validateFinish(b.finish,b.finishRenderer,b.mode,b.selectedOnly),mode:b.mode,prompt:b.prompt,svg:b.svg,context:b.context,selected:b.selected,selectedOnly:b.selectedOnly,images:b.images,...(b.portfolio===true?{portfolio:true}:{})};
 }
 const color=v=>typeof v==="string"&&/^(#[0-9a-f]{6}|none)$/i.test(v);
 export function validateProposal(p,b){
  if(!p||typeof p.summary!=="string"||p.summary.length>12000||typeof p.svg!=="string"||p.svg.length>180000||!Array.isArray(p.operations)||p.operations.length>160)throw Error("Invalid model proposal.");
+ if(b.mode==="plan"&&(!p.summary.trim()||p.summary.length>3000))throw Error("Invalid composition plan length.");
  if((b.mode==="critique"||b.mode==="plan")&&(p.svg||p.operations.length)||b.mode==="create"&&(!p.svg||p.operations.length)||b.mode==="edit"&&p.svg)throw Error("Model returned the wrong proposal type.");
  for(const o of p.operations){
   if(!o||!ACTIONS.includes(o.action)||typeof o.target!=="string"||o.target.length>160||typeof o.label!=="string"||o.label.length>100||typeof o.text!=="string"||o.text.length>24000||!Array.isArray(o.colors)||o.colors.length>2||!o.colors.every(color)||!Array.isArray(o.numbers)||o.numbers.length>5||!o.numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000))throw Error("Invalid operation.");
