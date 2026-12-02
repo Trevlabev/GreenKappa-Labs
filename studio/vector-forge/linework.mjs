@@ -42,6 +42,37 @@ function linePath(points,smooth){
  for(let i=1;i<points.length-1;i++){const a=points[i],b=points[i+1];d+="Q"+xy(a)+" "+xy([(a[0]+b[0])/2,(a[1]+b[1])/2]);}
  return d+"L"+xy(points.at(-1));
 }
+
+// Bounded arc-length profiles; the width is the full width, not a radius.
+// Strength governs continuous variance; endpoint taper is independent.
+// Closed paths have two separate rings (even-odd fill) and never taper at the seam.
+export function lineWeightProfile(points,width,settings={},sample=()=>0,closed=false){
+ if(!Array.isArray(points)||points.length<2||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))||!Number.isFinite(width)||width<=0)throw Error("Invalid line profile.");
+ const a=points.filter((p,i)=>!i||Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1])>.001);
+ if(closed&&a.length>2&&Math.hypot(a[0][0]-a.at(-1)[0],a[0][1]-a.at(-1)[1])<.001)a.pop();
+ if(a.length<(closed?3:2))return null;
+ const seq=closed?a.concat([a[0]]):a,arc=[0];for(let i=1;i<seq.length;i++)arc.push(arc.at(-1)+Math.hypot(seq[i][0]-seq[i-1][0],seq[i][1]-seq[i-1][1]));
+ const total=arc.at(-1);if(total<.01)return null;
+ const n=Math.max(closed?8:5,Math.min(240,Math.ceil(total/Math.max(.8,width*.35)))),pts=[];let j=1;
+ for(let i=0;i<(closed?n:n+1);i++){const d=i*total/n;while(j<arc.length-1&&arc[j]<d)j++;const t=(d-arc[j-1])/(arc[j]-arc[j-1]||1);pts.push([seq[j-1][0]+t*(seq[j][0]-seq[j-1][0]),seq[j-1][1]+t*(seq[j][1]-seq[j-1][1])]);}
+ const strength=clamp(settings.variance,0,.95,.55),taper=clamp(settings.taperLength,0,.45,.22),tip=clamp(settings.tipRatio,.08,1,.25),direction=clamp(settings.shadowDirection,-180,180,90)*Math.PI/180,directional=clamp(settings.directional,0,1,.65);
+ const get=i=>pts[closed?(i+pts.length)%pts.length:Math.max(0,Math.min(pts.length-1,i))];
+ const normals=pts.map((p,i)=>{const a=get(i-1),b=get(i+1),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);return l>.001?[-dy/l,dx/l]:[0,1];});
+ const raw=pts.map((p,i)=>{const [nx,ny]=normals[i],dot=nx*Math.cos(direction)+ny*Math.sin(direction);const signal=sample(p,normals[i]);const contrast=typeof signal==="number"?signal:signal.contrast||0;const orient=typeof signal==="object"&&Number.isFinite(signal.facing)?signal.facing:2*Math.abs(dot)-1;return clamp((1-directional)*contrast+directional*orient,-1,1,0);});
+ // Local smoothing prevents abrupt pixel-driven weight chatter.
+ const smoothed=raw.map((_,i)=>{let sum=0,den=0;for(let k=-2;k<=2;k++){const idx=closed?(i+k+raw.length)%raw.length:Math.max(0,Math.min(raw.length-1,i+k)),v=3-Math.abs(k);sum+=raw[idx]*v;den+=v;}return sum/den;});
+ const widths=pts.map((p,i)=>{const t=i/n,edge=closed||!taper?1:Math.min(1,Math.min(t,1-t)/taper),ease=edge*edge*(3-2*edge);let v=width*(1+strength*smoothed[i])*(tip+(1-tip)*ease);
+ // Conservative local radius cap at sharp reversals; does not guarantee a simple polygon.
+ const a=get(i-1),b=get(i+1),u=[p[0]-a[0],p[1]-a[1]],z=[b[0]-p[0],b[1]-p[1]],ul=Math.hypot(...u),zl=Math.hypot(...z);if(ul>.001&&zl>.001){const angle=Math.acos(clamp((u[0]*z[0]+u[1]*z[1])/(ul*zl),-1,1,1));if(angle>1.1)v=Math.min(v,Math.max(width*.12,Math.min(ul,zl)*1.6));}return Math.max(width*.04,v);});
+ return {points:pts,normals,widths,closed};
+}
+export function variableOutline(profile){
+ if(!profile)return "";const {points,normals,widths,closed}=profile,left=[],right=[];
+ for(let i=0;i<points.length;i++){const [x,y]=points[i],[nx,ny]=normals[i],r=widths[i]/2;left.push([x+nx*r,y+ny*r]);right.push([x-nx*r,y-ny*r]);}
+ const ring=p=>"M"+p.map(xy).join("L")+"Z";
+ return closed?ring(left)+ring(right.reverse()):ring(left.concat(right.reverse()));
+}
+
 function taperedOutline(points,width){
  if(points.length<2)return "";
  const left=[],right=[];
@@ -74,7 +105,18 @@ export function extractLinework(rgba,w,h,opts={}){
  const add=(group,d,width,fill="none",closed=false)=>{if(!d||!enabled.has(group))return;paths.push({group,d,stroke:fill==="none"?"#000000":"none",width:fill==="none"?fmt(width):0,fill,closed});groups.set(group,(groups.get(group)||0)+1);};
  if(mode!=="ink"&&enabled.has("Outer contour")){
   if(count===n&&mode==="contour")throw Error("No isolated silhouette: use a transparent or plain-background image.");
-  if(count!==n)for(const d of traceMask(components(mask,w,h,Math.max(1,Math.floor(detail/2))),w,h,smooth))add("Outer contour",d,outer,"none",true);
+  if(count!==n){
+   const clean=components(mask,w,h,Math.max(1,Math.floor(detail/2)));
+   if(opts.strokeStyle==="adaptive"){
+    const traced=traceRaster(maskRGBA(clean),w,h,{colors:2,minArea:1,smoothing:false,returnContours:true}),angle=clamp(opts.shadowDirection,-180,180,90)*Math.PI/180;
+    for(const ring of traced.contours){
+     // Pixel boundaries have the occupied area on their right (screen coordinates).
+     const contour=smooth?ring.map((p,i)=>{const a=ring[(i+ring.length-1)%ring.length],b=ring[(i+1)%ring.length];return [p[0]*.8+(a[0]+b[0])*.1,p[1]*.8+(a[1]+b[1])*.1];}):ring;
+     const profile=lineWeightProfile(contour,outer,opts,(p,n)=>{const x=Math.max(0,Math.min(w-1,Math.floor(p[0]+n[0]*2))),y=Math.max(0,Math.min(h-1,Math.floor(p[1]+n[1]*2))),i=(y*w+x)*4;const dark=1-(.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2])/255;return {contrast:2*dark-1,facing:-n[0]*Math.cos(angle)-n[1]*Math.sin(angle)};},true);
+     add("Outer contour",variableOutline(profile),0,"#000000",true);
+    }
+   }else for(const d of traceMask(clean,w,h,smooth))add("Outer contour",d,outer,"none",true);
+  }
  }
  // Preserve existing black ink as filled vector shapes, not a doubled outline.
  const ink=new Uint8Array(n);
@@ -121,9 +163,14 @@ export function extractLinework(rgba,w,h,opts={}){
   const primary=chain.score>=high*1.22||chain.points.length>=scale*.13;
   if(!primary&&mode==="structural")continue;
   const p=simplify(chain.points,(mode==="tattoo"?1.15:mode==="structural"?1.3:.75)*simplification),width=inner*(primary?1:detailRatio);
-  if(opts.strokeStyle==="tapered")add(primary?"Structural lines":"Detail lines",taperedOutline(p,width),0,"#000000",true);
+  if(opts.strokeStyle==="adaptive"||opts.strokeStyle==="tapered"){
+   const roleOpts=opts.strokeStyle==="adaptive"?{...opts,variance:clamp(opts.variance,0,.95,.55)*(primary?1:clamp(opts.detailVariance,0,1,.65))}:{...opts,variance:0};
+   const profile=lineWeightProfile(p,width,roleOpts,point=>{const x=Math.max(0,Math.min(w-1,Math.floor(point[0]))),y=Math.max(0,Math.min(h-1,Math.floor(point[1])));return clamp(mag[y*w+x]/(high||1)-1,-1,1,0);});
+   add(primary?"Structural lines":"Detail lines",variableOutline(profile),0,"#000000",true);
+  }
   else add(primary?"Structural lines":"Detail lines",linePath(p,smooth),opts.strokeStyle==="uniform"?inner:width);
  }
  if(!paths.length)throw Error("No linework detected.");
+ if(paths.reduce((n,p)=>n+p.d.length,0)>1500000)throw Error("Lineweight detail exceeds geometry budget. Reduce sampling or detail.");
  return {paths,groups:[...groups],width:w,height:h,foreground:count};
 }
