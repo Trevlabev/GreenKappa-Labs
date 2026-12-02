@@ -93,7 +93,7 @@ export function extractLinework(rgba,w,h,opts={}){
  // Suppress boundaries already represented by silhouette or retained ink.
  for(let i=0;i<n;i++)if(edge[i]){
   const x=i%w,y=Math.floor(i/w);let near=false;
-  for(let dy=-2;dy<=2&&!near;dy++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dy*dy>5)continue;const xx=x+dx,yy=y+dy,j=yy*w+xx;if(xx<0||yy<0||xx>=w||yy>=h||!mask[j]||opts.blackMasses===true&&ink[j]){near=true;break;}}
+  for(let dy=-2;dy<=2&&!near;dy++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dy*dy>5)continue;const xx=x+dx,yy=y+dy,j=yy*w+xx;if(xx<0||yy<0||xx>=w||yy>=h||!mask[j]||opts.blackMasses===true&&enabled.has("Existing black ink")&&ink[j]){near=true;break;}}
   if(near)edge[i]=0;
  }
  // Join neighboring centerline pixels. Prefer continuing a chain to repeated tiny branches.
