@@ -285,3 +285,58 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
  body.anatomy-workspace[data-active-workspace] .inspector{max-height:40dvh}
  .tool-rail button,.canvasbar button{min-height:44px}
 }
+
+
+/* 0.35.0: phone-only control sheet, existing controls and adaptive workspaces. */
+#phone-sheet,#phone-context-actions,#phone-sheet-handle,#phone-director-settings{display:none}
+@media screen and (max-width:600px){
+ body.phone-shell .mobile-dock{display:flex;width:100%;min-width:0;gap:4px;flex-wrap:nowrap;align-items:center}
+ body.phone-shell #mobile-controls,body.phone-shell #mobile-tools{display:none!important}
+ body.phone-shell footer{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:2px 4px}
+ body.phone-shell footer #status{max-height:2.8em;line-height:1.25;min-height:1em}
+ #phone-sheet{display:flex;flex:none;gap:2px;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:2px}
+ #phone-sheet button{min-width:44px;min-height:44px;padding:4px 6px;font-size:10px;white-space:nowrap}
+ #phone-sheet button[aria-pressed=true],#phone-context-actions button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+ #phone-context-actions{display:flex;flex:1;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;gap:3px;scrollbar-width:thin}
+ #phone-context-actions button{flex:none;min-height:44px;min-width:44px;padding:5px 8px;font-size:11px;white-space:nowrap}
+ body.phone-shell[data-phone-sheet=canvas] main{grid-template-rows:minmax(0,1fr)}
+ body.phone-shell[data-phone-sheet=split] main{grid-template-rows:minmax(0,1fr) minmax(0,42%)}
+ body.phone-shell[data-phone-sheet=split][data-active-workspace=ai] main{grid-template-rows:minmax(0,1fr) minmax(0,52%)}
+ body.phone-shell[data-phone-sheet=split].anatomy-workspace main{grid-template-rows:minmax(0,1fr) minmax(0,36%)}
+ body.phone-shell[data-phone-sheet=controls] main{grid-template-rows:0 minmax(0,1fr)}
+ body.phone-shell[data-phone-sheet=controls] .workspace{visibility:hidden;pointer-events:none;overflow:hidden;min-height:0}
+ body.phone-shell[data-phone-sheet=controls] .inspector,body.phone-shell[data-phone-sheet=split] .inspector{max-height:none;height:100%;min-height:0;display:flex}
+ body.phone-shell[data-phone-sheet=canvas] .inspector{display:none!important}
+ #phone-sheet-handle{display:flex;align-items:center;justify-content:center;flex:none;height:36px;min-height:36px;padding:0;background:var(--panel);border:0;border-radius:0;touch-action:none;user-select:none;-webkit-user-select:none;font-size:10px;color:var(--muted);gap:7px}
+ #phone-sheet-handle::before{content:"";display:block;width:28px;height:4px;border-radius:4px;background:var(--muted)}
+ body.phone-shell .inspector-heading{padding:2px 7px}
+ body.phone-shell .tabs{padding:2px 4px;min-height:0}
+ body.phone-shell .panel-scroll{scroll-padding-top:8px;scroll-padding-bottom:20px}
+ body.phone-shell .viewport{touch-action:none}
+ body.phone-shell .viewport:not(.navigating){overscroll-behavior:contain}
+ body.phone-shell[data-active-workspace=ai] [data-panel=ai]>.task-tabs{position:sticky;top:0;z-index:2;background:var(--panel);padding:4px 0}
+ body.phone-shell [data-panel=ai]>.ik-panel-heading{margin-bottom:3px}
+ body.phone-shell [data-panel=ai]>.ik-panel-heading img,body.phone-shell [data-panel=ai]>.ik-empty{display:none}
+ body.phone-shell #phone-director-settings{display:block;width:100%;min-height:44px;margin:8px 0}
+ body.phone-shell.phone-quick-director [data-panel=ai]>.phone-artistic-detail{display:none!important}
+ body.phone-shell #ai-prompt{min-height:132px;font-size:16px;line-height:1.45}
+ body.phone-shell #ai-action-dock{padding:4px 8px 6px;border-top:1px solid var(--edge);flex:none}
+ body.phone-shell #ai-action-dock #ai-message{max-height:3em;overflow:auto;margin:3px 0}
+ body.phone-shell #ai-submit{width:100%;min-height:48px}
+ body.phone-shell .review-panes{min-height:0;overscroll-behavior:contain}
+ body.phone-shell .review-panes.single{grid-template-columns:minmax(0,1fr)}
+ body.phone-shell .review-toolbar,.phone-shell .review-actions{flex-wrap:wrap}
+ body.phone-shell .review-actions button{flex:1 1 auto;min-height:44px}
+ body.phone-shell .native-stage-toolbar{flex-wrap:wrap;overflow:visible;padding:3px;gap:3px}
+ body.phone-shell .native-stage-toolbar>.grid2,body.phone-shell .native-stage-toolbar>.native-camera-tools{flex:0 0 auto;max-width:100%;overflow-x:auto;flex-wrap:nowrap;gap:3px}
+ body.phone-shell .native-stage-toolbar>.native-gesture-tools{order:-1;flex:1 0 100%;overflow-x:auto;gap:3px;flex-wrap:nowrap;overscroll-behavior-inline:contain}
+ body.phone-shell .native-stage-toolbar>.native-gesture-tools button{flex:none;min-height:44px}
+ body.phone-shell .native-stage-toolbar>.native-camera-tools button,body.phone-shell .native-stage-toolbar>.grid2 button{flex:none;min-height:44px;padding:4px 7px}
+ body.phone-shell .native-stage-model{min-height:0}
+ body.phone-shell[data-phone-sheet=split].anatomy-workspace .native-stage-toolbar>.native-camera-tools:first-of-type{display:none}
+}
+@media screen and (max-width:600px) and (max-height:520px){
+ body.phone-shell[data-phone-sheet=split] main{grid-template-rows:minmax(0,1fr) minmax(0,48%)}
+ body.phone-shell[data-phone-sheet=split].anatomy-workspace main{grid-template-rows:minmax(0,1fr) minmax(0,42%)}
+ body.phone-shell #phone-sheet-handle{height:30px;min-height:30px}
+}
