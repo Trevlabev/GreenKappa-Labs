@@ -20,3 +20,26 @@ test("shared projects prevent stale overwrite and retain historical revisions",a
 });
 const input={mode:"edit",prompt:"Recolor",svg:"<svg/>",context:"{}",selected:"vf-red",selectedOnly:true,images:[],portfolio:true};
 test("AI reference opt-in and scoped advanced operations",()=>{assert.equal(validateInput(input).portfolio,true);const o={action:"ramp",target:"vf-red",label:"",text:"",colors:["#ff0000"],numbers:[30,1.2]};const p={summary:"Red ramp",svg:"",operations:[o]};assert.equal(validateProposal(p,input),p);assert.throws(()=>validateProposal({...p,operations:[{...o,numbers:[91,1.2]}]},input));const d={...o,action:"deform",text:"bulge",colors:[],numbers:[.25]};assert.equal(validateProposal({...p,operations:[d]},input).operations[0].action,"deform");assert.throws(()=>validateProposal({...p,operations:[{...d,target:"vf-other"}]},input));const built=buildRequest(input,{}, {guidance:[guide],images:[ref]});assert.ok(built.input[1].content.some(x=>x.type==="input_image"));assert.equal(built.store,false);});
+
+test("owner-managed shared assets preserve permissions, revisions, and chunked payloads",async()=>{
+ const values=new Map();const tx={get:async k=>Array.isArray(k)?new Map(k.filter(x=>values.has(x)).map(x=>[x,values.get(x)])):values.get(k),put:async(k,v)=>values.set(k,v),delete:async k=>values.delete(k)};
+ const service=new StudioLibrary({storage:{...tx,transaction:f=>f(tx)}},{});
+ const call=async b=>{const res=await service.fetch(new Request("https://library.internal/",{method:"POST",body:JSON.stringify(b)}));return {status:res.status,data:await res.json()};};
+ const palette={id:"palette-test",kind:"palette",name:"Test",source:"Local test",license:"Original generated research asset",sha256:"a".repeat(64),colors:["#000000","#ffffff"]};
+ const pack={format:"vector-forge-assets",version:1,assets:[palette]};
+ const save=(pack,expectedRevision,role="owner")=>call({action:"saveAssets",role,pack,expectedRevision});
+ assert.deepEqual((await call({action:"getAssets"})).data,{pack:null,revision:0});
+ assert.equal((await save(pack,0,"artist")).status,403);
+ assert.equal((await save(pack,0)).data.revision,1);
+ assert.equal((await save(pack,0)).status,409);
+ assert.equal((await save({...pack,assets:[{...palette,license:"Unknown"}]},1)).status,400);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><desc>'+"a".repeat(300000)+'</desc></svg>';
+ const fixture={...palette,id:"fixture-test",kind:"fixture",svg,sha256:"b".repeat(64)};
+ assert.equal((await save({...pack,assets:[palette,fixture]},1)).status,200);
+ assert.ok(values.get("asset-pack:meta").parts>1);
+ assert.equal((await call({action:"getAssets"})).data.pack.assets[1].svg,svg);
+ assert.equal((await save(pack,2)).status,200);
+ assert.equal(values.get("asset-pack:meta").parts,1);
+ assert.equal(values.has("asset-pack:1"),false);
+ assert.equal((await call({action:"getAssets"})).data.pack.assets[0].id,palette.id);
+});
