@@ -17,6 +17,21 @@ try{
   const route=async (w,p)=>{await click('.workspaces button[data-workspace="'+w+'"]');await controls();await click('.tabs button[data-tab="'+p+'"]');};
   await page.goto("http://127.0.0.1:8765/index.html");await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   await visible("#stage svg");await visible(".workspaces");
+  if(!mobile){
+   const fixture=await page.evaluate(async()=>{
+    const {isolatePSDLayer,writeVerifiedPSD,repeatedCompositeCount}=await import("/psd-export.mjs");
+    const svg=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g><rect id="a" x="1" y="1" width="10" height="10" fill="#ff0000"/><rect id="b" x="17" y="1" width="10" height="10" fill="#00ff00" opacity=".5"/></g><rect id="c" x="1" y="17" width="10" height="10" fill="#0000ff"/><rect id="d" x="17" y="17" width="10" height="10" fill="#ffff00"/></svg>',"image/svg+xml").documentElement;
+    const raster=async s=>{s.setAttribute("width",32);s.setAttribute("height",32);const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=u;});const c=document.createElement("canvas");c.width=c.height=32;const g=c.getContext("2d");g.drawImage(img,0,0);return g.getImageData(0,0,32,32).data;}finally{URL.revokeObjectURL(u);}};
+    const master=await raster(svg.cloneNode(true)),layers=[];
+    for(let i=0;i<4;i++)layers.push({name:"Layer "+(i+1),rgba:await raster(isolatePSDLayer(svg,"components",i,i+1))});
+    const pts=[[4,4],[20,4],[4,20],[20,20]],alphas=layers.map(l=>pts.map(([x,y])=>l.rgba[(y*32+x)*4+3]));
+    const bytes=await writeVerifiedPSD(32,32,layers,master);
+    return {alphas,duplicates:repeatedCompositeCount(layers,master),bytes:bytes.byteLength};
+   });
+   assert.deepEqual(fixture.alphas,[[255,0,0,0],[0,128,0,0],[0,0,255,0],[0,0,0,255]]);
+   assert.equal(fixture.duplicates,0);assert.ok(fixture.bytes>100);
+   console.log("Four independent SVG layers rasterized and PSD RGBA round-trip verified.");
+  }
   if(mobile){assert.equal(await page.locator("#mobile-controls").getAttribute("aria-expanded"),"false");await click("#mobile-controls");await visible("#studio-inspector");await click("#mobile-controls");assert.equal(await page.locator("#studio-inspector").isVisible(),false);await click("#mobile-tools");assert.equal(await page.locator(".tool-rail").isVisible(),false);await click("#mobile-tools");await visible(".tool-rail");}
   for(const [w,config] of Object.entries(WORKSPACES))for(const p of config.panels){await route(w,p);assert.equal(await page.locator("body").getAttribute("data-active-panel"),p);assert.equal(await page.locator("body").getAttribute("data-active-workspace"),w);assert.equal(await page.locator("body").getAttribute("hidden"),null);await visible('.inspector section[data-panel="'+p+'"]');const stage=stageFor(p);await visible(stage==="artwork"?"#viewport":stage==="body3d"?"#native-stage":"#"+stage+"-stage");assert.equal(await page.locator(".inspector section[data-panel]:visible").count(),1);if(mobile)assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"horizontal page overflow "+p);console.log(name+" route "+w+"/"+p+" passed");}
   await route("ai","ai");assert.equal(await page.locator("#ai-workflow").inputValue(),"simple");assert.equal(await page.locator("#ai-plan-panel").isVisible(),false);await click('[data-task="create"]');await page.locator("#ai-prompt").fill("Create an original geometric design.");await page.locator("#ai-finish").selectOption("none");assert.equal(await page.locator("#ai-finish-renderer").isDisabled(),true,"No finish must disable the rendering method");assert.equal(await page.locator("#ai-finish-renderer").inputValue(),"ai");await page.locator("#ai-include-canvas").uncheck();

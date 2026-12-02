@@ -3,10 +3,23 @@ import {mkdir,copyFile,rm,access,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {join,dirname} from "node:path";
 import {execFileSync} from "node:child_process";
+import {mkdtemp} from "node:fs/promises";
+import {tmpdir} from "node:os";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
-for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
-console.log("Prepared twenty-seven public-safe runtime files; no source, credentials or private references copied.");
+for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
+console.log("Prepared twenty-eight public-safe runtime files; no source, credentials or private references copied.");
+// Required, pinned browser PSD compatibility engine. Build-time only; no artwork leaves the browser.
+const psdTemp=await mkdtemp(join(tmpdir(),"inklith-psd-"));
+try{
+ execFileSync("npm",["install","--prefix",psdTemp,"--no-save","--package-lock=false","--ignore-scripts","--no-audit","--no-fund","ag-psd@34.1.0"],{stdio:"inherit"});
+ const packageRoot=join(psdTemp,"node_modules","ag-psd"),meta=JSON.parse(await readFile(join(packageRoot,"package.json"),"utf8"));
+ if(meta.version!=="34.1.0")throw Error("Unexpected PSD library version.");
+ await mkdir(join(out,"vendor"),{recursive:true});
+ await copyFile(join(packageRoot,"dist","bundle.js"),join(out,"vendor","ag-psd.js"));
+ await copyFile(join(packageRoot,"LICENSE"),join(out,"vendor","ag-psd-LICENSE.txt"));
+ console.log("Packaged ag-psd 34.1.0 (local browser compatibility writer).");
+}finally{await rm(psdTemp,{recursive:true,force:true});}
 // The public release probe reports only the checked-out public Git commit, never credentials.
 let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD"],{cwd:here,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();if(/^[a-f0-9]{40}$/.test(candidate))releaseCommit=candidate;}catch{}
 if(!releaseCommit&&/^[a-f0-9]{40}$/.test(process.env.WORKERS_CI_COMMIT_SHA||""))releaseCommit=process.env.WORKERS_CI_COMMIT_SHA;
