@@ -1,0 +1,23 @@
+/* Inklith: a dedicated creative-product feature, shared by homepage and Tools. */
+.inklith-feature{--ik-bg:#141417;--ik-ink:#f3efe8;--ik-muted:#c1bbc2;--ik-accent:#f26c48;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-column:1/-1;align-items:stretch;position:relative;isolation:isolate;overflow:hidden;border:1px solid #46434a;border-radius:16px;background:var(--ik-bg);color:var(--ik-ink);text-align:left}
+.inklith-feature *{box-sizing:border-box}
+.inklith-feature .ik-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1rem;padding:clamp(1.5rem,3.8vw,3.5rem);min-width:0}
+.inklith-feature .ik-kicker{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;font:700 .68rem/1.4 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:var(--ik-muted);margin:0}
+.inklith-feature .ik-kicker::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ik-accent);flex:none}
+.inklith-feature .ik-brand{display:flex;align-items:center;gap:12px;margin:0;color:var(--ik-ink);font:850 clamp(2.8rem,5vw,5rem)/.92 system-ui,sans-serif;letter-spacing:.055em}
+.inklith-feature .ik-brand svg{height:clamp(40px,5.2vw,72px);width:auto;flex:none}
+.inklith-feature .ik-tagline{font:650 clamp(1.3rem,2vw,1.9rem)/1.2 system-ui,sans-serif;letter-spacing:-.045em;color:var(--ik-ink);margin:0}
+.inklith-feature .ik-description{font:400 .93rem/1.65 system-ui,sans-serif;color:var(--ik-muted);max-width:48ch;margin:0}
+.inklith-feature .ik-capabilities{display:flex;flex-wrap:wrap;gap:.35rem .85rem;padding-top:.85rem;border-top:1px solid #403c45;font:600 .72rem/1.6 system-ui,sans-serif;color:#e4dce2;margin:0;width:100%}
+.inklith-feature .ik-capabilities span+span::before{content:"/";color:#f26c48;margin-right:.85rem}
+.inklith-feature .ik-actions{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-top:.3rem}
+.inklith-feature .ik-launch{display:inline-flex;align-items:center;gap:1rem;min-height:46px;padding:.75rem 1.1rem;background:var(--ik-accent);color:#141417;border-radius:6px;text-decoration:none;font:800 .84rem/1.4 system-ui,sans-serif}
+.inklith-feature .ik-launch:hover{background:#ff9478;color:#141417}.inklith-feature a:focus-visible,.inklith-feature summary:focus-visible{outline:2px solid #f3efe8;outline-offset:4px}
+.inklith-feature .ik-status{color:#bdb5bd;font:500 .72rem/1.4 system-ui,sans-serif}
+.inklith-feature .ik-visual{display:flex;flex-direction:column;justify-content:center;min-width:0;margin:0;padding:clamp(.8rem,1.7vw,1.5rem);background:#1b1b20;border-left:1px solid #46434a}
+.inklith-feature .ik-visual img{display:block;width:100%;height:auto;border:1px solid #45414a;border-radius:9px}
+.inklith-feature .ik-visual figcaption{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:.7rem 0 0;color:#b9b1bc;font:500 .65rem/1.4 system-ui,sans-serif;letter-spacing:.035em}
+.inklith-feature details{border-top:1px solid #403c45;padding-top:.85rem;width:100%;margin:0;color:#bdb5bd;font:400 .75rem/1.6 system-ui,sans-serif}
+.inklith-feature summary{cursor:pointer;color:#e1d9e0;font-weight:650}.inklith-feature details p{margin:.5rem 0 0;color:#bdb5bd}
+#inklith{scroll-margin-top:105px}
+@media(max-width:760px){.inklith-feature{grid-template-columns:minmax(0,1fr)}.inklith-feature .ik-visual{border-left:0;border-top:1px solid #46434a}.inklith-feature .ik-brand{font-size:clamp(2.5rem,10vw,4rem)}.inklith-feature .ik-copy{gap:.85rem}.inklith-feature .ik-capabilities span+span::before{margin-right:.5rem}}
