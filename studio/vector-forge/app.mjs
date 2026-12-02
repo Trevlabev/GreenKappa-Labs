@@ -365,7 +365,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  let activeWorkspace="studio",activeTabs=initialTabs();try{activeTabs=restoreTabs(JSON.parse(localStorage.getItem("inklith.workspace-tabs.v1")||"null"));}catch{}
  const panelTitles={project:"Local projects",shared:"Shared library",layers:"Layers & objects",geometry:"Geometry",brush:"Brushes",linework:"Linework",trace:"Trace",color:"Color laboratory",styles:"Surface treatments",assets:"Asset browser",ai:"Creative brief",body3d:"Anatomical composition",placement:"Photo mockup",preflight:"Preflight",print:"Print setup",export:"Export"};
  const quickActions={studio:[["layers","Layers"],["geometry","Geometry"],["linework","Linework"]],color:[["layers","Layers"],["assets","Color assets"]],materials:[["assets","Browse assets"],["styles","Treatments"]],ai:[["layers","Inspect layers"],["color","Color direction"]],production:[["preflight","Analyze"],["print","Print"],["export","Export"]]};
- function workspaceChrome(w,tab){const spec=WORKSPACES[w],stage=stageFor(tab),special=stage!=="artwork";document.body.dataset.workspace=w;document.body.dataset.panel=tab;document.body.classList.toggle("task-workspace",special&&stage!=="body3d");$("canvas-context-label").textContent=spec.name.toUpperCase()+" / "+panelTitles[tab].toUpperCase();$("canvas-context-description").textContent=spec.description;$("inspector-context").textContent=panelTitles[tab];for(const b of document.querySelectorAll(".tool-rail button"))b.hidden=!spec.tools.includes(b.id);for(const id of ["project","shared","assets","placement"])$(id+"-stage").hidden=stage!==id;
+ function workspaceChrome(w,tab){const spec=WORKSPACES[w],stage=stageFor(tab),special=stage!=="artwork";document.body.dataset.activeWorkspace=w;document.body.dataset.activePanel=tab;document.body.classList.toggle("task-workspace",special&&stage!=="body3d");$("canvas-context-label").textContent=spec.name.toUpperCase()+" / "+panelTitles[tab].toUpperCase();$("canvas-context-description").textContent=spec.description;$("inspector-context").textContent=panelTitles[tab];for(const b of document.querySelectorAll(".tool-rail button"))b.hidden=!spec.tools.includes(b.id);for(const id of ["project","shared","assets","placement"])$(id+"-stage").hidden=stage!==id;
  const actions=$("workspace-quick-actions");actions.replaceChildren();for(const [target,label] of quickActions[w]||[]){const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed",String(target===tab));b.onclick=()=>document.querySelector('[data-tab="'+target+'"]').click();actions.append(b);}actions.hidden=!actions.childNodes.length;
  if(state&&w!=="studio"&&mode!=="select"&&mode!=="pan")setMode("select");
  }
@@ -373,16 +373,17 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  function setPanel(tab){
   if(transformDrag){transformDrag=null;render();}
   const w=routeFor(tab);if(!w)return;
+  document.body.hidden=false;
   activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=WORKSPACES[w].name;try{localStorage.setItem("inklith.workspace-tabs.v1",JSON.stringify(activeTabs));}catch{}
-  for(const t of document.querySelectorAll("[data-tab]")){t.hidden=!WORKSPACES[w].panels.includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
-  for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab;
-  for(const b of document.querySelectorAll("[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
+  for(const t of document.querySelectorAll(".tabs button[data-tab]")){t.hidden=!WORKSPACES[w].panels.includes(t.dataset.tab);t.setAttribute("aria-pressed",String(t.dataset.tab===tab));}
+  for(const p of document.querySelectorAll(".inspector section[data-panel]"))p.hidden=p.dataset.panel!==tab;
+  for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d"){compositionButtons();nativeLoad().catch(e=>nativeStatus(e.message));}else{$("undo").disabled=!history.length;$("redo").disabled=!future.length;}
   workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";resizeCanvas();
  }
- for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
- for(const b of document.querySelectorAll("[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab)tab.click();};
+ for(const tab of document.querySelectorAll(".tabs button[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
+ for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab)tab.click();};
  for(const b of document.querySelectorAll("[data-jump]"))b.onclick=()=>document.querySelector('[data-tab="'+b.dataset.jump+'"]')?.click();
  for(const b of document.querySelectorAll("[data-action]"))b.onclick=()=>$(b.dataset.action)?.click();
  $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
