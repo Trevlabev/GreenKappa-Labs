@@ -65,7 +65,7 @@ test("authentication rate limit and session expiration",async()=>{
  await call({action:"revoke",hash},now);
  assert.equal((await call({action:"check",hash,generation},now)).role,null);
 });
-test("quota refuses requests after allowance",async()=>{const values=new Map();const tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v)};const quota=new StudioQuota({storage:{transaction:fn=>fn(tx)}},{DAILY_REQUEST_LIMIT:"2"});const req=new Request("https://quota.internal/",{method:"POST"});assert.deepEqual(await (await quota.fetch(req)).json(),{allowed:true,remaining:1});assert.deepEqual(await (await quota.fetch(req)).json(),{allowed:true,remaining:0});assert.equal((await quota.fetch(req)).status,429);});
+test("daily generation cap is disabled even with a stale configured limit and exhausted counter",async()=>{const values=new Map([["quota",{day:new Date().toISOString().slice(0,10),count:1000}]]);const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),transaction:async()=>{throw Error("Generation must not read quota storage");}};const quota=new StudioQuota({storage},{DAILY_REQUEST_LIMIT:"2"});for(let i=0;i<105;i++){const response=await quota.fetch(new Request("https://quota.internal/",{method:"POST"}));assert.equal(response.status,200);assert.deepEqual(await response.json(),{allowed:true,remaining:null});}assert.equal(values.get("quota").count,1000);});
 
 test("explicit AI finish presets are validated and sent with bounded direction",()=>{
  const request=validateInput({...base,selectedOnly:false,finish:"embroidered",finishRenderer:"procedural"});
