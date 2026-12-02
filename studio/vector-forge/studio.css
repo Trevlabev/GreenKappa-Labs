@@ -15,3 +15,5 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;bo
 .linework-review #review-after{background:repeating-conic-gradient(#e1e3e2 0% 25%,#fff 0% 50%) 0 0/20px 20px}.line-source-preview{width:100%;height:100%;min-height:0;object-fit:contain;display:block}.inspector [data-panel=linework] .grid2{align-items:end}
 
 .asset-preview{display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:center;min-width:0}.asset-preview svg,.asset-preview img,.asset-sample{max-width:100%;width:auto;height:auto;max-height:240px}.asset-sample{width:128px;height:128px;image-rendering:pixelated;background:#eee}.asset-swatch{display:inline-block;width:32px;height:32px;border:1px solid #888;border-radius:5px;padding:0;min-height:32px}.asset-preview:empty{display:none}#asset-info{overflow-wrap:anywhere}
+
+.brush-sample-wrap{border:1px solid var(--edge);border-radius:7px;overflow:hidden;background:repeating-conic-gradient(#e8e8e8 0% 25%,#fff 0% 50%) 0 0/16px 16px}.brush-sample-wrap canvas{display:block;width:100%;height:auto;max-height:110px}.tool-rail{scrollbar-width:thin}
