@@ -1,3 +1,4 @@
+import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief} from "./asset-core.mjs";
 import {FINISH_PRESETS,finishPreset,validateFinish} from "./finish-presets.mjs";
@@ -92,7 +93,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  function materialize(source,effects){
   const svg=parse(source);let advancedCount=0;for(const [id,raw] of Object.entries(effects)){
-   const el=lookup(svg,id);if(!el||!regions(svg).includes(el))continue;
+   const el=lookup(svg,id);if(!el||!regions(svg).includes(el)||el.closest('[display="none"],[visibility="hidden"]'))continue;
    const e=materialSettings(raw),parent=el.parentNode,g=node("g",{"data-vf-owner":id}),before=node("g",{"data-vf-owner":id});
    if(e.type==="satin"&&advancedCount<16&&curvedThread(svg,el,e,g)){advancedCount++;}
    else if(e.type==="satin"||e.type==="tatami"){
@@ -133,7 +134,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
    if(lastGroup!==group){const h=document.createElement("div");h.className="object-group";h.textContent=group;frag.append(h);lastGroup=group;}
    const b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
    const sw=document.createElement("span");sw.className="object-swatch";const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
-   const t=document.createElement("span");t.textContent=label(el);b.append(sw,t);b.onclick=()=>{closeReview();select(el.id);};frag.append(b);
+   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();select(el.id);};frag.append(b);
   }
   target.replaceChildren(frag);
  }
@@ -144,7 +145,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
   $("geometry-controls").hidden=!el;
   $("name").value=state.name;$("project-heading").textContent=state.name;
-  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);
+  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
    for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
    $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;
@@ -277,7 +278,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
- const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
+ const groups={library:["project","shared","assets"],studio:["layers","geometry","brush","color","styles","linework","trace"],ai:["ai"],production:["export","print","preflight","placement"]},workspaceNames={library:"Library",studio:"Studio",ai:"AI Director",production:"Production"};
  let activeWorkspace="studio",activeTabs={library:"project",studio:"layers",ai:"ai",production:"export"};
  function resizeCanvas(){requestAnimationFrame(()=>{fit();drawNodes();});}
  function setPanel(tab){
@@ -1052,5 +1053,75 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
 
  function syncBrandNetwork(){const notice=document.querySelector(".ik-offline");if(notice)notice.hidden=navigator.onLine!==false;}window.addEventListener("online",syncBrandNetwork);window.addEventListener("offline",syncBrandNetwork);syncBrandNetwork();
  async function init(){state=fresh(sample,"Three-signal construction sample");try{const draft=await store("readonly",s=>s.get("__draft"));if(draft)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}render();await library();await loadAssets();}
+
+ // Browser-first production tools, isolated from the master artwork and paid AI.
+ if($("print-size")){
+  const output=(id,msg)=>{$(id).textContent=msg;status(msg);};
+  const sizeOf=(s=state)=>physicalSize(parseViewBox(parse(s.svg).getAttribute("viewBox")),Number($("print-size").value));
+  const toBlob=(c,type="image/png",quality)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("Image encoding failed")),type,quality));
+  const makeCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};
+  const release=c=>{if(c){c.width=1;c.height=1;}};
+  function printPlan(){const s=sizeOf(),l=printTiles(s.width,s.height,$("print-paper").value,Number($("print-overlap").value));return {s,l};}
+  $("print-plan").onclick=()=>{try{const {s,l}=printPlan();output("print-status",s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm (artboard) · "+l.tiles.length+" page(s) · print at actual size.");}catch(e){output("print-status",e.message);}};
+  async function sourceCanvas(base,kind,edge){
+   let svg=materialize(base.svg,base.effects);
+   if(kind==="stencil"){
+    const sample=await sampleArtwork(base,320);
+    const opts={mode:"tattoo",background:"alpha",outer:Number($("line-outer").value),inner:Number($("line-inner").value),sensitivity:Number($("line-sensitivity").value),detail:Number($("line-detail").value),corners:$("line-corners").value,strokeStyle:$("line-style").value,blackMasses:$("line-black").checked,inkThreshold:Number($("line-threshold").value)};
+    // Reuse the approved linework renderer, then restore original artboard proportions.
+    const next=buildLineworkFinish(base,sample,opts).next;svg=parse(next.svg);
+    svg.setAttribute("viewBox","0 0 "+sample.w+" "+sample.h);
+   }
+   const vb=parseViewBox(parse(base.svg).getAttribute("viewBox")),[w,h]=exportSize(vb,edge);
+   const c=await rasterCanvas(svg,w,h);
+   if(["black","gray","tones"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(referencePixels(im.data,kind,Number($("preflight-black").value)));ctx.putImageData(im,0,0);}
+   return c;
+  }
+  $("print-pdf").onclick=async()=>{
+   let source,tile;const btn=$("print-pdf");btn.disabled=true;
+   try{
+    const base=structuredClone(state),{s,l}=printPlan(),kind=$("print-kind").value,mirror=$("print-mirror").checked;
+    const edge=Math.min(4500,Math.max(320,Math.round(Math.max(s.width,s.height)/25.4*300)));
+    output("print-status","Preparing "+l.tiles.length+" page(s) locally…");
+    source=await sourceCanvas(base,kind,edge);const images=[];
+    for(const t of l.tiles){
+     const w=Math.max(1,Math.round(t.w/s.width*source.width)),h=Math.max(1,Math.round(t.h/s.height*source.height));tile=makeCanvas(w,h);
+     const ctx=tile.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+     const sx=(mirror?s.width-t.x-t.w:t.x)/s.width*source.width,sy=t.y/s.height*source.height;
+     if(mirror){ctx.translate(w,0);ctx.scale(-1,1);}
+     ctx.drawImage(source,sx,sy,t.w/s.width*source.width,t.h/s.height*source.height,0,0,w,h);
+     const blob=await toBlob(tile,"image/jpeg",.96);images.push({w,h,bytes:new Uint8Array(await blob.arrayBuffer())});release(tile);tile=null;
+    }
+    const bytes=makePrintPDF(l,images,mirror);download(new Blob([bytes],{type:"application/pdf"}),fileName("pdf"));
+    output("print-status","PDF exported · "+l.tiles.length+" pages · approx. "+Math.round(edge/Math.max(s.width,s.height)*25.4)+" ppi · verify the 50 mm calibration bar after printing.");
+   }catch(e){output("print-status","Print preparation failed: "+e.message);}finally{release(source);release(tile);btn.disabled=false;}
+  };
+  $("preflight-run").onclick=async()=>{const b=$("preflight-run");b.disabled=true;try{
+   const base=structuredClone(state),s=sizeOf(base),sample=await sampleArtwork(base,512),m=pixelMetrics(sample.rgba,sample.w,sample.h,Number($("preflight-black").value));if(!m.visible)throw Error("No visible artwork.");
+   const pct=v=>(100*v).toFixed(1)+"%";
+   $("preflight-result").textContent="Artboard: "+s.width.toFixed(1)+" × "+s.height.toFixed(1)+" mm\nVisible coverage: "+pct(m.coverage)+"\nDark coverage of visible pixels: "+pct(m.darkFraction)+"\nMidtone coverage: "+pct(m.mid/m.visible)+"\nLight coverage: "+pct(m.light/m.visible)+"\nAdjacent high-contrast transitions per 100 visible pixels: "+(100*m.edgeDensity).toFixed(1)+"\nSample resolution: "+sample.w+" × "+sample.h+" px ("+(Math.max(s.width,s.height)/512).toFixed(2)+" mm/sample along long edge).";
+   output("preflight-status","Sampled analysis complete. Inspect at physical size; no healing prediction or universal thresholds.");
+  }catch(e){output("preflight-status",e.message);}finally{b.disabled=false;}};
+  $("preflight-map").onclick=async()=>{let c;const b=$("preflight-map");b.disabled=true;try{c=await sourceCanvas(structuredClone(state),$("preflight-kind").value,Math.min(1500,Number($("resolution").value)));download(await toBlob(c),fileName("png"));output("preflight-status","Transparent reference map exported.");}catch(e){output("preflight-status",e.message);}finally{release(c);b.disabled=false;}};
+  $("layer-visibility").onclick=()=>edit((el,svg)=>{const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===el.id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}},"Component visibility changed. Undo restores the prior state.");
+  $("layer-show-all").onclick=()=>{try{const svg=parse(state.svg);for(const el of regions(svg))el.removeAttribute("display");for(const el of svg.querySelectorAll("[data-vf-owner]"))el.removeAttribute("display");commit({...state,svg:serial(parse(serial(svg)))});status("All component display overrides cleared; hidden parent groups remain unchanged.");}catch(e){status(e.message);}};
+  $("palette-replace").onclick=()=>{try{
+   const svg=parse(state.svg),from=$("palette-from").value.toLowerCase(),to=$("palette-to").value;let count=0;
+   for(const el of [...regions(svg),...svg.querySelectorAll("linearGradient stop,radialGradient stop")])for(const k of ["fill","stroke","stop-color"]){if(el.getAttribute(k)?.toLowerCase()===from){el.setAttribute(k,to);count++;}}
+   if(!count)throw Error("No exact explicit color matches. Use a six-digit source color.");commit({...state,svg:serial(parse(serial(svg)))});status(count+" exact paint values replaced. Undo restores the original.");
+  }catch(e){status(e.message);}};
+  // Placement is an independent local visualization, never part of AI requests.
+  let photo=null,art=null,placementToken=0;const pc=$("placement-canvas");
+  function drawPlacement(){if(!photo||!art)return;const ctx=pc.getContext("2d"),w=pc.width,h=pc.height;ctx.clearRect(0,0,w,h);ctx.drawImage(photo,0,0,w,h);
+   const scale=Number($("placement-scale").value)/100,aw=w*scale,ah=aw*art.height/art.width;
+   ctx.save();ctx.translate(w*Number($("placement-x").value)/100,h*Number($("placement-y").value)/100);ctx.rotate(Number($("placement-angle").value)*Math.PI/180);ctx.globalAlpha=Number($("placement-opacity").value)/100;ctx.drawImage(art,-aw/2,-ah/2,aw,ah);ctx.restore();}
+  $("placement-load").onchange=async()=>{const f=$("placement-load").files?.[0];if(!f)return;const token=++placementToken;let url;
+   try{if(!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>15000000)throw Error("Use PNG, JPEG or WebP up to 15 MB.");url=URL.createObjectURL(f);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(Error("Photo could not be decoded"));img.src=url;});if(token!==placementToken)return;const q=Math.min(1,1200/Math.max(img.width,img.height));const next=makeCanvas(Math.max(1,Math.round(img.width*q)),Math.max(1,Math.round(img.height*q)));next.getContext("2d").drawImage(img,0,0,next.width,next.height);release(photo);photo=next;pc.width=photo.width;pc.height=photo.height;$("placement-canvas").hidden=false;pc.getContext("2d").drawImage(photo,0,0);output("placement-status","Local photo loaded. Capture current artwork to place it.");}catch(e){output("placement-status",e.message);}finally{if(url)URL.revokeObjectURL(url);}};
+  $("placement-capture").onclick=async()=>{const b=$("placement-capture");b.disabled=true;let next;try{if(!photo)throw Error("Load a photo first.");const token=placementToken;next=await sourceCanvas(structuredClone(state),"color",1000);if(token!==placementToken){release(next);return;}release(art);art=next;drawPlacement();output("placement-status","Artwork captured. Adjust placement; this is a flat visual mockup, not a surface or healing simulation.");}catch(e){output("placement-status",e.message);}finally{b.disabled=false;}};
+  for(const id of ["placement-x","placement-y","placement-scale","placement-angle","placement-opacity"])$(id).oninput=drawPlacement;
+  $("placement-export").onclick=async()=>{try{if(!photo||!art)throw Error("Load a photo and capture artwork first.");download(await toBlob(pc),fileName("png"));output("placement-status","Local placement mockup exported.");}catch(e){output("placement-status",e.message);}};
+  $("placement-clear").onclick=()=>{placementToken++;release(photo);release(art);photo=null;art=null;release(pc);pc.hidden=true;$("placement-load").value="";output("placement-status","Local photo and placement cleared.");};
+ }
+
  setPanel("layers");init();
 })();
