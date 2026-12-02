@@ -20,6 +20,10 @@ on:
         description: Run additional experimental WebKit checks
         type: boolean
         default: false
+      geometry_research:
+        description: Evaluate Paper.js candidate (research only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -86,6 +90,28 @@ jobs:
         run: |
           npx playwright install webkit --with-deps
           node tests/mobile-browser-smoke.mjs
+  geometry-research:
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[geometry-audit]')) || (github.event_name == 'workflow_dispatch' && inputs.geometry_research))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install research browser runner
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Compare candidate Paper.js geometry against native sampled masks
+        run: node build/compare-paper-geometry.mjs
   deploy-and-verify:
     needs: quality
     if: github.ref == 'refs/heads/feature/vector-forge-studio' && github.event_name != 'pull_request'

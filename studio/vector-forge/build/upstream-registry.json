@@ -12,7 +12,15 @@
       "snapshotVersion": "0.17.0",
       "rootLicenseFinding": "MIT",
       "verifiedArchiveSha256": "44AB294C719C968445828B888429E1A154739404CE2A04250B807F4E9A2BFFDE",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "researchPackage": {
+        "name": "paper",
+        "version": "0.17.0",
+        "tagCommit": "72fa13a12af6af764e7f2c1c4f0564115d573479",
+        "sameAsAcquiredCommit": false,
+        "integrityStatus": "pending CI observation; no runtime approval",
+        "scope": "test-only browser bundle, isolated synthetic inputs"
+      }
     },
     {
       "repository": "nfroidure/svg-pathdata",
