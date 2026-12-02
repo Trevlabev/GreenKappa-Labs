@@ -4,8 +4,8 @@ import {fileURLToPath} from "node:url";
 import {join,dirname} from "node:path";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
-for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs"])await copyFile(join(here,"..",file),join(out,file));
-console.log("Prepared eighteen public-safe runtime files; no source, credentials or private references copied.");
+for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs"])await copyFile(join(here,"..",file),join(out,file));
+console.log("Prepared nineteen public-safe runtime files; no source, credentials or private references copied.");
 
 // Optional self-hosted dependency bundle: copy only known runtime files and notices.
 try{const vendorFiles=["graphics.mjs","culori-LICENSE.txt","perfect-freehand-LICENSE.txt","BUILD.json"];for(const file of vendorFiles)await access(join(here,"..","vendor",file));await mkdir(join(out,"vendor"),{recursive:true});for(const file of vendorFiles)await copyFile(join(here,"..","vendor",file),join(out,"vendor",file));console.log("Included pinned local graphics bundle.");}catch(e){if(e.code==="ENOENT")console.log("Optional vendor bundle absent or incomplete; native engines remain available. Run build/build-vendor.mjs on developer machine.");else throw e;}
@@ -38,3 +38,11 @@ for(const asset of identity.files){
 }
 if([...identityPaths].filter(p=>p.endsWith(".svg")).length!==67)throw Error("Incomplete identity kit");
 console.log("Published 67 Inklith identity SVGs and design tokens.");
+
+ // Exact reviewed Asset Core paths; no private project, portfolio, or arbitrary directory copy.
+ const coreRoot=join(here,"..","..","asset-core");
+ const coreFiles=["original/lineweight-profiles.json","original/pressure-curves.json","original/chromatic-families.json","original/construction-shapes.json","original/brush-tips.json","original/material-maps-1.json","original/material-maps-2.json","original/material-maps-3.json","original/lighting-rigs.json","original/regression-fixtures.json","original/print-calibration.json","original/lettering-guides.json","vendor/makehuman/base.obj","vendor/makehuman/LICENSE.ASSETS.md","vendor/mypaint/ink-and-texture.json","vendor/mypaint/paint-and-dab.json","vendor/upstream-license-records.json","manifest-part-01.json","manifest-part-02.json","README.md"];
+ const sharedRuntime=await readFile(join(coreRoot,"runtime.mjs"),"utf8");
+ if(sharedRuntime!==await readFile(join(here,"..","asset-core-runtime.mjs"),"utf8"))throw Error("Asset Core runtime mirror differs from shared source.");
+ for(const file of coreFiles){const target=join(out,"asset-core",file);await mkdir(dirname(target),{recursive:true});await copyFile(join(coreRoot,file),target);}
+ console.log("Published allowlisted Asset Core packs for on-demand authenticated loading.");
