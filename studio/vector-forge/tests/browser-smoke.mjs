@@ -46,6 +46,20 @@ async function run(engine,device,name){
   await page.waitForFunction(()=>document.getElementById("ai-message").textContent.includes("Refined candidate ready"));
   assert.equal(mockCalls,2);assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
   await page.locator("#ai-apply").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#b51145");await page.locator("#undo").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
+  // A complete rebuild is opt-in and must preserve the original until approval.
+  await page.unroute("**/api/ai/propose");
+  let rebuildCalls=0;
+  await page.route("**/api/ai/propose",async route=>{
+   const b=route.request().postDataJSON();assert.equal(b.mode,"reconstruct");assert.equal(b.selectedOnly,false);assert.ok(b.svg.includes("vf-body"));assert.ok(b.images[0].startsWith("data:image/jpeg;base64,"));
+   rebuildCalls++;
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path id="vf-rebuilt" data-vf-label="Rebuilt contour" d="M10 10 L90 20 L50 90 Z" fill="#112244"/></svg>';
+   await route.fulfill({json:{proposal:{summary:"Mock reconstruction",svg,operations:[]},model:"mock",usage:{input_tokens:1,output_tokens:1},remaining:15}});
+  });
+  await tab("ai");await page.locator("#ai-selected").uncheck();await page.locator("#ai-mode").selectOption("reconstruct");await page.locator("#ai-prompt").fill("Rebuild whole design");await page.locator("#ai-submit").click();
+  await page.waitForFunction(()=>document.getElementById("ai-message").textContent.includes("Proposal ready"));
+  assert.equal(rebuildCalls,1);assert.equal(await page.locator("#stage #vf-body").count(),1);assert.equal(await page.locator("#stage #vf-rebuilt").count(),0);
+  await page.locator("#ai-apply").click();assert.equal(await page.locator("#stage #vf-body").count(),0);assert.equal(await page.locator("#stage #vf-rebuilt").count(),1);
+  await page.locator("#undo").click();assert.equal(await page.locator("#stage #vf-body").count(),1);
   // A tiny raster fixture stays on device and becomes independent editable shapes.
   const fixture=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=24;c.height=24;const ctx=c.getContext("2d");ctx.fillStyle="#f00000";ctx.fillRect(0,0,12,24);ctx.fillStyle="#0044ee";ctx.fillRect(12,0,12,24);return c.toDataURL("image/png").split(",")[1];});
   await tab("project");await page.locator("#import-reference").setInputFiles({name:"local-fixture.png",mimeType:"image/png",buffer:Buffer.from(fixture,"base64")});await page.waitForFunction(()=>document.getElementById("reference").complete&&document.getElementById("reference").naturalWidth>0);
