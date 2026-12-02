@@ -90,6 +90,16 @@ export function readProposal(response,b){
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
+  // Public metadata only: exact route, fixed asset target, allowlisted response fields.
+  if(url.pathname==="/api/release"&&request.method==="GET"){
+   try{
+    if(!env.ASSETS)return fail("Release metadata unavailable.",503);
+    const r=await env.ASSETS.fetch(new Request(new URL("/release.json",url.origin)));
+    if(!r.ok)return fail("Release metadata unavailable.",503);
+    const {commit}=await r.json();if(typeof commit!=="string"||!/^[a-f0-9]{40}$/.test(commit))return fail("Release metadata unavailable.",503);
+    return json({commit});
+   }catch{return fail("Release metadata unavailable.",503);}
+  }
   const auth=await authRoute(request,env);if(auth)return auth;
   const identity=await authorize(request,env);if(!identity)return lockedResponse(request);
   if(url.pathname==="/api/session"&&request.method==="GET")return json({role:identity.role});

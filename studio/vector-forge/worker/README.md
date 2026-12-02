@@ -36,3 +36,10 @@ The v2 migration creates the `StudioLibrary` SQLite Durable Object. Preserve the
 ## Optional image-native generation
 
 Advanced Create can use the OpenAI Image API (`/v1/images/generations`) with `OPENAI_IMAGE_MODEL` (default `gpt-image-2.5-flare`). Existing API secret, authentication and daily request allowance are reused. Model access and billing must be enabled in the owner API project. One medium-quality PNG per explicit request, transparent/opaque and square/portrait/landscape. Text only; no source artwork, portfolio or reference images are accepted. Results are returned as bounded PNG data and resized locally to fit the existing embedded raster limits. Image pricing differs from vector requests. No new secret or migration.
+
+
+## Production deployment guard
+
+The primary deployment path remains Cloudflare Workers Builds, connected to feature/vector-forge-studio. The new GitHub Actions workflow `.github/workflows/inklith-lite-deploy-guard.yml` waits for the exact public Git commit at GET /api/release, then invokes one fallback build only if the expected commit is still the production branch head and not live. It verifies the deployed SHA after the hook. The endpoint returns only the public commit SHA and no-store headers; every existing application and data route remains authenticated. Build preparation derives the revision from git HEAD (or the Cloudflare build SHA if git metadata is unavailable).
+
+One-time credential setup: in Cloudflare Worker Settings > Builds > Deploy Hooks, create a hook named inklith-production-fallback for feature/vector-forge-studio. Copy its URL directly into GitHub repository Actions secret INKLITH_CLOUDFLARE_DEPLOY_HOOK. Never paste the URL into chat, logs, or the repository. No API token or change to Worker runtime secrets is required. The workflow runs only on production pushes, cancels superseded runs, and reports a missing hook secret if primary deployment cannot be verified. Once configured, rerun the failed deployment guard job if necessary. Keep existing Git integration enabled. No schedule is installed on the default branch.

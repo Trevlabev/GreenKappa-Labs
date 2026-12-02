@@ -2,10 +2,15 @@ import {validateAssetPack} from "../asset-core.mjs";
 import {mkdir,copyFile,rm,access,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {join,dirname} from "node:path";
+import {execFileSync} from "node:child_process";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
 for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
 console.log("Prepared twenty-seven public-safe runtime files; no source, credentials or private references copied.");
+// The public release probe reports only the checked-out public Git commit, never credentials.
+let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD"],{cwd:here,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();if(/^[a-f0-9]{40}$/.test(candidate))releaseCommit=candidate;}catch{}
+if(!releaseCommit&&/^[a-f0-9]{40}$/.test(process.env.WORKERS_CI_COMMIT_SHA||""))releaseCommit=process.env.WORKERS_CI_COMMIT_SHA;
+await writeFile(join(out,"release.json"),JSON.stringify({commit:releaseCommit}),"utf8");
 
 // Optional self-hosted dependency bundle: copy only known runtime files and notices.
 try{const vendorFiles=["graphics.mjs","culori-LICENSE.txt","perfect-freehand-LICENSE.txt","BUILD.json"];for(const file of vendorFiles)await access(join(here,"..","vendor",file));await mkdir(join(out,"vendor"),{recursive:true});for(const file of vendorFiles)await copyFile(join(here,"..","vendor",file),join(out,"vendor",file));console.log("Included pinned local graphics bundle.");}catch(e){if(e.code==="ENOENT")console.log("Optional vendor bundle absent or incomplete; native engines remain available. Run build/build-vendor.mjs on developer machine.");else throw e;}
