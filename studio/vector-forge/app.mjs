@@ -700,7 +700,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
-  if(task==="create"){if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
+  if(task==="create"||task==="reconstruct"){if(task==="reconstruct"&&only)throw Error("Whole-art reconstruction cannot change protected regions.");if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
   if(proposal.svg)throw Error("A revision may not replace the entire SVG.");
   if(!proposal.operations.length)return null;
   const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
@@ -825,6 +825,7 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("ai-submit").onclick=async()=>{
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   const base=structuredClone(state),baseKey=JSON.stringify(state),requestSelected=selected||"",portfolioApproved=$("ai-portfolio").checked,only=task==="edit"&&$("ai-selected").checked?requestSelected:null;
+  if(task==="reconstruct"&&$("ai-selected").checked)return aiMessage("Disable selected-region restriction before reconstructing the whole artwork.");
   if(task==="edit"&&$("ai-selected").checked&&!only)return aiMessage("Select a component first or disable selected-region restriction.");
   if(base.svg.length>180000)return aiMessage("Current SVG exceeds the AI request size limit; simplify it or start a smaller study.");
   let finishRequest;try{finishRequest=readAIFinish(task,only);if(task==="edit"&&finishRequest.finishRenderer==="procedural"&&hasBakedTreatment(base))throw Error("Use the uncoated master for a new automatic finish, or choose AI direction only.");}catch(e){return aiMessage(e.message);}
@@ -896,17 +897,19 @@ import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTr
  $("ai-refine").onclick=async()=>{
   if(!aiCandidate||JSON.stringify(state)!==aiBase){clearAI();return aiMessage("Candidate is stale. Request a fresh proposal.");}
   const originalKey=aiBase,base=structuredClone(aiMaster||aiCandidate),oldSummary=$("ai-summary").textContent,scope=aiScope,requestSelected=scope||"";
+  const task=$("ai-refine-mode").value;
+  if(task==="reconstruct"&&scope)return aiMessage("This candidate has a protected region restriction. Generate an unrestricted proposal before reconstructing.");
   const direction=$("ai-refine-prompt").value.trim()||"Improve the proposed artwork while preserving the requested composition and protected regions. Correct visible construction defects and retain deliberate color architecture.";
   if(base.svg.length>180000)return aiMessage("Candidate exceeds refinement size limit.");
-  setBusy(true);$("ai-refine").disabled=true;$("ai-apply").disabled=true;$("ai-discard").disabled=true;aiMessage("Requesting one paid render-informed refinement…");
+  setBusy(true);$("ai-refine").disabled=true;$("ai-apply").disabled=true;$("ai-discard").disabled=true;aiMessage(task==="reconstruct"?"Requesting one paid whole-art reconstruction…":"Requesting one paid render-informed refinement…");
   try{
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const guide=aiFinishRequest?.artDirection||"",tail="\nRefinement direction: "+direction+"\nArtistic controls: "+guide;const prompt=(("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nEarlier proposal: "+oldSummary).slice(0,Math.max(0,8000-tail.length))+tail).slice(0,8000);
-   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
+   const data=await api("/api/ai/propose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
-   const next=candidateFromProposal(data.proposal,base,"edit",scope);
+   const next=candidateFromProposal(data.proposal,base,task,scope);
    if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;showAICandidateView(true);}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens · "+(data.remaining??"unknown")+" requests remaining today (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    aiMessage(next?(aiFinishNote&&!aiFinished?aiFinishNote:"Refined candidate ready. Original remains unchanged."):"Review returned no changes; previous candidate retained.");
