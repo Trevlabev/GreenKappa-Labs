@@ -85,3 +85,22 @@ test("explicit AI finish presets are validated and sent with bounded direction",
  assert.throws(()=>validateProposal({...p,operations:[material]},request));
  assert.equal(validateProposal(p,request),p);
 });
+
+
+test("whole-art reconstruction is an explicit separate proposal mode",()=>{
+ const b=validateInput({...base,mode:"reconstruct",selectedOnly:false,selected:""});
+ const full={summary:"Rebuilt",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0 L10 0 L10 10 Z" fill="#000000"/></svg>',operations:[]};
+ assert.equal(validateProposal(full,b),full);
+ assert.throws(()=>validateInput({...base,mode:"reconstruct"}));
+ assert.throws(()=>validateProposal(full,{...b,selectedOnly:true}));
+ assert.throws(()=>validateProposal(p,b));
+ assert.throws(()=>validateProposal({...full,operations:[op]},b));
+ assert.throws(()=>validateProposal({...full,svg:"   "},b));
+ assert.throws(()=>validateProposal(full,{...b,mode:"edit"}));
+ const built=buildRequest(b,{});
+ assert.equal(built.max_output_tokens,14000);
+ assert.equal(built.reasoning.effort,"medium");
+ assert.equal(JSON.parse(built.input[1].content[0].text).mode,"reconstruct");
+ assert.match(built.input[0].content,/Reconstruct: return a complete new self-contained SVG/);
+ assert.deepEqual(readProposal({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(full)}]}]},b),full);
+});
