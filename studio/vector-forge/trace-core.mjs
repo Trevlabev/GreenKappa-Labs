@@ -16,7 +16,7 @@ export function traceRaster(rgba,w,h,opts={}){
  // Merge tiny islands into the most frequent adjacent visible color; never invent opaque pixels.
  for(let pass=0;pass<2;pass++){for(const {color,pixels} of components()){if(pixels.length>=minArea)continue;const neighbors=new Map();for(const p of pixels)for(const q of adjacent(p))if(q>=0&&labels[q]>=0&&labels[q]!==color)neighbors.set(labels[q],(neighbors.get(labels[q])||0)+1);if(neighbors.size){const target=[...neighbors].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0][0];for(const p of pixels)labels[p]=target;}}}
  const groups=components().sort((a,b)=>b.pixels.length-a.pixels.length);if(groups.length>1500)throw Error("Too many disconnected regions. Reduce detail or increase minimum region size.");
- const stride=w+1,paths=[];let commands=0;
+ const stride=w+1,paths=[],contours=[];let commands=0;
  for(const {color,pixels} of groups){
   const edges=[],byStart=new Map();
   function edge(a,b,dir){const e={a,b,dir,used:false};edges.push(e);const list=byStart.get(a)||[];list.push(e);byStart.set(a,list);}
@@ -24,12 +24,12 @@ export function traceRaster(rgba,w,h,opts={}){
   const loops=[];
   for(const start of edges){if(start.used)continue;let e=start,ring=[e.a],guard=0;for(;;){e.used=true;ring.push(e.b);if(e.b===start.a)break;const next=(byStart.get(e.b)||[]).filter(k=>!k.used);if(!next.length||++guard>edges.length)throw Error("Boundary reconstruction failed.");const rank=d=>[1,0,3,2].indexOf((d-e.dir+4)%4);next.sort((a,b)=>rank(a.dir)-rank(b.dir));e=next[0];}
    ring.pop();const pts=ring.map(v=>[v%stride,Math.floor(v/stride)]);const simplified=pts.filter((p,i)=>{const a=pts[(i+pts.length-1)%pts.length],b=pts[(i+1)%pts.length];return (p[0]-a[0])*(b[1]-p[1])!==(p[1]-a[1])*(b[0]-p[0]);});
-   if(simplified.length>=3){commands+=simplified.length;loops.push(opts.smoothing===true?fitRasterContour(simplified):roundPolygon(simplified,0));}
+   if(simplified.length>=3){if(opts.returnContours===true)contours.push(simplified);commands+=simplified.length;loops.push(opts.smoothing===true?fitRasterContour(simplified):roundPolygon(simplified,0));}
   }
   if(loops.length){const hex="#"+palette[color].map(v=>v.toString(16).padStart(2,"0")).join("");paths.push({d:loops.join(" "),fill:hex,pixels:pixels.length,color});}
  }
  if(commands>20000)throw Error("Trace exceeds editable geometry budget. Lower resolution or color count.");
  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><title>Local raster reconstruction</title>'+paths.map((p,i)=>'<path id="vf-trace-'+i+'" data-vf-label="Color '+(p.color+1)+' / region '+(i+1)+'" fill="'+p.fill+'" fill-rule="evenodd" d="'+p.d+'"/>').join("")+'</svg>';
  if(svg.length>175000)throw Error("Trace exceeds AI-compatible size. Reduce resolution or color count.");
- return {svg,regions:paths.length,colors:palette.length,commands,width:w,height:h};
+ return {svg,regions:paths.length,colors:palette.length,commands,width:w,height:h,...(opts.returnContours===true?{contours}:{})};
 }
