@@ -71,9 +71,10 @@ const surfaceNumber=(v,min,max,d)=>v!==null&&v!==""&&Number.isFinite(Number(v))?
 const unit=v=>Math.min(1,Math.max(0,v));
 export function surfaceSettings(raw={}){
  const recipe=typeof raw.recipe==="string"&&Object.hasOwn(SURFACE_RECIPES,raw.recipe)?raw.recipe:"matte",p=SURFACE_RECIPES[recipe];
+ const rig=raw.rig&&typeof raw.rig==="object"?surfaceRig(raw.rig):null,texture=normalizeSurfaceTexture(raw.texture);
  return {type:"surface",version:1,recipe,color:typeof raw.color==="string"&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color.toLowerCase():p.color,
  roughness:surfaceNumber(raw.roughness,0,1,p.roughness),metallic:surfaceNumber(raw.metallic,0,1,p.metallic),relief:surfaceNumber(raw.relief,0,1,p.relief),translucency:surfaceNumber(raw.translucency,0,.85,p.translucency),
- orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8)};
+ orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8),...(rig?{rig}:{}),...(texture?{texture}:{})};
 }
 function surfaceMix(a,b,t){
  return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-unit(t))+parseInt(b.slice(i,i+2),16)*unit(t)).toString(16).padStart(2,"0")).join("");
@@ -81,23 +82,51 @@ function surfaceMix(a,b,t){
 export function surfacePaint(raw){
  const s=surfaceSettings(raw),theta=(s.lightAngle-s.orientation)*Math.PI/180,dx=Math.cos(theta)*50,dy=Math.sin(theta)*50;
  const axis=[50+dx,50+dy,50-dx,50-dy].map(x=>Number(x.toFixed(4))+"%");
- const diffuse=s.relief*s.intensity,sharp=(1-s.roughness)*s.intensity,metal=s.metallic;
+ const rig=s.rig,el=rig?rig.elevation*Math.PI/180:0,contrast=rig?unit(rig.key*(.45+.55*Math.cos(el))/(1+rig.fill*.8)):1;
+ const diffuse=s.relief*s.intensity*contrast,sharp=(1-s.roughness)*s.intensity*(rig?unit(rig.key*(.55+.45*Math.sin(el))):1),metal=s.metallic;
+ const warm=rig?temperaturePaint(rig.temperature):"#fff1dc",white=rig?surfaceMix("#ffffff",warm,.7):"#ffffff";
  const shadow=surfaceMix(s.color,"#111426",diffuse*(.40+.35*metal));
  const ambient=surfaceMix(s.color,"#35334a",diffuse*(.10+.22*metal));
- const diffuseLight=surfaceMix(s.color,"#fff1dc",diffuse*(.26+.12*(1-metal)));
- const spec=surfaceMix(s.color,"#ffffff",unit(sharp*(.48+.46*metal)+diffuse*.12));
+ const diffuseLight=surfaceMix(s.color,warm,diffuse*(.26+.12*(1-metal)));
+ const spec=surfaceMix(s.color,white,unit(sharp*(.48+.46*metal)+diffuse*.12));
  const deepReflection=surfaceMix(s.color,"#151a2c",sharp*metal*.70);
+ const rim=rig?surfaceMix(shadow,white,rig.rim*s.intensity*(.22+.18*metal)):shadow;
  const width=.055+s.roughness*.24,center=.24,alpha=1-s.translucency;
  const stop=(at,color,specular=0)=>({at:Number(at.toFixed(4)),color,alpha:Number(unit(alpha+s.translucency*specular).toFixed(4))});
- if(s.intensity===0)return {axis,stops:[stop(0,s.color),stop(1,s.color)]};
+ if(s.intensity===0||rig&&rig.key===0&&rig.rim===0)return {axis,stops:[stop(0,s.color),stop(1,s.color)]};
  // Broad diffuse bands for rough surfaces; narrow highlights and dark reflected bands for metal.
  const stops=metal>.5?
-  [stop(0,ambient),stop(center-width*.65,diffuseLight),stop(center,spec,.9),stop(center+width*.65,ambient),stop(.54,deepReflection),stop(.68,s.color),stop(.83,surfaceMix(s.color,"#fff1dc",sharp*metal*.32),.2),stop(1,shadow)]:
-  [stop(0,diffuseLight,.18),stop(Math.max(.015,center-width*.72),diffuseLight,.18),stop(center,spec,.85),stop(center+width*.85,s.color),stop(.72,ambient),stop(1,shadow)];
+  [stop(0,ambient),stop(center-width*.65,diffuseLight),stop(center,spec,.9),stop(center+width*.65,ambient),stop(.54,deepReflection),stop(.68,s.color),stop(.83,surfaceMix(s.color,warm,sharp*metal*.32),.2),stop(1,rim)]:
+  [stop(0,diffuseLight,.18),stop(Math.max(.015,center-width*.72),diffuseLight,.18),stop(center,spec,.85),stop(center+width*.85,s.color),stop(.72,ambient),stop(1,rim)];
  return {axis,stops};
 }
 export function relightSurfaceEffects(effects,light){
  const next={...effects};
- for(const [id,value] of Object.entries(effects))if(value?.type==="surface")next[id]=surfaceSettings({...value,lightAngle:light.lightAngle,intensity:light.intensity});
+ for(const [id,value] of Object.entries(effects))if(value?.type==="surface")next[id]=surfaceSettings({...value,lightAngle:light.lightAngle,intensity:light.intensity,...(Object.hasOwn(light,"rig")?{rig:light.rig}: {})});
  return next;
+}
+
+// v0.37.1: opt-in rig and portable, bounded 4x4 normal/roughness samples.
+export function surfaceRig(raw={}){
+ return {elevation:surfaceNumber(raw.elevation,5,90,40),key:surfaceNumber(raw.key,0,2,1),fill:surfaceNumber(raw.fill,0,1,.35),rim:surfaceNumber(raw.rim,0,1,.15),temperature:surfaceNumber(raw.temperature,2500,10000,5600)};
+}
+const mapValid=(a,kind,channels)=>a?.kind===kind&&Number.isInteger(a.size)&&a.size>=4&&a.size<=32&&Array.isArray(a.values)&&a.values.length===a.size*a.size*channels&&a.values.every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+export function snapshotSurfaceMaps(normal,roughness){
+ if(!mapValid(normal,"normal",3))throw Error("Choose a valid normal map from the existing asset library.");
+ const sample=(a,channels)=>Array.from({length:16*channels},(_,i)=>{
+  const cell=Math.floor(i/channels),x=cell%4,y=Math.floor(cell/4),channel=i%channels;
+  let sum=0,n=0;for(let yy=Math.floor(y*a.size/4);yy<Math.floor((y+1)*a.size/4);yy++)for(let xx=Math.floor(x*a.size/4);xx<Math.floor((x+1)*a.size/4);xx++){sum+=a.values[(yy*a.size+xx)*channels+channel];n++;}
+  return Math.round(sum/n);
+ });
+ const result={normal:sample(normal,3)};
+ if(mapValid(roughness,"roughness",1))result.roughness=sample(roughness,1);
+ return result;
+}
+export function normalizeSurfaceTexture(raw){
+ if(!raw||typeof raw!=="object"||!Array.isArray(raw.normal)||raw.normal.length!==48||!raw.normal.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return null;
+ const validRough=Array.isArray(raw.roughness)&&raw.roughness.length===16&&raw.roughness.every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+ return {normal:[...raw.normal],...(validRough?{roughness:[...raw.roughness]}:{}),strength:surfaceNumber(raw.strength,0,.65,.2),repeat:Math.round(surfaceNumber(raw.repeat,1,4,2))};
+}
+function temperaturePaint(k){
+ return k<5600?surfaceMix("#fff6e7","#ffc27d",(5600-k)/3100):surfaceMix("#fff6e7","#aed5ff",(k-5600)/4400);
 }

@@ -1,0 +1,7 @@
+# INKLITHLite 0.37.1 — Unified lighting and surface response
+
+Release candidate pending unified validation. Existing gradient material records retain their original appearance until an advanced rig is enabled. Key strength, elevation, fill, rim, temperature and azimuth influence an editable component fill. Copy the existing whole-art / Asset Core lighting rig or configure one directly. Relight all surfaces copies rig parameters to each assigned component, retaining individual orientation and map samples. These are stylized local-coordinate effects, not physically correct world-space normals.
+
+Optional map capture uses the already selected normal and roughness assets, averages each channel into a bounded 4 × 4 grid, stores a small self-contained sample with the effect, and draws an editable SVG pattern over an opaque gradient within the same fill. Repetitions 1–4 and strength 0–65%. Translucent surfaces intentionally skip the texture overlay to preserve alpha. No asset purchases, new network requests, or paid AI generation. Real spatial resolution is intentionally low; full-resolution textures, physically accurate optics and true world-space lighting remain future work.
+
+Existing whole-art finishes and prior effects remain compatible. Test coverage includes legacy normalization, individual rig controls, bounded sample data, relighting and a browser rig change. Browser-level texture rendering/export acceptance requires further validation.
