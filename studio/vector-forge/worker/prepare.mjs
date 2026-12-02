@@ -1,5 +1,5 @@
 import {validateAssetPack} from "../asset-core.mjs";
-import {mkdir,copyFile,rm,access,readFile} from "node:fs/promises";
+import {mkdir,copyFile,rm,access,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {join,dirname} from "node:path";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
@@ -20,3 +20,21 @@ if(builtInData!==null){
  await copyFile(builtInPath,join(out,"studio-assets-v1.json"));
  console.log("Included "+assets.length+" approved built-in studio assets.");
 }else console.log("Optional built-in studio collection not committed; shared and local asset libraries remain available.");
+
+// Brand assets are UI-only. Publish the reviewed SVG masters, not the creative
+// asset pack, private portfolio, or source bundle.
+const identity=JSON.parse(await readFile(join(here,"..","inklith-identity-v1.json"),"utf8"));
+if(identity.version!==1||!Array.isArray(identity.files)||identity.files.length!==70)throw Error("Invalid identity kit.");
+const identityPaths=new Set();
+for(const asset of identity.files){
+ const p=asset.path;
+ if(typeof p!=="string"||identityPaths.has(p)||typeof asset.content!=="string")throw Error("Invalid brand asset");
+ identityPaths.add(p);
+ if(p==="README.md"||p==="asset-manifest.json")continue;
+ if(p!=="design-tokens.css"&&!/^(01-brand|02-surfaces|03-toolbar|04-workspaces|05-empty-states)\/[a-z0-9-]+\.svg$/.test(p))throw Error("Unexpected brand path: "+p);
+ if(p.endsWith(".svg")&&(!asset.content.startsWith("<svg")||!asset.content.endsWith("</svg>")||/<script|<foreignObject|\son\w+=/i.test(asset.content)))throw Error("Invalid brand SVG");
+ const target=join(out,"brand",p);
+ await mkdir(dirname(target),{recursive:true});await writeFile(target,asset.content,"utf8");
+}
+if([...identityPaths].filter(p=>p.endsWith(".svg")).length!==67)throw Error("Incomplete identity kit");
+console.log("Published 67 Inklith identity SVGs and design tokens.");
