@@ -154,3 +154,16 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 @media(max-width:1000px){.workspaces [data-workspace]{min-width:76px;padding:7px 9px;font-size:12px}}
 @media(max-width:760px){.workspaces{padding:4px;gap:3px}.workspaces [data-workspace]{flex:0 0 auto;min-width:70px;min-height:52px;padding:5px 8px;font-size:10px}.workspaces #focus-mode{flex:0 0 62px}.task-stage{padding:14px;max-height:none;min-height:300px}.task-stage-header{margin-bottom:14px;padding-bottom:14px}.task-stage-header h1{font-size:25px}.task-stage-header button{min-height:44px}.project-library,.shared-browser{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr))}.asset-stage-grid .asset-preview{min-height:150px}.photo-stage-model{min-height:240px;max-height:60dvh}.canvas-context #canvas-context-description{display:none}.workspace-quick-actions{flex-basis:100%;border:0}.workspace-quick-actions button{min-height:44px}.inspector-module summary{min-height:44px}}
 @media print{.task-stage{display:none!important}}
+
+.native-stage-model #native-uv-preview,.native-stage-model #native-warp-overlay{grid-area:1/1}
+.native-stage-model #native-warp-overlay{width:min(100cqw,calc(100cqh * .923076923));height:auto;max-width:100%;max-height:100%;aspect-ratio:600/650;pointer-events:none;z-index:2;display:block}
+.native-layer-stack{display:grid;gap:5px;margin:10px 0}
+.native-layer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:stretch;border:1px solid var(--edge);border-radius:7px;padding:3px}
+.native-layer-row.active{border-color:var(--accent);background:var(--raised)}
+.native-layer-row .native-layer-select{justify-content:flex-start;background:transparent;color:var(--ink);border:0;text-align:left;min-width:0;padding:4px}
+.native-layer-select canvas{width:40px;height:40px;flex:none;background:repeating-conic-gradient(#777 0% 25%,#ddd 0% 50%) 50%/12px 12px;border-radius:3px}
+.native-layer-select span{overflow-wrap:anywhere;font-size:12px}
+.native-layer-row>button:last-child{font-size:11px;padding:4px 7px}
+#native-warp-grid{width:100%;height:auto;max-height:240px;display:block;background:#29292e;border-radius:6px;touch-action:none}
+#native-warp-grid [data-warp-point]{cursor:grab;touch-action:none}
+#native-diagnostic-map{display:block;width:100%;max-width:210px;height:auto;image-rendering:pixelated;margin:10px auto}
