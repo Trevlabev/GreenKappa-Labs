@@ -1,3 +1,5 @@
+import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
+import {parseAnatomyUV,uvDecal,drawUVGuide} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
@@ -17,7 +19,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role".split(" "));
  const paintAttrs=new Set(["fill","stroke","color","stop-color"]);
  const serializer=new XMLSerializer();
  const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Inklith study</title></svg>';
@@ -47,6 +49,9 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
     else if(/^url\(/i.test(v)){const m=v.match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);if(!m||!["fill","stroke","clip-path","mask"].includes(k))throw Error("External or unsupported SVG reference.");refs.push([el,attr,m[1],true]);}
     else if(/url\s*\(/i.test(v)||/javascript:|https?:|data:/i.test(v))throw Error("External or unsafe SVG resource.");
     else if(paintAttrs.has(k)&&!validPaint(v))throw Error(`Unsupported paint: ${v}`);
+    else if(k==="data-vf-sculpt"){if(v.length>20000)throw Error("Sculpt metadata exceeds limit.");sculptSpec(JSON.parse(v));}
+    else if(k==="data-vf-family"&&!/^IK-CF-[a-z0-9-]{1,90}$/.test(v))throw Error("Invalid color family ID.");
+    else if(k==="data-vf-role"&&!COLOR_ROLES.includes(v))throw Error("Invalid color role.");
     else if(k==="d"&&!/^[Mm][0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]*$/.test(v))throw Error("Invalid SVG path syntax.");
    }
   }
@@ -1408,7 +1413,7 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  $("core-use").onclick=async()=>{if(coreBusy)return;coreBusy=true;const btn=$("core-use");btn.disabled=true;try{const a=corePicked(),key=coreKey;
   if(key==="lineweight"){coreContour=a;$("line-style").value="adaptive";$("core-contour-active").textContent=a.name;invalidateLineStudy();updateWeightPreview();setPanel("linework");}
   else if(key==="pressure"){corePressure=a;$("core-pressure-active").textContent=a.name;showBrushSample();setPanel("brush");}
-  else if(key==="color"){$("palette-custom").value=coreRoles.map(r=>a.roles[r]).join(", ");$("ramp-base").value=a.roles.local;renderCustomPalette();showRamp();setPanel("color");}
+  else if(key==="color"){activeFamily=a.id;$("family-active").textContent=a.name;$("palette-custom").value=coreRoles.map(r=>a.roles[r]).join(", ");$("ramp-base").value=a.roles.local;renderCustomPalette();showRamp();setPanel("color");}
   else if(key==="shape"){const svg=parse(state.svg),vb=parseViewBox(svg.getAttribute("viewBox")),size=Math.min(vb[2],vb[3])*.3,g=groupLabel("Asset Core / "+a.name,{transform:"translate("+(vb[0]+(vb[2]-size)/2)+" "+(vb[1]+(vb[3]-size)/2)+") scale("+size/100+")"}),el=addShape(g,a.name,a.path,{fill:$("fill-color").value,stroke:"none"});svg.append(g);commit({...state,svg:serial(parse(serial(svg)))},el.id);setPanel("geometry");}
   else if(key==="brush"||key.startsWith("material")){
    const kinds=key==="brush"?["brush"]:["normal","roughness"],converted=[];for(const kind of kinds){const hash=await coreHash(JSON.stringify([a.id,kind,kind==="brush"?a.alpha:a.maps[kind]]));converted.push(adaptCoreSample(a,kind,hash));}
@@ -1425,6 +1430,49 @@ let coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey
  function renderReferenceMesh(){if(!referenceMesh)return;try{if(!referenceViewer)referenceViewer=createBodyViewer($("core-mesh-canvas"));referenceViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("core-mesh-yaw").value),pitch:Number($("core-mesh-pitch").value),around:0,vertical:50,rotation:0,opacity:0,skin:[.68,.64,.60],referenceMesh});}catch(e){$("core-mesh-status").textContent=e.message;}}
  $("core-mesh-load").onclick=async()=>{const b=$("core-mesh-load");b.disabled=true;try{referenceMesh=parseBodyOBJ(await (await coreFetch("vendor/makehuman/base.obj")).text());$("core-mesh-status").textContent=referenceMesh.vertices+" body vertices · "+referenceMesh.faces+" body faces · helper groups excluded. Inspection only.";renderReferenceMesh();}catch(e){$("core-mesh-status").textContent=e.message;}finally{b.disabled=false;}};
  for(const id of ["core-mesh-yaw","core-mesh-pitch"])$(id).oninput=renderReferenceMesh;
+
+
+ // A sculpt edit is staged on a single contour and committed as one undoable action.
+ let sculptDraft=null,sculptBase=null,sculptTarget=null,activeFamily=null;
+ const sculptStatus=s=>{$("sculpt-status").textContent=s;status(s);};
+ function sculptPreview(){const box=$("sculpt-preview");box.replaceChildren();$("sculpt-apply").disabled=!sculptDraft;if(!sculptDraft)return;
+  const spec=sculptSpec(sculptDraft),d=sculptOutline(spec),s=node("svg",{viewBox:"0 0 300 110",width:"100%",height:110});
+  s.append(node("path",{d:"M10 98H290",stroke:"#808080","stroke-width":.5}));const points=spec.points.map(([t,w])=>[10+t*280,98-w*29]);s.append(node("polyline",{points:points.map(p=>p.join(",")).join(" "),stroke:"#F26C48","stroke-width":2,fill:"none"}));
+  for(const [x,y] of points)s.append(node("circle",{cx:x,cy:y,r:4,fill:"#F26C48"}));box.append(s);
+  $("sculpt-result").textContent="Width: "+spec.width+" local SVG units · "+spec.points.length+" control points · "+d.length+" outline characters";
+ }
+ function sculptControls(){const box=$("sculpt-points");box.replaceChildren();if(!sculptDraft){sculptPreview();return;}
+  $("sculpt-width").value=sculptDraft.width;for(let i=0;i<sculptDraft.points.length;i++){const row=document.createElement("label"),caption=document.createElement("span"),slider=document.createElement("input");caption.textContent=Math.round(sculptDraft.points[i][0]*100)+"% along path · "+sculptDraft.points[i][1].toFixed(2)+"×";slider.type="range";slider.min=".02";slider.max="3";slider.step=".02";slider.value=sculptDraft.points[i][1];slider.oninput=()=>{sculptDraft.points[i][1]=Number(slider.value);caption.textContent=Math.round(sculptDraft.points[i][0]*100)+"% along path · "+Number(slider.value).toFixed(2)+"×";sculptPreview();};row.append(caption,slider);box.append(row);}sculptPreview();}
+ $("sculpt-load").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el||el.localName!=="path")throw Error("Select an open path with an explicit solid stroke, or an existing sculpted contour.");if(state.effects[el.id])throw Error("Remove material effects from the selected contour before sculpting.");
+  if(el.hasAttribute("data-vf-sculpt"))sculptDraft=readSculpt(el.getAttribute("data-vf-sculpt"),el.getAttribute("d"));
+  else{const d=el.getAttribute("d")||"",stroke=el.getAttribute("stroke"),width=Number(el.getAttribute("stroke-width"));if((d.match(/[Mm]/g)||[]).length!==1||/[Zz]/.test(d)||el.getAttribute("fill")!=="none"||!/^#[a-f0-9]{6}$/i.test(stroke||"")||!(width>0)||el.hasAttribute("stroke-dasharray")||el.hasAttribute("vector-effect")||el.hasAttribute("mask")||el.hasAttribute("clip-path"))throw Error("Use a single open, unfilled path with explicit solid stroke and width; dashed, masked, clipped and non-scaling strokes are not supported.");const g=sampledGeometry(el,120);if(!g)throw Error("Could not sample path centerline.");sculptDraft=sculptSpec({version:1,centerline:g.points,width,points:Array.from({length:7},(_,i)=>[i/6,1])});}
+  sculptBase=state.svg;sculptTarget=selected;sculptControls();sculptStatus("Contour loaded. Adjust widths, then apply as one undoable edit.");
+ }catch(e){sculptDraft=null;sculptControls();sculptStatus(e.message);}};
+ $("sculpt-width").oninput=()=>{if(!sculptDraft)return;try{const v=Number($("sculpt-width").value);sculptDraft=sculptSpec({...sculptDraft,width:v});sculptPreview();}catch(e){sculptStatus(e.message);}};
+ $("sculpt-core").onclick=()=>{try{if(!sculptDraft||!coreContour)throw Error("Load a contour and apply a Core lineweight profile in Assets first.");sculptDraft=sculptSpec({...sculptDraft,points:coreContour.points,asset:coreContour.id});sculptControls();sculptStatus("Core profile loaded into contour editor.");}catch(e){sculptStatus(e.message);}};
+ $("sculpt-reset").onclick=()=>{if(!sculptDraft)return;sculptDraft={...sculptDraft,points:Array.from({length:7},(_,i)=>[i/6,1])};delete sculptDraft.asset;sculptControls();};
+ $("sculpt-apply").onclick=()=>{try{if(!sculptDraft||state.svg!==sculptBase||selected!==sculptTarget)throw Error("Artwork or selection changed; reload contour.");const svg=parse(state.svg),el=lookup(svg,sculptTarget),spec=sculptSpec(sculptDraft);if(!el)throw Error("Contour missing.");const paint=el.hasAttribute("data-vf-sculpt")?el.getAttribute("fill"):el.getAttribute("stroke"),opacity=el.getAttribute("stroke-opacity");
+  el.setAttribute("d",sculptOutline(spec));el.setAttribute("fill",paint);el.setAttribute("stroke","none");el.removeAttribute("stroke-width");if(opacity!==null){el.setAttribute("fill-opacity",opacity);el.removeAttribute("stroke-opacity");}el.setAttribute("fill-rule","evenodd");el.setAttribute("data-vf-sculpt",JSON.stringify(spec));const next={...state,svg:serial(parse(serial(svg)))};commit(next,sculptTarget);sculptBase=state.svg;sculptStatus("Sculpted outline applied. Centerline and width profile retained in SVG.");
+ }catch(e){sculptStatus(e.message);}};
+ // Color links are stored on SVG components, so they survive project save, undo and SVG export.
+ $("family-link").onclick=()=>{try{const role=$("family-role").value,link=familyLink(activeFamily,role),colors=familyColors(paletteText($("palette-custom").value));edit(el=>{el.setAttribute("data-vf-family",link.id);el.setAttribute("data-vf-role",role);el.setAttribute("fill",colors[role]);},"Linked selected fill to "+link.id+" / "+role);}catch(e){status(e.message);}};
+ $("family-read").onclick=()=>{try{const el=selectedElement(),link=familyLink(el?.getAttribute("data-vf-family"),el?.getAttribute("data-vf-role"));activeFamily=link.id;$("family-active").textContent=link.id;$("family-role").value=link.role;status("Family selected. Enter five role colors in the custom palette before recoloring.");}catch(e){status(e.message);}};
+ $("family-recolor").onclick=()=>{try{const id=familyLink(activeFamily,"local").id,colors=familyColors(paletteText($("palette-custom").value)),svg=parse(state.svg);let n=0;for(const el of regions(svg))if(el.getAttribute("data-vf-family")===id){const role=el.getAttribute("data-vf-role");if(COLOR_ROLES.includes(role)){el.setAttribute("fill",colors[role]);n++;}}if(!n)throw Error("No linked regions in this family.");commit({...state,svg:serial(parse(serial(svg)))});status(n+" linked regions recolored in one edit.");}catch(e){status(e.message);}};
+ $("family-unlink").onclick=()=>edit(el=>{el.removeAttribute("data-vf-family");el.removeAttribute("data-vf-role");},"Removed selected color link; current fill retained.");
+ // Native UV placement is intentionally separate from physical-dimension sleeve layouts.
+ let nativeMesh=null,nativeViewer=null,nativeImage=null,nativeBusy=false;
+ const nativeAtlas=$("native-uv-atlas"),nativeGuide=$("native-uv-guide"),nativeCanvas=$("native-uv-preview");
+ const nativeStatus=s=>{$("native-uv-status").textContent=s;status(s);};
+ function nativeDraw(){if(!nativeMesh)return;try{if(!nativeViewer)nativeViewer=createBodyViewer(nativeCanvas);const settings={u:Number($("native-uv-u").value)/1000,v:Number($("native-uv-v").value)/1000,width:Number($("native-uv-width").value)/1000,rotation:Number($("native-uv-rotation").value),opacity:Number($("native-uv-opacity").value)/100};if(nativeImage)uvDecal(nativeAtlas,nativeImage,settings);else nativeAtlas.getContext("2d").clearRect(0,0,nativeAtlas.width,nativeAtlas.height);
+  nativeViewer.setArtwork(nativeAtlas);nativeViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("core-mesh-yaw").value),pitch:Number($("core-mesh-pitch").value),around:0,vertical:50,rotation:0,opacity:1,skin:[.68,.64,.60],referenceMesh:nativeMesh,atlas:true});
+ }catch(e){nativeStatus(e.message);}}
+ $("native-uv-load").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;try{nativeMesh=parseAnatomyUV(await (await coreFetch("vendor/makehuman/base.obj")).text());drawUVGuide(nativeGuide,nativeMesh);nativeDraw();nativeStatus(nativeMesh.vertices+" position/UV pairs · native atlas ready. Texture placement is not physical sizing.");}catch(e){nativeStatus(e.message);}finally{nativeBusy=false;}};
+ $("native-uv-capture").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;try{if(!nativeMesh)throw Error("Load native UV mesh first.");const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),768),image=await rasterCanvas(svg,w,h);if(nativeImage){nativeImage.width=1;nativeImage.height=1;}nativeImage=image;nativeDraw();nativeStatus("Captured current artwork. Tap the UV guide or adjust coordinates.");}catch(e){nativeStatus(e.message);}finally{nativeBusy=false;}};
+ bindFile("native-uv-image",async f=>{if(nativeBusy)return;if(!nativeMesh)throw Error("Load native UV mesh first.");if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>15000000)throw Error("Choose PNG/JPEG/WebP under 15 MB.");nativeBusy=true;const url=URL.createObjectURL(f);try{const image=reducedImage(await imageFromURL(url));if(nativeImage){nativeImage.width=1;nativeImage.height=1;}nativeImage=image;nativeDraw();nativeStatus("Local image loaded.");}finally{nativeBusy=false;URL.revokeObjectURL(url);}});
+ for(const id of ["native-uv-u","native-uv-v","native-uv-width","native-uv-rotation","native-uv-opacity","core-mesh-yaw","core-mesh-pitch"])$(id).addEventListener("input",nativeDraw);
+ nativeGuide.addEventListener("pointerdown",e=>{const b=nativeGuide.getBoundingClientRect();$("native-uv-u").value=Math.round(1000*Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)));$("native-uv-v").value=Math.round(1000*(1-Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))));nativeDraw();});
+ $("native-uv-export").onclick=()=>{if(!nativeMesh||!nativeImage)return nativeStatus("Load mesh and artwork first.");canvasDownload(nativeAtlas,"inklith-native-uv-texture.png");};
+ $("native-uv-view-export").onclick=()=>{if(nativeMesh)canvasDownload(nativeCanvas,"inklith-anatomy-preview.png");};
 
  setPanel("layers");init();
 })();
