@@ -8,7 +8,7 @@ import {mkdtemp} from "node:fs/promises";
 import {tmpdir} from "node:os";
 const here=dirname(fileURLToPath(import.meta.url)),out=join(here,"public");
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
-for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","svg-path.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
+for(const file of ["index.html","studio.css","inklith-icon.svg","core.mjs","svg-path.mjs","app.mjs","trace-core.mjs","trace-worker.mjs","advanced.mjs","linework.mjs","finish-presets.mjs","asset-core.mjs","brush.mjs","psd.mjs","psd-export.mjs","production.mjs","geometry-study.mjs","precision-geometry.mjs","color-lab.mjs","body-studio.mjs","quality.mjs","asset-core-runtime.mjs","sculpt.mjs","anatomy-uv.mjs","composition-state.mjs","transform-tools.mjs","workspace-routes.mjs","surface-warp.mjs","document-model.mjs","raster-paint.mjs"])await copyFile(join(here,"..",file),join(out,file));
 console.log("Prepared twenty-eight public-safe runtime files; no source, credentials or private references copied.");
 // Existing browser PSD engine, governed by the upstream registry.
 const registry=validateUpstreamRegistry(await readUpstreamRegistry()),psdPin=registry.existingRuntime[0];
@@ -32,6 +32,22 @@ try{
  console.log("Packaged existing ag-psd "+psdPin.version+" with verified transitive integrity and license inventory.");
  console.log("PSD runtime installed from a committed lock with all three integrity values pinned.");
 }finally{await rm(psdTemp,{recursive:true,force:true});}
+// Exact approved Paper.js package, loaded only for precision geometry.
+const paperTemp=await mkdtemp(join(tmpdir(),"inklith-paper-"));
+try{
+ const locked=join(here,"..","build","paper-runtime");
+ for(const file of ["package.json","package-lock.json"])await copyFile(join(locked,file),join(paperTemp,file));
+ const pin=registry.approvedRuntimePackages?.find(p=>p.package==="paper"),lock=JSON.parse(await readFile(join(paperTemp,"package-lock.json"),"utf8")),n=lock.packages?.["node_modules/paper"];
+ if(pin?.version!=="0.17.0"||pin.artifact!=="dist/paper-core.js"||!/^sha512-[A-Za-z0-9+/]{86}==$/.test(pin.integrity)||lock.lockfileVersion!==3||Object.keys(lock.packages).length!==2||lock.packages[""]?.dependencies?.paper!==pin.version||n?.version!==pin.version||n.integrity!==pin.integrity||n.resolved!=="https://registry.npmjs.org/paper/-/paper-0.17.0.tgz"||Object.keys(n.dependencies||{}).length)throw Error("Precision package lock mismatch.");
+ execFileSync("npm",["ci","--prefix",paperTemp,"--ignore-scripts","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],{stdio:"inherit"});
+ const pkg=join(paperTemp,"node_modules","paper"),meta=JSON.parse(await readFile(join(pkg,"package.json"),"utf8"));
+ if(meta.version!==pin.version||meta.license!=="MIT"||Object.keys(meta.dependencies||{}).length)throw Error("Unexpected precision package metadata.");
+ await copyFile(join(pkg,pin.artifact),join(out,"vendor","paper-core.js"));
+ await copyFile(join(pkg,"LICENSE.txt"),join(out,"vendor","paper-LICENSE.txt"));
+ await writeFile(join(out,"vendor","PAPER-NOTICE.txt"),"Paper.js 0.17.0 MIT. Matrix based on goog.graphics.AffineTransform, Copyright 2008 The Closure Library Authors, Apache-2.0; see Apache-2.0.txt.\n");
+ await writeFile(join(out,"vendor","PAPER-DEPENDENCY.json"),JSON.stringify(pin,null,2));
+ console.log("Packaged pinned Paper.js 0.17.0 core (optional precision geometry).");
+}finally{await rm(paperTemp,{recursive:true,force:true});}
 // The public release probe reports only the checked-out public Git commit, never credentials.
 let releaseCommit=null;try{const candidate=execFileSync("git",["rev-parse","HEAD"],{cwd:here,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();if(/^[a-f0-9]{40}$/.test(candidate))releaseCommit=candidate;}catch{}
 if(!releaseCommit&&/^[a-f0-9]{40}$/.test(process.env.WORKERS_CI_COMMIT_SHA||""))releaseCommit=process.env.WORKERS_CI_COMMIT_SHA;

@@ -11,6 +11,7 @@ import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThi
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
+import {precisionOperand,precisionGeometry} from "./precision-geometry.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
@@ -1698,6 +1699,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Geometry studies use a bounded alpha sampling grid and reconstruct editable paths.
  // Source geometry, material effects and project history remain unchanged until approval.
  if($("geometry-study-preview")){
+  const syncGeometryEngine=()=>{const precise=$("geometry-study-engine").value==="precision";$("geometry-precision-controls").hidden=!precise;for(const id of ["geometry-study-grid","geometry-study-offset","geometry-study-smooth"])$(id).disabled=precise;};$("geometry-study-engine").onchange=syncGeometryEngine;syncGeometryEngine();
   $("geometry-study-preview").onclick=async()=>{
    if(localBusy)return;localBusy=true;const btn=$("geometry-study-preview");btn.disabled=true;localSourcePanel="geometry";
    const base=structuredClone(state),key=JSON.stringify(state),op=$("geometry-study-operation").value,paint=$("geometry-study-color").value;
@@ -1739,6 +1741,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
      if(keep)target.parentNode.insertBefore(shape,target.nextSibling);else target.parentNode.replaceChild(shape,target);
      const next={...base,name:treatmentName(base,"Tapered contour"),svg:serial(parse(serial(svg))),effects:keep?base.effects:{}};
      showLocalFinish(next,key,"geometry","Editable sampled variable-width outline");return;
+    }
+    if($("geometry-study-engine").value==="precision"){
+     if(!["union","intersect","subtract","xor","offset","border"].includes(op))throw Error("Use Sampled geometry for stroke expansion.");
+     const operands=checked.map(el=>precisionOperand(el,original)),distance=Number($("geometry-precision-offset").value),keep=$("geometry-study-keep").checked;
+     finishStatus("Computing precision geometry locally…");
+     const result=await precisionGeometry({operation:op,operands,distance});if(!result.d)throw Error("No filled area remains. Adjust selection or offset.");
+     const vb=parseViewBox(original.getAttribute("viewBox")),[x,y,w,h]=result.bounds,minX=Math.min(vb[0],x),minY=Math.min(vb[1],y),maxX=Math.max(vb[0]+vb[2],x+w),maxY=Math.max(vb[1]+vb[3],y+h),box=[minX,minY,maxX-minX,maxY-minY];
+     const svg=keep?parse(base.svg):node("svg",{viewBox:box.join(" ")});svg.setAttribute("viewBox",box.join(" "));
+     svg.append(node("path",{id:uid(),d:result.d,fill:paint,stroke:"none","fill-rule":"nonzero","data-vf-label":"Precision geometry / "+op}));
+     showLocalFinish({...base,name:treatmentName(base,"Precision "+op),svg:serial(parse(serial(svg))),effects:keep?base.effects:{}},key,"geometry","Paper.js precision "+op+" · editable path · "+Number(result.area.toFixed(2))+" square artboard units · source fill silhouette only");return;
     }
     const vb=parseViewBox(original.getAttribute("viewBox")),pad=Math.max(vb[2],vb[3])*((op==="offset"||op==="border")?.26:.04),box=[vb[0]-pad,vb[1]-pad,vb[2]+2*pad,vb[3]+2*pad],edge=Number($("geometry-study-grid").value);
     if(![160,240,320].includes(edge))throw Error("Invalid sampling resolution.");

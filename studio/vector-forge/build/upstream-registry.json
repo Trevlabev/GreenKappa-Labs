@@ -18,7 +18,7 @@
         "version": "0.17.0",
         "tagCommit": "72fa13a12af6af764e7f2c1c4f0564115d573479",
         "sameAsAcquiredCommit": false,
-        "integrityStatus": "pending CI observation; no runtime approval",
+        "integrityStatus": "pinned from CI; published package approved separately, acquired snapshot remains research-only",
         "scope": "test-only browser bundle, isolated synthetic inputs"
       }
     },
@@ -296,5 +296,18 @@
       "developerOnly": true
     }
   ],
-  "policy": "No new candidate approved before file-level licensing, exact package integrity, comparative tests, isolated adapter and browser acceptance. No research archives, private assets or remote imports in runtime."
+  "policy": "No new candidate approved before file-level licensing, exact package integrity, comparative tests, isolated adapter and browser acceptance. No research archives, private assets or remote imports in runtime.",
+  "approvedRuntimePackages": [
+    {
+      "package": "paper",
+      "version": "0.17.0",
+      "integrity": "sha512-AWHQVUNScPN/swbCg0wwb2bTerMieraol76Fpn1s+7Zw7R6mMyI0QltMkj/XOS3Jv+9785q0p4eLsYggn63ZQw==",
+      "tagCommit": "72fa13a12af6af764e7f2c1c4f0564115d573479",
+      "artifact": "dist/paper-core.js",
+      "license": "MIT; Closure Library Matrix Apache-2.0 attribution",
+      "status": "approved published package for bounded opt-in precision geometry",
+      "evidence": "successful research job 143876026679; trust on first use",
+      "dependencies": []
+    }
+  ]
 }
