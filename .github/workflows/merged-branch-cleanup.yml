@@ -1,62 +1,65 @@
-name: One-time merged branch cleanup
+name: INKLITH one-time archived branch cleanup
 on:
   push:
     branches: [feature/vector-forge-studio]
     paths:
-      - '.github/workflows/merged-branch-cleanup.yml'
       - '.github/merged-branch-cleanup.json'
-  workflow_dispatch:
+      - '.github/workflows/merged-branch-cleanup.yml'
 permissions:
   contents: write
   pull-requests: read
 concurrency:
-  group: greenkappa-merged-branch-cleanup
+  group: inklith-one-time-archive
   cancel-in-progress: false
 jobs:
-  prune:
+  archive:
     if: github.ref == 'refs/heads/feature/vector-forge-studio'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Delete only verified, unchanged, merged temporary branches
+      - name: Archive verified historical revisions before scoped branch deletion
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 - <<'PY'
-          import json, re, subprocess
-          def run(*args, check=True):
-              return subprocess.run(args, check=check, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-          def api(path):
-              return json.loads(run("gh","api",path).stdout)
-          repo = "Trevlabev/GreenKappa-Labs"
-          rows = json.load(open(".github/merged-branch-cleanup.json"))
-          opened = json.loads(run("gh","api","--paginate","--slurp",f"repos/{repo}/pulls?state=open&per_page=100").stdout)
-          protected = {ref for page in opened for pr in page for ref in [pr["head"]["ref"],pr["base"]["ref"]]}
-          deleted = 0
+          python3 -u - <<'PY'
+          import json,re,subprocess
+          repo="Trevlabev/GreenKappa-Labs"
+          def run(*args,check=True):
+              return subprocess.run(args,check=check,text=True,capture_output=True)
+          def remote(ref):
+              rows=run("git","ls-remote","origin",ref).stdout.splitlines()
+              return rows[0].split()[0] if rows else None
+          def protected():
+              pages=json.loads(run("gh","api","--paginate","--slurp",f"repos/{repo}/pulls?state=open&per_page=100").stdout)
+              return {r for page in pages for pr in page for r in [pr["head"]["ref"],pr["base"]["ref"]]}
+          rows=json.load(open(".github/merged-branch-cleanup.json"))
+          allowed={"feature/inklith-lite-identity-kit","assets/inklith-core-001","feature/inklith-full","staging/inklith-full-asset-core-001","staging/inklith-lite-016","staging/inklith-lite-017","staging/inklith-lite-018","staging/inklith-lite-019-assets","staging/inklith-lite-020-sculpt","staging/inklith-lite-021-anatomy"}
+          if {x["branch"] for x in rows}!=allowed:raise SystemExit("Archive scope mismatch.")
+          if run("git","merge-base","--is-ancestor","6d6136f111ffdb76d703d41196f215614319e662","HEAD",check=False).returncode:raise SystemExit("Validated foundation missing.")
+          deleted=0
           for row in rows:
-              branch, sha, base, prn = (row[k] for k in ("branch","sha","base","pr"))
-              if branch in protected or base not in ("main","feature/vector-forge-studio") or not re.fullmatch(r"[a-f0-9]{40}",sha):
-                  print("SKIP protected or invalid:",branch); continue
-              if not re.match(r"^(staging/inklith-lite-|hotfix/inklith-lite-|automation/|feature/(games-editorial|nsr-approved-vertical|nsr-poster-listing|sgld-homepage-)|fix/(no-such-room|nsr-))",branch):
-                  print("SKIP outside approved cleanup scope:",branch); continue
-              pr = api(f"repos/{repo}/pulls/{prn}")
-              if not pr["merged"] or pr["head"]["ref"] != branch or pr["head"]["sha"] != sha or pr["base"]["ref"] != base:
-                  print("SKIP PR mismatch:",branch); continue
-              remote=run("git","ls-remote","--heads","origin",f"refs/heads/{branch}").stdout.split()
-              if not remote:
-                  print("ALREADY ABSENT:",branch); continue
-              if remote[0]!=sha:
-                  print("SKIP branch advanced:",branch); continue
-              ancestor=run("git","merge-base","--is-ancestor",sha,f"refs/remotes/origin/{base}",check=False)
-              if ancestor.returncode:
-                  print("SKIP not reachable from permanent destination:",branch); continue
-              result=run("git","push",f"--force-with-lease=refs/heads/{branch}:{sha}","origin",f":refs/heads/{branch}",check=False)
-              if result.returncode:
-                  print("SKIP protected or deletion denied:",branch); continue
-              deleted+=1
-              print("DELETED",branch,sha[:8])
-          print(f"Deleted {deleted} of {len(rows)} reviewed temporary branches.")
+              b,sha,policy=row["branch"],row["sha"],row["policy"]
+              ref="refs/heads/"+b
+              tag="refs/tags/inklith-archive/"+b
+              if not re.fullmatch(r"[a-f0-9]{40}",sha):raise SystemExit("Invalid expected commit.")
+              if b in protected():print("SKIP open pull request:",b);continue
+              if remote(ref)!=sha:print("SKIP absent or advanced:",b);continue
+              if policy=="ancestor":
+                  if run("git","merge-base","--is-ancestor",sha,"HEAD",check=False).returncode:print("SKIP not integrated:",b);continue
+              elif policy!="archive-recovered":raise SystemExit("Unknown archive policy.")
+              old=remote(tag)
+              if old and old!=sha:print("SKIP archive tag mismatch:",b);continue
+              if not old:
+                  result=run("git","push","origin",sha+":"+tag,check=False)
+                  if result.returncode:print("SKIP archive creation denied:",b);continue
+              if remote(tag)!=sha:print("SKIP archive verification failed:",b);continue
+              if b in protected():print("SKIP newly opened pull request:",b);continue
+              result=run("git","push","--force-with-lease="+ref+":"+sha,"origin",":"+ref,check=False)
+              if result.returncode or remote(ref):print("SKIP deletion denied or changed:",b);continue
+              print("ARCHIVED AND REMOVED",b,sha);deleted+=1
+          print(f"Removed {deleted} of {len(rows)} branches, preserving exact commit archive tags.")
+          if deleted!=len(rows):print("::notice::Some branches were preserved because a safety check did not pass.")
           PY

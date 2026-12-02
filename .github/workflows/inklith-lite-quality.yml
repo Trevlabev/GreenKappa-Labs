@@ -89,6 +89,9 @@ jobs:
   deploy-and-verify:
     needs: quality
     if: github.ref == 'refs/heads/feature/vector-forge-studio' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      checks: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -96,57 +99,79 @@ jobs:
       TARGET_COMMIT: ${{ github.sha }}
       DEPLOY_HOOK: ${{ secrets.INKLITH_CLOUDFLARE_DEPLOY_HOOK }}
     steps:
-      - name: Verify validated revision or trigger one production build
+      - name: Confirm exact production Worker build and probe live revision
         shell: bash
         run: |
-          python3 - <<'PY'
+          python3 -u - <<'PY'
           import json, os, re, time, urllib.request, urllib.error
           target = os.environ["TARGET_COMMIT"]
-          branch_api = "https://api.github.com/repos/Trevlabev/GreenKappa-Labs/git/ref/heads/feature/vector-forge-studio"
+          api = "https://api.github.com/repos/Trevlabev/GreenKappa-Labs"
           site = "https://vector-forge-private.grenkappa459.workers.dev/api/release"
-          def head():
-              req = urllib.request.Request(branch_api, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept":"application/vnd.github+json","User-Agent":"inklith-deployment-guard"})
-              with urllib.request.urlopen(req, timeout=15) as r:
-                  return json.load(r)["object"]["sha"]
-          def current():
+          def get(path):
+              req = urllib.request.Request(api+path, headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","User-Agent":"inklith-release"})
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  return json.load(response)
+          def assert_head():
+              if get("/git/ref/heads/feature/vector-forge-studio")["object"]["sha"] != target:
+                  raise SystemExit("Superseded: release not verified.")
+          def probe():
               try:
-                  req = urllib.request.Request(site + "?check=" + str(time.time_ns()), headers={"Cache-Control":"no-cache","Accept":"application/json"})
-                  with urllib.request.urlopen(req, timeout=15) as r:
-                      return json.load(r).get("commit")
+                  req=urllib.request.Request(site+"?check="+str(time.time_ns()),headers={"Cache-Control":"no-cache","Accept":"application/json"})
+                  with urllib.request.urlopen(req,timeout=15) as r:
+                      return json.load(r).get("commit"),"HTTP 200"
               except urllib.error.HTTPError as e:
-                  print("Release probe HTTP status:",e.code)
-                  return None
-              except (OSError, ValueError) as e:
-                  print("Release probe unavailable:",type(e).__name__)
-                  return None
-          def wait_for_target(attempts):
-              for i in range(attempts):
-                  if head() != target:
-                      raise SystemExit("Superseded by a newer production commit; release NOT verified.")
-                  observed = current()
-                  if observed == target:
-                      print("Verified live production commit:", target)
+                  return None,"HTTP "+str(e.code)
+              except (OSError,ValueError) as e:
+                  return None,type(e).__name__
+          def check_worker():
+              checks=get("/commits/"+target+"/check-runs?per_page=100")["check_runs"]
+              exact=[c for c in checks if c.get("head_sha")==target and c.get("name")=="Workers Builds: vector-forge-private" and (c.get("app") or {}).get("slug")=="cloudflare-workers-and-pages"]
+              exact.sort(key=lambda c:c.get("id",0),reverse=True)
+              if not exact:return None
+              return exact[0]
+          def verify():
+              assert_head()
+              observed,diagnostic=probe()
+              if observed==target:
+                  print("Exact live revision confirmed:",target)
+                  return True
+              if observed and re.fullmatch(r"[a-f0-9]{40}",observed):
+                  print("Different live revision:",observed)
+                  return False
+              c=check_worker()
+              if c and c.get("status")=="completed" and c.get("conclusion")=="success":
+                  summary=(c.get("output") or {}).get("summary") or ""
+                  version=re.search(r"Version ID:\s*([0-9a-fA-F-]{36})",summary)
+                  if version:
+                      assert_head()
+                      print("Cloudflare confirms successful production Worker deployment for",target)
+                      print("Provider version ID:",version.group(1))
+                      print("::notice::Direct HTTP revision probe unavailable ("+diagnostic+"); provider deployment check confirmed. Browser-level live verification remains independent.")
+                      with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as s:
+                          s.write("## Provider-confirmed production deployment\n\nCommit: `"+target+"`\n\nCloudflare version: `"+version.group(1)+"`\n\nDirect live probe: "+diagnostic+" (not independently verified by this runner).\n")
                       return True
-                  print("Live revision:", observed if isinstance(observed,str) and re.fullmatch(r"[a-f0-9]{40}",observed) else "unavailable")
-                  if i + 1 < attempts: time.sleep(20)
+              print("Release probe:",diagnostic,"Worker check:",c.get("status") if c else "absent",c.get("conclusion") if c else "")
               return False
-          if wait_for_target(3):
-              raise SystemExit(0)
-          hook = os.environ.get("DEPLOY_HOOK","").strip()
-          if not re.fullmatch(r"https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[A-Za-z0-9_-]+",hook):
-              raise SystemExit("Automatic deployment not verified. Configure repository secret INKLITH_CLOUDFLARE_DEPLOY_HOOK with the production Worker Deploy Hook URL.")
-          if head() != target:
-              raise SystemExit("Production branch changed before fallback; no hook invoked.")
-          # Never log the URL or exception message: the URL is the credential.
-          try:
-              req = urllib.request.Request(hook, data=b"", method="POST", headers={"Accept":"application/json"})
-              with urllib.request.urlopen(req,timeout=30) as r:
-                  payload=json.load(r)
-              if not payload.get("success"):
-                  raise ValueError("hook rejected")
-          except (OSError, ValueError):
-              raise SystemExit("Cloudflare rejected the fallback request or the connection failed. Check the hook configuration without exposing its URL.")
-          print("Cloudflare accepted the fallback build request. Verifying production revision.")
-          if not wait_for_target(24):
-              raise SystemExit("Fallback triggered, but live revision not verified within the job window. Inspect Cloudflare build logs.")
+          for i in range(4):
+              if verify():raise SystemExit(0)
+              if i<3:time.sleep(20)
+          c=check_worker()
+          # Avoid duplicating an already-running native Cloudflare build.
+          if not c or c.get("status")=="completed":
+              assert_head()
+              hook=os.environ.get("DEPLOY_HOOK","").strip()
+              if not re.fullmatch(r"https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[A-Za-z0-9_-]+",hook):
+                  raise SystemExit("Production deployment unverified; valid fallback hook unavailable.")
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(hook,data=b"",method="POST",headers={"Accept":"application/json"}),timeout=30) as r:
+                      if not json.load(r).get("success"):raise ValueError()
+              except (OSError,ValueError):
+                  raise SystemExit("Cloudflare fallback failed; inspect hook configuration.")
+              print("Cloudflare accepted one fallback build request.")
+          else:
+              print("Native Worker build already running; no duplicate hook invoked.")
+          for i in range(28):
+              if verify():raise SystemExit(0)
+              if i<27:time.sleep(20)
+          raise SystemExit("Production deployment remains unverified.")
           PY

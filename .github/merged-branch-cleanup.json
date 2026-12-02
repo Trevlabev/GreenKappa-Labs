@@ -1,242 +1,52 @@
 [
   {
-    "branch": "automation/consistent-secondary-nav-20261118",
-    "sha": "695e5b954630b5425c0a8270b535af9c26435fc6",
-    "base": "main",
-    "pr": 28
+    "branch": "assets/inklith-core-001",
+    "sha": "981b6029785ac200ef1598bf6ddd52d9e26e3322",
+    "policy": "archive-recovered"
   },
   {
-    "branch": "automation/marketing-polish-low-risk-20261118",
-    "sha": "b6ce8565677e8e46710496f3bb0672b6b3dd20c2",
-    "base": "main",
-    "pr": 26
+    "branch": "feature/inklith-full",
+    "sha": "25eb025bef9279cfcb6ec50b217df89b439bc245",
+    "policy": "archive-recovered"
   },
   {
-    "branch": "automation/reduce-browser-ci-runs-20261118",
-    "sha": "b75970d21d10e64ddaeea43a44211db8140912cb",
-    "base": "main",
-    "pr": 24
+    "branch": "feature/inklith-lite-identity-kit",
+    "sha": "a74720bba9bd8ae8c8e37491cceb72a269de2218",
+    "policy": "ancestor"
   },
   {
-    "branch": "automation/responsive-marketing-qa-20261118",
-    "sha": "92b2ead43e8030a87311a80335da3ca592e6a086",
-    "base": "main",
-    "pr": 29
+    "branch": "staging/inklith-full-asset-core-001",
+    "sha": "403a1a6509633d535ee9dd2ada3187807527f691",
+    "policy": "archive-recovered"
   },
   {
-    "branch": "feature/games-editorial-clarity-20261118",
-    "sha": "50e378b42c295216c7be0dddb871784e749d081c",
-    "base": "main",
-    "pr": 30
+    "branch": "staging/inklith-lite-016",
+    "sha": "297b93ab375b839546a6d675a90259492d60028c",
+    "policy": "ancestor"
   },
   {
-    "branch": "feature/nsr-approved-vertical-poster-home-gallery-20261118",
-    "sha": "d9c2a6bcbd6718c2fa4a0ec717d3a2c2bb5e2eba",
-    "base": "main",
-    "pr": 20
+    "branch": "staging/inklith-lite-017",
+    "sha": "fe63e449f3476d5f3b5a8616ba36515108c81ac3",
+    "policy": "ancestor"
   },
   {
-    "branch": "feature/nsr-poster-listing-latest-main-20261118",
-    "sha": "2578cfc028754deb9f803ff5d906aa7685c03296",
-    "base": "main",
-    "pr": 23
+    "branch": "staging/inklith-lite-018",
+    "sha": "cdd86f9a086fade46b2f15d1cf27dc10658ba3e8",
+    "policy": "ancestor"
   },
   {
-    "branch": "feature/sgld-homepage-animated-card-20261120",
-    "sha": "810a26c66fe364531dd5c87807705f648a127f06",
-    "base": "main",
-    "pr": 34
+    "branch": "staging/inklith-lite-019-assets",
+    "sha": "d3a4036d16f5843f53d3afe983b47386dd6c39d0",
+    "policy": "ancestor"
   },
   {
-    "branch": "feature/sgld-homepage-two-placement-update-20261120",
-    "sha": "002a52eed7344bce86d594fa8e5d39a9b2b0c4b7",
-    "base": "main",
-    "pr": 33
+    "branch": "staging/inklith-lite-020-sculpt",
+    "sha": "3b795f69e28008975eb9640321fee75b6edb9660",
+    "policy": "ancestor"
   },
   {
-    "branch": "fix/no-such-room-page-rebuild-20261117",
-    "sha": "2f853812ffeb0ee0eaf4576e99ce3fd437947a70",
-    "base": "main",
-    "pr": 2
-  },
-  {
-    "branch": "fix/no-such-room-remove-unfinished-art-20261117",
-    "sha": "6c887d1a88a6a6135f1a5d4d7f5f1dad7016e181",
-    "base": "main",
-    "pr": 3
-  },
-  {
-    "branch": "fix/nsr-remove-sitewide-art-and-layout-20261117",
-    "sha": "1d5aa56bd4fd25f4ab0c69ec575fa0044dd2345e",
-    "base": "main",
-    "pr": 4
-  },
-  {
-    "branch": "fix/nsr-simplified-page-20261118",
-    "sha": "06b30e41608a8481abae961b70ecf45cdf02c67d",
-    "base": "main",
-    "pr": 17
-  },
-  {
-    "branch": "hotfix/inklith-lite-030-navigation",
-    "sha": "fed51df72d41f1f4157e554f46b06519acf4d636",
-    "base": "feature/vector-forge-studio",
-    "pr": 51
-  },
-  {
-    "branch": "hotfix/inklith-lite-0302-director",
-    "sha": "b215776161aa72135b57ee4cfd81ba545566cc29",
-    "base": "feature/vector-forge-studio",
-    "pr": 52
-  },
-  {
-    "branch": "hotfix/inklith-lite-0303-mobile",
-    "sha": "66690604bd9181f03eb189e7a79e4c0779b618e9",
-    "base": "feature/vector-forge-studio",
-    "pr": 53
-  },
-  {
-    "branch": "hotfix/inklith-lite-03421-psd",
-    "sha": "4b22656df28bf4b871e5851ef7b0c6762a66abfb",
-    "base": "feature/vector-forge-studio",
-    "pr": 65
-  },
-  {
-    "branch": "hotfix/inklith-lite-03422-psd-compat",
-    "sha": "41ce627c9669284f78ce7fe82597467622148f3a",
-    "base": "feature/vector-forge-studio",
-    "pr": 66
-  },
-  {
-    "branch": "hotfix/inklith-lite-03423-psd-recompose",
-    "sha": "404b492c211db24ed4e52396b6d81e409e7b5abe",
-    "base": "feature/vector-forge-studio",
-    "pr": 67
-  },
-  {
-    "branch": "staging/inklith-lite-022-surface-placement",
-    "sha": "79450f9a6c6c9e4bd9b28b927a8edebde509d85e",
-    "base": "feature/vector-forge-studio",
-    "pr": 41
-  },
-  {
-    "branch": "staging/inklith-lite-023-tattoo-manipulation",
-    "sha": "e20f98cf484b3e7aed5317efc40d01c19c138ca5",
-    "base": "feature/vector-forge-studio",
-    "pr": 42
-  },
-  {
-    "branch": "staging/inklith-lite-024-anatomical-realism",
-    "sha": "a80a41eda0cffc3b98431ca19b8ed7dd552ab23d",
-    "base": "feature/vector-forge-studio",
-    "pr": 43
-  },
-  {
-    "branch": "staging/inklith-lite-025-wrap-rotate",
-    "sha": "24ee0905c6cfb79db5022b902d2377436dfeeb3c",
-    "base": "feature/vector-forge-studio",
-    "pr": 44
-  },
-  {
-    "branch": "staging/inklith-lite-026-integrity",
-    "sha": "9e9a0f12904068d68ae7e3fbd17781a25c4285c2",
-    "base": "feature/vector-forge-studio",
-    "pr": 45
-  },
-  {
-    "branch": "staging/inklith-lite-027-direct-manipulation",
-    "sha": "70d89cfe06531b0a5adf51209f598aa0323bb359",
-    "base": "feature/vector-forge-studio",
-    "pr": 46
-  },
-  {
-    "branch": "staging/inklith-lite-028-workspaces",
-    "sha": "750d6ac962fd1ab96926ca2234d7ea8e4de39f5c",
-    "base": "feature/vector-forge-studio",
-    "pr": 47
-  },
-  {
-    "branch": "staging/inklith-lite-029-surface-warp",
-    "sha": "9845630e7cdd84c6dbcf96360d547441256a2ac4",
-    "base": "feature/vector-forge-studio",
-    "pr": 48
-  },
-  {
-    "branch": "staging/inklith-lite-030-document",
-    "sha": "ebfb9b06f36d9235ebd2f6c36517ac221814f4d6",
-    "base": "feature/vector-forge-studio",
-    "pr": 49
-  },
-  {
-    "branch": "staging/inklith-lite-031-hybrid-drawing",
-    "sha": "bd18554e54a496eefbd71f93aac452b705f15144",
-    "base": "feature/vector-forge-studio",
-    "pr": 50
-  },
-  {
-    "branch": "staging/inklith-lite-032-brush-dynamics",
-    "sha": "ebc422f22efbd04ac15cf0d6e8cd7df8288ddf8d",
-    "base": "feature/vector-forge-studio",
-    "pr": 54
-  },
-  {
-    "branch": "staging/inklith-lite-033-creative-material",
-    "sha": "73595fe58a1bd9c1cc31061ebae4eb609e73b569",
-    "base": "feature/vector-forge-studio",
-    "pr": 57
-  },
-  {
-    "branch": "staging/inklith-lite-0321-canvas-navigation",
-    "sha": "2c99e65ae20137a7cf4bfb454a8f556ee73a5ca4",
-    "base": "feature/vector-forge-studio",
-    "pr": 55
-  },
-  {
-    "branch": "staging/inklith-lite-0322-raster-transform",
-    "sha": "ddd9b3084c9b49b6b78b9c55c4868593e882360f",
-    "base": "feature/vector-forge-studio",
-    "pr": 56
-  },
-  {
-    "branch": "staging/inklith-lite-0331-surface-lighting",
-    "sha": "337f46a30fd097e6e982439c4607c7f095327cec",
-    "base": "feature/vector-forge-studio",
-    "pr": 58
-  },
-  {
-    "branch": "staging/inklith-lite-0332-material-construction",
-    "sha": "a618702e866a01e5cbe0e5dafedd418a1f89a64d",
-    "base": "feature/vector-forge-studio",
-    "pr": 59
-  },
-  {
-    "branch": "staging/inklith-lite-0333-textile",
-    "sha": "2bc6b0fabb905a9c0ecaba8b2208952c8de7d36f",
-    "base": "feature/vector-forge-studio",
-    "pr": 60
-  },
-  {
-    "branch": "staging/inklith-lite-0334-optical",
-    "sha": "5760bdf16d2a308d85010328a578af05b38c8cb5",
-    "base": "feature/vector-forge-studio",
-    "pr": 61
-  },
-  {
-    "branch": "staging/inklith-lite-0340-director-modes",
-    "sha": "ae36a900e4e244c305546d733101e8eeeca56364",
-    "base": "feature/vector-forge-studio",
-    "pr": 62
-  },
-  {
-    "branch": "staging/inklith-lite-0341-candidates",
-    "sha": "0d734ff3f23904bdf50ea4729f56df1b69922cae",
-    "base": "feature/vector-forge-studio",
-    "pr": 63
-  },
-  {
-    "branch": "staging/inklith-lite-0342-image-native",
-    "sha": "cf22b8d7d983c70ea8a6812077b738b3aa10511b",
-    "base": "feature/vector-forge-studio",
-    "pr": 64
+    "branch": "staging/inklith-lite-021-anatomy",
+    "sha": "cb92fbc0bca4aae80bfdf3ce4bd91a61acc24099",
+    "policy": "ancestor"
   }
 ]
