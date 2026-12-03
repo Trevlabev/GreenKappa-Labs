@@ -88,6 +88,7 @@ jobs:
             sleep 1
           done
           node build/material-render-audit.mjs /tmp/inklith-material-audit
+          node build/artistic-audit.mjs /tmp/inklith-artistic-audit
           node tests/mobile-workflows.smoke.mjs
           node tests/hybrid-browser.smoke.mjs
       - name: Retain actual material render audit
@@ -96,6 +97,14 @@ jobs:
         with:
           name: inklith-material-audit
           path: /tmp/inklith-material-audit/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain artistic corpus audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-artistic-audit
+          path: /tmp/inklith-artistic-audit/
           if-no-files-found: warn
           retention-days: 14
       - name: Optional WebKit diagnostic
