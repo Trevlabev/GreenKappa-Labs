@@ -98,7 +98,15 @@
       "workstream": "materials/anatomy",
       "disposition": "module-candidate",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "f105b1d68ac17f4ee1c5cbc563de820166decba3",
+        "files": [
+          "src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js"
+        ],
+        "note": "Reviewed GGX distribution/visibility, Schlick and anisotropy organization; no source copied or runtime package added.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
     },
     {
       "repository": "RodZill4/material-maker",
@@ -138,7 +146,16 @@
       "workstream": "materials",
       "disposition": "specification-review",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "51b14a8afa42441881254d22a5fe807a95f35591",
+        "files": [
+          "README.md",
+          "reference/open_pbr_surface.mtlx"
+        ],
+        "note": "Reviewed material parameter vocabulary (metalness, roughness, IOR, anisotropy, coat, transmission). No implementation or assets copied; not OpenPBR compliance.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
     },
     {
       "repository": "AcademySoftwareFoundation/MaterialX",
@@ -146,7 +163,15 @@
       "workstream": "materials",
       "disposition": "specification-review",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "670d0928feb760bdc7c52f86690aa0837afe35cd",
+        "files": [
+          "libraries/pbrlib/genglsl/lib/mx_microfacet.glsl"
+        ],
+        "note": "Reviewed Schlick Fresnel variants. No source copied; full graph implementation and licensing review pending.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
     },
     {
       "repository": "adobe/openpbr-bsdf",

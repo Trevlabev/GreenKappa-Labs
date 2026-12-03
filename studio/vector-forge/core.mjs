@@ -1,3 +1,4 @@
+import {roundedOpticalPaint} from "./optical-form.mjs";
 import {smoothSamples} from "./advanced.mjs";
 export function strokeOutline(points,width=8){
  if(!Array.isArray(points)||points.length<2)return "";
@@ -137,13 +138,14 @@ export const COMPONENT_OPTICS=Object.freeze({polished:"Polished metal",brushed:"
 const OPTIC_ROOMS=Object.freeze({softbox:["#e8efff","#a5b3ca","#242c40","#101521","#d9e5f8"],horizon:["#ffe7c4","#8eb4d1","#30445e","#201a28","#d1a579"],neon:["#f4dfff","#d763ef","#352057","#141021","#35ded5"]});
 export function componentOptics(raw){
  if(!raw||!Object.hasOwn(COMPONENT_OPTICS,raw.profile))return null;
- return {profile:raw.profile,environment:Object.hasOwn(OPTIC_ROOMS,raw.environment)?raw.environment:"softbox",reflection:surfaceNumber(raw.reflection,0,1,.75),direction:surfaceNumber(raw.direction,-180,180,0),phase:surfaceNumber(raw.phase,0,360,0),edge:surfaceNumber(raw.edge,0,1,.45)};
+ return {profile:raw.profile,environment:Object.hasOwn(OPTIC_ROOMS,raw.environment)?raw.environment:"softbox",reflection:surfaceNumber(raw.reflection,0,1,.75),direction:surfaceNumber(raw.direction,-180,180,0),phase:surfaceNumber(raw.phase,0,360,0),edge:surfaceNumber(raw.edge,0,1,.45),...(raw.form==="rounded"&&["polished","brushed","ceramic","glass"].includes(raw.profile)?{form:"rounded",ior:surfaceNumber(raw.ior,1,3,1.5),anisotropy:surfaceNumber(raw.anisotropy,0,.9,0)}:{})};
 }
 function spectralColor(position){
  const colors=["#9bdcff","#6d73ff","#d856ea","#ff8fb9","#ffe08a","#73e5b5","#9bdcff"];
  const t=((position%1+1)%1)*6,i=Math.min(5,Math.floor(t));return surfaceMix(colors[i],colors[i+1],t-i);
 }
 function componentOpticalPaint(s){
+ if(s.optics.form==="rounded")return roundedOpticalPaint(s);
  const o=s.optics,room=OPTIC_ROOMS[o.environment],rig=s.rig,el=(rig?.elevation??40)*Math.PI/180;
  const power=s.intensity*o.reflection*(rig?unit(rig.key*(.55+.45*Math.sin(el))):1);
  const contrast=power*(rig?1/(1+rig.fill*.75):1),sharp=1-s.roughness;
