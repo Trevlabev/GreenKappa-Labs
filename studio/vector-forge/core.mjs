@@ -1,3 +1,4 @@
+import {normalizeFormDetail} from "./contour-material.mjs";
 import {proceduralSpec} from "./procedural-surface.mjs";
 import {roundedOpticalPaint} from "./optical-form.mjs";
 import {smoothSamples} from "./advanced.mjs";
@@ -74,10 +75,10 @@ const surfaceNumber=(v,min,max,d)=>v!==null&&v!==""&&Number.isFinite(Number(v))?
 const unit=v=>Math.min(1,Math.max(0,v));
 export function surfaceSettings(raw={}){
  const recipe=typeof raw.recipe==="string"&&Object.hasOwn(SURFACE_RECIPES,raw.recipe)?raw.recipe:"matte",p=SURFACE_RECIPES[recipe];
- const rig=raw.rig&&typeof raw.rig==="object"?surfaceRig(raw.rig):null,texture=normalizeSurfaceTexture(raw.texture),optics=componentOptics(raw.optics);
+ const rig=raw.rig&&typeof raw.rig==="object"?surfaceRig(raw.rig):null,texture=normalizeSurfaceTexture(raw.texture),optics=componentOptics(raw.optics),formDetail=normalizeFormDetail(raw.formDetail);
  return {type:"surface",version:1,recipe,color:typeof raw.color==="string"&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color.toLowerCase():p.color,
  roughness:surfaceNumber(raw.roughness,0,1,p.roughness),metallic:surfaceNumber(raw.metallic,0,1,p.metallic),relief:surfaceNumber(raw.relief,0,1,p.relief),translucency:surfaceNumber(raw.translucency,0,.85,p.translucency),
- orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8),...(rig?{rig}:{}),...(texture?{texture}:{}),...(optics?{optics}:{})};
+ orientation:surfaceNumber(raw.orientation,-180,180,0),lightAngle:surfaceNumber(raw.lightAngle,0,360,315),intensity:surfaceNumber(raw.intensity,0,1,.8),...(rig?{rig}:{}),...(texture?{texture}:{}),...(optics?{optics}:{}),...(formDetail?{formDetail}:{})};
 }
 function surfaceMix(a,b,t){
  return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-unit(t))+parseInt(b.slice(i,i+2),16)*unit(t)).toString(16).padStart(2,"0")).join("");
@@ -214,6 +215,7 @@ export function materialRecipe(name,effect){
  if(["surface","fabricated"].includes(effect.type)&&effect.version!=null&&effect.version!==1)throw Error("Unsupported material effect version.");
  if(effect.type==="surface"&&effect.texture!=null&&!normalizeSurfaceTexture(effect.texture))throw Error("Invalid captured surface map.");
  if(effect.type==="surface"&&effect.optics!=null&&!componentOptics(effect.optics))throw Error("Unsupported optical profile.");
+ if(effect.type==="surface"&&effect.formDetail!=null&&(!normalizeFormDetail(effect.formDetail)||effect.formDetail.version!==1))throw Error("Unsupported contour material detail.");
  return {format:"inklith-material-recipe",version:1,name:name.trim(),effect:materialSettings(effect)};
 }
 export function parseMaterialRecipe(raw){
