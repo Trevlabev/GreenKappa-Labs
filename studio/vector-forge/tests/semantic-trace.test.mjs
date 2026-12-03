@@ -14,7 +14,7 @@ test("same-color adjacent components separate without inventing a color or losin
 });
 test("protected tiny color islands survive region merging and guide does not paint transparent pixels",()=>{
  const rgba=Uint8Array.from({length:8*4*4},(_,i)=>[20,40,80,255][i%4]);rgba.set([255,0,0,255],4*(1*8+1));rgba.set([0,0,0,0],0);
- const protectedTrace=traceRaster(rgba,8,4,{semanticRegions:[box],colors:4,minArea:40,smoothing:true}),ordinary=traceRaster(rgba,8,4,{semanticRegions:[{...box,protect:false}],colors:4,minArea:40,smoothing:true});
+ const protectedTrace=traceRaster(rgba,8,4,{semanticRegions:[box],colors:4,minArea:4,smoothing:true}),ordinary=traceRaster(rgba,8,4,{semanticRegions:[{...box,protect:false}],colors:4,minArea:4,smoothing:true});
  assert.ok(protectedTrace.regions>ordinary.regions);assert.ok(protectedTrace.svg.includes("#ff0000"));assert.ok(!ordinary.svg.includes("#ff0000"));
 });
 test("whole-image guard can enforce exact protected pixel invariance",()=>{const a=Uint8Array.of(1,2,3,255,4,5,6,255),b=a.slice();b[0]=2;assert.equal(protectedPixelsUnchanged(a,b,Uint8Array.of(1,0)),false);assert.equal(protectedPixelsUnchanged(a,b,Uint8Array.of(0,1)),true);});
