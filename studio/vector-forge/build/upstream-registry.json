@@ -204,7 +204,24 @@
         "archiveBytes": 32521891,
         "wasmInArchive": false,
         "lock": "Cargo.lock",
-        "scope": "research only; synthetic inputs; no publication"
+        "scope": "research only; synthetic inputs; no publication",
+        "benchmark": {
+          "run": 46999507420,
+          "results": 24,
+          "decision": "research only: strong path compression, unacceptable transparency and detail regressions in tested configuration",
+          "alphaRamp": {
+            "nativeError": 42.31361528118192,
+            "cutoutError": 79.6875
+          },
+          "smallHole": {
+            "nativeFalseOpaque": 0,
+            "cutoutFalseOpaque": 32
+          },
+          "thinContour": {
+            "nativeIoU": 0.9296235679214403,
+            "cutoutIoU": 0.8675078864353313
+          }
+        }
       }
     },
     {

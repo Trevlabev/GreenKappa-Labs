@@ -18,6 +18,7 @@ import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./ass
 import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeometry,materialRegion,materialBevel,vinylCorner,isOptical,opticalProfile,approvedPlanPrompt,compositionAlternatives,CONSTRUCTION_STAGES,constructionProgress} from "./finish-presets.mjs";
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
+import {refineNativeTrace} from "./hybrid-trace.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
@@ -591,7 +592,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return svg;
  }
  function openReview(){
-  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);
+  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
@@ -602,7 +603,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
  function clearAI(keepGallery=false){aiConstructionStages=[];if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;syncConstructionReview();}
- function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-image-aspect","ai-image-background","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);if(!b){syncAIFinish();syncDirectorWorkflow();}}
+ function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-image-aspect","ai-image-background","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
  function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
@@ -611,7 +612,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";syncCandidateGallery();$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
   document.querySelector(".review-toolbar>strong").textContent=panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
-  $("review-refine").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
+  $("review-refine").hidden=true;$("review-trace").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
   $("review-after").replaceChildren(reviewClone(next,"local-after-"));
   $("viewport").hidden=true;$("review-board").hidden=false;setReviewView(window.innerWidth<=760?"candidate":"compare");
@@ -1223,31 +1224,58 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished||hasEmbeddedRaster(next.svg))next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
 
- let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null;
+ let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null,traceGeneration=0,traceAIImage=null;
  const traceStatus=s=>{$("trace-status").textContent=s;};
- function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;}
+ const traceSource=()=> $("trace-source").value==="candidate"?traceAIImage?.src:refURL;
+ function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;$("trace-source").disabled=b;}
  function discardTrace(){traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-preview").replaceChildren();}
- function stopTrace(){if(traceJob){traceJob.terminate();traceJob=null;}traceBusy(false);}
+ function stopTrace(){traceGeneration++;if(traceJob){traceJob.terminate();traceJob=null;}traceBusy(false);}
  $("trace-cancel").onclick=()=>{stopTrace();discardTrace();traceStatus("Reconstruction canceled.");};
  $("trace-discard").onclick=()=>{discardTrace();traceStatus("Reconstruction discarded. Canvas unchanged.");};
- $("trace-start").onclick=()=>{
-  const img=$("reference");if(!refURL||img.hidden||!img.complete||!img.naturalWidth)return traceStatus("Load a PNG, JPEG or WebP reference from Project first.");
-  stopTrace();discardTrace();traceBusy(true);traceStatus("Reconstructing color regions on this device…");
-  const base=JSON.stringify(state),reference=refURL;
+ $("trace-source").onchange=()=>{stopTrace();discardTrace();traceStatus($("trace-source").value==="candidate"?"AI image candidate ready for local reconstruction.":"Reference source selected.");};
+ $("review-trace").onclick=()=>{
   try{
+   if(directorBusy||reviewKind!=="ai"||!aiMaster||JSON.stringify(state)!==aiBase)throw Error("Image candidate is stale or unavailable.");
+   const image=parse(aiMaster.svg).querySelector('image[data-vf-raster="paint"]'),src=image?.getAttribute("href");if(!src)throw Error("No image-native candidate to reconstruct.");pngDimensions(src);
+   stopTrace();discardTrace();traceAIImage={src,name:aiMaster.name};$("trace-source").querySelector('[value="candidate"]').disabled=false;$("trace-source").value="candidate";$("trace-engine").value="hybrid";
+   setPanel("trace");if(isPhone())setPhoneSheet("controls");traceStatus("AI image copied to this local trace session. Original artwork and imported reference unchanged. Press Trace to preview.");
+  }catch(e){aiMessage(e.message);}
+ };
+ $("trace-start").onclick=async()=>{
+  const source=traceSource();if(!source)return traceStatus("Load a PNG, JPEG or WebP reference, or choose an AI image candidate first.");
+  stopTrace();discardTrace();traceBusy(true);traceStatus("Reconstructing color regions on this device…");
+  const token=traceGeneration,base=JSON.stringify(state),reference=source,hybrid=$("trace-engine").value==="hybrid",sourceType=$("trace-source").value;
+  const stale=()=>traceGeneration!==token||JSON.stringify(state)!==base||traceSource()!==reference;
+  try{
+   const img=sourceType==="candidate"?await imageFromURL(source):$("reference");
+   if(stale())throw Error("Canvas or source changed. Trace again.");
+   if(!img.complete||!img.naturalWidth)throw Error("Reference is still loading.");
    const long=Number($("trace-detail").value),scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=Math.max(1,Math.round(img.naturalWidth*scale)),height=Math.max(1,Math.round(img.naturalHeight*scale));
    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Image processing unavailable.");
-   ctx.drawImage(img,0,0,width,height);const rgba=ctx.getImageData(0,0,width,height).data;canvas.width=1;canvas.height=1;
+   ctx.drawImage(img,0,0,width,height);const rgba=ctx.getImageData(0,0,width,height).data,comparison=hybrid?rgba.slice():null;canvas.width=canvas.height=1;
    const worker=new Worker(new URL("./trace-worker.mjs",import.meta.url),{type:"module"});traceJob=worker;
-   worker.onmessage=({data})=>{if(traceJob!==worker)return;stopTrace();try{if(data.error)throw Error(data.error);if(JSON.stringify(state)!==base||refURL!==reference)throw Error("Canvas or reference changed. Trace again.");const result=data.result;const svg=parse(result.svg,true);traceCandidate={...state,svg:serial(svg),effects:{}};traceBase=base;traceReference=reference;
-    $("trace-preview").replaceChildren(parse(traceCandidate.svg,true));$("trace-stats").textContent=result.regions+" regions · "+result.colors+" palette colors · "+result.commands+" boundary points · "+result.width+" × "+result.height+" sampling grid.";
-    $("trace-result").hidden=false;traceStatus("Inspect the editable reconstruction before applying.");
-   }catch(e){discardTrace();traceStatus(e.message);}};
-   worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try a lower detail setting.");}};
+   worker.onmessage=async({data})=>{
+    if(traceJob!==worker||traceGeneration!==token)return;worker.terminate();traceJob=null;
+    try{
+     if(data.error)throw Error(data.error);if(stale())throw Error("Canvas or source changed. Trace again.");
+     let result=data.result;
+     if(hybrid){
+      traceStatus("Checking compact Bézier alternatives against the original pixels…");
+      try{result=await refineNativeTrace(result,comparison,{cancelled:stale});}catch(e){if(stale())throw e;result={...result,hybrid:{reason:"Precision refinement unavailable; native trace retained.",attempted:0,accepted:0}};}
+     }
+     if(stale())throw Error("Canvas or source changed. Trace again.");
+     const svg=parse(result.svg,true,true);traceCandidate={...state,name:sourceType==="candidate"?treatmentName(state,"Reconstructed image"):state.name,svg:serial(svg),effects:{}};traceBase=base;traceReference=reference;
+     $("trace-preview").replaceChildren(parse(traceCandidate.svg,true));const m=result.hybrid;
+     $("trace-stats").textContent=result.regions+" regions · "+result.colors+" palette colors · "+result.width+" × "+result.height+" sampling grid · "+(m?m.accepted+" / "+m.attempted+" refined contours · "+m.reason+(m.bytesBefore?" "+Math.round(100*(1-m.bytesAfter/m.bytesBefore))+"% smaller trace.":""):result.commands+" boundary points.");
+     $("trace-result").hidden=false;traceStatus("Inspect the editable reconstruction before applying. Fine detail and partial opacity may differ from the raster source.");
+    }catch(e){if(traceGeneration===token){discardTrace();traceStatus(e.message);}}
+    finally{if(traceGeneration===token)stopTrace();}
+   };
+   worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try lower detail.");}};
    worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked}},[rgba.buffer]);
-  }catch(e){stopTrace();discardTrace();traceStatus(e.message);}
+  }catch(e){if(traceGeneration===token){stopTrace();discardTrace();traceStatus(e.message);}}
  };
- $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||refURL!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current reference again.");}const next=traceCandidate;discardTrace();$("reference-opacity").value=0;$("reference").style.opacity=0;commit(next,null);traceStatus("Editable reconstruction applied. Original reference retained for optional AI review.");};
+ $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate";discardTrace();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{clearAI();next.id=uid();}commit(next,null);traceStatus(ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
  // Dedicated navigation mode avoids conflicting with Pencil drawing or node drags.
  const navPoints=new Map();let navStart=null;
  const vp=$("viewport");
