@@ -22,6 +22,7 @@ import {refineNativeTrace,measureTrace} from "./hybrid-trace.mjs";
 import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,normalizeComponentProfile} from "./semantic-trace.mjs";
 import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentationPlan,parseSegmentationPlan} from "./component-reconstruction.mjs";
 import {compositeGeometryKey,effectiveProfiles,canRebuildSelected,tracePathRecords,referenceGroups,boundaryBand,compareSeam,nearestSharedPaint,validateCompositeBudget} from "./composite-reconstruction.mjs";
+import {applyCompositeFinish,replaceRegisteredGroup,assertReplaceableGroup} from "./reconstruction-finish.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
@@ -1230,12 +1231,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null,traceGeneration=0,traceAIImage=null;
  const traceStatus=s=>{$("trace-status").textContent=s;};
  const traceSource=()=> $("trace-source").value==="candidate"?traceAIImage?.src:refURL;
- let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null,editMask=null,maskHistory=[],editingGuide=-1,maskImportEpoch=0,compositeSession=null,traceAbort=null;
+ let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null,editMask=null,maskHistory=[],editingGuide=-1,maskImportEpoch=0,compositeSession=null,traceAbort=null,committedComposite=null,pendingComposite=null;
  function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;$("trace-source").disabled=b;$("trace-engine").disabled=b;$("trace-guide-fields").disabled=b;}
- function discardTrace(){traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-composite-report").hidden=true;$("trace-composite-report").textContent="";$("trace-preview").replaceChildren();}
+ function discardTrace(){pendingComposite=null;traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-composite-report").hidden=true;$("trace-composite-report").textContent="";$("trace-preview").replaceChildren();}
  function stopTrace(){traceGeneration++;if(traceJob){traceJob.terminate();traceJob=null;}if(traceAbort){const abort=traceAbort;traceAbort=null;abort();}traceBusy(false);}
  $("trace-cancel").onclick=()=>{stopTrace();discardTrace();traceStatus("Reconstruction canceled.");};
- $("trace-discard").onclick=()=>{discardTrace();traceStatus("Reconstruction discarded. Canvas unchanged.");};
+ $("trace-discard").onclick=()=>{discardTrace();syncCompositeControls();traceStatus("Reconstruction discarded. Canvas unchanged.");};
  $("trace-source").onchange=()=>{stopTrace();discardTrace();resetGuide();traceStatus($("trace-source").value==="candidate"?"AI image candidate ready for local reconstruction.":"Reference source selected.");};
  $("review-trace").onclick=()=>{
   try{
@@ -1246,7 +1247,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){aiMessage(e.message);}
  };
  function syncGuide(){$("trace-guide").hidden=$("trace-engine").value!=="guided";syncGuideMode();syncCompositeControls();}
- function resetGuide(){compositeSession=null;guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();$("trace-guide-canvas").hidden=true;drawGuide();}
+ function resetGuide(){committedComposite=null;compositeSession=null;guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();$("trace-guide-canvas").hidden=true;drawGuide();}
  function drawGuide(){
   const list=$("trace-guide-list"),selected=list.value;list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · mask":"")+(r.protect?" · protected":""),String(i))));
   if([...list.options].some(o=>o.value===selected))list.value=selected;
@@ -1292,7 +1293,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("trace-guide-list").onchange=()=>{syncGuideProfile();discardTrace();};
  $("trace-guide-scope").onchange=()=>{syncCompositeControls();discardTrace();};
  $("trace-composite-palette").onchange=$("trace-composite-seams").onchange=()=>discardTrace();
- function syncCompositeControls(){$("trace-composite-controls").hidden=$("trace-guide-scope").value!=="composite";$("trace-composite-rebuild").disabled=!compositeSession;}
+ function syncCompositeControls(){$("trace-composite-controls").hidden=$("trace-guide-scope").value!=="composite";$("trace-composite-rebuild").disabled=!compositeSession;const committed=committedComposite?.id===state.id&&committedComposite?.session.source===traceSource();$("trace-composite-replace").disabled=!committed;$("trace-finish-preview").disabled=!pendingComposite&&!committed;}
  syncCompositeControls();
  $("trace-guide-save-profile").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value);if(!guideRegions[i])throw Error("Select a component.");guideRegions=normalizeSemanticRegions(guideRegions.map((r,j)=>j===i?{...r,profile:currentTraceProfile()}:r));discardTrace();drawGuide();traceStatus("Current detail, palette, minimum size and trace options saved for the selected component crop.");}catch(e){traceStatus(e.message);}};
  $("trace-guide-clear-profile").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value);guideRegions=normalizeSemanticRegions(guideRegions.map((r,j)=>j===i?{...r,profile:null}:r));discardTrace();drawGuide();traceStatus("Component uses current trace settings.");}catch(e){traceStatus(e.message);}};
@@ -1387,9 +1388,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{const g=c.getContext("2d",{willReadFrequently:true});if(!g)throw Error("Composite verification canvas unavailable.");g.setTransform(registration.sx,0,0,registration.sy,registration.x,registration.y);for(const p of records){g.fillStyle=p.fill;g.fill(new Path2D(p.d),p.rule);}return g.getImageData(0,0,w,h).data;}
   finally{c.width=c.height=1;}
  }
- async function buildComposite(img,regions,global,base,source,stale,rebuild,index){
+ async function buildComposite(img,regions,global,base,source,stale,rebuild,index,prior=null){
   const options={palette:$("trace-composite-palette").checked,seams:$("trace-composite-seams").checked},key=compositeGeometryKey(regions,global,options),profiles=effectiveProfiles(regions,global),W=img.naturalWidth,H=img.naturalHeight;
-  const previous=compositeSession;
+  const previous=prior||compositeSession;
   if(rebuild&&(!previous||previous.key!==key||previous.base!==base||previous.source!==source||!canRebuildSelected(previous.profiles,profiles,index)))throw Error("Composite cache is stale. Rebuild all components after changing guides, source, global settings or other component profiles.");
   const scale=Math.min(1,320/Math.max(W,H)),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
   const reference=previous&&rebuild?previous.reference:await (async()=>{
@@ -1449,7 +1450,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const report=groups.map(g=>g.name+": "+g.kind+(g.reason?" ("+g.reason+")":"")+(g.seam?" · seam "+(g.seam.missing+g.seam.added)+" / "+g.seam.samples+" changed samples, tolerance "+g.seam.limit+(g.seam.accepted?"":" · flagged"):"")).join("\n");
   return {session:{source,base,key,profiles,reference,groups},draft,stats,report};
  }
- async function startCompositeTrace(rebuild=false){
+ async function startCompositeTrace(rebuild=false,replaceCommitted=false){
   const source=traceSource();if(!source)return traceStatus("Choose a source image.");
   if($("trace-start").disabled)return;stopTrace();discardTrace();traceBusy(true);
   const token=traceGeneration,base=JSON.stringify(state),index=Number($("trace-guide-list").value),stale=()=>token!==traceGeneration||JSON.stringify(state)!==base||traceSource()!==source;
@@ -1458,15 +1459,35 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(guideSource!==source||!regions.length)throw Error("Load source preview and add named regions.");
    const img=$("trace-source").value==="candidate"?await imageFromURL(source):$("reference");
    if(stale()||!img.complete||!img.naturalWidth)throw Error("Source changed or is still loading.");
-   const built=await buildComposite(img,regions,global,base,source,stale,rebuild,index);
+   let previous=null,original=null,current=null;
+   if(replaceCommitted){if(!committedComposite||committedComposite.id!==state.id||committedComposite.session.source!==source)throw Error("No matching committed composite in this session.");original=parse(committedComposite.baselineSVG);current=parse(state.svg);assertReplaceableGroup(current,original,index+1,state.effects);previous={...committedComposite.session,base};}
+   const built=await buildComposite(img,regions,global,base,source,stale,rebuild,index,previous);
    if(stale())throw Error("Source or canvas changed.");
-   compositeSession=built.session;traceCandidate=built.draft;traceBase=base;traceReference=source;
-   $("trace-preview").replaceChildren(parse(traceCandidate.svg,true));$("trace-stats").textContent=built.stats;$("trace-composite-report").textContent=built.report;$("trace-composite-report").hidden=false;$("trace-result").hidden=false;
+   if(replaceCommitted){const proposed=parse(built.draft.svg);replaceRegisteredGroup(current,original,proposed,index+1,state.effects);replaceRegisteredGroup(original,parse(committedComposite.baselineSVG),proposed,index+1,{});traceCandidate={...state,svg:serial(parse(serial(current),false,true)),effects:{...state.effects}};pendingComposite={kind:"replace",session:built.session,baselineSVG:serial(original)};built.stats="Committed component replacement · "+regions[index].name+" · other geometry and effects retained.";}
+   else{compositeSession=built.session;traceCandidate=built.draft;pendingComposite={kind:"composite",session:built.session,baselineSVG:built.draft.svg};}
+   traceBase=base;traceReference=source;
+   $("trace-preview").replaceChildren(materialize(traceCandidate.svg,traceCandidate.effects));$("trace-stats").textContent=built.stats;$("trace-composite-report").textContent=built.report;$("trace-composite-report").hidden=false;$("trace-result").hidden=false;
    traceStatus("Inspect assembled editable components. Apply creates a new draft. Boundary fallback preserves shared reference geometry, not hidden pixels.");
   }catch(e){if(token===traceGeneration){discardTrace();traceStatus(e.message);}}
   finally{if(token===traceGeneration)stopTrace();syncCompositeControls();}
  }
  $("trace-composite-rebuild").onclick=()=>startCompositeTrace(true);
+ $("trace-composite-replace").onclick=()=>startCompositeTrace(true,true);
+ $("trace-finish-preview").onclick=()=>{
+  try{
+   if($("trace-start").disabled)throw Error("Wait for the current reconstruction or cancel it.");
+   const base=JSON.stringify(state),source=traceSource(),hasPreview=!!pendingComposite&&!!traceCandidate&&traceBase===base&&traceReference===source;
+   if(!hasPreview&&(!committedComposite||committedComposite.id!==state.id||committedComposite.session.source!==source))throw Error("Build or apply a matching composite first.");
+   const before=hasPreview?traceCandidate:state,context=hasPreview?pendingComposite:{kind:"finish",session:committedComposite.session,baselineSVG:committedComposite.baselineSVG},svg=parse(before.svg);
+   const raw={scope:$("trace-finish-scope").value,palette:$("trace-finish-palette").checked,outline:$("trace-finish-outline").checked,includeProtected:$("trace-finish-protected").checked,recipe:$("trace-finish-recipe").value,ink:$("trace-finish-ink").value,weight:Number($("trace-finish-weight").value),lightAngle:Number($("trace-finish-angle").value),intensity:Number($("trace-finish-intensity").value)/100,relight:$("trace-finish-relight").checked};
+   const result=applyCompositeFinish(svg,before.effects,raw,Number($("trace-guide-list").value)+1);
+   if(!(result.colors||result.lines||result.surfaces||result.relit))throw Error("No eligible finishing changes. Choose a different group or option.");
+   const next={...before,svg:serial(parse(serial(svg),false,true)),effects:result.effects};const preview=materialize(next.svg,next.effects);parse(serial(preview));
+   traceCandidate=next;pendingComposite=context;traceBase=base;traceReference=source;
+   $("trace-preview").replaceChildren(preview);$("trace-stats").textContent="Finish preview · "+result.colors+" palette matches · "+result.lines+" contours · "+result.surfaces+" surfaces · "+result.relit+" relit · "+result.protectedSkipped+" protected groups skipped.";
+   $("trace-composite-report").hidden=true;$("trace-result").hidden=false;traceStatus("Inspect the stylized finish. Apply creates a new editable draft; discard leaves the committed artwork unchanged.");syncCompositeControls();
+  }catch(e){traceStatus(e.message);}
+ };
  $("trace-start").onclick=async()=>{
   if($("trace-engine").value==="guided"&&$("trace-guide-scope").value==="composite")return startCompositeTrace(false);
   const source=traceSource();if(!source)return traceStatus("Load a PNG, JPEG or WebP reference, or choose an AI image candidate first.");
@@ -1505,7 +1526,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
   }catch(e){if(traceGeneration===token){stopTrace();discardTrace();traceStatus(e.message);}}
  };
- $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate",guided=$("trace-engine").value==="guided";compositeSession=null;syncCompositeControls();discardTrace();if(guided)next.id=uid();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{clearAI();next.id=uid();}commit(next,null);traceStatus(ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
+ $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate",guided=$("trace-engine").value==="guided",context=pendingComposite;compositeSession=null;discardTrace();if(guided||context)next.id=uid();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{if(!context||context.kind==="composite")clearAI();next.id=uid();}commit(next,null);committedComposite=context?{id:state.id,session:context.session,baselineSVG:context.baselineSVG}:null;syncCompositeControls();traceStatus(context?"Composite draft applied. Undo restores prior artwork; untouched registered groups can be selectively replaced in this session.":ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
  // Dedicated navigation mode avoids conflicting with Pencil drawing or node drags.
  const navPoints=new Map();let navStart=null;
  const vp=$("viewport");
