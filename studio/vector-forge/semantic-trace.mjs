@@ -138,3 +138,18 @@ export function maskPNGDimensions(bytes){
  if(d.getUint32(8)!==13||width<1||height<1||width>8192||height>8192||width*height>16777216)throw Error("PNG mask exceeds 16-megapixel decode budget.");
  return {width,height};
 }
+
+// Full-frame extraction using actual partition ownership, not the overlapping draft mask.
+// Binary mask PNG: opaque white inside, opaque black outside.
+// Source PNG: unchanged selected straight-alpha pixels, transparent black outside.
+export function extractOwnedRegion(rgba,w,h,regions,index,mode="source"){
+ grid(w,h);if(!rgba||rgba.length!==w*h*4||!Number.isInteger(index)||index<0||index>=regions.length||!["source","mask"].includes(mode))throw Error("Invalid component extraction.");
+ const {labels}=partitionSemanticRegions(w,h,regions),out=new Uint8ClampedArray(w*h*4);let samples=0;
+ for(let i=0;i<labels.length;i++){
+  const own=labels[i]===index+1,k=i*4;if(own)samples++;
+  if(mode==="mask"){const v=own?255:0;out.set([v,v,v,255],k);}
+  else if(own)out.set(rgba.subarray(k,k+4),k);
+ }
+ if(!samples)throw Error("Selected region owns no samples at this resolution. Adjust overlap priority or bounds.");
+ return {rgba:out,width:w,height:h,samples};
+}

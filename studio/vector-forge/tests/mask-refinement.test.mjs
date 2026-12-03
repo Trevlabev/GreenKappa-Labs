@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,connectedSelection,partitionSemanticRegions} from "../semantic-trace.mjs";
+import {paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,connectedSelection,partitionSemanticRegions,extractOwnedRegion} from "../semantic-trace.mjs";
 test("brush capsule paints contiguous samples and erase restores empty mask",()=>{
  const m=new Uint8Array(100);paintMask(m,10,10,[.15,.55],[.85,.55],1,true);assert.equal(m[55],1);assert.equal(m[0],0);paintMask(m,10,10,[.15,.55],[.85,.55],1,false);assert.equal(m.some(Boolean),false);
 });
@@ -18,4 +18,13 @@ test("PNG dimensions checked before browser decode",()=>{
 test("edge-aware seed selection stops at a local color discontinuity",()=>{
  const pixels=Uint8Array.from({length:4*4},(_,i)=>i%4===3?255:[10,12,80,82][Math.floor(i/4)]);
  assert.deepEqual([...connectedSelection(pixels,4,1,[{point:[.1,.5]}],255,15)],[1,1,0,0]);assert.deepEqual([...connectedSelection(pixels,4,1,[{point:[.1,.5]}],255,255)],[1,1,1,1]);
+});
+
+test("registered extraction follows committed overlap ownership, preserves selected RGBA and clears outside",()=>{
+ const p=Uint8Array.of(1,2,3,255,10,20,30,128,40,50,60,255,70,80,90,0);
+ const regions=[{name:"First",x:0,y:0,w:.5,h:1},{name:"Second",x:.25,y:0,w:.75,h:1}];
+ const result=extractOwnedRegion(p,4,1,regions,1);assert.equal(result.samples,2);assert.equal(result.width,4);
+ assert.deepEqual([...result.rgba],[0,0,0,0,0,0,0,0,40,50,60,255,70,80,90,0]);
+ const mask=extractOwnedRegion(p,4,1,regions,1,"mask");assert.deepEqual([...mask.rgba],[0,0,0,255,0,0,0,255,255,255,255,255,255,255,255,255]);
+ assert.throws(()=>extractOwnedRegion(p,4,1,[regions[0],{...regions[0],name:"Covered"}],1));
 });
