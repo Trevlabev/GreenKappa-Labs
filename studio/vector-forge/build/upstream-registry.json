@@ -230,7 +230,22 @@
       "workstream": "reconstruction",
       "disposition": "research",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "dca509fe793f601edb92606367a655c15ac00fdf",
+        "rootLicense": "Apache-2.0 (source tree); checkpoint and dependencies separate review",
+        "reviewed": [
+          "README.md",
+          "LICENSE",
+          "scripts/export_onnx_model.py",
+          "segment_anything/predictor.py",
+          "segment_anything/automatic_mask_generator.py",
+          "demo/README.md"
+        ],
+        "archiveIntegrity": "manifest-only; source inspected directly from exact upstream revision",
+        "decision": "research only; browser demo is decoder plus precomputed embedding, not full image encoder",
+        "next": "separate approved checkpoint, encoder runtime, mask-coordinate mapping and mobile resource tests"
+      }
     },
     {
       "repository": "facebookresearch/sam2",
