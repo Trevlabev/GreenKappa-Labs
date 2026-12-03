@@ -19,7 +19,7 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {refineNativeTrace} from "./hybrid-trace.mjs";
-import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection} from "./semantic-trace.mjs";
+import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions} from "./semantic-trace.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
@@ -1228,7 +1228,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null,traceGeneration=0,traceAIImage=null;
  const traceStatus=s=>{$("trace-status").textContent=s;};
  const traceSource=()=> $("trace-source").value==="candidate"?traceAIImage?.src:refURL;
- let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null;
+ let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null,editMask=null,maskHistory=[],editingGuide=-1,maskImportEpoch=0;
  function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;$("trace-source").disabled=b;$("trace-engine").disabled=b;$("trace-guide-fields").disabled=b;}
  function discardTrace(){traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-preview").replaceChildren();}
  function stopTrace(){traceGeneration++;if(traceJob){traceJob.terminate();traceJob=null;}traceBusy(false);}
@@ -1244,10 +1244,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){aiMessage(e.message);}
  };
  function syncGuide(){$("trace-guide").hidden=$("trace-engine").value!=="guided";syncGuideMode();}
- function resetGuide(){guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;$("trace-guide-canvas").hidden=true;drawGuide();}
+ function resetGuide(){guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();$("trace-guide-canvas").hidden=true;drawGuide();}
  function drawGuide(){
-  const list=$("trace-guide-list");list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · connected":"")+(r.protect?" · protected":""),String(i))));
-  $("trace-guide-remove").disabled=!guideRegions.length;
+  const list=$("trace-guide-list"),selected=list.value;list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · mask":"")+(r.protect?" · protected":""),String(i))));
+  if([...list.options].some(o=>o.value===selected))list.value=selected;
+  $("trace-guide-remove").disabled=!guideRegions.length;$("trace-guide-edit-mask").disabled=!guideRegions.length;
   $("trace-guide-count").textContent=guideRegions.length+" / 12 named regions · first listed wins overlaps; outside remains Unassigned.";
   const canvas=$("trace-guide-canvas");if(!guideImage)return;
   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(guideImage,0,0,canvas.width,canvas.height);
@@ -1257,6 +1258,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   guideRegions.forEach((r,i)=>{if(!r.kind||r.kind==="rectangle")box(r,r.protect?"#ffb14f":"#46d8d2",String(i+1));});
   const kind=$("trace-guide-mode").value;if(kind==="polygon"&&guidePoints.length){ctx.beginPath();guidePoints.forEach(([x,y],i)=>i?ctx.lineTo(x*canvas.width,y*canvas.height):ctx.moveTo(x*canvas.width,y*canvas.height));if(guidePoints.length>=3){ctx.closePath();ctx.fillStyle="#ffffff33";ctx.fill("evenodd");}ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.stroke();for(const [x,y] of guidePoints){ctx.fillStyle="#ffffff";ctx.fillRect(x*canvas.width-2,y*canvas.height-2,4,4);}}
   if(kind==="connected"&&guideMask){ctx.fillStyle="#a4ff8480";for(let y=0;y<canvas.height;y++){let x=0;while(x<canvas.width){if(!guideMask[y*canvas.width+x]){x++;continue;}const start=x;while(x<canvas.width&&guideMask[y*canvas.width+x])x++;ctx.fillRect(start,y,x-start,1);}}for(const s of guideSeeds){ctx.beginPath();ctx.arc(s.point[0]*canvas.width,s.point[1]*canvas.height,4,0,Math.PI*2);ctx.fillStyle=s.negative?"#ff5252":"#7fff83";ctx.fill();ctx.strokeStyle="#111";ctx.stroke();}}
+  if(kind==="mask"&&editMask){if($("trace-guide-isolate").checked){const isolated=ctx.createImageData(canvas.width,canvas.height);isolated.data.set(guidePixels);for(let i=0;i<editMask.length;i++)if(!editMask[i])isolated.data[i*4+3]=0;ctx.putImageData(isolated,0,0);}else{ctx.fillStyle="#a4ff8480";for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;){if(!editMask[y*canvas.width+x]){x++;continue;}const start=x;while(x<canvas.width&&editMask[y*canvas.width+x])x++;ctx.fillRect(start,y,x-start,1);}}}
+  $("trace-guide-mask-status").textContent=(editingGuide>=0?"Editing "+guideRegions[editingGuide]?.name+" · ":"New mask · ")+(editMask?editMask.reduce((n,v)=>n+v,0):0)+" selected samples";$("trace-guide-mask-undo").disabled=!maskHistory.length;
   if(guideDrag?.rect)box(guideDrag.rect,"#ffffff","");
   $("trace-guide-draft").textContent=kind==="polygon"?guidePoints.length+" / 64 vertices":kind==="connected"?guideSeeds.length+" / 16 seeds · "+(guideMask?guideMask.reduce((n,v)=>n+v,0):0)+" selected samples":"Draw or enter rectangle bounds.";
  }
@@ -1266,28 +1269,56 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{const img=await imageFromURL(source);if(traceSource()!==source||$("trace-start").disabled)return;if(guideSource!==source)resetGuide();guideImage=img;guideSource=source;const canvas=$("trace-guide-canvas"),ratio=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));canvas.hidden=false;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);guidePixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;recomputeConnected();drawGuide();traceStatus("Choose rectangle, polygon or connected color selection, then add the named region.");}catch(e){traceStatus(e.message);}
  };
  const guideCanvas=$("trace-guide-canvas"),guidePoint=e=>{const b=guideCanvas.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))};};
- function recomputeConnected(){guideMask=guidePixels&&guideSeeds.length?connectedSelection(guidePixels,guideCanvas.width,guideCanvas.height,guideSeeds,Number($("trace-guide-tolerance").value)):null;}
- function syncGuideMode(){const kind=$("trace-guide-mode").value;$("trace-guide-rectangle").hidden=kind!=="rectangle";$("trace-guide-connected").hidden=kind!=="connected";$("trace-guide-mask-tools").hidden=kind==="rectangle";}
- $("trace-guide-mode").onchange=()=>{guideDrag=null;syncGuideMode();drawGuide();};
- $("trace-guide-tolerance").oninput=()=>{recomputeConnected();drawGuide();};
+ function recomputeConnected(){guideMask=guidePixels&&guideSeeds.length?connectedSelection(guidePixels,guideCanvas.width,guideCanvas.height,guideSeeds,Number($("trace-guide-tolerance").value),Number($("trace-guide-edge").value)):null;}
+ function syncGuideMode(){const kind=$("trace-guide-mode").value;$("trace-guide-rectangle").hidden=kind!=="rectangle";$("trace-guide-connected").hidden=kind!=="connected";$("trace-guide-mask-tools").hidden=kind==="rectangle"||kind==="mask";$("trace-guide-refine").hidden=kind!=="mask";$("trace-guide-add").textContent=editingGuide>=0&&kind==="mask"?"Update named region":"Add named region";}
+ $("trace-guide-mode").onchange=()=>{guideDrag=null;maskImportEpoch++;if($("trace-guide-mode").value!=="mask")resetMaskDraft();syncGuideMode();drawGuide();};
+ $("trace-guide-tolerance").oninput=$("trace-guide-edge").oninput=()=>{recomputeConnected();drawGuide();};
  $("trace-guide-undo-point").onclick=()=>{if($("trace-start").disabled)return;if($("trace-guide-mode").value==="polygon")guidePoints.pop();else{guideSeeds.pop();recomputeConnected();}drawGuide();};
  $("trace-guide-reset-points").onclick=()=>{if($("trace-start").disabled)return;guidePoints=[];guideSeeds=[];guideMask=null;drawGuide();};
+
+ function resetMaskDraft(){maskImportEpoch++;editMask=null;maskHistory=[];editingGuide=-1;$("trace-guide-isolate").checked=false;$("trace-guide-add").textContent="Add named region";}
+ function maskReady(){if(!guidePixels||guideSource!==traceSource()||$("trace-start").disabled)throw Error("Load the current source preview first.");}
+ function rememberMask(){maskHistory.push(editMask?editMask.slice():new Uint8Array(guideCanvas.width*guideCanvas.height));if(maskHistory.length>12)maskHistory.shift();}
+ function updateMask(fn){try{maskReady();rememberMask();editMask=fn(editMask||new Uint8Array(guideCanvas.width*guideCanvas.height));drawGuide();}catch(e){traceStatus(e.message);}}
+ $("trace-guide-edit-mask").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a named region first.");resetMaskDraft();editingGuide=i;editMask=partitionSemanticRegions(guideCanvas.width,guideCanvas.height,[region]).labels;$("trace-guide-mode").value="mask";$("trace-guide-name").value=region.name;$("trace-guide-protect").checked=region.protect;syncGuideMode();drawGuide();traceStatus("Edit the mask, then Update named region to commit. Existing region remains unchanged until update.");}catch(e){traceStatus(e.message);}};
+ $("trace-guide-mask-undo").onclick=()=>{if($("trace-start").disabled||!maskHistory.length)return;editMask=maskHistory.pop();drawGuide();};
+ $("trace-guide-mask-reset").onclick=()=>updateMask(()=>new Uint8Array(guideCanvas.width*guideCanvas.height));
+ $("trace-guide-expand").onclick=()=>updateMask(m=>offsetBinaryMask(m,guideCanvas.width,guideCanvas.height,Number($("trace-guide-offset-size").value)));
+ $("trace-guide-contract").onclick=()=>updateMask(m=>offsetBinaryMask(m,guideCanvas.width,guideCanvas.height,-Number($("trace-guide-offset-size").value)));
+ $("trace-guide-isolate").onchange=drawGuide;
+ $("trace-guide-import").onchange=async()=>{
+  const input=$("trace-guide-import"),file=input.files?.[0];input.value="";if(!file)return;
+  let url=null;
+  try{maskReady();const source=guideSource,epoch=++maskImportEpoch,mode=$("trace-guide-import-mode").value,threshold=Number($("trace-guide-import-threshold").value),invert=$("trace-guide-import-invert").checked;
+   if(file.size>10*1024*1024)throw Error("Mask PNG must be 10 MiB or smaller.");
+   const dims=maskPNGDimensions(new Uint8Array(await file.slice(0,33).arrayBuffer()));
+   if(Math.abs(dims.width/dims.height/(guideImage.naturalWidth/guideImage.naturalHeight)-1)>.01)throw Error("Mask aspect ratio must match the full source image within 1% (no crop or padding).");
+   url=URL.createObjectURL(file);const image=await imageFromURL(url);
+   if(epoch!==maskImportEpoch||source!==traceSource()||source!==guideSource||$("trace-guide-mode").value!=="mask"||$("trace-start").disabled)return;
+   if(image.naturalWidth!==dims.width||image.naturalHeight!==dims.height)throw Error("Decoded mask dimensions differ.");
+   const c=document.createElement("canvas");c.width=guideCanvas.width;c.height=guideCanvas.height;const ctx=c.getContext("2d",{willReadFrequently:true});ctx.imageSmoothingEnabled=false;ctx.drawImage(image,0,0,c.width,c.height);
+   const mask=decodeMaskPixels(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height,mode,threshold,invert);c.width=c.height=1;
+   if(!mask.some(Boolean))throw Error("Imported mask is empty at the chosen threshold.");rememberMask();editMask=mask;drawGuide();traceStatus("PNG mask imported locally. Inspect and correct it before adding or updating the region.");
+  }catch(e){traceStatus(e.message);}finally{if(url)URL.revokeObjectURL(url);}
+ };
  guideCanvas.addEventListener("pointerdown",e=>{if(!guideImage||guideSource!==traceSource()||$("trace-start").disabled||e.button>0)return;e.preventDefault();const start=guidePoint(e),kind=$("trace-guide-mode").value;
+  if(guideDrag)return;
+  if(kind==="mask"){maskImportEpoch++;rememberMask();editMask??=new Uint8Array(guideCanvas.width*guideCanvas.height);const p=[start.x,start.y],radius=Number($("trace-guide-brush-size").value),add=$("trace-guide-brush-action").value==="add";paintMask(editMask,guideCanvas.width,guideCanvas.height,p,p,radius,add);guideDrag={id:e.pointerId,brush:true,last:p,radius,add};guideCanvas.setPointerCapture(e.pointerId);drawGuide();return;}
   if(kind==="polygon"){if(guidePoints.length>=64)return traceStatus("Polygon vertex limit reached.");guidePoints.push([start.x,start.y]);drawGuide();return;}
   if(kind==="connected"){if(guideSeeds.length>=16)return traceStatus("Selection seed limit reached.");guideSeeds.push({point:[start.x,start.y],negative:$("trace-guide-sign").value==="negative"});recomputeConnected();drawGuide();return;}
  guideDrag={id:e.pointerId,start,rect:null};guideCanvas.setPointerCapture(e.pointerId);});
- guideCanvas.addEventListener("pointermove",e=>{if(guideDrag?.id!==e.pointerId)return;e.preventDefault();const q=guidePoint(e),p=guideDrag.start;guideDrag.rect={x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),w:Math.abs(q.x-p.x),h:Math.abs(q.y-p.y)};drawGuide();});
- guideCanvas.addEventListener("pointerup",e=>{if(guideDrag?.id!==e.pointerId)return;const r=guideDrag.rect;guideDrag=null;if(r&&r.w>=.005&&r.h>=.005){const x=Math.floor(r.x*1000)/10,y=Math.floor(r.y*1000)/10,right=Math.min(100,Math.ceil((r.x+r.w)*1000)/10),bottom=Math.min(100,Math.ceil((r.y+r.h)*1000)/10);for(const [k,v] of Object.entries({x,y,w:Number((right-x).toFixed(1)),h:Number((bottom-y).toFixed(1))}))$("trace-guide-"+k).value=v;}drawGuide();});
- guideCanvas.addEventListener("pointercancel",()=>{guideDrag=null;drawGuide();});
+ guideCanvas.addEventListener("pointermove",e=>{if(guideDrag?.id!==e.pointerId)return;e.preventDefault();const q=guidePoint(e);if(guideDrag.brush){const p=[q.x,q.y];paintMask(editMask,guideCanvas.width,guideCanvas.height,guideDrag.last,p,guideDrag.radius,guideDrag.add);guideDrag.last=p;drawGuide();return;}const p=guideDrag.start;guideDrag.rect={x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),w:Math.abs(q.x-p.x),h:Math.abs(q.y-p.y)};drawGuide();});
+ guideCanvas.addEventListener("pointerup",e=>{if(guideDrag?.id!==e.pointerId)return;if(guideDrag.brush){guideDrag=null;drawGuide();return;}const r=guideDrag.rect;guideDrag=null;if(r&&r.w>=.005&&r.h>=.005){const x=Math.floor(r.x*1000)/10,y=Math.floor(r.y*1000)/10,right=Math.min(100,Math.ceil((r.x+r.w)*1000)/10),bottom=Math.min(100,Math.ceil((r.y+r.h)*1000)/10);for(const [k,v] of Object.entries({x,y,w:Number((right-x).toFixed(1)),h:Number((bottom-y).toFixed(1))}))$("trace-guide-"+k).value=v;}drawGuide();});
+ guideCanvas.addEventListener("pointercancel",()=>{if(guideDrag?.brush&&maskHistory.length)editMask=maskHistory.pop();guideDrag=null;drawGuide();});
  $("trace-guide-add").onclick=()=>{
   try{if($("trace-start").disabled)return;if(!traceSource()||guideSource!==traceSource())throw Error("Load the current source preview first.");
    const v=k=>{const raw=$("trace-guide-"+k).value;return raw.trim()?Number(raw)/100:NaN;};
-   const kind=$("trace-guide-mode").value,shape=kind==="polygon"?{kind,points:guidePoints}:kind==="connected"?{kind:"mask",width:guideCanvas.width,height:guideCanvas.height,mask:guideMask}:{x:v("x"),y:v("y"),w:v("w"),h:v("h")};
-   guideRegions=normalizeSemanticRegions([...guideRegions,{...shape,name:$("trace-guide-name").value,protect:$("trace-guide-protect").checked}]);guidePoints=[];guideSeeds=[];guideMask=null;discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
+   const kind=$("trace-guide-mode").value,shape=kind==="polygon"?{kind,points:guidePoints}:["connected","mask"].includes(kind)?{kind:"mask",width:guideCanvas.width,height:guideCanvas.height,mask:kind==="mask"?editMask:guideMask}:{x:v("x"),y:v("y"),w:v("w"),h:v("h")};
+   const candidate={...shape,name:$("trace-guide-name").value,protect:$("trace-guide-protect").checked},next=[...guideRegions];if(kind==="mask"&&editingGuide>=0)next[editingGuide]=candidate;else next.push(candidate);guideRegions=normalizeSemanticRegions(next);guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();syncGuideMode();discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
   }catch(e){traceStatus(e.message);}
  };
- $("trace-guide-remove").onclick=()=>{if($("trace-start").disabled)return;const i=Number($("trace-guide-list").value);if(!guideRegions.length||!Number.isInteger(i)||i<0||i>=guideRegions.length)return;guideRegions.splice(i,1);discardTrace();drawGuide();};
- $("trace-guide-clear").onclick=()=>{if($("trace-start").disabled)return;guideRegions=[];discardTrace();drawGuide();};
+ $("trace-guide-remove").onclick=()=>{if($("trace-start").disabled)return;const i=Number($("trace-guide-list").value);if(!guideRegions.length||!Number.isInteger(i)||i<0||i>=guideRegions.length)return;guideRegions.splice(i,1);resetMaskDraft();syncGuideMode();discardTrace();drawGuide();};
+ $("trace-guide-clear").onclick=()=>{if($("trace-start").disabled)return;guideRegions=[];resetMaskDraft();syncGuideMode();discardTrace();drawGuide();};
  syncGuide();
  $("trace-start").onclick=async()=>{
   const source=traceSource();if(!source)return traceStatus("Load a PNG, JPEG or WebP reference, or choose an AI image candidate first.");

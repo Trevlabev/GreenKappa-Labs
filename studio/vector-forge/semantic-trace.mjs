@@ -20,8 +20,8 @@ export function polygonMask(w,h,raw){
  }
  return out;
 }
-export function connectedSelection(rgba,w,h,raw,tolerance=40){
- grid(w,h);if(!rgba||rgba.length!==w*h*4||!Array.isArray(raw)||raw.length>16||!Number.isFinite(tolerance)||tolerance<0||tolerance>255)throw Error("Invalid connected selection.");
+export function connectedSelection(rgba,w,h,raw,tolerance=40,edgeTolerance=255){
+ grid(w,h);if(!rgba||rgba.length!==w*h*4||!Array.isArray(raw)||raw.length>16||!Number.isFinite(tolerance)||tolerance<0||tolerance>255||!Number.isFinite(edgeTolerance)||edgeTolerance<0||edgeTolerance>255)throw Error("Invalid connected selection.");
  const seeds=raw.map(s=>({point:point(s.point),negative:s.negative===true})),n=w*h,positive=new Uint8Array(n),negative=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n);
  for(const seed of seeds){
   const [u,v]=seed.point,x=Math.min(w-1,Math.floor(u*w)),y=Math.min(h-1,Math.floor(v*h)),i=y*w+x,k=4*i;
@@ -32,7 +32,7 @@ export function connectedSelection(rgba,w,h,raw,tolerance=40){
    const j=queue[first++],a=4*j;
    if(rgba[a+3]<96||(rgba[a]-r)**2+(rgba[a+1]-g)**2+(rgba[a+2]-b)**2>max)continue;
    target[j]=1;const xx=j%w;
-   for(const q of [xx?j-1:-1,xx<w-1?j+1:-1,j>=w?j-w:-1,j<n-w?j+w:-1])if(q>=0&&!seen[q]){seen[q]=1;queue[last++]=q;}
+   for(const q of [xx?j-1:-1,xx<w-1?j+1:-1,j>=w?j-w:-1,j<n-w?j+w:-1])if(q>=0&&!seen[q]){const k=q*4;if((rgba[k]-rgba[a])**2+(rgba[k+1]-rgba[a+1])**2+(rgba[k+2]-rgba[a+2])**2>3*edgeTolerance*edgeTolerance)continue;seen[q]=1;queue[last++]=q;}
   }
  }
  for(let i=0;i<n;i++)if(negative[i])positive[i]=0;
@@ -101,4 +101,40 @@ export function groupSemanticTrace(svg,metadata){
   group.append(paths[i]);
  }
  return groupCount;
+}
+
+function binary(mask,w,h){grid(w,h);if(!(mask instanceof Uint8Array)||mask.length!==w*h||mask.some(x=>x!==0&&x!==1))throw Error("Invalid binary mask.");}
+export function paintMask(mask,w,h,from,to,radius,add=true){
+ binary(mask,w,h);const a=point(from),b=point(to);if(!Number.isFinite(radius)||radius<1||radius>32)throw Error("Brush radius must be 1–32 samples.");
+ const ax=a[0]*w,ay=a[1]*h,bx=b[0]*w,by=b[1]*h,dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy,r2=radius*radius;
+ for(let y=Math.max(0,Math.floor(Math.min(ay,by)-radius));y<Math.min(h,Math.ceil(Math.max(ay,by)+radius));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-radius));x<Math.min(w,Math.ceil(Math.max(ax,bx)+radius));x++){
+  const t=len?Math.max(0,Math.min(1,((x+.5-ax)*dx+(y+.5-ay)*dy)/len)):0;
+  if((x+.5-ax-t*dx)**2+(y+.5-ay-t*dy)**2<=r2)mask[y*w+x]=add?1:0;
+ }
+ return mask;
+}
+export function offsetBinaryMask(mask,w,h,amount){
+ binary(mask,w,h);if(!Number.isInteger(amount)||Math.abs(amount)>12)throw Error("Boundary offset must be an integer within ±12 samples.");
+ if(!amount)return mask.slice();
+ const out=new Uint8Array(mask.length),r=Math.abs(amount),grow=amount>0,offsets=[];
+ for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r)offsets.push([x,y]);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x;if(grow&&mask[i]||!grow&&!mask[i]){out[i]=mask[i];continue;}
+  let value=grow?0:1;
+  for(const [dx,dy] of offsets){const xx=x+dx,yy=y+dy,selected=xx>=0&&xx<w&&yy>=0&&yy<h&&mask[yy*w+xx];if(grow?selected:!selected){value=grow?1:0;break;}}
+  out[i]=value;
+ }
+ return out;
+}
+export function decodeMaskPixels(rgba,w,h,mode="luma",threshold=128,invert=false){
+ grid(w,h);if(!rgba||rgba.length!==w*h*4||!["luma","alpha"].includes(mode)||!Number.isInteger(threshold)||threshold<1||threshold>255)throw Error("Invalid external mask settings.");
+ const out=new Uint8Array(w*h);
+ for(let i=0;i<out.length;i++){const k=i*4,a=rgba[k+3],v=mode==="alpha"?a:a<128?0:.2126*rgba[k]+.7152*rgba[k+1]+.0722*rgba[k+2];out[i]=+(invert?v<threshold:v>=threshold);}
+ return out;
+}
+export function maskPNGDimensions(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<33||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v)||String.fromCharCode(...bytes.slice(12,16))!=="IHDR")throw Error("Choose a PNG mask.");
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);const width=d.getUint32(16),height=d.getUint32(20);
+ if(d.getUint32(8)!==13||width<1||height<1||width>8192||height>8192||width*height>16777216)throw Error("PNG mask exceeds 16-megapixel decode budget.");
+ return {width,height};
 }
