@@ -1,4 +1,43 @@
 // Artist-directed spatial partitioning. No inference, network or model weights.
+// Bounded source-space masks; no model inference.
+const grid=(w,h)=>{if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||w>320||h>320)throw Error("Invalid selection grid.");};
+const point=p=>{if(!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))throw Error("Selection point must lie in the source image.");return [...p];};
+export function polygonMask(w,h,raw){
+ grid(w,h);if(!Array.isArray(raw)||raw.length<3||raw.length>64)throw Error("Use 3–64 polygon vertices.");
+ const points=raw.map(point),out=new Uint8Array(w*h);
+ // Even-odd scanline crossings at pixel centers; horizontal edges excluded.
+ for(let y=0;y<h;y++){
+  const v=(y+.5)/h,cross=[];
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+   const [ax,ay]=points[j],[bx,by]=points[i];
+   if((ay>v)!==(by>v))cross.push(ax+(v-ay)*(bx-ax)/(by-ay));
+  }
+  cross.sort((a,b)=>a-b);
+  for(let k=0;k+1<cross.length;k+=2){
+   const start=Math.max(0,Math.ceil(cross[k]*w-.5)),end=Math.min(w,Math.ceil(cross[k+1]*w-.5));
+   if(end>start)out.fill(1,y*w+start,y*w+end);
+  }
+ }
+ return out;
+}
+export function connectedSelection(rgba,w,h,raw,tolerance=40){
+ grid(w,h);if(!rgba||rgba.length!==w*h*4||!Array.isArray(raw)||raw.length>16||!Number.isFinite(tolerance)||tolerance<0||tolerance>255)throw Error("Invalid connected selection.");
+ const seeds=raw.map(s=>({point:point(s.point),negative:s.negative===true})),n=w*h,positive=new Uint8Array(n),negative=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n);
+ for(const seed of seeds){
+  const [u,v]=seed.point,x=Math.min(w-1,Math.floor(u*w)),y=Math.min(h-1,Math.floor(v*h)),i=y*w+x,k=4*i;
+  if(rgba[k+3]<96)continue;
+  const target=seed.negative?negative:positive,r=rgba[k],g=rgba[k+1],b=rgba[k+2],max=tolerance*tolerance*3;
+  seen.fill(0);let first=0,last=1;queue[0]=i;seen[i]=1;
+  while(first<last){
+   const j=queue[first++],a=4*j;
+   if(rgba[a+3]<96||(rgba[a]-r)**2+(rgba[a+1]-g)**2+(rgba[a+2]-b)**2>max)continue;
+   target[j]=1;const xx=j%w;
+   for(const q of [xx?j-1:-1,xx<w-1?j+1:-1,j>=w?j-w:-1,j<n-w?j+w:-1])if(q>=0&&!seen[q]){seen[q]=1;queue[last++]=q;}
+  }
+ }
+ for(let i=0;i<n;i++)if(negative[i])positive[i]=0;
+ return positive;
+}
 export function normalizeSemanticRegions(raw=[]){
  if(!Array.isArray(raw)||raw.length>12)throw Error("Use at most twelve named regions.");
  const names=new Set();
@@ -7,6 +46,17 @@ export function normalizeSemanticRegions(raw=[]){
   const name=r.name.trim(),key=name.toLowerCase();
   if(!name||name.length>64||/[\u0000-\u001f\u007f]/.test(name)||names.has(key)||key==="unassigned")throw Error("Use distinct region names of 1–64 characters (not Unassigned).");
   names.add(key);
+  if(r.kind==="polygon"){
+   if(!Array.isArray(r.points)||r.points.length<3||r.points.length>64)throw Error("Use 3–64 polygon vertices.");
+   const points=r.points.map(point);if(!polygonMask(320,320,points).some(Boolean))throw Error("Polygon has no sampled area.");
+   return {name,kind:"polygon",points,protect:r.protect===true};
+  }
+  if(r.kind==="mask"){
+   grid(r.width,r.height);
+   if(!(r.mask instanceof Uint8Array)||r.mask.length!==r.width*r.height||r.mask.some(v=>v!==0&&v!==1)||!r.mask.some(Boolean))throw Error("Select a nonempty binary region.");
+   return {name,kind:"mask",width:r.width,height:r.height,mask:r.mask.slice(),protect:r.protect===true};
+  }
+  if(r.kind&&r.kind!=="rectangle")throw Error("Unknown region shape.");
   const {x,y,w,h}=r;
   if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>1+1e-8||y+h>1+1e-8)throw Error("Region bounds must be within the source image.");
   return {name,x,y,w:Math.min(w,1-x),h:Math.min(h,1-y),protect:r.protect===true};
@@ -15,11 +65,15 @@ export function normalizeSemanticRegions(raw=[]){
 export function partitionSemanticRegions(width,height,raw){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>102400)throw Error("Invalid semantic sampling grid.");
  const regions=normalizeSemanticRegions(raw),labels=new Uint8Array(width*height),protectedMask=new Uint8Array(width*height);
- // First listed rectangle wins. All unclaimed pixels belong to group zero.
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const u=(x+.5)/width,v=(y+.5)/height,i=y*width+x;
-  const j=regions.findIndex(r=>u>=r.x&&u<r.x+r.w&&v>=r.y&&v<r.y+r.h);
-  if(j>=0){labels[i]=j+1;protectedMask[i]=+regions[j].protect;}
+ // First listed region wins, regardless of selection shape.
+ for(let j=0;j<regions.length;j++){
+  const r=regions[j],poly=r.kind==="polygon"?polygonMask(width,height,r.points):null;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const i=y*width+x;if(labels[i])continue;
+   const u=(x+.5)/width,v=(y+.5)/height;
+   const inside=poly?poly[i]:r.kind==="mask"?r.mask[Math.min(r.height-1,Math.floor(v*r.height))*r.width+Math.min(r.width-1,Math.floor(u*r.width))]:u>=r.x&&u<r.x+r.w&&v>=r.y&&v<r.y+r.h;
+   if(inside){labels[i]=j+1;protectedMask[i]=+r.protect;}
+  }
  }
  return {labels,protectedMask,groups:[{name:"Unassigned",protect:false},...regions.map(({name,protect})=>({name,protect}))]};
 }

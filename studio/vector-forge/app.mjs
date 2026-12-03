@@ -19,7 +19,7 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {refineNativeTrace} from "./hybrid-trace.mjs";
-import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace} from "./semantic-trace.mjs";
+import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection} from "./semantic-trace.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
@@ -1228,7 +1228,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null,traceGeneration=0,traceAIImage=null;
  const traceStatus=s=>{$("trace-status").textContent=s;};
  const traceSource=()=> $("trace-source").value==="candidate"?traceAIImage?.src:refURL;
- let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null;
+ let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null;
  function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;$("trace-source").disabled=b;$("trace-engine").disabled=b;$("trace-guide-fields").disabled=b;}
  function discardTrace(){traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-preview").replaceChildren();}
  function stopTrace(){traceGeneration++;if(traceJob){traceJob.terminate();traceJob=null;}traceBusy(false);}
@@ -1243,32 +1243,47 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    setPanel("trace");if(isPhone())setPhoneSheet("controls");traceStatus("AI image copied to this local trace session. Original artwork and imported reference unchanged. Press Trace to preview.");
   }catch(e){aiMessage(e.message);}
  };
- function syncGuide(){$("trace-guide").hidden=$("trace-engine").value!=="guided";}
- function resetGuide(){guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;$("trace-guide-canvas").hidden=true;drawGuide();}
+ function syncGuide(){$("trace-guide").hidden=$("trace-engine").value!=="guided";syncGuideMode();}
+ function resetGuide(){guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;$("trace-guide-canvas").hidden=true;drawGuide();}
  function drawGuide(){
-  const list=$("trace-guide-list");list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.protect?" · protected":""),String(i))));
+  const list=$("trace-guide-list");list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · connected":"")+(r.protect?" · protected":""),String(i))));
   $("trace-guide-remove").disabled=!guideRegions.length;
   $("trace-guide-count").textContent=guideRegions.length+" / 12 named regions · first listed wins overlaps; outside remains Unassigned.";
   const canvas=$("trace-guide-canvas");if(!guideImage)return;
   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(guideImage,0,0,canvas.width,canvas.height);
   const box=(r,color,text)=>{const x=r.x*canvas.width,y=r.y*canvas.height,w=r.w*canvas.width,h=r.h*canvas.height;ctx.fillStyle=color+"22";ctx.fillRect(x,y,w,h);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h);if(text){ctx.font="12px sans-serif";ctx.fillStyle="#15151d";ctx.fillRect(x,y,Math.min(w,ctx.measureText(text).width+6),15);ctx.fillStyle="#ffffff";ctx.fillText(text,x+3,y+11,Math.max(1,w-6));}};
-  guideRegions.forEach((r,i)=>box(r,r.protect?"#ffb14f":"#46d8d2",String(i+1)));
+  const overlay=ctx.createImageData(canvas.width,canvas.height),labels=partitionSemanticRegions(canvas.width,canvas.height,guideRegions).labels;for(let i=0;i<labels.length;i++){const n=labels[i];if(n)overlay.data.set(guideRegions[n-1].protect?[255,177,79,72]:[70,216,210,72],i*4);}
+  const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;layer.getContext("2d").putImageData(overlay,0,0);ctx.drawImage(layer,0,0);layer.width=layer.height=1;
+  guideRegions.forEach((r,i)=>{if(!r.kind||r.kind==="rectangle")box(r,r.protect?"#ffb14f":"#46d8d2",String(i+1));});
+  const kind=$("trace-guide-mode").value;if(kind==="polygon"&&guidePoints.length){ctx.beginPath();guidePoints.forEach(([x,y],i)=>i?ctx.lineTo(x*canvas.width,y*canvas.height):ctx.moveTo(x*canvas.width,y*canvas.height));if(guidePoints.length>=3){ctx.closePath();ctx.fillStyle="#ffffff33";ctx.fill("evenodd");}ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.stroke();for(const [x,y] of guidePoints){ctx.fillStyle="#ffffff";ctx.fillRect(x*canvas.width-2,y*canvas.height-2,4,4);}}
+  if(kind==="connected"&&guideMask){ctx.fillStyle="#a4ff8480";for(let y=0;y<canvas.height;y++){let x=0;while(x<canvas.width){if(!guideMask[y*canvas.width+x]){x++;continue;}const start=x;while(x<canvas.width&&guideMask[y*canvas.width+x])x++;ctx.fillRect(start,y,x-start,1);}}for(const s of guideSeeds){ctx.beginPath();ctx.arc(s.point[0]*canvas.width,s.point[1]*canvas.height,4,0,Math.PI*2);ctx.fillStyle=s.negative?"#ff5252":"#7fff83";ctx.fill();ctx.strokeStyle="#111";ctx.stroke();}}
   if(guideDrag?.rect)box(guideDrag.rect,"#ffffff","");
+  $("trace-guide-draft").textContent=kind==="polygon"?guidePoints.length+" / 64 vertices":kind==="connected"?guideSeeds.length+" / 16 seeds · "+(guideMask?guideMask.reduce((n,v)=>n+v,0):0)+" selected samples":"Draw or enter rectangle bounds.";
  }
  $("trace-engine").onchange=()=>{stopTrace();discardTrace();syncGuide();};
  $("trace-guide-load").onclick=async()=>{
   const source=traceSource();if(!source)return traceStatus("Choose or load a source image first.");
-  try{const img=await imageFromURL(source);if(traceSource()!==source||$("trace-start").disabled)return;if(guideSource!==source)resetGuide();guideImage=img;guideSource=source;const canvas=$("trace-guide-canvas"),ratio=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));canvas.hidden=false;drawGuide();traceStatus("Drag a rectangle on the source or enter percentage bounds, then add the named region.");}catch(e){traceStatus(e.message);}
+  try{const img=await imageFromURL(source);if(traceSource()!==source||$("trace-start").disabled)return;if(guideSource!==source)resetGuide();guideImage=img;guideSource=source;const canvas=$("trace-guide-canvas"),ratio=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));canvas.hidden=false;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);guidePixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;recomputeConnected();drawGuide();traceStatus("Choose rectangle, polygon or connected color selection, then add the named region.");}catch(e){traceStatus(e.message);}
  };
  const guideCanvas=$("trace-guide-canvas"),guidePoint=e=>{const b=guideCanvas.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))};};
- guideCanvas.addEventListener("pointerdown",e=>{if(!guideImage||$("trace-start").disabled||e.button>0)return;e.preventDefault();const start=guidePoint(e);guideDrag={id:e.pointerId,start,rect:null};guideCanvas.setPointerCapture(e.pointerId);});
+ function recomputeConnected(){guideMask=guidePixels&&guideSeeds.length?connectedSelection(guidePixels,guideCanvas.width,guideCanvas.height,guideSeeds,Number($("trace-guide-tolerance").value)):null;}
+ function syncGuideMode(){const kind=$("trace-guide-mode").value;$("trace-guide-rectangle").hidden=kind!=="rectangle";$("trace-guide-connected").hidden=kind!=="connected";$("trace-guide-mask-tools").hidden=kind==="rectangle";}
+ $("trace-guide-mode").onchange=()=>{guideDrag=null;syncGuideMode();drawGuide();};
+ $("trace-guide-tolerance").oninput=()=>{recomputeConnected();drawGuide();};
+ $("trace-guide-undo-point").onclick=()=>{if($("trace-start").disabled)return;if($("trace-guide-mode").value==="polygon")guidePoints.pop();else{guideSeeds.pop();recomputeConnected();}drawGuide();};
+ $("trace-guide-reset-points").onclick=()=>{if($("trace-start").disabled)return;guidePoints=[];guideSeeds=[];guideMask=null;drawGuide();};
+ guideCanvas.addEventListener("pointerdown",e=>{if(!guideImage||guideSource!==traceSource()||$("trace-start").disabled||e.button>0)return;e.preventDefault();const start=guidePoint(e),kind=$("trace-guide-mode").value;
+  if(kind==="polygon"){if(guidePoints.length>=64)return traceStatus("Polygon vertex limit reached.");guidePoints.push([start.x,start.y]);drawGuide();return;}
+  if(kind==="connected"){if(guideSeeds.length>=16)return traceStatus("Selection seed limit reached.");guideSeeds.push({point:[start.x,start.y],negative:$("trace-guide-sign").value==="negative"});recomputeConnected();drawGuide();return;}
+ guideDrag={id:e.pointerId,start,rect:null};guideCanvas.setPointerCapture(e.pointerId);});
  guideCanvas.addEventListener("pointermove",e=>{if(guideDrag?.id!==e.pointerId)return;e.preventDefault();const q=guidePoint(e),p=guideDrag.start;guideDrag.rect={x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),w:Math.abs(q.x-p.x),h:Math.abs(q.y-p.y)};drawGuide();});
  guideCanvas.addEventListener("pointerup",e=>{if(guideDrag?.id!==e.pointerId)return;const r=guideDrag.rect;guideDrag=null;if(r&&r.w>=.005&&r.h>=.005){const x=Math.floor(r.x*1000)/10,y=Math.floor(r.y*1000)/10,right=Math.min(100,Math.ceil((r.x+r.w)*1000)/10),bottom=Math.min(100,Math.ceil((r.y+r.h)*1000)/10);for(const [k,v] of Object.entries({x,y,w:Number((right-x).toFixed(1)),h:Number((bottom-y).toFixed(1))}))$("trace-guide-"+k).value=v;}drawGuide();});
  guideCanvas.addEventListener("pointercancel",()=>{guideDrag=null;drawGuide();});
  $("trace-guide-add").onclick=()=>{
   try{if($("trace-start").disabled)return;if(!traceSource()||guideSource!==traceSource())throw Error("Load the current source preview first.");
    const v=k=>{const raw=$("trace-guide-"+k).value;return raw.trim()?Number(raw)/100:NaN;};
-   guideRegions=normalizeSemanticRegions([...guideRegions,{name:$("trace-guide-name").value,x:v("x"),y:v("y"),w:v("w"),h:v("h"),protect:$("trace-guide-protect").checked}]);discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
+   const kind=$("trace-guide-mode").value,shape=kind==="polygon"?{kind,points:guidePoints}:kind==="connected"?{kind:"mask",width:guideCanvas.width,height:guideCanvas.height,mask:guideMask}:{x:v("x"),y:v("y"),w:v("w"),h:v("h")};
+   guideRegions=normalizeSemanticRegions([...guideRegions,{...shape,name:$("trace-guide-name").value,protect:$("trace-guide-protect").checked}]);guidePoints=[];guideSeeds=[];guideMask=null;discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
   }catch(e){traceStatus(e.message);}
  };
  $("trace-guide-remove").onclick=()=>{if($("trace-start").disabled)return;const i=Number($("trace-guide-list").value);if(!guideRegions.length||!Number.isInteger(i)||i<0||i>=guideRegions.length)return;guideRegions.splice(i,1);discardTrace();drawGuide();};
