@@ -38,6 +38,10 @@ export function connectedSelection(rgba,w,h,raw,tolerance=40,edgeTolerance=255){
  for(let i=0;i<n;i++)if(negative[i])positive[i]=0;
  return positive;
 }
+export function normalizeComponentProfile(p){
+ if(!p||![128,192,320].includes(p.detail)||![8,16,24,32].includes(p.colors)||!Number.isInteger(p.minArea)||p.minArea<1||p.minArea>40||typeof p.removeWhite!=="boolean"||typeof p.smoothing!=="boolean")throw Error("Invalid component trace settings.");
+ return {detail:p.detail,colors:p.colors,minArea:p.minArea,removeWhite:p.removeWhite,smoothing:p.smoothing};
+}
 export function normalizeSemanticRegions(raw=[]){
  if(!Array.isArray(raw)||raw.length>12)throw Error("Use at most twelve named regions.");
  const names=new Set();
@@ -46,20 +50,21 @@ export function normalizeSemanticRegions(raw=[]){
   const name=r.name.trim(),key=name.toLowerCase();
   if(!name||name.length>64||/[\u0000-\u001f\u007f]/.test(name)||names.has(key)||key==="unassigned")throw Error("Use distinct region names of 1–64 characters (not Unassigned).");
   names.add(key);
+  const profile=r.profile==null?{}:{profile:normalizeComponentProfile(r.profile)};
   if(r.kind==="polygon"){
    if(!Array.isArray(r.points)||r.points.length<3||r.points.length>64)throw Error("Use 3–64 polygon vertices.");
    const points=r.points.map(point);if(!polygonMask(320,320,points).some(Boolean))throw Error("Polygon has no sampled area.");
-   return {name,kind:"polygon",points,protect:r.protect===true};
+   return {name,kind:"polygon",points,protect:r.protect===true,...profile};
   }
   if(r.kind==="mask"){
    grid(r.width,r.height);
    if(!(r.mask instanceof Uint8Array)||r.mask.length!==r.width*r.height||r.mask.some(v=>v!==0&&v!==1)||!r.mask.some(Boolean))throw Error("Select a nonempty binary region.");
-   return {name,kind:"mask",width:r.width,height:r.height,mask:r.mask.slice(),protect:r.protect===true};
+   return {name,kind:"mask",width:r.width,height:r.height,mask:r.mask.slice(),protect:r.protect===true,...profile};
   }
   if(r.kind&&r.kind!=="rectangle")throw Error("Unknown region shape.");
   const {x,y,w,h}=r;
   if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>1+1e-8||y+h>1+1e-8)throw Error("Region bounds must be within the source image.");
-  return {name,x,y,w:Math.min(w,1-x),h:Math.min(h,1-y),protect:r.protect===true};
+  return {name,x,y,w:Math.min(w,1-x),h:Math.min(h,1-y),protect:r.protect===true,...profile};
  });
 }
 export function partitionSemanticRegions(width,height,raw){

@@ -19,7 +19,8 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {refineNativeTrace} from "./hybrid-trace.mjs";
-import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,extractOwnedRegion} from "./semantic-trace.mjs";
+import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,normalizeComponentProfile} from "./semantic-trace.mjs";
+import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentationPlan,parseSegmentationPlan} from "./component-reconstruction.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
@@ -1248,7 +1249,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function drawGuide(){
   const list=$("trace-guide-list"),selected=list.value;list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · mask":"")+(r.protect?" · protected":""),String(i))));
   if([...list.options].some(o=>o.value===selected))list.value=selected;
-  $("trace-guide-remove").disabled=!guideRegions.length;$("trace-guide-edit-mask").disabled=!guideRegions.length;$("trace-guide-export-mask").disabled=!guideRegions.length;$("trace-guide-export-region").disabled=!guideRegions.length;
+  $("trace-guide-remove").disabled=!guideRegions.length;$("trace-guide-edit-mask").disabled=!guideRegions.length;$("trace-guide-export-mask").disabled=!guideRegions.length;$("trace-guide-export-region").disabled=!guideRegions.length;$("trace-guide-save-plan").disabled=!guideRegions.length;$("trace-guide-save-profile").disabled=!guideRegions.length;$("trace-guide-clear-profile").disabled=!guideRegions.length;syncGuideProfile();
   $("trace-guide-count").textContent=guideRegions.length+" / 12 named regions · first listed wins overlaps; outside remains Unassigned.";
   const canvas=$("trace-guide-canvas");if(!guideImage)return;
   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(guideImage,0,0,canvas.width,canvas.height);
@@ -1281,16 +1282,42 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function rememberMask(){maskHistory.push(editMask?editMask.slice():new Uint8Array(guideCanvas.width*guideCanvas.height));if(maskHistory.length>12)maskHistory.shift();}
  function updateMask(fn){try{maskReady();rememberMask();editMask=fn(editMask||new Uint8Array(guideCanvas.width*guideCanvas.height));drawGuide();}catch(e){traceStatus(e.message);}}
  $("trace-guide-edit-mask").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a named region first.");resetMaskDraft();editingGuide=i;editMask=partitionSemanticRegions(guideCanvas.width,guideCanvas.height,[region]).labels;$("trace-guide-mode").value="mask";$("trace-guide-name").value=region.name;$("trace-guide-protect").checked=region.protect;syncGuideMode();drawGuide();traceStatus("Edit the mask, then Update named region to commit. Existing region remains unchanged until update.");}catch(e){traceStatus(e.message);}};
+ function currentTraceProfile(){return normalizeComponentProfile({detail:Number($("trace-detail").value),colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked});}
+ function setTraceProfile(p){$("trace-detail").value=p.detail;$("trace-colors").value=p.colors;$("trace-min").value=p.minArea;$("trace-white").checked=p.removeWhite;$("trace-smooth").checked=p.smoothing;}
+ function syncGuideProfile(){
+  const r=guideRegions[Number($("trace-guide-list").value)],p=r?.profile;
+  $("trace-guide-profile-status").textContent=!r?"No selected component.":p?r.name+" · "+p.detail+" px crop · "+p.colors+" colors · min "+p.minArea+" samples"+(r.protect?" · protection overrides merging/smoothing":""):r.name+" · uses current trace settings.";
+ }
+ $("trace-guide-list").onchange=()=>{syncGuideProfile();discardTrace();};
+ $("trace-guide-scope").onchange=()=>discardTrace();
+ $("trace-guide-save-profile").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value);if(!guideRegions[i])throw Error("Select a component.");guideRegions=normalizeSemanticRegions(guideRegions.map((r,j)=>j===i?{...r,profile:currentTraceProfile()}:r));discardTrace();drawGuide();traceStatus("Current detail, palette, minimum size and trace options saved for the selected component crop.");}catch(e){traceStatus(e.message);}};
+ $("trace-guide-clear-profile").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value);guideRegions=normalizeSemanticRegions(guideRegions.map((r,j)=>j===i?{...r,profile:null}:r));discardTrace();drawGuide();traceStatus("Component uses current trace settings.");}catch(e){traceStatus(e.message);}};
+ async function guideFingerprint(){
+  maskReady();if(!globalThis.crypto?.subtle)throw Error("Source verification requires a secure browser context.");
+  const pixels=guidePixels,source=guideSource,width=guideImage.naturalWidth,height=guideImage.naturalHeight,bytes=await crypto.subtle.digest("SHA-256",pixels);
+  if(source!==guideSource||source!==traceSource()||pixels!==guidePixels||$("trace-start").disabled)throw Error("Source changed. Load its preview again.");
+  return {width,height,previewSHA256:Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,"0")).join("")};
+ }
+ $("trace-guide-save-plan").onclick=async()=>{try{const regions=structuredClone(guideRegions),settings=currentTraceProfile(),source=await guideFingerprint(),json=serializeSegmentationPlan(source,regions,settings);download(new Blob([json],{type:"application/json"}),"inklith-segmentation-plan.json");traceStatus("Segmentation plan saved locally. Source image is not embedded.");}catch(e){traceStatus(e.message);}};
+ $("trace-guide-load-plan").onchange=async()=>{const input=$("trace-guide-load-plan"),file=input.files?.[0];input.value="";if(!file)return;try{if(file.size>524288)throw Error("Segmentation plan exceeds 512 KiB.");const source=await guideFingerprint(),oldSource=guideSource,oldPixels=guidePixels,plan=parseSegmentationPlan(await file.text(),source);if(oldSource!==traceSource()||oldPixels!==guidePixels||$("trace-start").disabled)throw Error("Source changed. Load its preview again.");if(guideRegions.length&&!confirm("Replace current named regions with the saved plan?"))return;guideRegions=plan.regions;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();setTraceProfile(plan.settings);$("trace-guide-mode").value="rectangle";syncGuideMode();discardTrace();drawGuide();traceStatus("Segmentation plan restored for the matching source.");}catch(e){traceStatus(e.message);}};
  async function exportGuideRegion(mode){
   let canvas;try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a committed named region first.");
-   const result=extractOwnedRegion(guidePixels,guideCanvas.width,guideCanvas.height,guideRegions,i,mode);
-   canvas=document.createElement("canvas");canvas.width=result.width;canvas.height=result.height;const ctx=canvas.getContext("2d");if(!ctx)throw Error("PNG canvas unavailable.");
-   ctx.putImageData(new ImageData(result.rgba,result.width,result.height),0,0);
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("Component PNG encoding failed.");
-   const safe=region.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,64)||"component";
-   download(blob,safe+"-"+(mode==="mask"?"mask":"source")+"-"+result.width+"x"+result.height+".png");
-   traceStatus("Registered "+(mode==="mask"?"binary mask":"transparent component")+" exported · "+result.width+" × "+result.height+" px · "+result.samples+" owned samples. Original artwork unchanged.");
-  }catch(e){traceStatus(e.message);}finally{if(canvas)canvas.width=canvas.height=1;}
+   const {width,height}=extractionSize(guideImage.naturalWidth,guideImage.naturalHeight,$("trace-guide-export-size").value),regions=structuredClone(guideRegions),source=guideSource;
+   stopTrace();discardTrace();traceBusy(true);const token=traceGeneration;traceStatus("Extracting registered component locally…");
+   canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("PNG canvas unavailable.");
+   ctx.drawImage(guideImage,0,0,width,height);const rgba=ctx.getImageData(0,0,width,height).data;canvas.width=canvas.height=1;
+   const worker=new Worker(new URL("./trace-worker.mjs",import.meta.url),{type:"module"});traceJob=worker;
+   worker.onmessage=async({data})=>{if(traceJob!==worker||token!==traceGeneration)return;worker.terminate();traceJob=null;let output;try{
+    if(data.error)throw Error(data.error);if(source!==traceSource())throw Error("Source changed.");
+    const result=data.result;output=document.createElement("canvas");output.width=result.width;output.height=result.height;const g=output.getContext("2d");if(!g)throw Error("PNG canvas unavailable.");g.putImageData(new ImageData(new Uint8ClampedArray(result.rgba),result.width,result.height),0,0);
+    const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));if(token!==traceGeneration||source!==traceSource())return;if(!blob)throw Error("Component PNG encoding failed.");
+    const safe=region.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,64)||"component";
+    download(blob,safe+"-"+(mode==="mask"?"mask":"source")+"-"+result.width+"x"+result.height+".png");
+    traceStatus("Registered "+(mode==="mask"?"binary mask":"transparent component")+" exported · "+result.width+" × "+result.height+" px · "+result.samples+" owned samples. Original artwork unchanged.");
+   }catch(e){if(token===traceGeneration)traceStatus(e.message);}finally{if(output)output.width=output.height=1;if(token===traceGeneration)stopTrace();}};
+   worker.onerror=()=>{if(traceJob===worker){stopTrace();traceStatus("Component extraction failed. Choose a smaller export.");}};
+   worker.postMessage({operation:"extract",rgba:rgba.buffer,width,height,regions,index:i,mode},[rgba.buffer]);
+  }catch(e){stopTrace();traceStatus(e.message);}finally{if(canvas)canvas.width=canvas.height=1;}
  }
  $("trace-guide-export-mask").onclick=()=>exportGuideRegion("mask");
  $("trace-guide-export-region").onclick=()=>exportGuideRegion("source");
@@ -1327,7 +1354,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{if($("trace-start").disabled)return;if(!traceSource()||guideSource!==traceSource())throw Error("Load the current source preview first.");
    const v=k=>{const raw=$("trace-guide-"+k).value;return raw.trim()?Number(raw)/100:NaN;};
    const kind=$("trace-guide-mode").value,shape=kind==="polygon"?{kind,points:guidePoints}:["connected","mask"].includes(kind)?{kind:"mask",width:guideCanvas.width,height:guideCanvas.height,mask:kind==="mask"?editMask:guideMask}:{x:v("x"),y:v("y"),w:v("w"),h:v("h")};
-   const candidate={...shape,name:$("trace-guide-name").value,protect:$("trace-guide-protect").checked},next=[...guideRegions];if(kind==="mask"&&editingGuide>=0)next[editingGuide]=candidate;else next.push(candidate);guideRegions=normalizeSemanticRegions(next);guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();syncGuideMode();discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
+   const candidate={...shape,name:$("trace-guide-name").value,protect:$("trace-guide-protect").checked,...(kind==="mask"&&editingGuide>=0&&guideRegions[editingGuide]?.profile?{profile:guideRegions[editingGuide].profile}:{})},next=[...guideRegions];if(kind==="mask"&&editingGuide>=0)next[editingGuide]=candidate;else next.push(candidate);guideRegions=normalizeSemanticRegions(next);guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();syncGuideMode();discardTrace();$("trace-guide-name").value="";drawGuide();traceStatus("Region added. Trace to reconstruct named groups.");
   }catch(e){traceStatus(e.message);}
  };
  $("trace-guide-remove").onclick=()=>{if($("trace-start").disabled)return;const i=Number($("trace-guide-list").value);if(!guideRegions.length||!Number.isInteger(i)||i<0||i>=guideRegions.length)return;guideRegions.splice(i,1);resetMaskDraft();syncGuideMode();discardTrace();drawGuide();};
@@ -1337,36 +1364,37 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const source=traceSource();if(!source)return traceStatus("Load a PNG, JPEG or WebP reference, or choose an AI image candidate first.");
   stopTrace();discardTrace();traceBusy(true);traceStatus("Reconstructing color regions on this device…");
   const token=traceGeneration,base=JSON.stringify(state),reference=source,guided=$("trace-engine").value==="guided",hybrid=$("trace-engine").value!=="native",sourceType=$("trace-source").value;
-  const semanticRegions=guided?structuredClone(guideRegions):[];
+  const semanticRegions=guided?structuredClone(guideRegions):[],componentOnly=guided&&$("trace-guide-scope").value==="component",componentIndex=Number($("trace-guide-list").value);
   const stale=()=>traceGeneration!==token||JSON.stringify(state)!==base||traceSource()!==reference;
   try{
    if(guided&&(!semanticRegions.length||guideSource!==source))throw Error("Load the current source preview and add at least one named region.");
    const img=sourceType==="candidate"?await imageFromURL(source):$("reference");
    if(stale())throw Error("Canvas or source changed. Trace again.");
    if(!img.complete||!img.naturalWidth)throw Error("Reference is still loading.");
-   const long=Number($("trace-detail").value),scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=Math.max(1,Math.round(img.naturalWidth*scale)),height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const component=componentOnly?semanticRegions[componentIndex]:null;if(componentOnly&&!component)throw Error("Select a named component first.");const profile=component?.profile||currentTraceProfile(),crop=component?componentFrame(semanticRegions,componentIndex,img.naturalWidth,img.naturalHeight,profile.detail):null;
+   const long=profile.detail,scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=crop?crop.width:Math.max(1,Math.round(img.naturalWidth*scale)),height=crop?crop.height:Math.max(1,Math.round(img.naturalHeight*scale));
    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Image processing unavailable.");
-   ctx.drawImage(img,0,0,width,height);const rgba=ctx.getImageData(0,0,width,height).data,comparison=hybrid?rgba.slice():null;canvas.width=canvas.height=1;
+   if(crop)ctx.drawImage(img,crop.sx,crop.sy,crop.sw,crop.sh,0,0,width,height);else ctx.drawImage(img,0,0,width,height);let rgba=ctx.getImageData(0,0,width,height).data;canvas.width=canvas.height=1;if(crop)rgba=extractComponentRGBA(rgba,width,height,semanticRegions,componentIndex,"source",crop.frame).rgba;const comparison=hybrid?rgba.slice():null;
    const worker=new Worker(new URL("./trace-worker.mjs",import.meta.url),{type:"module"});traceJob=worker;
    worker.onmessage=async({data})=>{
     if(traceJob!==worker||traceGeneration!==token)return;worker.terminate();traceJob=null;
     try{
      if(data.error)throw Error(data.error);if(stale())throw Error("Canvas or source changed. Trace again.");
      let result=data.result;
-     if(hybrid){
+     if(hybrid&&!component?.protect){
       traceStatus("Checking compact Bézier alternatives against the original pixels…");
-      try{const protectedIds=result.semantic?result.semantic.regionGroups.flatMap((n,i)=>result.semantic.groups[n].protect?["vf-trace-"+i]:[]):[],protectedMask=guided?partitionSemanticRegions(width,height,semanticRegions).protectedMask:null;result=await refineNativeTrace(result,comparison,{cancelled:stale,protectedIds,protectedMask});}catch(e){if(stale())throw e;result={...result,hybrid:{reason:"Precision refinement unavailable; native trace retained.",attempted:0,accepted:0}};}
+      try{const protectedIds=result.semantic?result.semantic.regionGroups.flatMap((n,i)=>result.semantic.groups[n].protect?["vf-trace-"+i]:[]):[],protectedMask=guided&&!crop?partitionSemanticRegions(width,height,semanticRegions).protectedMask:null;result=await refineNativeTrace(result,comparison,{cancelled:stale,protectedIds,protectedMask});}catch(e){if(stale())throw e;result={...result,hybrid:{reason:"Precision refinement unavailable; native trace retained.",attempted:0,accepted:0}};}
      }
      if(stale())throw Error("Canvas or source changed. Trace again.");
-     const svg=parse(result.svg,true,true),semanticCount=result.semantic?groupSemanticTrace(svg,result.semantic):0;traceCandidate={...state,name:sourceType==="candidate"?treatmentName(state,"Reconstructed image"):state.name,svg:serial(svg),effects:{}};traceBase=base;traceReference=reference;
+     const svg=parse(result.svg,true,true);let semanticCount=result.semantic?groupSemanticTrace(svg,result.semantic):0;if(crop){const group=groupLabel(component.name+(component.protect?" · protected trace":""),{transform:"translate("+crop.sx+" "+crop.sy+") scale("+crop.sw/width+" "+crop.sh/height+")"});for(const path of [...svg.querySelectorAll("path")])group.append(path);svg.append(group);svg.setAttribute("viewBox","0 0 "+crop.sourceWidth+" "+crop.sourceHeight);semanticCount=1;}traceCandidate={...state,name:crop?treatmentName(state,component.name+" component"):sourceType==="candidate"?treatmentName(state,"Reconstructed image"):state.name,svg:serial(parse(serial(svg))),effects:{}};traceBase=base;traceReference=reference;
      $("trace-preview").replaceChildren(parse(traceCandidate.svg,true));const m=result.hybrid;
-     $("trace-stats").textContent=(semanticCount?semanticCount+" named groups · ":"")+result.regions+" regions · "+result.colors+" palette colors · "+result.width+" × "+result.height+" sampling grid · "+(m?m.accepted+" / "+m.attempted+" refined contours · "+m.reason+(m.bytesBefore?" "+Math.round(100*(1-m.bytesAfter/m.bytesBefore))+"% smaller trace.":""):result.commands+" boundary points.");
-     $("trace-result").hidden=false;traceStatus("Inspect the editable reconstruction before applying. Fine detail and partial opacity may differ from the raster source.");
+     $("trace-stats").textContent=(crop?"Independent component crop · "+crop.sw+" × "+crop.sh+" source pixels · ":semanticCount?semanticCount+" named groups · ":"")+result.regions+" regions · "+result.colors+" palette colors · "+result.width+" × "+result.height+" sampling grid · "+(m?m.accepted+" / "+m.attempted+" refined contours · "+m.reason+(m.bytesBefore?" "+Math.round(100*(1-m.bytesAfter/m.bytesBefore))+"% smaller trace.":""):result.commands+" boundary points.");
+     $("trace-result").hidden=false;traceStatus(crop?"Inspect the independent, registered component draft. Apply replaces the current artwork as an undoable new draft; it does not merge other groups.":"Inspect the editable reconstruction before applying. Fine detail and partial opacity may differ from the raster source.");
     }catch(e){if(traceGeneration===token){discardTrace();traceStatus(e.message);}}
     finally{if(traceGeneration===token)stopTrace();}
    };
    worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try lower detail.");}};
-   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked,...(guided?{semanticRegions}:{})}},[rgba.buffer]);
+   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
   }catch(e){if(traceGeneration===token){stopTrace();discardTrace();traceStatus(e.message);}}
  };
  $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate",guided=$("trace-engine").value==="guided";discardTrace();if(guided)next.id=uid();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{clearAI();next.id=uid();}commit(next,null);traceStatus(ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
