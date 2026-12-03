@@ -1,3 +1,4 @@
+import {proceduralSpec} from "./procedural-surface.mjs";
 import {roundedOpticalPaint} from "./optical-form.mjs";
 import {smoothSamples} from "./advanced.mjs";
 export function strokeOutline(points,width=8){
@@ -125,9 +126,11 @@ export function snapshotSurfaceMaps(normal,roughness){
  return result;
 }
 export function normalizeSurfaceTexture(raw){
- if(!raw||typeof raw!=="object"||!Array.isArray(raw.normal)||raw.normal.length!==48||!raw.normal.every(v=>Number.isInteger(v)&&v>=0&&v<=255))return null;
- const validRough=Array.isArray(raw.roughness)&&raw.roughness.length===16&&raw.roughness.every(v=>Number.isInteger(v)&&v>=0&&v<=255);
- return {normal:[...raw.normal],...(validRough?{roughness:[...raw.roughness]}:{}),strength:surfaceNumber(raw.strength,0,.65,.2),repeat:Math.round(surfaceNumber(raw.repeat,1,4,2))};
+ if(!raw||typeof raw!=="object")return null;
+ const size=raw.size===8?8:raw.size==null||raw.size===4?4:0,n=size*size,valid=(v,len)=>Array.isArray(v)&&v.length===len&&v.every(x=>Number.isInteger(x)&&x>=0&&x<=255);
+ if(!size||!valid(raw.normal,n*3))return null;
+ let procedural=null;if(raw.procedural!=null){try{if(size!==8||raw.procedural.version!==1||!valid(raw.height,n)||!valid(raw.roughness,n))return null;procedural=proceduralSpec(raw.procedural);}catch{return null;}}
+ return {...(size===8?{size}:{}),normal:[...raw.normal],...(valid(raw.roughness,n)?{roughness:[...raw.roughness]}:{}),...(valid(raw.height,n)?{height:[...raw.height]}:{}),...(procedural?{procedural}:{}),strength:surfaceNumber(raw.strength,0,.65,.2),repeat:Math.round(surfaceNumber(raw.repeat,1,size===8?2:4,2))};
 }
 function temperaturePaint(k){
  return k<5600?surfaceMix("#fff6e7","#ffc27d",(5600-k)/3100):surfaceMix("#fff6e7","#aed5ff",(k-5600)/4400);

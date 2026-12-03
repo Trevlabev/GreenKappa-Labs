@@ -114,7 +114,17 @@
       "workstream": "materials",
       "disposition": "selective-review",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "842d7e17cdf1060793b4ae57d70d98f1b7b972a6",
+        "files": [
+          "addons/material_maker/nodes/fbm.mmg",
+          "addons/material_maker/nodes/normal_map.mmg",
+          "addons/material_maker/nodes/voronoi.mmg"
+        ],
+        "note": "Reviewed seeded periodic noise, height-to-normal and cellular node organization; no shaders/assets copied.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
     },
     {
       "repository": "storytold/materialcraft",
@@ -187,7 +197,15 @@
       "workstream": "materials",
       "disposition": "module-candidate",
       "archiveIntegrity": "manifest-only",
-      "approvedForRuntime": false
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "6bfff874f5f0efed6375a9bf27fbd39b3cec6b4e",
+        "files": [
+          "README.md"
+        ],
+        "note": "Reviewed seeded noise API; no package or code adopted.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
     },
     {
       "repository": "9elements/webbzeug",
