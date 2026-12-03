@@ -87,8 +87,17 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
             sleep 1
           done
+          node build/material-render-audit.mjs /tmp/inklith-material-audit
           node tests/mobile-workflows.smoke.mjs
           node tests/hybrid-browser.smoke.mjs
+      - name: Retain actual material render audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-material-audit
+          path: /tmp/inklith-material-audit/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Optional WebKit diagnostic
         if: github.event_name == 'workflow_dispatch' && inputs.webkit
         run: |

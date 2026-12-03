@@ -1,4 +1,5 @@
-import {FORM_DETAILS,contourField,contourLayers,continuousContourPlan} from "./contour-material.mjs";
+import {FORM_DETAILS} from "./contour-material.mjs";
+import {createSurfaceRenderer,CONTOUR_LIMIT} from "./surface-render.mjs";
 import {generateProceduralSurface,PROCEDURAL_SURFACES} from "./procedural-surface.mjs";
 import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrokePlanner,rasterStampMask,drawRasterStamp,hasEmbeddedRaster,centerlineFrame} from "./raster-paint.mjs";
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
@@ -147,39 +148,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  function sourceSurfaceFill(el){for(let p=el;p;p=p.parentElement)if(p.hasAttribute("fill"))return p.getAttribute("fill");return "#000000";}
  function surfaceEligible(el){return !!el&&![ "line","polyline"].includes(el.localName)&&!["none","transparent"].includes(sourceSurfaceFill(el).trim().toLowerCase())&&!el.closest("[data-vf-owner]");}
- const contourCache=new Map(),CONTOUR_LIMIT=16;
- function contourGeometry(el){
-  if(!el||!["path","rect","circle","ellipse","polygon"].includes(el.localName)||el.closest("[mask],[clip-path],[data-vf-owner]"))return null;
-  const shape=cloneRegion(el);for(const k of ["transform","opacity","fill-opacity","stroke-opacity","visibility","display"])shape.removeAttribute(k);
-  let rule="nonzero";for(let p=el;p;p=p.parentElement)if(p.hasAttribute("fill-rule")){rule=p.getAttribute("fill-rule");break;}
-  shape.setAttribute("fill-rule",rule);shape.setAttribute("fill","#fff");shape.setAttribute("stroke","none");
-  const cacheKey=serial(shape);if(contourCache.has(cacheKey)){const value=contourCache.get(cacheKey);contourCache.delete(cacheKey);contourCache.set(cacheKey,value);return value;}
-  const host=node("svg",{width:1,height:1,viewBox:"0 0 1 1"});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";host.append(shape);document.body.append(host);
-  try{
-   if(typeof shape.isPointInFill!=="function")return null;
-   const b=shape.getBBox(),aspect=b.width/b.height,size=32;if(![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<=0||b.height<=0||aspect<1/12||aspect>12)return null;
-   const mask=new Uint8Array(size*size);for(let y=0;y<size;y++)for(let x=0;x<size;x++)mask[y*size+x]=+shape.isPointInFill(new DOMPoint(b.x+(x+.5)*b.width/size,b.y+(y+.5)*b.height/size));
-   const field=contourField(mask,size,aspect);if(!field.edgeCount)return null;field.bounds={x:b.x,y:b.y,width:b.width,height:b.height};contourCache.set(cacheKey,field);while(contourCache.size>48)contourCache.delete(contourCache.keys().next().value);return field;
-  }catch{return null;}finally{host.remove();}
- }
- function componentSurfacePaint(svg,e,el=null,enableContour=true){
-  const paint=surfacePaint(e),key=uid(),[x1,y1,x2,y2]=paint.axis,gradient=node("linearGradient",{id:key,x1,y1,x2,y2});for(const s of paint.stops)gradient.append(node("stop",{offset:s.at,"stop-color":s.color,"stop-opacity":s.alpha}));defs(svg).append(gradient);
-  const fill="url(#"+key+")",texture=e.texture;if(e.translucency>0||!e.intensity)return fill;
-  const rig=surfaceRig(e.rig),angle=((e.lightAngle-e.orientation)%360+360)%360,size=texture?.size||4;
-  const layers=texture?.strength?surfaceLighting({normal:{kind:"normal",size,values:texture.normal},roughness:{kind:"roughness",size,values:texture.roughness||Array(size*size).fill(Math.round(e.roughness*255))},metallic:{kind:"metallic",size,values:Array(size*size).fill(Math.round(e.metallic*255))},angle,...rig,strength:texture.strength*e.intensity}):[];
-  const field=enableContour&&e.formDetail?.strength?contourGeometry(el):null,continuous=field&&e.formDetail.engine==="continuous"?(()=>{try{shapePath(el);return continuousContourPlan(field.bounds,e.formDetail,angle,e.intensity,rig);}catch{return null;}})():null,form=field&&!continuous&&e.formDetail.engine!=="continuous"?contourLayers(field,e.formDetail,angle,e.intensity,rig):[];
-  if(!layers.length&&!form.length&&!continuous)return fill;
-  const id=uid(),pattern=node("pattern",{id,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",width:1,height:1});pattern.append(node("rect",{x:0,y:0,width:1,height:1,fill,stroke:"none"}));
-  if(layers.length){const repeat=texture.repeat,scale=1/(size*repeat);for(let y=0;y<repeat;y++)for(let x=0;x<repeat;x++){const g=node("g",{transform:"translate("+x/repeat+" "+y/repeat+") scale("+scale+")"});for(const layer of layers)g.append(node("path",{d:layer.d,fill:layer.fill,"fill-opacity":layer.opacity,stroke:"none"}));pattern.append(g);}}
-  if(form.length){const g=node("g",{"data-vf-label":"Shape-aware / "+e.formDetail.mode,transform:"scale("+1/field.size+")"});for(const layer of form)g.append(node("path",{d:layer.d,fill:layer.fill,"fill-opacity":layer.opacity,stroke:"none"}));pattern.append(g);}
-  if(continuous){
-   const path=shapePath(el),gid=uid(),[x1,y1,x2,y2]=continuous.axis,g=node("g",{"data-vf-label":"Continuous contour / "+e.formDetail.mode,transform:continuous.transform}),gradient=node("linearGradient",{id:gid,gradientUnits:"userSpaceOnUse",x1,y1,x2,y2});
-   for(const stop of continuous.stops)gradient.append(node("stop",{offset:stop.at,"stop-color":stop.color}));defs(svg).append(gradient);
-   for(const b of continuous.bands)g.append(node("path",{d:path,fill:"none",stroke:b.color||"url(#"+gid+")","stroke-width":b.width,"stroke-opacity":b.opacity,"stroke-linejoin":"round","stroke-linecap":"round",...(b.dash?{"stroke-dasharray":b.dash.join(" "),"stroke-dashoffset":b.offset}:{})}));
-   pattern.append(g);
-  }
-  defs(svg).append(pattern);return "url(#"+id+")";
- }
+ const {contourGeometry,componentSurfacePaint}=createSurfaceRenderer(uid);
  function fabricationEligible(el){if(!surfaceEligible(el)||el.hasAttribute("mask")||el.hasAttribute("clip-path"))return false;const fill=sourceSurfaceFill(el);if(!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(fill))return false;return ["opacity","fill-opacity","stroke-opacity"].every(k=>!el.hasAttribute(k)||Number(el.getAttribute(k))===1);}
  function renderFabrication(svg,el,e){
   if(!fabricationEligible(el)||!e.strength)return false;
@@ -564,7 +533,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function applyComponentEffect(raw){if(!state||!selected)throw Error("Select a region.");const effect=materialSettings(raw),el=selectedElement();
   if(!el||!regions(parse(state.svg)).some(q=>q.id===selected))throw Error("Select a current vector component.");
   if(effect.type==="surface"&&!surfaceEligible(el))throw Error("Select a filled vector component.");
-  if(effect.type==="surface"&&effect.formDetail){if(effect.translucency>0)throw Error("Shape-aware detail requires an opaque surface; disable it for translucency.");if(!contourGeometry(el))throw Error("Shape-aware detail requires supported filled geometry without a clip or mask, with aspect ratio between 1:12 and 12:1.");if(effect.formDetail.engine==="continuous")shapePath(el);if(Object.entries(state.effects).filter(([id,e])=>id!==selected&&e?.formDetail).length>=CONTOUR_LIMIT)throw Error("Maximum 16 shape-aware surfaces per illustration.");}
+  if(effect.type==="surface"&&effect.formDetail){if(effect.translucency>0)throw Error("Shape-aware detail requires an opaque surface; disable it for translucency.");contourGeometry(el,true);if(effect.formDetail.engine==="continuous")shapePath(el);if(Object.entries(state.effects).filter(([id,e])=>id!==selected&&e?.formDetail).length>=CONTOUR_LIMIT)throw Error("Maximum 16 shape-aware surfaces per illustration.");}
   if((effect.type==="fabricated"||effect.textile)&&(!fabricationEligible(el)||!sampledGeometry(el)))throw Error("Choose an opaque, solid-filled vector component without a local mask or clip.");
   const next={...state,effects:{...state.effects,[selected]:effect}};
   if(effect.type==="surface"||effect.type==="fabricated"||effect.textile)parse(serial(materialize(next.svg,next.effects)));
