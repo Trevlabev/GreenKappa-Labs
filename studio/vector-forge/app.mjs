@@ -590,6 +590,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("export-png").onclick=()=>png(true);$("export-transparent").onclick=()=>png(false);
 
  let directorGallery=[],directorGalleryIndex=-1,directorBusy=false,aiConstructionStages=[],generatedPlanChoices=[];
+ let aiRawImage=null,aiAudit=null;
  let aiCandidate=null,aiBase=null,aiScope=null,aiOriginalPrompt="",aiPortfolio=false,aiMaster=null,aiFinished=null,aiFinishRequest={finish:"none",finishRenderer:"ai"},aiFinishNote="",aiLocalAssets=null;
  let reviewView="compare",reviewKind="ai",localCandidate=null,localBase=null,localBusy=false,localSourcePanel="material";
  function closeReview(){$("review-board").classList.remove("linework-review");$("review-board").hidden=true;$("viewport").hidden=false;resizeCanvas();}
@@ -606,7 +607,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return svg;
  }
  function openReview(){
-  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;
+  reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;syncAuditExports();
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
   try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
@@ -616,7 +617,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("review-refine").onclick=()=>{setPanel("ai");if(isPhone())setPhoneSheet("controls");else if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
- function clearAI(keepGallery=false){aiConstructionStages=[];if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;syncConstructionReview();}
+ function clearAI(keepGallery=false){aiRawImage=null;aiAudit=null;aiConstructionStages=[];if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;syncConstructionReview();}
  function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-image-aspect","ai-image-background","ai-image-quality","ai-image-allow-inputs","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
@@ -626,7 +627,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";syncCandidateGallery();$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
   document.querySelector(".review-toolbar>strong").textContent=panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
-  $("review-refine").hidden=true;$("review-trace").hidden=true;$("review-apply").disabled=false;$("review-discard").disabled=false;
+  $("review-refine").hidden=true;$("review-trace").hidden=true;syncAuditExports();$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
   $("review-after").replaceChildren(reviewClone(next,"local-after-"));
   $("viewport").hidden=true;$("review-board").hidden=false;setReviewView(window.innerWidth<=760?"candidate":"compare");
@@ -1119,8 +1120,21 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  };
 
  // The original workflow stays default. Advanced planning is opt-in, text-only and never auto-submits.
+ function syncAuditExports(){
+  const active=reviewKind==="ai"&&!!aiCandidate&&JSON.stringify(state)===aiBase;
+  $("review-export-original").hidden=!active||!aiRawImage;
+  $("review-export-audit").hidden=!active||!aiAudit;
+  $("review-export-vector").hidden=!active||hasEmbeddedRaster(aiCandidate?.svg);
+  for(const id of ["review-export-original","review-export-audit","review-export-vector"])$(id).disabled=directorBusy;
+ }
+ function auditFilename(ext){return "inklith-candidate-"+(directorGalleryIndex>=0?directorGalleryIndex+1:1)+"-"+Date.now()+"."+ext;}
+ function requireAuditCandidate(){if(directorBusy||reviewKind!=="ai"||!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Candidate is unavailable or stale.");}
+ $("review-export-original").onclick=()=>{try{requireAuditCandidate();if(!aiRawImage)throw Error("Original provider image unavailable.");download(aiRawImage,auditFilename("png"));}catch(e){status(e.message);}};
+ $("review-export-vector").onclick=()=>{try{requireAuditCandidate();if(hasEmbeddedRaster(aiCandidate.svg))throw Error("Candidate is raster artwork.");download(new Blob([serial(materialize(aiCandidate.svg,aiCandidate.effects))],{type:"image/svg+xml;charset=utf-8"}),auditFilename("svg"));}catch(e){status(e.message);}};
+ $("review-export-audit").onclick=()=>{try{requireAuditCandidate();if(!aiAudit)throw Error("Generation record unavailable.");const report={format:"inklith-artistic-audit",version:1,record:aiAudit,review:{candidate:directorGalleryIndex>=0?directorGalleryIndex+1:1,displayed:aiCandidate===aiFinished?"finished":"master",summary:$("ai-summary").textContent,criteria:["silhouette","perspective","contour hierarchy","black occlusion","dimensional color planes","material specificity","preservation","editability"],ratings:null,notes:""}};download(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),auditFilename("json"));}catch(e){status(e.message);}};
+ function providerPNG(uri){const raw=atob(uri.slice("data:image/png;base64,".length)),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:"image/png"});}
  function syncCandidateGallery(){
-  const bar=$("review-gallery");if(!bar)return;
+  syncAuditExports();const bar=$("review-gallery");if(!bar)return;
   bar.hidden=reviewKind!=="ai"||!directorGallery.length;
   const list=$("review-gallery-list");list.replaceChildren(...directorGallery.map((entry,i)=>new Option("Candidate "+(i+1)+(hasEmbeddedRaster(entry.master?.svg)?" · image":" · vector"),String(i))));
   if(directorGalleryIndex>=0)list.value=String(directorGalleryIndex);
@@ -1128,11 +1142,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("review-gallery-count").textContent=directorGallery.length+" / 3 alternatives · each generation uses 1 paid request";
  }
  function captureDirectorCandidate(){
-  return {master:aiMaster,finished:aiFinished,note:aiFinishNote,request:aiFinishRequest,assets:aiLocalAssets,base:aiBase,scope:aiScope,prompt:aiOriginalPrompt,portfolio:aiPortfolio,construction:[...aiConstructionStages],summary:$("ai-summary").textContent,usage:$("ai-usage").textContent,plan:$("ai-plan-text").value.trim()};
+  return {rawImage:aiRawImage,audit:aiAudit,master:aiMaster,finished:aiFinished,note:aiFinishNote,request:aiFinishRequest,assets:aiLocalAssets,base:aiBase,scope:aiScope,prompt:aiOriginalPrompt,portfolio:aiPortfolio,construction:[...aiConstructionStages],summary:$("ai-summary").textContent,usage:$("ai-usage").textContent,plan:$("ai-plan-text").value.trim()};
  }
  function restoreDirectorCandidate(index){
   const item=directorGallery[index];if(!item||JSON.stringify(state)!==item.base){clearAI();return aiMessage("Candidate gallery is stale; the original artwork changed.");}
-  directorGalleryIndex=index;aiMaster=item.master;aiFinished=item.finished;aiFinishNote=item.note;aiFinishRequest=item.request;aiLocalAssets=item.assets;aiBase=item.base;aiScope=item.scope;aiOriginalPrompt=item.prompt;aiPortfolio=item.portfolio;aiConstructionStages=[...(item.construction||[])];syncConstructionReview();
+  directorGalleryIndex=index;aiRawImage=item.rawImage||null;aiAudit=item.audit||null;aiMaster=item.master;aiFinished=item.finished;aiFinishNote=item.note;aiFinishRequest=item.request;aiLocalAssets=item.assets;aiBase=item.base;aiScope=item.scope;aiOriginalPrompt=item.prompt;aiPortfolio=item.portfolio;aiConstructionStages=[...(item.construction||[])];syncConstructionReview();
   $("ai-summary").textContent=item.summary;$("ai-usage").textContent=item.usage;$("ai-result").hidden=false;
   showAICandidateView(true);syncCandidateGallery();
   aiMessage("Candidate "+(index+1)+" selected. Original artwork unchanged.");
@@ -1215,9 +1229,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission.");
     if(inputs.length&&(!$("ai-image-allow-inputs").checked||$("ai-include-canvas").checked!==includeCanvas||($("ai-reference").checked&&!$("reference").hidden)!==refEnabled||refEnabled&&$("reference").src!==referenceSrc))throw Error("Image input permission or reference changed before submission.");
     aiMessage((inputs.length?"Revising from "+inputs.length+" approved image preview(s)":"Generating independent image-native candidate")+" · one paid request submitted.");control=aiSignal(175000);sent=true;
-    const data=await api("/api/ai/image",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:directedPrompt,finish:finishRequest.finish,aspect,background,quality,inputs})});
+    const requestedAt=performance.now();const data=await api("/api/ai/image",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:directedPrompt,finish:finishRequest.finish,aspect,background,quality,inputs})});
     const imported=await imageNativeCandidate(data,base);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while generating.");
-    aiMaster=imported.master;aiFinished=null;aiFinishNote="";aiFinishRequest=finishRequest;aiLocalAssets=null;aiBase=baseKey;aiScope=null;aiOriginalPrompt=prompt;aiPortfolio=false;
+    aiRawImage=providerPNG(data.image);aiAudit={engine:"image",model:data.model||null,quality,aspect,background,inputs:inputs.map(x=>x.role),brief:directedPrompt,plan:approvedDirectorPlan?.text||"",providerDimensions:[data.width,data.height],storedDimensions:imported.dimensions,elapsedMs:Math.round(performance.now()-requestedAt),successfulRequests:1};aiMaster=imported.master;aiFinished=null;aiFinishNote="";aiFinishRequest=finishRequest;aiLocalAssets=null;aiBase=baseKey;aiScope=null;aiOriginalPrompt=prompt;aiPortfolio=false;
     $("ai-summary").textContent="Image-native "+(inputs.length?"reference-guided":"independent")+" candidate · "+imported.dimensions+" stored pixels. Paint, mask and transform locally. Vector refinement and region-based material construction require reconstruction.";$("ai-usage").textContent=(data.model||"Image model")+" · "+quality+" quality · "+inputs.length+" approved image inputs · one image request. Price varies by quality and model.";$("ai-result").hidden=false;
     reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;syncCandidateGallery();aiMessage("Image candidate ready. Inspect before applying. Original artwork unchanged.");return;
    }
@@ -1226,11 +1240,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const context=includeCanvas?JSON.stringify({regions:regions(parse(source.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:source.effects}).slice(0,16000):"";
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission. Try again.");
    aiMessage(["create","reconstruct"].includes(task)?"Constructing editable SVG artwork · complex designs may take several minutes. Paid request submitted. Keep this page open.":"Developing "+(task==="edit"?"artwork revision":"critique")+" · paid request submitted. Keep this page open.");control=aiSignal(["create","reconstruct"].includes(task)?330000:task==="edit"?270000:175000);sent=true;
-   const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest,...(stage?{stage}:{})})});
+   const requestedAt=performance.now();const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
-   aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=brief;aiPortfolio=portfolioApproved;aiConstructionStages=constructionProgress([],stage,!!master);syncConstructionReview();
+   aiAudit=master?{engine:"vector",mode:task,model:data.model||null,brief:directedPrompt,plan:approvedDirectorPlan?.text||"",inputs:{canvas:includeCanvas,reference:images.length>Number(includeCanvas),portfolio:portfolioApproved},elapsedMs:Math.round(performance.now()-requestedAt),successfulRequests:1,usage:data.usage||null}:null;aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=brief;aiPortfolio=portfolioApproved;aiConstructionStages=constructionProgress([],stage,!!master);syncConstructionReview();
    $("ai-summary").textContent=data.proposal.summary;
    $("ai-result").hidden=false;
    if(aiMaster){reviewView=window.innerWidth<=760?"candidate":"compare";showAICandidateView(true);}
@@ -1575,7 +1589,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    control=aiSignal(task==="reconstruct"?330000:270000);const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,task,scope);
-   if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");const changed=next.svg!==base.svg||JSON.stringify(next.effects)!==JSON.stringify(base.effects);aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiConstructionStages=task==="reconstruct"?[]:constructionProgress(aiConstructionStages,stage,changed);syncConstructionReview();showAICandidateView(true);}
+   if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");const changed=next.svg!==base.svg||JSON.stringify(next.effects)!==JSON.stringify(base.effects);aiAudit=null;aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiConstructionStages=task==="reconstruct"?[]:constructionProgress(aiConstructionStages,stage,changed);syncConstructionReview();showAICandidateView(true);}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    if(next&&directorGalleryIndex>=0&&directorGallery[directorGalleryIndex]?.base===aiBase){directorGallery[directorGalleryIndex]=captureDirectorCandidate();syncCandidateGallery();}
    aiMessage(next?(aiFinishNote&&!aiFinished?aiFinishNote:"Refined candidate ready. Original remains unchanged."):"Review returned no changes; previous candidate retained.");
