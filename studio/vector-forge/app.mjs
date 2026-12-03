@@ -1452,8 +1452,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function startCompositeTrace(rebuild=false){
   const source=traceSource();if(!source)return traceStatus("Choose a source image.");
   if($("trace-start").disabled)return;stopTrace();discardTrace();traceBusy(true);
-  const token=traceGeneration,base=JSON.stringify(state),regions=structuredClone(guideRegions),global=currentTraceProfile(),index=Number($("trace-guide-list").value),stale=()=>token!==traceGeneration||JSON.stringify(state)!==base||traceSource()!==source;
+  const token=traceGeneration,base=JSON.stringify(state),index=Number($("trace-guide-list").value),stale=()=>token!==traceGeneration||JSON.stringify(state)!==base||traceSource()!==source;
   try{
+   const regions=structuredClone(guideRegions),global=currentTraceProfile();
    if(guideSource!==source||!regions.length)throw Error("Load source preview and add named regions.");
    const img=$("trace-source").value==="candidate"?await imageFromURL(source):$("reference");
    if(stale()||!img.complete||!img.naturalWidth)throw Error("Source changed or is still loading.");
