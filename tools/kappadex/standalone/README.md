@@ -1,4 +1,4 @@
-# KappaDex Live 0.3.1 — standalone control room
+# KappaDex Live 0.3.2 — standalone control room
 
 Independent fan-oriented OBS companion. This is the canonical source location within GreenKappa-Labs. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
 
@@ -30,3 +30,6 @@ Projects: save named profiles (same name replaces), restore as draft, five autom
 
 ## 0.3.1 OBS rehearsal tools
 Inspect an existing scene without switching it. An explicit idle-only switch is available. Alignment records original writable transforms in browser memory before writing; Restore last alignment rechecks item identity, locks, idle state and verifies readback. No automatic rollback, scene creation, live-output control or guaranteed recovery after disconnect. The snapshot is cleared on disconnect or reconnect and replaced by the next alignment. If OBS changes concurrently, inspect manually. Named profiles no longer silently evict old named profiles when full. Physical OBS acceptance is still required.
+
+## 0.3.2 refinement
+Twelve-step session party undo/redo (typing grouped by field); history retained across own successful publication but cleared on project replacement. Direct sprite search from each party slot, debounced partial search outside blind mode. Draft indicators, keyboard focus restoration and compact desk refinements. Sprite requests invalidated on changed selection or slot. Publish reconciles newer incoming live events. Browser test uses a valid synthetic PNG; no game artwork in tests.

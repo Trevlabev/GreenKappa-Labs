@@ -28,3 +28,8 @@ export function adjustLevel(value,delta){
 export function emptyPoll(){return{question:"",options:[{label:"",votes:0},{label:"",votes:0}],visible:false,closed:false}}
 export function cleanPoll(input){const p=input||{},options=(Array.isArray(p.options)?p.options.slice(0,4):[]).map(x=>({label:str(x?.label,"",36),votes:int(x?.votes,0,0,999999)}));while(options.length<2)options.push({label:"",votes:0});return{question:str(p.question,"",80),options,visible:p.visible===true&&!!str(p.question).trim()&&options.filter(x=>x.label.trim()).length>=2,closed:p.closed===true}}
 export function recordEncounter(log,entry,challenge=false){const area=str(entry.area,"",80).trim(),species=str(entry.species,"",80).trim();if(!area||!species)throw Error("Enter area and species");if(log.length>=300)throw Error("Journal full");if(!["Caught","Missed","Fainted","Seen"].includes(entry.outcome))throw Error("Invalid outcome");if(challenge&&["Caught","Missed"].includes(entry.outcome)&&log.some(x=>x.area.trim().toLowerCase()===area.toLowerCase()&&["Caught","Missed"].includes(x.outcome)))throw Error("Encounter already recorded for this area");return [...log,{area,species,outcome:entry.outcome,at:str(entry.at,"",40)}]}
+
+export function createPartyHistory(limit=12){
+ let past=[],future=[];const copy=p=>JSON.parse(JSON.stringify(p));
+ return {push(p){past.push(copy(p));if(past.length>limit)past.shift();future=[]},undo(p){if(!past.length)return null;future.push(copy(p));return past.pop()},redo(p){if(!future.length)return null;past.push(copy(p));return future.pop()},clear(){past=[];future=[]},get canUndo(){return past.length>0},get canRedo(){return future.length>0}};
+}
