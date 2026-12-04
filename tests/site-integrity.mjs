@@ -67,14 +67,35 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  }
 }
 
+// Homepage hero carousel — keep ordered slide labels and tab controls synchronized.
+{
+ const home=html.get('index.html')||'';
+ const slides=[...home.matchAll(/<article\b[^>]*\bdata-showcase-slide\b[^>]*\baria-label="(\d+) of (\d+): ([^"]+)"/g)];
+ const tabs=[...home.matchAll(/<button\b[^>]*\bdata-showcase-tab="(\d+)"[^>]*\baria-label="([^"]+)"[^>]*>/g)];
+ if(slides.length!==12||tabs.length!==slides.length)fail('index.html','expected 12 synchronized hero slides and tabs');
+ slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
+ tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
+ const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
+ if(kd!==7||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must immediately follow Universe Sourcebooks');
+ const kdSlide=home.match(/<article\b[^>]*gkl-portfolio-kappadex[^>]*>[\s\S]*?<\/article>/);
+ if(!kdSlide||!kdSlide[0].includes('href="tools/kappadex/"')||!kdSlide[0].includes('kappadex-live-logo.webp')||!kdSlide[0].includes('broadcast-showcase.svg'))fail('index.html','KappaDex gallery link or hero assets missing');
+}
+
 // BI PANIC! release gate — preserve every actual source card image and prompt variant.
 {
  const game='card-games/bi-panic/play/index.html',base='card-games/bi-panic/play/assets/';
  if(!fileSet.has(game))fail(game,'hosted 60-card game missing');
  else{
   const source=fs.readFileSync(game,'utf8');
-  const match=source.match(/window\.BI_PANIC_CARDS=(\[[\s\S]*?\]);<\/script>/);
-  if(!match)fail(game,'60-card game data missing');
+  // The revised deck is a separate, versioned script referenced by the game.
+  // Parse only its JSON assignment; never execute authored prompt data.
+  const deck=base+'cards-v1.1-P.js';
+  const deckRefs=[...source.matchAll(/<script\b[^>]*\bsrc=["']assets\/cards-v1\.1-P\.js(?:\?[^"']*)?["'][^>]*>/gi)];
+  if(deckRefs.length!==1)fail(game,'expected exactly one revised card-data script reference');
+  let match=null;
+  if(!fileSet.has(deck))fail(deck,'60-card game data file missing');
+  else match=fs.readFileSync(deck,'utf8').match(/window\.BI_PANIC_CARDS\s*=\s*(\[[\s\S]*\])\s*;\s*$/);
+  if(!match)fail(game,'60-card game data missing or invalid JSON assignment');
   else{
    try {
     const cards=JSON.parse(match[1]),ids=new Set(cards.map(x=>x.id));
