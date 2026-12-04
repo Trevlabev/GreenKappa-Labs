@@ -1,0 +1,95 @@
+/* GreenKappa Labs / Studio identity 2.0 — opt-in marketing layer.
+   Product artwork and application interfaces are deliberately excluded. */
+:root{
+  --gkl-obsidian:#0b1713;
+  --gkl-forest:#173c2e;
+  --gkl-verdigris:#80c8a2;
+  --gkl-brass:#dab87d;
+  --gkl-ivory:#edf1e9;
+  --gkl-paper:#f6f5ef;
+  --gkl-ink:#14271e;
+  --gkl-muted:#526359;
+  --gkl-dark-muted:#b6c9bf;
+  --gkl-edge:#345046;
+  --gkl-light-edge:#d6ded5;
+  --gkl-font:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --gkl-mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  --gkl-gutter:clamp(1rem,4vw,3rem);
+  --gkl-radius:12px;
+  --gkl-content:1280px;
+}
+.gkl-studio-identity{font-family:var(--gkl-font)}
+.gkl-studio-identity .site-header{background:var(--gkl-obsidian);border-bottom:1px solid var(--gkl-edge);color:var(--gkl-ivory);padding:clamp(.65rem,1.4vw,.95rem) var(--gkl-gutter);gap:1rem;backdrop-filter:none}
+.gkl-studio-identity .site-header.scrolled{background:var(--gkl-obsidian);box-shadow:0 5px 20px #0003}
+.gkl-studio-identity .site-header .brand-mark{width:44px;height:44px;border-radius:9px;background:var(--gkl-ivory);box-shadow:none;flex:none}
+.gkl-studio-identity .site-header .brand-text strong{color:var(--gkl-ivory);font-size:1.04rem;letter-spacing:-.035em}
+.gkl-studio-identity .site-header .brand-text small{color:var(--gkl-dark-muted);font-size:.68rem;letter-spacing:.015em}
+.gkl-studio-identity .site-header .nav{border:0;border-radius:0;background:none;gap:.2rem;padding:0}
+.gkl-studio-identity .site-header .nav a{min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--gkl-dark-muted);font-weight:650;border-radius:6px;padding:.55rem .8rem;font-size:.84rem}
+.gkl-studio-identity .site-header .nav a:hover,.gkl-studio-identity .site-header .nav a[aria-current="page"]{background:#21392f;color:var(--gkl-ivory)}
+.gkl-studio-identity .site-header .nav .nav-cta{background:var(--gkl-verdigris);color:var(--gkl-obsidian);font-weight:800;border-radius:7px}
+.gkl-studio-identity .site-header .nav .nav-cta:hover{background:#abe0c2;color:var(--gkl-obsidian)}
+.gkl-studio-identity .site-header .menu-button{background:#142b22;border-color:var(--gkl-edge);border-radius:7px}
+.gkl-studio-identity .site-header .menu-button span{background:var(--gkl-ivory)}
+.gkl-studio-identity .site-header :focus-visible,.gkl-studio-masthead :focus-visible{outline:3px solid var(--gkl-brass);outline-offset:3px}
+.gkl-studio-home{background:var(--gkl-paper);color:var(--gkl-ink)}
+.gkl-studio-masthead{position:relative;isolation:isolate;color:var(--gkl-ivory);background:var(--gkl-obsidian);border-bottom:1px solid var(--gkl-edge);padding:0 0 clamp(1.5rem,4vw,3rem)}
+.gkl-studio-masthead::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 80% 0%,#24493a 0%,transparent 55%),linear-gradient(90deg,#ffffff07 1px,transparent 1px),linear-gradient(#ffffff07 1px,transparent 1px);background-size:auto,64px 64px,64px 64px;mask-image:linear-gradient(#000,transparent 70%)}
+.gkl-studio-masthead .gkl-showcase{width:min(var(--gkl-content),calc(100% - 2 * var(--gkl-gutter)));padding-top:clamp(2.2rem,5vw,4.5rem)}
+.gkl-studio-masthead .gkl-showcase-intro{align-items:end;gap:clamp(1.5rem,5vw,5rem);margin:0 0 clamp(1.25rem,3vw,2.5rem);padding:0}
+.gkl-studio-masthead .gkl-showcase-intro .eyebrow{color:var(--gkl-verdigris);font-family:var(--gkl-mono);font-weight:600;letter-spacing:.12em;font-size:.72rem;margin-bottom:1.25rem}
+.gkl-studio-masthead .gkl-showcase-intro h1{font-size:clamp(3.2rem,7.1vw,6.8rem);line-height:.96;letter-spacing:-.072em;color:var(--gkl-ivory);font-weight:800;max-width:850px;text-wrap:balance}
+.gkl-studio-masthead .gkl-showcase-intro h1 em{color:var(--gkl-verdigris);font-style:normal}
+.gkl-studio-masthead .gkl-showcase-intro>p{color:var(--gkl-dark-muted);font-size:clamp(1rem,1.45vw,1.18rem);max-width:340px;line-height:1.65;margin:0 0 .3rem}
+.gkl-studio-masthead .gkl-division-switcher{width:100%;margin:0 0 clamp(1.1rem,2.6vw,2rem);gap:1px;background:var(--gkl-edge);border:1px solid var(--gkl-edge);border-radius:var(--gkl-radius);overflow:hidden}
+.gkl-studio-masthead .gkl-division-switcher a{border:0;border-radius:0;box-shadow:none;background:#142b22;padding:clamp(.8rem,1.8vw,1.4rem);position:relative;gap:.45rem;transform:none}
+.gkl-studio-masthead .gkl-division-switcher a::after{content:"↗";position:absolute;right:.9rem;bottom:1.05rem;color:var(--gkl-verdigris);font-size:1rem}
+.gkl-studio-masthead .gkl-division-switcher a:hover{background:#213e30}
+.gkl-studio-masthead .gkl-division-switcher a:focus-visible{outline-offset:-4px}
+.gkl-studio-masthead .gkl-division-switcher span{color:var(--gkl-dark-muted);font-family:var(--gkl-mono);font-weight:500;letter-spacing:.075em;font-size:.67rem}
+.gkl-studio-masthead .gkl-division-switcher strong{color:var(--gkl-ivory);font-size:clamp(1rem,1.7vw,1.4rem);padding-right:1.3rem}
+.gkl-studio-masthead .gkl-showcase-frame{border-radius:var(--gkl-radius);border-color:var(--gkl-edge);box-shadow:0 18px 48px #0004}
+.gkl-studio-masthead .gkl-showcase-controls{background:#10251d;border-color:var(--gkl-edge)}
+.gkl-studio-masthead .gkl-showcase-tab,.gkl-studio-masthead .gkl-showcase-arrow,.gkl-studio-masthead .gkl-showcase-pause{border-radius:7px;min-height:44px;border-color:#577267}
+.gkl-studio-masthead .gkl-showcase-tab.is-active{color:var(--gkl-obsidian);background:var(--gkl-verdigris);border-color:var(--gkl-verdigris)}
+.gkl-studio-masthead .gkl-showcase-position,.gkl-studio-masthead .gkl-showcase-footnote,.gkl-studio-masthead .gkl-gallery-swipe-hint{color:var(--gkl-dark-muted)}
+.gkl-studio-home .gkl-division{border-top:1px solid var(--gkl-light-edge)}
+.gkl-studio-home .gkl-division-heading{border-color:var(--gkl-light-edge)}
+.gkl-studio-home .gkl-division-number{font-family:var(--gkl-mono);font-weight:600;letter-spacing:.11em;color:#31604a}
+.gkl-studio-home .gkl-division-heading h2{color:var(--gkl-ink);letter-spacing:-.055em;line-height:1.03}
+.gkl-studio-home .gkl-division-heading h2 em{color:#356349}
+.gkl-studio-home .process-card,.gkl-studio-home .capability-card,.gkl-studio-home .about-card{background:#fffefa;border:1px solid var(--gkl-light-edge);border-radius:var(--gkl-radius);box-shadow:none}
+.gkl-studio-home .button.primary{border-radius:7px;background:var(--gkl-forest);box-shadow:none}
+.gkl-studio-home .button.secondary{border-radius:7px;background:transparent;border-color:#94aa9b}
+.gkl-studio-home .site-footer{border-color:var(--gkl-light-edge)}
+/* Opt in only general editorial pages; game/application surfaces retain their original styles. */
+.gkl-studio-editorial{background:var(--gkl-obsidian);--lab-ink:var(--gkl-ivory);--lab-muted:var(--gkl-dark-muted);--lab-edge:var(--gkl-edge)}
+.gkl-studio-editorial .lab-hero{padding-top:clamp(3rem,7vw,6rem)}
+.gkl-studio-editorial .lab-hero h1{font-weight:800;letter-spacing:-.065em;line-height:1.02}
+.gkl-studio-editorial .lab-hero h1 em{font-family:var(--gkl-font);color:var(--gkl-verdigris);font-style:normal;font-weight:inherit}
+.gkl-studio-editorial .lab-kicker,.gkl-studio-editorial .lab-eyebrow{font-family:var(--gkl-mono);color:var(--gkl-verdigris);font-weight:600;letter-spacing:.11em}
+.gkl-studio-editorial .lab-card{background:#142b22;border-color:var(--gkl-edge);border-radius:var(--gkl-radius);box-shadow:none}
+.gkl-studio-editorial .lab-card.feature{background:#1b3a2b}
+.gkl-studio-editorial .lab-card h2,.gkl-studio-editorial .lab-card h3{color:var(--gkl-ivory);line-height:1.1}
+.gkl-studio-editorial .lab-card h2{font-size:clamp(1.5rem,3vw,2.2rem)}
+.gkl-studio-editorial .lab-pill{color:var(--gkl-brass);border-color:#8a7652;border-radius:5px;font-weight:600}
+.gkl-studio-editorial .lab-action{border-radius:7px;color:var(--gkl-ivory);border-color:#688a78;font-weight:700}
+.gkl-studio-editorial .lab-action.primary{background:var(--gkl-verdigris);color:var(--gkl-obsidian);border-color:transparent}
+@media(max-width:1050px){
+  .gkl-studio-identity .site-header .brand-text small{display:none}
+  .gkl-studio-identity .site-header .nav a{padding-inline:.55rem}
+}
+@media(max-width:900px){
+  .gkl-studio-identity .site-header .nav{background:var(--gkl-obsidian);border:1px solid var(--gkl-edge);border-radius:var(--gkl-radius);padding:.6rem;box-shadow:0 12px 36px #0006}
+  .gkl-studio-masthead .gkl-showcase-intro{align-items:start;gap:1rem}
+  .gkl-studio-masthead .gkl-showcase-intro>p{max-width:660px}
+}
+@media(max-width:680px){
+  .gkl-studio-masthead .gkl-showcase{width:calc(100% - 2rem)}
+  .gkl-studio-masthead .gkl-showcase-intro h1{font-size:clamp(2.75rem,11.2vw,4.5rem);text-wrap:initial}
+  .gkl-studio-masthead .gkl-division-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gkl-studio-masthead .gkl-showcase-tabs{max-width:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .gkl-studio-identity .site-header *,.gkl-studio-masthead *,.gkl-studio-home .process-card,.gkl-studio-editorial .lab-card{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
