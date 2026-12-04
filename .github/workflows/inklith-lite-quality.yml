@@ -1,0 +1,271 @@
+name: INKLITH unified release
+on:
+  push:
+    branches: [feature/vector-forge-studio]
+    paths:
+      - 'studio/vector-forge/**'
+      - 'studio/asset-core/**'
+      - 'studio/inklith/**'
+      - '.github/workflows/inklith-lite-quality.yml'
+  pull_request:
+    branches: [feature/vector-forge-studio]
+    paths:
+      - 'studio/vector-forge/**'
+      - 'studio/asset-core/**'
+      - 'studio/inklith/**'
+      - '.github/workflows/inklith-lite-quality.yml'
+  workflow_dispatch:
+    inputs:
+      webkit:
+        description: Run additional experimental WebKit checks
+        type: boolean
+        default: false
+      geometry_research:
+        description: Evaluate Paper.js candidate (research only)
+        type: boolean
+        default: false
+      trace_research:
+        description: Evaluate exact-source VTracer CLI (research only)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: inklith-unified-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          find . -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+          find worker -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Complete Node regression suite
+        run: node --test tests/*.test.mjs worker/*.test.mjs
+      - name: Validate flagship document foundation
+        run: node --test ../inklith/document.test.mjs
+      - name: Build private Worker asset bundle
+        run: node worker/prepare.mjs
+      - name: Verify packaged modules
+        run: |
+          test -s worker/public/index.html
+          test -s worker/public/app.mjs
+          test -s worker/public/quality.mjs
+          test -s worker/public/composition-state.mjs
+          test -s worker/public/transform-tools.mjs
+          test -s worker/public/workspace-routes.mjs
+          test -s worker/public/surface-warp.mjs
+          test -s worker/public/document-model.mjs
+          test -s worker/public/raster-paint.mjs
+          test -s worker/public/image-revision-region.mjs
+          test -s worker/public/artistic-scene.mjs
+          test -s worker/public/scene-material.mjs
+          if test -f asset-core-runtime.mjs; then
+            test -s worker/public/asset-core-runtime.mjs
+            test -s worker/public/asset-core/original/lineweight-profiles.json
+            test -s worker/public/asset-core/vendor/makehuman/base.obj
+          fi
+          test -s worker/public/brand/design-tokens.css
+      - name: Install browser test runner on supported Ubuntu
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Desktop, phone and tablet browser workflows
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory worker/public > /tmp/inklith-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node build/material-render-audit.mjs /tmp/inklith-material-audit
+          node build/artistic-audit.mjs /tmp/inklith-artistic-audit
+          node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
+          node tests/mobile-workflows.smoke.mjs
+          node tests/hybrid-browser.smoke.mjs
+      - name: Retain actual material render audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-material-audit
+          path: /tmp/inklith-material-audit/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain artistic corpus audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-artistic-audit
+          path: /tmp/inklith-artistic-audit/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain guided completion audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-planar-completion
+          path: /tmp/inklith-planar-completion/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Optional WebKit diagnostic
+        if: github.event_name == 'workflow_dispatch' && inputs.webkit
+        run: |
+          npx playwright install webkit --with-deps
+          node tests/mobile-browser-smoke.mjs
+  geometry-research:
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[geometry-audit]')) || (github.event_name == 'workflow_dispatch' && inputs.geometry_research))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install research browser runner
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Compare candidate Paper.js geometry against native sampled masks
+        run: node build/compare-paper-geometry.mjs
+  trace-research:
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[trace-audit]')) || (github.event_name == 'workflow_dispatch' && inputs.trace_research))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Acquire and verify exact source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/inklith-vtracer
+          curl -fL --retry 2 --max-time 120 https://codeload.github.com/visioncortex/vtracer/zip/56a0d6a5220dd122c1acc62c7b10b0c93f538707 -o /tmp/inklith-vtracer/source.zip
+          echo '2d9c8c4a3a8fc3ffbf8736033f3d5fca11c3596148e93136b9a8aaaa01ebc0ab  /tmp/inklith-vtracer/source.zip' | sha256sum -c -
+          unzip -q /tmp/inklith-vtracer/source.zip -d /tmp/inklith-vtracer
+      - name: Build locked native CLI (research only)
+        run: |
+          rustc --version
+          cargo --version
+          cargo build --locked --release -p vtracer-cli --manifest-path /tmp/inklith-vtracer/vtracer-56a0d6a5220dd122c1acc62c7b10b0c93f538707/Cargo.toml
+      - name: Install isolated browser runner
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Compare native trace with VTracer stacked and cutout
+        run: node build/compare-vtracer.mjs /tmp/inklith-vtracer/vtracer-56a0d6a5220dd122c1acc62c7b10b0c93f538707/target/release/vtracer
+  deploy-and-verify:
+    needs: quality
+    if: github.ref == 'refs/heads/feature/vector-forge-studio' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      checks: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_COMMIT: ${{ github.sha }}
+      DEPLOY_HOOK: ${{ secrets.INKLITH_CLOUDFLARE_DEPLOY_HOOK }}
+    steps:
+      - name: Confirm exact production Worker build and probe live revision
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import json, os, re, time, urllib.request, urllib.error
+          target = os.environ["TARGET_COMMIT"]
+          api = "https://api.github.com/repos/Trevlabev/GreenKappa-Labs"
+          site = "https://vector-forge-private.grenkappa459.workers.dev/api/release"
+          def get(path):
+              req = urllib.request.Request(api+path, headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","User-Agent":"inklith-release"})
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  return json.load(response)
+          def assert_head():
+              if get("/git/ref/heads/feature/vector-forge-studio")["object"]["sha"] != target:
+                  raise SystemExit("Superseded: release not verified.")
+          def probe():
+              try:
+                  req=urllib.request.Request(site+"?check="+str(time.time_ns()),headers={"Cache-Control":"no-cache","Accept":"application/json"})
+                  with urllib.request.urlopen(req,timeout=15) as r:
+                      return json.load(r).get("commit"),"HTTP 200"
+              except urllib.error.HTTPError as e:
+                  return None,"HTTP "+str(e.code)
+              except (OSError,ValueError) as e:
+                  return None,type(e).__name__
+          def check_worker():
+              checks=get("/commits/"+target+"/check-runs?per_page=100")["check_runs"]
+              exact=[c for c in checks if c.get("head_sha")==target and c.get("name")=="Workers Builds: vector-forge-private" and (c.get("app") or {}).get("slug")=="cloudflare-workers-and-pages"]
+              exact.sort(key=lambda c:c.get("id",0),reverse=True)
+              if not exact:return None
+              return exact[0]
+          def verify():
+              assert_head()
+              observed,diagnostic=probe()
+              if observed==target:
+                  print("Exact live revision confirmed:",target)
+                  return True
+              if observed and re.fullmatch(r"[a-f0-9]{40}",observed):
+                  print("Different live revision:",observed)
+                  return False
+              c=check_worker()
+              if c and c.get("status")=="completed" and c.get("conclusion")=="success":
+                  summary=(c.get("output") or {}).get("summary") or ""
+                  version=re.search(r"Version ID:\s*([0-9a-fA-F-]{36})",summary)
+                  if version:
+                      assert_head()
+                      print("Cloudflare confirms successful production Worker deployment for",target)
+                      print("Provider version ID:",version.group(1))
+                      print("::notice::Direct HTTP revision probe unavailable ("+diagnostic+"); provider deployment check confirmed. Browser-level live verification remains independent.")
+                      with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as s:
+                          s.write("## Provider-confirmed production deployment\n\nCommit: `"+target+"`\n\nCloudflare version: `"+version.group(1)+"`\n\nDirect live probe: "+diagnostic+" (not independently verified by this runner).\n")
+                      return True
+              print("Release probe:",diagnostic,"Worker check:",c.get("status") if c else "absent",c.get("conclusion") if c else "")
+              return False
+          for i in range(4):
+              if verify():raise SystemExit(0)
+              if i<3:time.sleep(20)
+          c=check_worker()
+          # Avoid duplicating an already-running native Cloudflare build.
+          if not c or c.get("status")=="completed":
+              assert_head()
+              hook=os.environ.get("DEPLOY_HOOK","").strip()
+              if not re.fullmatch(r"https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[A-Za-z0-9_-]+",hook):
+                  raise SystemExit("Production deployment unverified; valid fallback hook unavailable.")
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(hook,data=b"",method="POST",headers={"Accept":"application/json"}),timeout=30) as r:
+                      if not json.load(r).get("success"):raise ValueError()
+              except (OSError,ValueError):
+                  raise SystemExit("Cloudflare fallback failed; inspect hook configuration.")
+              print("Cloudflare accepted one fallback build request.")
+          else:
+              print("Native Worker build already running; no duplicate hook invoked.")
+          for i in range(28):
+              if verify():raise SystemExit(0)
+              if i<27:time.sleep(20)
+          raise SystemExit("Production deployment remains unverified.")
+          PY

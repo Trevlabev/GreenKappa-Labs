@@ -1,0 +1,117 @@
+[
+  {
+    "name": "absolute",
+    "d": "M0 0L10 20Z",
+    "expected": true
+  },
+  {
+    "name": "implicit line",
+    "d": "M0 0 5 5 10 0",
+    "expected": true
+  },
+  {
+    "name": "relative and compact",
+    "d": "m.5-.5 1e2-2e-2z",
+    "expected": true
+  },
+  {
+    "name": "packed arc flags",
+    "d": "M0 0A5 5 0 0110 20",
+    "expected": true
+  },
+  {
+    "name": "smooth curves",
+    "d": "M0 0C1 2 3 4 5 6S7 8 9 10Q2 4 6 8T10 12",
+    "expected": true
+  },
+  {
+    "name": "subpaths",
+    "d": "M0 0Z M2 3L4 5",
+    "expected": true
+  },
+  {
+    "name": "decimal adjacency",
+    "d": "M0.5.6L-1.5+2.4",
+    "expected": true
+  },
+  {
+    "name": "relative axes",
+    "d": "m0 0h3v4l-3 0z",
+    "expected": true
+  },
+  {
+    "name": "missing coords",
+    "d": "M0",
+    "expected": false
+  },
+  {
+    "name": "missing initial move",
+    "d": "L0 0",
+    "expected": false
+  },
+  {
+    "name": "invalid arc flag",
+    "d": "M0 0A5 5 0 2 0 1 2",
+    "expected": false
+  },
+  {
+    "name": "negative radius",
+    "d": "M0 0A-5 5 0 0 1 1 2",
+    "expected": false
+  },
+  {
+    "name": "repeated comma",
+    "d": "M0,,0",
+    "expected": false
+  },
+  {
+    "name": "trailing comma",
+    "d": "M0 0,",
+    "expected": false
+  },
+  {
+    "name": "nonfinite",
+    "d": "M1e999 0",
+    "expected": false
+  },
+  {
+    "name": "excessive magnitude",
+    "d": "M1000000001 0",
+    "expected": false
+  },
+  {
+    "name": "empty",
+    "d": "",
+    "expected": false
+  },
+  {
+    "name": "unknown command",
+    "d": "M0 0X1 2",
+    "expected": false
+  },
+  {
+    "name": "minus normalization",
+    "d": "M−1 0L1 2",
+    "expected": true
+  },
+  {
+    "name": "escaped newline normalization",
+    "d": "M0 0\\nL1 2",
+    "expected": true
+  },
+  {
+    "name": "first close",
+    "d": "Z",
+    "expected": false
+  },
+  {
+    "name": "trailing garbage",
+    "d": "M0 0 foo",
+    "expected": false
+  },
+  {
+    "name": "zero-radius arc",
+    "d": "M0 0A0 5 0 0 1 1 2",
+    "expected": true
+  }
+]

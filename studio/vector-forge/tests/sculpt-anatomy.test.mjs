@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors} from "../sculpt.mjs";
+import {parseAnatomyUV,uvDecal} from "../anatomy-uv.mjs";
+const spec={version:1,centerline:[[0,0],[10,0],[20,0]],width:4,points:[[0,.2],[.5,1],[1,.4]],asset:"IK-LW-elastic-full"};
+test("sculpt retains width controls and centerline for reopening",()=>{const d=sculptOutline(spec);assert.ok(d.startsWith("M0 0.4L"));assert.ok(d.endsWith("Z"));assert.deepEqual(readSculpt(JSON.stringify(spec),d),spec);assert.throws(()=>readSculpt(JSON.stringify(spec),d+"Z"),/stale/);});
+test("reject invalid sculpt width and coordinates",()=>{assert.throws(()=>sculptSpec({...spec,width:0}));assert.throws(()=>sculptSpec({...spec,centerline:[[0,0],[0,0]]}));assert.throws(()=>sculptSpec({...spec,points:[[0,1],[.5,4],[1,1]]}));});
+test("five persistent fill role identifiers and colors",()=>{assert.deepEqual(familyLink("IK-CF-toxic-neon-base","shadow"),{id:"IK-CF-toxic-neon-base",role:"shadow"});assert.equal(familyColors(["#ffffff","#eeeeee","#aaaaaa","#555555","#000000"]).occlusion,"#000000");assert.throws(()=>familyLink("invalid","shadow"));assert.throws(()=>familyColors(["#ffffff"]));});
+test("MakeHuman native UV seams retain distinct position/UV pairs",()=>{const m=parseAnatomyUV(readFileSync(new URL("../../asset-core/vendor/makehuman/base.obj",import.meta.url),"utf8"));assert.equal(m.vertices,14517);assert.equal(m.faces,13378);assert.equal(m.indices.length,80268);assert.ok(m.uv.every(v=>v>=0&&v<=1));assert.ok(m.indices.every(v=>v<m.vertices));assert.ok(m.positions.every(Number.isFinite));});
+test("UV decal draws in native atlas coordinates and preserves image aspect",()=>{let args,at,alpha;const ctx={clearRect(){},save(){},restore(){},translate(x,y){at=[x,y]},rotate(){},set globalAlpha(v){alpha=v},drawImage(...a){args=a}};const c={width:1024,height:1024,getContext:()=>ctx},im={width:200,height:100};uvDecal(c,im,{u:.25,v:.75,width:.125,rotation:0,opacity:.8});assert.deepEqual(at,[256,256]);assert.equal(alpha,.8);assert.deepEqual(args,[im,-64,-32,128,64]);});

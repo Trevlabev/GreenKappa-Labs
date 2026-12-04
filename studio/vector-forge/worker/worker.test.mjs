@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker,{authorize,validateInput,validateProposal,buildRequest,readProposal,StudioQuota,proposalTimeoutMs} from "./worker.mjs";
+const base={mode:"edit",prompt:"Recolor red iris",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>',context:"{}",selected:"vf-red-iris",selectedOnly:true,images:[]};
+const op={action:"fill",target:"vf-red-iris",label:"",text:"",colors:["#ff3355"],numbers:[]};
+const p={summary:"Red iris recolored.",svg:"",operations:[op]};
+test("strict request boundaries",()=>{assert.deepEqual(validateInput(base),{finish:"none",finishRenderer:"ai",...base});assert.throws(()=>validateInput({...base,prompt:""}));assert.throws(()=>validateInput({...base,images:["https://example.com/image.jpg"]}));assert.throws(()=>validateInput({...base,svg:"a".repeat(180001)}));assert.throws(()=>validateInput({...base,selected:""}));});
+test("edit proposal scope, paint and mode",()=>{assert.equal(validateProposal(p,base),p);assert.throws(()=>validateProposal({...p,operations:[{...op,target:"vf-green"}]},base));assert.throws(()=>validateProposal({...p,operations:[{...op,colors:["url(https://example.com)"]}]},base));assert.throws(()=>validateProposal({...p,svg:"<svg/>"},base));assert.throws(()=>validateProposal(p,{...base,mode:"critique"}));});
+test("structured API request with bounded output",()=>{const r=buildRequest(base,{});assert.equal(r.model,"gpt-6.2-sol");assert.equal(r.store,false);assert.equal(r.text.format.strict,true);assert.equal(r.max_output_tokens,6500);assert.equal(buildRequest({...base,mode:"create"},{}).max_output_tokens,14000);assert.equal(buildRequest({...base,mode:"critique"},{}).max_output_tokens,2500);});
+test("no model partial or refusal is applied",()=>{const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(p)}]}]};assert.deepEqual(readProposal(response,base),p);assert.throws(()=>readProposal({...response,status:"incomplete"},base));assert.throws(()=>readProposal({status:"completed",output:[{type:"message",content:[{type:"refusal",refusal:"No."}]}]},base));});
+test("password auth, same-origin login, expiry generation, logout and protected routes",async()=>{
+ const env={STUDIO_OWNER_PASSWORD:"test-only-owner-strong-phrase",STUDIO_ARTIST_PASSWORD:"test-only-artist-strong-phrase"};
+ const values=new Map(),tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,structuredClone(v))};
+ const auth=new StudioQuota({storage:{...tx,transaction:fn=>fn(tx)}},env);
+ env.QUOTA={idFromName:s=>s,get:()=>({fetch:(url,init)=>auth.fetch(new Request(url,init))})};
+ env.ASSETS={fetch:async()=>new Response("private runtime asset")};
+ const site="https://studio.example.test";
+ const get=(path,cookie)=>new Request(site+path,{headers:cookie?{cookie}:{}});
+ const post=(path,data,origin=site,cookie="",siteHeader="same-origin")=>new Request(site+path,{method:"POST",headers:{...(origin===undefined?{}:{origin}),cookie,"Sec-Fetch-Site":siteHeader,"Content-Type":"application/x-www-form-urlencoded","CF-Connecting-IP":"192.0.2.1"},body:new URLSearchParams(data)});
+ async function signIn(data,origin=site,siteHeader="same-origin"){
+  const page=await worker.fetch(get("/login"),env);
+  assert.equal(page.status,200);
+  const csrf=(await page.text()).match(/name="csrf" value="([0-9a-f]{64})"/)[1];
+  const cookie=page.headers.get("set-cookie").split(";")[0];
+  assert.equal(cookie,"__Host-vf_login="+csrf);
+  return worker.fetch(post("/auth/login",{...data,csrf},origin,cookie,siteHeader),env);
+ }
+ assert.equal(await authorize(get("/"),env),null);
+ assert.equal((await worker.fetch(get("/api/library"),env)).status,401);
+ assert.equal((await worker.fetch(get("/app.mjs"),env)).headers.get("location"),"/login");
+ assert.equal((await worker.fetch(get("/login"),{})).status,503);
+ assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"short"})).status,503);
+ assert.equal((await worker.fetch(get("/login"),{...env,STUDIO_OWNER_PASSWORD:"test1234",STUDIO_ARTIST_PASSWORD:"test5678"})).status,200);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD},"https://other.example.test")).status,403);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_ARTIST_PASSWORD})).status,401);
+ assert.equal((await worker.fetch(post("/auth/login",{role:"owner",password:env.STUDIO_OWNER_PASSWORD,csrf:"a".repeat(64)}),env)).status,403);
+ assert.equal((await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD},"null","cross-site")).status,403);
+ const login=await signIn({role:"artist",password:env.STUDIO_ARTIST_PASSWORD},"null");
+ assert.equal(login.status,303);const raw=login.headers.get("set-cookie");assert.match(raw,/Secure; HttpOnly; SameSite=Strict/);
+ const cookie=raw.split(";")[0];assert.match(cookie,/^__Host-vf_session=[a-f0-9]{64}$/);
+ assert.equal((await authorize(get("/",cookie),env)).role,"artist");
+ assert.equal(await authorize(get("/","__Host-vf_session="+"0".repeat(64)),env),null);
+ assert.equal(await authorize(get("/",cookie+"; "+cookie),env),null);
+ assert.equal((await worker.fetch(get("/app.mjs",cookie),env)).headers.get("cache-control"),"no-store, private");
+ assert.deepEqual(await (await worker.fetch(get("/api/session",cookie),env)).json(),{role:"artist"});
+ assert.equal(await authorize(get("/",cookie),{...env,STUDIO_OWNER_PASSWORD:"test-only-rotated-owner-password"}),null);
+ assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
+ assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);
+ assert.equal(await authorize(get("/",cookie),env),null);
+ const owner=await signIn({role:"owner",password:env.STUDIO_OWNER_PASSWORD});
+ assert.equal(owner.status,303);assert.equal((await authorize(get("/",owner.headers.get("set-cookie").split(";")[0]),env)).role,"owner");
+});
+test("authentication rate limit and session expiration",async()=>{
+ const values=new Map(),tx={get:async k=>values.get(k),put:async(k,v)=>values.set(k,structuredClone(v))};const storage={...tx,transaction:fn=>fn(tx)};
+ const {authState}=await import("./auth.mjs");
+ const call=async (b,now)=> (await authState(new Request("https://auth.internal/auth",{method:"POST",body:JSON.stringify(b)}),storage,now)).json();
+ const hash="a".repeat(64),generation="b".repeat(64),ip="c".repeat(64),now=1800000;
+ for(let i=0;i<8;i++)assert.equal((await call({action:"reserve",ip},now)).allowed,true);
+ assert.equal((await call({action:"reserve",ip},now)).allowed,false);
+ assert.equal((await call({action:"reserve",ip},now+900000)).allowed,true);
+ await call({action:"issue",hash,generation,role:"owner"},now);
+ assert.equal((await call({action:"check",hash,generation},now+1)).role,"owner");
+ assert.equal((await call({action:"check",hash,generation},now+43200000)).role,null);
+ assert.equal((await call({action:"check",hash,generation:"d".repeat(64)},now)).role,null);
+ await call({action:"revoke",hash},now);
+ assert.equal((await call({action:"check",hash,generation},now)).role,null);
+});
+test("daily generation cap is disabled even with a stale configured limit and exhausted counter",async()=>{const values=new Map([["quota",{day:new Date().toISOString().slice(0,10),count:1000}]]);const storage={get:async k=>values.get(k),put:async(k,v)=>values.set(k,v),transaction:async()=>{throw Error("Generation must not read quota storage");}};const quota=new StudioQuota({storage},{DAILY_REQUEST_LIMIT:"2"});for(let i=0;i<105;i++){const response=await quota.fetch(new Request("https://quota.internal/",{method:"POST"}));assert.equal(response.status,200);assert.deepEqual(await response.json(),{allowed:true,remaining:null});}assert.equal(values.get("quota").count,1000);});
+
+test("explicit AI finish presets are validated and sent with bounded direction",()=>{
+ const request=validateInput({...base,selectedOnly:false,finish:"embroidered",finishRenderer:"procedural"});
+ assert.equal(request.finish,"embroidered");assert.equal(request.finishRenderer,"procedural");
+ const built=buildRequest(request,{});
+ assert.match(built.input[0].content,/curved satin stitches/);
+ assert.match(built.input[0].content,/uncoated, editable color master/);
+ const payload=JSON.parse(built.input[1].content[0].text);
+ assert.equal(payload.finish,"embroidered");assert.equal(payload.finishRenderer,"procedural");assert.equal(built.store,false);
+ assert.throws(()=>validateInput({...base,finish:"unknown"}));
+ assert.throws(()=>validateInput({...base,finish:"__proto__"}));
+ assert.throws(()=>validateInput({...base,finish:"enamel",finishRenderer:"procedural"}));
+ assert.throws(()=>validateInput({...base,selectedOnly:false,mode:"critique",finish:"enamel",finishRenderer:"procedural"}));
+ assert.throws(()=>validateInput({...base,selectedOnly:false,finish:"none",finishRenderer:"procedural"}));
+ assert.equal(validateInput({...base,finish:"enamel",finishRenderer:"ai"}).finish,"enamel");
+ const material={action:"material",target:"vf-red-iris",label:"",text:"satin",colors:[],numbers:[35,4,12,.7,5]};
+ assert.throws(()=>validateProposal({...p,operations:[material]},request));
+ assert.equal(validateProposal(p,request),p);
+});
+
+test("advanced planning is text only and cannot return artwork operations",()=>{const b=validateInput({...base,mode:"plan",svg:"",selected:"",selectedOnly:false,context:"",finish:"chrome",finishRenderer:"ai"});assert.equal(b.mode,"plan");const req=buildRequest(b,{});assert.equal(req.max_output_tokens,2500);assert.match(req.input[0].content,/PLANNING MODE/);assert.equal(validateProposal({summary:"Three approaches",svg:"",operations:[]},b).summary,"Three approaches");assert.throws(()=>validateProposal({...p},b));assert.throws(()=>validateProposal({summary:"Plan",svg:"<svg/>",operations:[]},b));for(const patch of [{svg:"<svg/>"},{selected:"vf-x"},{context:"{}"},{portfolio:true},{finishRenderer:"procedural"},{images:["data:image/jpeg;base64,AAAA"]}])assert.throws(()=>validateInput({...b,...patch}));});
+
+test("public release probe exposes only the fixed public commit, never private assets",async()=>{const commit="a".repeat(40),env={ASSETS:{fetch:async req=>{assert.equal(new URL(req.url).pathname,"/release.json");return new Response(JSON.stringify({commit,private:"not exposed"}));}}};const r=await worker.fetch(new Request("https://studio.example.test/api/release"),env);assert.equal(r.status,200);assert.deepEqual(await r.json(),{commit});assert.equal(r.headers.get("cache-control"),"no-store");const invalid=await worker.fetch(new Request("https://studio.example.test/api/release"),{ASSETS:{fetch:async()=>new Response(JSON.stringify({commit:"not a commit"}))}});assert.equal(invalid.status,503);assert.equal((await worker.fetch(new Request("https://studio.example.test/api/release",{method:"POST"}),env)).status,401);});
+
+test("complex vector construction and revision have independent bounded time budgets",()=>{assert.equal(proposalTimeoutMs("create"),300000);assert.equal(proposalTimeoutMs("edit"),240000);assert.equal(proposalTimeoutMs("plan"),150000);assert.equal(proposalTimeoutMs("critique"),150000);});
+
+test("restored Rebuild mode returns complete native vector proposals without changing protected regions",()=>{
+ const b=validateInput({...base,mode:"reconstruct",selectedOnly:false,selected:""});
+ const full={summary:"Rebuilt",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0 L10 0 L10 10 Z" fill="#000000"/></svg>',operations:[]};
+ assert.equal(validateProposal(full,b),full);
+ assert.throws(()=>validateInput({...b,selectedOnly:true,selected:"vf-region"}));
+ assert.throws(()=>validateProposal(full,{...b,selectedOnly:true}));
+ assert.throws(()=>validateProposal({...full,svg:"   "},b));
+ assert.throws(()=>validateProposal(full,{...b,mode:"edit"}));
+ const built=buildRequest(b,{});
+ assert.equal(built.max_output_tokens,14000);
+ assert.equal(built.reasoning.effort,"medium");
+ assert.equal(proposalTimeoutMs("reconstruct"),300000);
+ assert.match(built.input[0].content,/Reconstruct: return a complete new self-contained SVG/);
+});
+
+test("advanced construction passes are mode-scoped and preserve existing defaults",()=>{
+ const create=validateInput({...base,mode:"create",selectedOnly:false,selected:"",stage:"structure"});
+ assert.equal(create.stage,"structure");
+ assert.match(buildRequest(create,{}).input[0].content,/EXPLICIT CONSTRUCTION PASS: Build a complete/);
+ const revision=validateInput({...base,mode:"edit",selectedOnly:false,selected:"",stage:"materials"});
+ assert.equal(revision.stage,"materials");
+ assert.match(buildRequest(revision,{}).input[0].content,/Differentiate materials/);
+ assert.throws(()=>validateInput({...base,mode:"edit",stage:"structure"}));
+ assert.throws(()=>validateInput({...revision,selectedOnly:true,selected:"vf-test"}));
+ assert.throws(()=>validateInput({...revision,stage:"__proto__"}));
+ assert.throws(()=>validateInput({...create,stage:"polish"}));
+ assert.equal(validateInput({...base}).stage,undefined);
+});
+
+import {validateInput as validateSceneInput,validateProposal as validateSceneProposal,buildRequest as buildSceneRequest} from "./worker.mjs";
+test("semantic scope is bounded and enforced at provider boundary",()=>{
+ const b=validateSceneInput({mode:"edit",prompt:"Change ceramic color",svg:"<svg/>",context:"",selected:"",selectedOnly:false,images:[],finish:"none",finishRenderer:"ai",componentScope:["vf-a","vf-b"]});
+ assert.deepEqual(b.componentScope,["vf-a","vf-b"]);
+ const request=buildSceneRequest(b,{});assert.deepEqual(JSON.parse(request.input[1].content[0].text).componentScope,["vf-a","vf-b"]);
+ const op={action:"fill",target:"vf-a",text:"",label:"",colors:["#112233"],numbers:[]},proposal={summary:"paint",svg:"",operations:[op]};
+ assert.doesNotThrow(()=>validateSceneProposal(proposal,b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,target:"vf-c"}]},b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,action:"delete",colors:[]}]},b));
+ assert.throws(()=>validateSceneInput({...b,mode:"create"}));assert.throws(()=>validateSceneInput({...b,componentScope:["vf-a","vf-a"]}));
+});

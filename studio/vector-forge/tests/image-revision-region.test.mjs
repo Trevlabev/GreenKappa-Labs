@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {revisionRect,compositeRevision,verifyProtectedPixels} from "../image-revision-region.mjs";
+const solid=(w,h,p)=>Uint8ClampedArray.from({length:w*h*4},(_,i)=>p[i%4]);
+test("region maps normalized coordinates onto rectangular artboards",()=>{assert.deepEqual(revisionRect([25,25,50,50],20,12),{left:5,top:3,right:15,bottom:9});assert.throws(()=>revisionRect([80,20,30,30],20,12));assert.throws(()=>revisionRect([0,0,0,5],20,12));});
+test("hard local replacement preserves all exterior RGBA including transparency",()=>{const a=solid(8,8,[22,44,66,128]),b=solid(8,8,[222,12,99,255]),q=compositeRevision(a,b,8,8,[25,25,50,50]);assert.equal(q.changedPixels,16);assert.deepEqual(verifyProtectedPixels(a,q.rgba,8,8,[25,25,50,50]),{protectedPixels:48,changedPixels:0});assert.deepEqual([...q.rgba.slice(4*(2*8+2),4*(2*8+2)+4)],[222,12,99,255]);assert.deepEqual([...a.slice(0,4)],[22,44,66,128]);});
+test("inward feather is premultiplied-alpha and leaves exterior exact",()=>{const a=solid(8,8,[0,0,255,255]),b=solid(8,8,[255,0,0,0]),q=compositeRevision(a,b,8,8,[25,25,50,50],2);assert.deepEqual([...q.rgba.slice(4*(2*8+2),4*(2*8+2)+4)],[0,0,255,191]);assert.equal(verifyProtectedPixels(a,q.rgba,8,8,[25,25,50,50]).changedPixels,0);assert.throws(()=>compositeRevision(a,b,8,8,[25,25,50,50],3));assert.throws(()=>compositeRevision(a,new Uint8ClampedArray(2),8,8,[25,25,50,50]));});
