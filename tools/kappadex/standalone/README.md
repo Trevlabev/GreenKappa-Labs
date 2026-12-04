@@ -1,6 +1,6 @@
 # KappaDex Live 0.3.2 — standalone control room
 
-Independent fan-oriented OBS companion. This is the canonical source location within GreenKappa-Labs. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
+Independent fan-oriented OBS companion. This is the preserved v0.3.2 migration baseline, not the canonical development location. New development and installation guidance are in https://github.com/Trevlabev/KappaDex. Do not run the old and new local servers concurrently against the same data directory. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
 
 ## Start
 Download/clone the repository and keep the entire `tools/kappadex/` directory together (the standalone server reuses the adjacent sprite-library.js). Install Node.js 20 or newer. Open `standalone` and double-click Start-KappaDex.cmd or run `node server.mjs`. No npm dependencies. Local control room: http://127.0.0.1:4180/.

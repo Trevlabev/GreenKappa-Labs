@@ -179,11 +179,12 @@
         "streaming",
         "broadcast"
       ],
-      "status": "Local application prototype and public preview",
+      "status": "Independent local application in development and public preview",
       "access": "Public interactive preview",
       "route": "/tools/kappadex/",
-      "description": "Independent fan-oriented streaming companion with facecam-forward layouts, party tracking and manual discovery.",
-      "limits": "Website preview is not a full streaming application; real-stream acceptance remains unverified."
+      "description": "Independent fan-oriented streaming companion with Design Studio, Live Command, Adventure Archive, local sprite selection and experimental OBS integration.",
+      "limits": "The public preview is not the full application. Physical OBS and production release acceptance remain unverified.",
+      "repository": "https://github.com/Trevlabev/KappaDex"
     },
     {
       "id": "flowglass",
