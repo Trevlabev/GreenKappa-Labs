@@ -17,6 +17,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
 import {readPlanarGuides,planarArtboardPath} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
+import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations} from "./artistic-scene.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
@@ -39,7 +40,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern image".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster data-vf-object-kind data-vf-art-role".split(" "));
  const paintAttrs=new Set(["fill","stroke","color","stop-color"]);
  const serializer=new XMLSerializer();
  const blank='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540"><title>Inklith study</title></svg>';
@@ -73,6 +74,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     else if(k==="data-vf-sculpt"){if(v.length>20000)throw Error("Sculpt metadata exceeds limit.");sculptSpec(JSON.parse(v));}
     else if(k==="data-vf-family"&&!/^IK-CF-[a-z0-9-]{1,90}$/.test(v))throw Error("Invalid color family ID.");
     else if(k==="data-vf-role"&&!COLOR_ROLES.includes(v))throw Error("Invalid color role.");
+    else if(k==="data-vf-object-kind"&&(!OBJECT_KINDS.includes(v)||!(el.localName==="g"||el.matches(shapes))))throw Error("Invalid semantic object kind.");
+    else if(k==="data-vf-art-role"&&(!ART_ROLES.includes(v)||!el.matches(shapes)))throw Error("Invalid artistic role.");
     else if(k==="d"){
      pathOrdinal++;
      // Preserve existing master/import syntax unless this is newly generated geometry.
@@ -89,6 +92,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!svg.hasAttribute("viewBox")){let w=Number(svg.getAttribute("width")),h=Number(svg.getAttribute("height"));if(!(w>0&&h>0))throw Error("SVG needs a viewBox or numeric width and height.");svg.setAttribute("viewBox",`0 0 ${w} ${h}`);}
   const vb=parseViewBox(svg.getAttribute("viewBox"));svg.setAttribute("width",vb[2]);svg.setAttribute("height",vb[3]);
   for(const el of regions(svg)){if(!el.id)el.id=uid();}
+  for(const el of svg.querySelectorAll("g[data-vf-object-kind]"))if(!el.id)el.id=uid();
   return svg;
  }
  function fresh(svg=blank,name="Untitled study"){return {version:1,id:uid(),name,svg:serial(parse(svg)),effects:{}};}
@@ -238,6 +242,65 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }
   target.replaceChildren(frag);if($("layer-count"))$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
+
+ // Explicit semantic roles on native SVG objects; all mutations go through normal undo/autosave.
+ function artisticObjects(svg){return [...svg.querySelectorAll("[data-vf-object-kind]")].filter(el=>el.id&&!el.closest("defs,clipPath,mask,pattern,[data-vf-owner]")&&(el.localName==="g"||regions(svg).includes(el)));}
+ function artisticMembers(svg,object){
+  if(!object||!artisticObjects(svg).includes(object))return [];
+  return regions(svg).filter(el=>(el===object||object.contains(el))&&!el.closest("[data-vf-owner], [display='none'], [visibility='hidden']"));
+ }
+ function refreshArtisticScene(svg){
+  const picker=$("scene-object"),prior=picker.value,objects=artisticObjects(svg),el=lookup(svg,selected);
+  picker.replaceChildren(new Option("Select a semantic object…",""),...objects.map(o=>new Option((o.getAttribute("data-vf-label")||o.id)+" · "+o.getAttribute("data-vf-object-kind"),o.id)));
+  const closest=el?.closest("[data-vf-object-kind]");picker.value=objects.some(o=>o.id===prior)?prior:closest&&objects.includes(closest)?closest.id:"";
+  $("scene-role").value=el?.getAttribute("data-vf-art-role")||"";
+  $("scene-kind").value=closest?.getAttribute("data-vf-object-kind")||"other";
+  updateArtisticMembers(svg);
+ }
+ function updateArtisticMembers(svg=parse(state.svg)){
+  const target=lookup(svg,$("scene-object").value),members=artisticMembers(svg,target),list=$("scene-members");
+  list.replaceChildren(...members.slice(0,48).map(el=>{const item=document.createElement("div");item.textContent=label(el)+" · "+(el.getAttribute("data-vf-art-role")||"unassigned role");return item;}));
+  $("scene-status").textContent=target?members.length+" visible source regions · "+(members.length>48?"scope exceeds 48-region revision limit":"paint/material-only scope"):"Select or register an object. Group adjacent siblings first to organize multipart artwork.";
+ }
+ $("scene-object").onchange=()=>updateArtisticMembers();
+ $("scene-register").onclick=()=>{try{
+  const svg=parse(state.svg),el=lookup(svg,selected);if(!el||!regions(svg).includes(el)||el.closest("[data-vf-owner]"))throw Error("Select an editable source path first.");
+  const object=$("scene-register-scope").value==="parent"?el.parentElement:el;if(!object||object===svg||object.localName!=="g"&&object!==el)throw Error("Group adjacent siblings first, or register the selected path.");
+  const name=$("scene-name").value.trim(),kind=$("scene-kind").value;if(!name||name.length>80||!OBJECT_KINDS.includes(kind))throw Error("Enter an object name and type.");
+  if(!object.id)object.id=uid();object.setAttribute("data-vf-label",name);object.setAttribute("data-vf-object-kind",kind);
+  const id=object.id;commit({...state,svg:serial(parse(serial(svg)))},selected);$("scene-object").value=id;updateArtisticMembers();status("Semantic object registered; artwork geometry unchanged.");
+ }catch(e){status(e.message);$("scene-status").textContent=e.message;}};
+ $("scene-role-apply").onclick=()=>edit(el=>{const role=$("scene-role").value;if(role){if(!ART_ROLES.includes(role))throw Error("Invalid artistic role.");el.setAttribute("data-vf-art-role",role);}else el.removeAttribute("data-vf-art-role");},"Artistic role updated; geometry unchanged.");
+ $("scene-select-members").onclick=()=>{try{const svg=parse(state.svg),members=artisticMembers(svg,lookup(svg,$("scene-object").value));if(!members.length)throw Error("Choose an object.");layerSet.clear();for(const el of members)layerSet.add(el.id);select(members[0].id);status(members.length+" object regions selected.");}catch(e){status(e.message);}};
+ $("scene-revise").onclick=async()=>{
+  if(localBusy||directorBusy)return;
+  const msg=s=>{$("scene-revision-status").textContent=s;status(s);};
+  let scope,base,key,context,prompt;
+  try{
+   const svg=parse(state.svg),object=lookup(svg,$("scene-object").value),members=artisticMembers(svg,object),direction=$("scene-revision-direction").value.trim();
+   if(!direction||direction.length>4000)throw Error("Enter a specific color or material revision direction.");
+   if(!$("scene-consent").checked)throw Error("Explicitly approve transmitting the current vector artwork and preview.");
+   scope=validateComponentScope(members.map(el=>el.id));if(hasEmbeddedRaster(state.svg)||!documentBudget(state).ai)throw Error("Use vector-only artwork within the AI budget.");
+   if(members.some(el=>el.closest("[mask],[clip-path],[data-vf-sculpt]")||[...svg.querySelectorAll("[data-vf-owner]")].some(g=>g.getAttribute("data-vf-owner")===el.id)))throw Error("Choose unmasked source regions without baked effects or sculpt profiles.");
+   base=structuredClone(state);key=JSON.stringify(state);
+   context=JSON.stringify({object:{id:object.id,label:object.getAttribute("data-vf-label"),kind:object.getAttribute("data-vf-object-kind")},regions:members.map(el=>({id:el.id,label:label(el),type:el.localName,role:el.getAttribute("data-vf-art-role")||"unassigned"}))});
+   if(context.length>16000)throw Error("Semantic scope metadata exceeds budget.");
+   prompt="Revise only the specified semantic object using existing paint and material operations. Preserve all contours, path geometry, positions and unrelated components. Respect assigned artistic roles. Artist direction:\n"+direction;
+  }catch(e){return msg(e.message+" No paid request sent.");}
+  localBusy=true;setBusy(true);$("scene-revise").disabled=true;let control=null,sent=false;
+  try{
+   const image=await scenePreview(base);if(JSON.stringify(state)!==key||!$("scene-consent").checked)throw Error("Artwork or consent changed before submission.");
+   control=aiSignal(270000);sent=true;msg("Submitting one paid component revision.");
+   const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:"",selectedOnly:false,componentScope:scope,images:[image],portfolio:false,finish:"none",finishRenderer:"ai"})});
+   if(JSON.stringify(state)!==key)throw Error("Artwork changed during revision.");
+   assertComponentOperations(data.proposal?.operations,scope);
+   const next=candidateFromProposal(data.proposal,base,"edit",null);if(!next)throw Error("No proposed changes.");
+   showLocalFinish({...next,name:treatmentName(base,"Semantic component revision")},key,"geometry","Scoped component revision · "+scope.length+" permitted source regions · structural geometry unchanged");
+   msg("Scoped candidate ready. Inspect the before/after study before applying.");
+  }catch(e){msg("Component revision failed: "+e.message+(sent?"":" No paid request sent."));}
+  finally{control?.dispose();$("scene-consent").checked=false;$("scene-revise").disabled=false;localBusy=false;setBusy(false);}
+ };
+
  function refreshControls(){
   syncLineExports();
   const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
@@ -245,7 +308,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
   $("geometry-controls").hidden=!el;
   $("name").value=state.name;$("project-heading").textContent=state.name;
-  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
+  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);refreshArtisticScene(svg);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
    for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
    $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;

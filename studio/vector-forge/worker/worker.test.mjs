@@ -120,3 +120,13 @@ test("advanced construction passes are mode-scoped and preserve existing default
  assert.throws(()=>validateInput({...create,stage:"polish"}));
  assert.equal(validateInput({...base}).stage,undefined);
 });
+
+import {validateInput as validateSceneInput,validateProposal as validateSceneProposal,buildRequest as buildSceneRequest} from "./worker.mjs";
+test("semantic scope is bounded and enforced at provider boundary",()=>{
+ const b=validateSceneInput({mode:"edit",prompt:"Change ceramic color",svg:"<svg/>",context:"",selected:"",selectedOnly:false,images:[],finish:"none",finishRenderer:"ai",componentScope:["vf-a","vf-b"]});
+ assert.deepEqual(b.componentScope,["vf-a","vf-b"]);
+ const request=buildSceneRequest(b,{});assert.deepEqual(JSON.parse(request.input[1].content[0].text).componentScope,["vf-a","vf-b"]);
+ const op={action:"fill",target:"vf-a",text:"",label:"",colors:["#112233"],numbers:[]},proposal={summary:"paint",svg:"",operations:[op]};
+ assert.doesNotThrow(()=>validateSceneProposal(proposal,b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,target:"vf-c"}]},b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,action:"delete",colors:[]}]},b));
+ assert.throws(()=>validateSceneInput({...b,mode:"create"}));assert.throws(()=>validateSceneInput({...b,componentScope:["vf-a","vf-a"]}));
+});
