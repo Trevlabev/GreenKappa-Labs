@@ -68,6 +68,7 @@ jobs:
           test -s worker/public/surface-warp.mjs
           test -s worker/public/document-model.mjs
           test -s worker/public/raster-paint.mjs
+          test -s worker/public/image-revision-region.mjs
           if test -f asset-core-runtime.mjs; then
             test -s worker/public/asset-core-runtime.mjs
             test -s worker/public/asset-core/original/lineweight-profiles.json
