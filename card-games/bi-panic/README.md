@@ -1,31 +1,33 @@
-# BI PANIC! — Website and browser prototype
+# BI PANIC! — Digital Edition v1.0-rc.1
 
-**Status:** v1.4-P / proposed, adult-only browser prototype; not human-playtested, retail-approved, or online multiplayer.
+**Status:** Digital release candidate, 2026-12-04. Source committed; public deployment, real-device and human playtesting remain unverified. Physical retail edition not approved for manufacture.
 
-## Public routes
+## Canonical product
+- Product page: `/card-games/bi-panic/`
+- Play: `/card-games/bi-panic/play/`
+- 4–12 adults, one shared device, 60 unique cards, three private cards per player, four prompt variants per card, Ivory and Noir artwork. No score, winner, mandatory drinking, accounts or server-side game state.
+- Authoritative prompt manifest: `play/assets/cards-v1.1-P.js` (editorial revision retained independently of digital release version). Original 120 front images, common back and die are retained. Existing packaging and 3D models remain concept assets.
+- Source archive: https://drive.google.com/drive/folders/1xabnmuVDGn4r5lCagBPz0Yn6X-M1fyhT
 
-- `/card-games/bi-panic/` — product page with original campaign artwork, 3D box and Panic Die viewers, mechanic preview and six actual card proofs.
-- `/card-games/bi-panic/play/` — complete **60-card** local pass-and-play experience (4–12 adults, shared device, private hands).
+## Frozen rules
+Deal three cards to each player. Each turn roll the D4. Rocket / ME TIME: play one card from your hand yourself. Orchid / YOUR PROBLEM: play one card from your hand and invite another player. Arrows / THE LINEUP: other players privately submit one card or pass; the roller selects a submitted card and invites a recipient; for 7–12 players only the next three clockwise submit. Lips / ALL IN: choose one card from your hand; everyone may answer SPILL only. The recipient chooses STANDARD or BI PANIC and SPILL or DARE when allowed. Discard the selected card, refill its owner's hand, rotate clockwise; reshuffle discards when needed. No submissions means no card spent. End whenever the group wants.
+Anyone can pass without penalty or explanation. Contact requires freely given agreement from all participants; impaired individuals must not be asked to engage in contact they cannot consent to. No required orientation disclosure. No official endorsement or named-celebrity objective.
 
-## Asset provenance
+## RC.1 changes
+- Validates all 60 unique card IDs and prompt fields on startup and validates saved-game structure, deck conservation, hands and phase data.
+- Guards pending die callbacks against game resets; rejects blank names; allows canceling recipient choice and prevents self-targeting in YOUR PROBLEM.
+- Adds clear-saved-game control; saved names and progress remain in browser storage. Removes exposed state-mutating debug hooks.
+- Adds dialog focus management, keyboard escape/tab handling and prompt toggle pressed states; expands search to BI PANIC variants.
+- Aligns product page and in-game version copy; preserves artwork, content, soundtrack and 3D assets.
 
-The playable game is mechanically derived from the existing archived `BI_PANIC_Play_Offline_Single_File.html` (November 20, 2026). Its **120 original card-front images** (60 Ivory and 60 Noir), common back and Panic Die illustration were preserved as their original data-image payloads in 14 separate, versioned JavaScript bundles under `play/assets/`. The card texts and 240 prompt variants are retained. The assets load on the play route; **the marketing page does not load the full deck**.
+## Verification
+- [x] Inline JavaScript syntax checked.
+- [x] Actual game code in simulated DOM: 300 forced-outcome turns (75 each mode), 4/7/12 players, 1,625 saved-state validations, card conservation and three-card hands maintained. Test preceded the accessibility-only follow-up and stale callback ordering correction; those changes passed syntax checks.
+- [x] Manifest: 60 cards, 20 per intensity, 240 nonempty prompt variants.
+- [ ] Verify hosted deployment and all asset requests.
+- [ ] Mobile Safari and Chromium end-to-end smoke test; keyboard and screen-reader acceptance; reduced-motion inspection.
+- [ ] Human table playtest; review actual prompt fit, pacing, and refusal flow.
+- [ ] Print-prepress, physical proof, packaging and applicable product review before commercial manufacture.
 
-The product page references its existing source-tracked assets under `assets/` and remains independent of gameplay state. The 3D box and die viewers use the existing GLB models; the model-viewer library loads only on demand.
-
-## Rules and safeguards
-
-Four D4 modes: Rocket / ME TIME; Orchid / YOUR PROBLEM; Arrows / THE LINEUP; Lips / ALL IN. Adults may pass any prompt without penalty. Physical contact requires freely given agreement. ALL IN uses SPILL only. No scoring or victory condition. No accounts or remote game server; this browser prototype stores local resume data if available.
-
-## Release gates
-
-- [x] Original card-art and prompt inventory preserved; 60 card IDs / 20 per intensity.
-- [x] Play route plus product page, Games directory and homepage discovery links.
-- [x] Site integrity route and sitemap included.
-- [x] Local Chromium smoke tests at 390px and 1280px: setup, manifest counts, no page-script errors, no horizontal overflow.
-- [ ] Public GitHub Pages deploy verified after merge.
-- [ ] Real-device playtest and long-session acceptance.
-- [ ] Screen-reader acceptance and reduced-motion inspection.
-- [ ] Final print-prepress, packaging and legal/product review.
-
-Older archives and the separate v1.3-P premium demo are retained for provenance, not silently replaced or deleted. This is a **hosted v1.4-P pass-and-play build**, not a claim that every v1.3-P production asset has been shipped.
+## Scope freeze
+Ship shared-device digital first. No multiplayer, cloud accounts, scoring, extra modes, or deck expansion for this release. Preserve older prototypes and proof files. Promote RC.1 to digital v1.0.0 only after deployment and real-browser acceptance. Physical manufacturing remains a separate release gate.
