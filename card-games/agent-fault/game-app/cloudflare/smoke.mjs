@@ -20,6 +20,12 @@ async function call(path, { method = 'GET', token, body, expectedStatus = 200 } 
   assert.equal(response.status, expectedStatus, method + ' ' + path + ' => ' + JSON.stringify(data));
   return { response, data };
 }
+const release = await call('/release.json');
+assert.equal(release.data.product, 'AGENT/FAULT');
+assert.equal(release.data.channel, 'release-candidate');
+assert.match(release.data.source_commit, /^[0-9a-f]{40}$/);
+assert.deepEqual(release.data.editions, ['Classic', 'Cascade']);
+assert.deepEqual(release.data.play_modes, ['digital', 'physical']);
 const health = (await call('/api/health')).data;
 assert.equal(health.status, 'ok');
 assert.equal(health.edition, expected);

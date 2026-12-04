@@ -56,8 +56,22 @@ function rewriteTree(dir) {
   }
 }
 rewriteTree(cascadeOut);
+// Public, non-secret build identity. Match the deployed source to GitHub.
+let commit = 'unknown';
+try {
+  const candidate = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: hosted, encoding: 'utf8' }).trim();
+  if (/^[0-9a-f]{40}$/.test(candidate)) commit = candidate;
+} catch { /* source archives need not contain Git metadata */ }
+writeFileSync(join(output, 'release.json'), JSON.stringify({
+  product: 'AGENT/FAULT',
+  channel: 'release-candidate',
+  source_commit: commit,
+  editions: ['Classic', 'Cascade'],
+  play_modes: ['digital', 'physical'],
+  cards: { Scenario: 24, Interference: 36, Fault: 6 }
+}, null, 2) + '\n');
 for (const required of [
-  'index.html', 'static/app.js', 'cascade/index.html',
+  'index.html', 'release.json', 'static/app.js', 'cascade/index.html',
   'cascade/static/cascade.js', 'cascade/static/assets/deck_data.json',
   'shared-media/agent-fault-main-theme.mp3', 'shared-media/narration/voice-pack.js'
 ]) {

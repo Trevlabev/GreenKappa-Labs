@@ -53,6 +53,14 @@ function cascadeEnvironment(env) {
 export default {
   async fetch(request, env, ctx) {
     const u = new URL(request.url);
+    // Always revalidate the deployed build identity, even through a CDN.
+    if ((u.pathname === '/release.json' || u.pathname === '/cascade/release.json') &&
+        (request.method === 'GET' || request.method === 'HEAD')) {
+      const asset = await env.ASSETS.fetch(new Request(new URL('/release.json', u.origin), request));
+      const headers = new Headers(asset.headers);
+      headers.set('Cache-Control', 'no-store, max-age=0');
+      return new Response(asset.body, { status: asset.status, headers });
+    }
     // With assets.html_handling=none, the entry document is an explicit file.
     if (u.pathname === '/') {
       return env.ASSETS.fetch(new Request(new URL('/index.html', u.origin), request));
