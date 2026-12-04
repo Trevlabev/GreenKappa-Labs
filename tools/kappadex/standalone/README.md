@@ -1,0 +1,21 @@
+# KappaDex Live 0.2.0 — standalone control room
+
+Independent fan-oriented OBS companion. This is the canonical source location within GreenKappa-Labs. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
+
+## Start
+Download/clone the repository and keep the entire `tools/kappadex/` directory together (the standalone server reuses the adjacent sprite-library.js). Install Node.js 20 or newer. Open `standalone` and double-click Start-KappaDex.cmd or run `node server.mjs`. No npm dependencies. Local control room: http://127.0.0.1:4180/.
+
+## Install optional private pack
+Obtain your own authorized KappaDex-Local-Sprite-Library-v0.1.zip. On Windows run `powershell -NoProfile -File .\Install-Library.ps1 -ZipPath "C:\path\KappaDex-Local-Sprite-Library-v0.1.zip"` from standalone; script checks exact verified archive SHA-256 and refuses to overwrite an existing pack. Alternatively extract into `~/.kappadex-live/library-pack/` with catalog.json and library/ at that root. KAPPADEX_LIBRARY_DIR can point to a different extracted schema-1 pack. Restart server. No artwork is fetched from the internet or included in the repository. Runtime state and assets default to the user home directory, outside the checkout. KAPPADEX_DATA_DIR overrides state directory.
+
+## Select sprites
+In the party editor choose Find sprite or use the library search. Spoiler-safe mode defaults to exact species names only, no suggestions or full catalog browsing. Uncheck for partial search. Choose a numbered form, normal/shiny, front/back or egg variant. Assign to the selected slot. The chosen image is embedded in the draft and persists on publishing/export. All source labels remain Rejuvenation-specific; canonical form names and icon-cell animation are not inferred. No Twitch chat spoiler filtering. Only use assets you have permission to display.
+
+## OBS
+Use a 1920x1080 canvas. Add your existing capture, camera and optional chat source; copy positions from KappaDex and set matching bounds in OBS manually. Add browser source at (0,0), 1920x1080, above capture sources, using http://127.0.0.1:4180/overlay?scene=balanced (or gameplay, reaction, chatting). The unpinned /overlay follows the published scene; fixed URLs preserve layout. Click Publish to OBS to commit changes. Switching/dragging does not move actual OBS sources. The overlay receives server-sent state events with journal excluded. Source transforms, chat filtering and broadcast control remain OBS tasks. Test a private recording before live use.
+
+## Backups
+Published state is saved under ~/.kappadex-live/live.json; browser draft persists separately. Export/import JSON preserves party artwork and private notes. To migrate a previous v0.1.0 project, export from the old app and import here; publish when ready. No automatic migration of the old server's data directory. Never expose the loopback service publicly.
+
+## Tests
+Run `npm test` from standalone, which runs the local model, HTTP integration and shared index tests. At release, physical Windows/OBS validation remains pending. Artwork pack is private and rights are unverified; do not commit extracted sprites or private links.
