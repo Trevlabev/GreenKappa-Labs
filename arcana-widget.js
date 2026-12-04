@@ -45,7 +45,8 @@
     }
     if (/\b(contact|email|youtube|channel|collaborat|founder|creator|builder)\b/.test(q)) return {answer:"GreenKappa Labs is an independent studio founded by Trevor Leininger. Contact: GreenkappaLabs@gmail.com. Studio YouTube: https://www.youtube.com/@GreenkappaLabs. See selected work and development notes on the website.",products:[]};
     if (/\b(play|playable|try|available|public|download|launch)\b/.test(q)) {
-      const list=studioPortfolio.products.filter(function(p){return /public/i.test(p.access) && !/catalog/i.test(p.access);});
+      const onlyGames = /\b(game|games|play)\b/.test(q) && !/\b(tools|software)\b/.test(q);
+      const list=studioPortfolio.products.filter(function(p){return /public/i.test(p.access) && !/catalog/i.test(p.access) && (!onlyGames || p.division==="games");});
       return {answer:"Available to explore: "+list.map(function(p){return p.name+" ("+p.status+")";}).join("; ")+". INKLITHLite requires authorized sign-in.",products:list};
     }
     const division = /\b(games|game|tabletop|card games)\b/.test(q)?"games":/\b(tools|software|utility|utilities)\b/.test(q)?"tools":/\b(worlds|sourcebooks|adventures)\b/.test(q)?"worlds":/\b(interactive|rpg)\b/.test(q)?"interactive":null;
