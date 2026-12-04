@@ -6,25 +6,32 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 
 | Route | Function | Status |
 | --- | --- | --- |
-| `/` | Ten-slide gallery, four studio divisions, and product discovery | Public-facing site |
+| `/` | Twelve-slide gallery, four studio divisions, and product discovery | Public-facing site |
 | `/tablearc/` | Original TableArc local-first RPG engine | Active development |
 | `/tablearc-red/` | Standalone Cyberpunk RED AI-GM and operations-console project | v0.5.0 source prototype; Windows acceptance pending |
 | `/card-games/` | Four original card-driven games | In development |
 | `/card-games/bi-panic/` | BI PANIC! product page, original card art and 3D component viewer | Public prototype page; not a retail edition |
 | `/card-games/bi-panic/play/` | Complete v1.1-P revised 60-card local pass-and-play prototype (Ivory/Noir) | Public browser prototype; 18+, not multiplayer or human-playtested |
-| `/card-games/playtest/` | Playtest inquiries for the original three card games | Intake page |
+| `/card-games/playtest/` | Playtest inquiries for all four original games | Intake page |
 | `/playground/` | Public experiments and free interactive prototypes | First experiment implemented |
 | `/playground/not-to-scale/` | No Such Room shifting-house microgame (legacy URL) | Browser concept demo |
 | `/worlds/` | Portal linking to independent universe sourcebook and adventure catalogs | Public portfolio hub |
 | `/worlds/sourcebooks/` | Five universe sourcebook collections, The Oldest House featured | Illustrated development portfolio |
 | `/worlds/adventures/` | Four distinct adventure entries, The Records House featured | Illustrated development portfolio |
-| `/tools/` | Product portfolio with four working alphas and two concept-stage utilities | Public product directory |
+| `/tools/` | Product portfolio with four working public alphas, creative and creator technology, and two concept-stage utilities | Public product directory |
 | `/filingproof/` | Local legal PDF preflight, source-aware rules and structured reports | Working browser alpha v0.1 |
 | `/courtflow/` | Synthetic court casework simulator and visual workflow designer | Working browser alpha v0.2 |
 | `/flowglass/` | Local-first dependency-map editor and structural impact analysis | Working browser alpha v0.1 |
 | `/tools/handoff-atlas/` | Procedure builder, branching guided runner and handoff history | Working browser alpha v0.1 |
+| `/tools/inklith/` | INKLITH product family | Lite private alpha; flagship development |
+| `/tools/kappadex/` | KappaDex Live streaming companion | Local prototype and public preview |
+| `/media/` | Studio media and YouTube | Public publishing hub |
 | `/work/` | Portfolio and case studies | Public-facing site |
 | `/journal/` | Development notes | First entry implemented |
+
+## Public portfolio and workspace boundaries
+
+`data/products.json` records approved public descriptions, status, access, limits, routes and launch targets. Arcana uses this reference for studio-wide questions; the legacy live AI endpoint remains limited to original TableArc. Product workspaces own implementation and validation; this repository owns public presentation, navigation, approved release summaries and studio identity. Do not add private files, credentials or unpublished assets to the public registry.
 
 ## Tech stack
 
@@ -69,14 +76,14 @@ The custom domain is declared in `CNAME`. Intended GitHub Pages publishing confi
 - The No Such Room browser microgame is a simplified prototype at the legacy `/playground/not-to-scale/` URL. It does **not** implement the full tabletop game's rules.
 - The playtest page invites inquiries for No Such Room, Small Gods, Large Debts and AGENT/FAULT; it does not publish private deck files.
 - Flowglass v0.1 is a real local-first browser alpha that analyzes user-supplied graphs. It does **not** discover tenant assets, access Microsoft APIs or infer production risks. FilingProof v0.1 is a working browser-local PDF preflight with sourced reference profiles; it is not a filing service, legal-advice system, redaction certifier or court-acceptance validator. PDF.js is loaded via a pinned third-party CDN but selected PDF contents are not uploaded. Handoff Atlas v0.1 is a working browser-only procedure builder and guided run demo; it has no authenticated backend or official audit log. Proofline and Lorelock remain design concepts. No commercial release dates are announced.
-- These games are not commercial releases. Human playtest results, balance certification, print readiness, manufacturing costs, and market demand remain unverified.
+- AGENT/FAULT is substantially complete as a digital game; refinement continues. Physical retail editions are not certified. Human playtest results, balance certification, print readiness, manufacturing costs, and market demand remain unverified.
 - Changes committed to `main` have been read back through GitHub. Actual public-domain deployment and real-browser behavior require separate verification.
 
 Contact: GreenkappaLabs@gmail.com.
 
 ### Flowglass promotional assets and gallery
 
-The homepage's ten-slide gallery includes a Flowglass alpha feature linking to `/flowglass/`. GreenKappa Tools has an enhanced product portfolio page at `/tools/`, with four runnable alpha cards and two separately labeled concepts. Promotional images in `assets/promos/flowglass-*.webp` are AI-generated conceptual illustrations; they are **not literal screenshots** of the implemented alpha and must remain labeled as such. The main project has a dedicated square image for mobile. Sourcebook and adventure slide art and links are unchanged.
+The homepage's twelve-slide gallery includes a Flowglass alpha feature linking to `/flowglass/`. GreenKappa Tools has an enhanced product portfolio page at `/tools/`, with four runnable alpha cards and two separately labeled concepts. Promotional images in `assets/promos/flowglass-*.webp` are AI-generated conceptual illustrations; they are **not literal screenshots** of the implemented alpha and must remain labeled as such. The main project has a dedicated square image for mobile. Sourcebook and adventure slide art and links are unchanged.
 
 ### FilingProof promotional media (2026-11-17)
 
