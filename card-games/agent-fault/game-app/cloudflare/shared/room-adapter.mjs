@@ -1,6 +1,6 @@
 /**
  * AGENT/FAULT Cloudflare runtime shared by Classic and Cascade.
- * Each edition has its own Worker, Room DO namespace and Budget DO namespace.
+ * One Worker, separate Room DO namespaces, shared Budget DO namespace.
  * All game rule decisions remain in the original lib/game.mjs.
  */
 import { DurableObject } from 'cloudflare:workers';
@@ -19,10 +19,30 @@ function randomCode() {
   return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join('');
 }
 async function bodyJson(request, demand, problem) {
-  const text = await request.text();
-  demand(text.length <= MAX_BODY, 'Request too large', 413);
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  demand(declared <= MAX_BODY, 'Request too large', 413);
+  if (!request.body) return {};
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0, text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel().catch(() => {});
+        throw problem(413, 'Request too large');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally { reader.releaseLock(); }
   if (!text.trim()) return {};
-  try { return JSON.parse(text); } catch { throw problem(400, 'Invalid JSON'); }
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw problem(400, 'Invalid JSON'); }
+  demand(parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed), 'Expected a JSON object', 400);
+  return parsed;
 }
 function errorResponse(e) {
   const status = Number(e?.status);
@@ -252,10 +272,11 @@ export class GameRoomBase extends DurableObject {
         demand(cascade ? ['baseline', 'cascade'].includes(current.phase) : current.phase === 'generate', 'Round changed', 409);
         demand(cascade ? (!current.generation_pending && !current.ai_attempted_step) : !current.ai_attempted,
           'Generation already attempted', 429);
+        demand(current.generation_calls < this.engine.MAX_ROOM_CALLS, 'Room AI budget exceeded', 429);
         const authorization = await budget(this.env, 'reserve', { requestId,
           maxRequests: this.engine.MAX_DAILY_CALLS, maxEstimatedUsd: this.engine.MAX_DAILY_ESTIMATED_USD });
+        step = cascade ? this.engine.currentStageKey(current) : current.round;
         if (cascade) {
-          step = this.engine.currentStageKey(current);
           current.generation_pending = true;
           current.pending_at = Date.now();
           current.ai_attempted_step = true;
@@ -297,6 +318,10 @@ export class GameRoomBase extends DurableObject {
     } catch { /* never disclose or skip game rollback because accounting failed */ }
     const billing = { model, input_tokens: used.input_tokens || null,
       output_tokens: used.output_tokens || null, estimated_usd: cost };
+    // Recheck the reserved round/stage and apply the result atomically.
+    // Manual entry may have completed a round while the provider was responding.
+    const outcome = await this.ctx.blockConcurrencyWhile(async () => {
+      try {
     const current = await this.load();
     if (cascade) {
       if (!current.generation_pending || this.engine.currentStageKey(current) !== step)
@@ -317,8 +342,9 @@ export class GameRoomBase extends DurableObject {
         return { complete: false, detail: e.message || 'Invalid model output', raw: content.slice(0, 1200), billing };
       }
     }
+    if (current.phase !== 'generate' || current.round !== step)
+      return { complete: false, detail: 'Stale generation result discarded', billing };
     if (!success) throw problem(502, 'Generation failed. Use manual response entry.');
-    if (current.phase !== 'generate') return { complete: false, detail: 'Stale generation result discarded', billing };
     const labels = current.candidates.map(x => x.label);
     const parsed = this.engine.parseAnswers(content, labels);
     if (!labels.every(x => x in parsed) || Object.values(parsed).filter(x => x && x.toUpperCase() !== 'SKIP').length < 2) {
@@ -329,6 +355,10 @@ export class GameRoomBase extends DurableObject {
     current.version++;
     await this.save(current);
     return { complete: true, billing };
+      } catch (error) { return { error }; }
+    });
+    if (outcome.error) throw outcome.error;
+    return outcome;
   }
 }
 
@@ -389,6 +419,8 @@ export function createWorker(engine, configuration, QRCode) {
             const model = (env.AGENT_FAULT_MODEL || 'gpt-4.1-mini').trim();
             demand(env.OPENAI_API_KEY, 'OpenAI key not configured', 503);
             demand(model in engine.MODEL_PRICES, 'Model not supported', 422);
+            const ip = request.headers.get('CF-Connecting-IP') || 'anonymous';
+            await budget(env, 'rate', { bucket: engine.digest('check-ai:' + ip), limit: 20 });
             const check = await fetch('https://api.openai.com/v1/models/' + encodeURIComponent(model), {
               headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY }, signal: AbortSignal.timeout(15000)
             });

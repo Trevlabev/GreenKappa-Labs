@@ -26,6 +26,15 @@ assert.equal(health.edition, expected);
 assert.equal(health.mode, 'cloudflare-durable-object');
 assert.deepEqual(health.cards, { Scenario: 24, Interference: 36, Fault: 6 });
 
+// Invalid bodies must fail before reserving room quota or allocating storage.
+for (const body of [null, [], 'invalid', 42]) {
+  await call('/api/rooms', { method: 'POST', body, expectedStatus: 400 });
+}
+await call('/api/rooms', { method: 'POST', body: { pad: 'é'.repeat(7000) }, expectedStatus: 413 });
+const malformed = await fetch(base + prefix + '/api/rooms', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{'
+});
+assert.equal(malformed.status, 400);
 const created = (await call('/api/rooms', { method: 'POST', body: {} })).data;
 assert.match(created.code, /^[A-HJ-NP-Z2-9]{6}$/);
 assert(created.token.length > 20);
