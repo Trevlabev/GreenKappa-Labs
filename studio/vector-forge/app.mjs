@@ -617,7 +617,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("review-refine").onclick=()=>{setPanel("ai");if(isPhone())setPhoneSheet("controls");else if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}$("ai-refine-prompt").scrollIntoView({block:"center",behavior:"smooth"});$("ai-refine-prompt").focus({preventScroll:true});};
 
  const aiMessage=s=>{$("ai-message").textContent=s;$("ai-live-message").textContent=s;status(s);};
- function clearAI(keepGallery=false){aiRawImage=null;aiAudit=null;aiConstructionStages=[];if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;syncConstructionReview();}
+ function clearAI(keepGallery=false){$("image-revision-consent").checked=false;aiRawImage=null;aiAudit=null;aiConstructionStages=[];if(!keepGallery){directorGallery=[];directorGalleryIndex=-1;}syncCandidateGallery();closeReview();$("review-open").hidden=true;$("review-before").replaceChildren();$("review-after").replaceChildren();aiCandidate=null;aiBase=null;aiScope=null;aiOriginalPrompt="";aiMaster=null;aiFinished=null;aiFinishRequest={finish:"none",finishRenderer:"ai"};aiFinishNote="";aiLocalAssets=null;if($("ai-finish-review")){$("ai-finish-review").hidden=true;$("ai-finish-note").textContent="";}$("ai-refine").disabled=true;$("ai-result").hidden=true;$("ai-preview").replaceChildren();$("ai-preview").hidden=true;$("ai-apply").disabled=true;syncConstructionReview();}
  function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-image-aspect","ai-image-background","ai-image-quality","ai-image-allow-inputs","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
@@ -1122,6 +1122,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // The original workflow stays default. Advanced planning is opt-in, text-only and never auto-submits.
  function syncAuditExports(){
   const active=reviewKind==="ai"&&!!aiCandidate&&JSON.stringify(state)===aiBase;
+  const imageRevision=active&&!!aiRawImage&&aiAudit?.engine==="image"&&directorGalleryIndex>=0&&directorGallery[directorGalleryIndex]?.base===aiBase;
+  $("review-image-refine").hidden=!imageRevision;
+  $("image-revision-panel").hidden=!imageRevision;
+  $("review-image-refine").disabled=directorBusy||directorGallery.length>=3;
+  $("image-revision-submit").disabled=directorBusy||directorGallery.length>=3;
+  for(const id of ["image-revision-direction","image-revision-quality","image-revision-consent"])$(id).disabled=directorBusy;
+  $("image-revision-limit").textContent=directorGallery.length>=3?"Gallery is full. Export the candidates before applying or discarding.":"One paid request adds a new candidate. The original candidate remains in the gallery.";
   $("review-export-original").hidden=!active||!aiRawImage;
   $("review-export-audit").hidden=!active||!aiAudit;
   $("review-export-vector").hidden=!active||hasEmbeddedRaster(aiCandidate?.svg);
@@ -1132,6 +1139,51 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("review-export-original").onclick=()=>{try{requireAuditCandidate();if(!aiRawImage)throw Error("Original provider image unavailable.");download(aiRawImage,auditFilename("png"));}catch(e){status(e.message);}};
  $("review-export-vector").onclick=()=>{try{requireAuditCandidate();if(hasEmbeddedRaster(aiCandidate.svg))throw Error("Candidate is raster artwork.");download(new Blob([serial(materialize(aiCandidate.svg,aiCandidate.effects))],{type:"image/svg+xml;charset=utf-8"}),auditFilename("svg"));}catch(e){status(e.message);}};
  $("review-export-audit").onclick=()=>{try{requireAuditCandidate();if(!aiAudit)throw Error("Generation record unavailable.");const report={format:"inklith-artistic-audit",version:1,record:aiAudit,review:{candidate:directorGalleryIndex>=0?directorGalleryIndex+1:1,displayed:aiCandidate===aiFinished?"finished":"master",summary:$("ai-summary").textContent,criteria:["silhouette","perspective","contour hierarchy","black occlusion","dimensional color planes","material specificity","preservation","editability"],ratings:null,notes:""}};download(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),auditFilename("json"));}catch(e){status(e.message);}};
+
+ // Refine an unaccepted image candidate without changing the original project or overwriting its parent.
+ $("review-image-refine").onclick=()=>{
+  if(directorBusy||!aiRawImage||directorGallery.length>=3)return;
+  setPanel("ai");
+  if(isPhone())setPhoneSheet("controls");
+  else if(mobileMedia.matches){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}
+  $("image-revision-consent").checked=false;
+  $("image-revision-quality").value=aiAudit?.quality==="high"?"high":"medium";
+  $("image-revision-direction").scrollIntoView({block:"center"});
+  $("image-revision-direction").focus({preventScroll:true});
+ };
+ $("image-revision-submit").onclick=async()=>{
+  if(directorBusy)return;
+  const message=s=>{$("image-revision-status").textContent=s;aiMessage(s);};
+  const sourceIndex=directorGalleryIndex,entry=directorGallery[sourceIndex],key=aiBase,raw=aiRawImage,record=aiAudit;
+  if(!entry||entry.base!==key||entry.rawImage!==raw||!raw||record?.engine!=="image"||JSON.stringify(state)!==key)return message("Candidate is unavailable or stale. No paid request sent.");
+  if(directorGallery.length>=3)return message("Gallery is full. No paid request sent.");
+  const direction=$("image-revision-direction").value.trim(),quality=$("image-revision-quality").value;
+  if(!direction||direction.length>4000)return message("Enter a specific revision direction (up to 4,000 characters). No paid request sent.");
+  if(!$("image-revision-consent").checked)return message("Approve sending the selected candidate preview first. No paid request sent.");
+  const prompt="Refine the supplied unaccepted candidate. Preserve its subject, pose, silhouette, perspective, composition and unrelated details except where the requested change requires otherwise. Do not add unrelated objects. Prioritize the requested localized artistic change. Exact protected-pixel preservation is not guaranteed.\nArtist revision:\n"+direction;
+  let control=null,url=null,sent=false;
+  setBusy(true);
+  try{
+   url=URL.createObjectURL(raw);
+   const im=await imageFromURL(url),image=jpegPreview(im);
+   if(JSON.stringify(state)!==key||directorGalleryIndex!==sourceIndex||aiRawImage!==raw||!$("image-revision-consent").checked)throw Error("Candidate or consent changed before submission.");
+   const requestedAt=performance.now();control=aiSignal(175000);sent=true;message("Refining selected candidate · one paid request submitted.");
+   const data=await api("/api/ai/image",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,finish:"none",aspect:record.aspect,background:record.background,quality,inputs:[{role:"canvas",image}]})});
+   const imported=await imageNativeCandidate(data,entry.master);
+   if(JSON.stringify(state)!==key||directorGalleryIndex!==sourceIndex||aiRawImage!==raw)throw Error("Candidate or original artwork changed during generation.");
+   const nextRaw=providerPNG(data.image);
+   const nextRecord={engine:"image",mode:"candidate-refinement",parentCandidate:sourceIndex+1,parentModel:record.model||null,model:data.model||null,quality,aspect:record.aspect,background:record.background,inputs:["canvas"],brief:prompt,plan:record.plan||"",providerDimensions:[data.width,data.height],storedDimensions:imported.dimensions,elapsedMs:Math.round(performance.now()-requestedAt),successfulRequests:1};
+   // Snapshot the new candidate separately; the original candidate's PNG and audit remain untouched.
+   aiRawImage=nextRaw;aiAudit=nextRecord;aiMaster=imported.master;aiFinished=null;aiFinishNote="";aiFinishRequest={finish:"none",finishRenderer:"ai"};aiLocalAssets=null;aiScope=null;aiOriginalPrompt=direction;aiPortfolio=false;aiConstructionStages=[];
+   $("ai-summary").textContent="Image revision of candidate "+(sourceIndex+1)+" · "+imported.dimensions+" stored pixels. Original candidate retained.";
+   $("ai-usage").textContent=(data.model||"Image model")+" · "+quality+" quality · one additional image request.";
+   directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;
+   $("image-revision-consent").checked=false;$("image-revision-direction").value="";
+   showAICandidateView(true);syncCandidateGallery();
+   message("Refined candidate ready. Compare with its parent in the gallery. Original artwork unchanged.");
+  }catch(e){message("Image refinement failed: "+e.message+(sent?"":" No paid request sent.")+" Previous candidate retained if still current.");}
+  finally{if(url)URL.revokeObjectURL(url);control?.dispose();$("image-revision-consent").checked=false;setBusy(false);}
+ };
  function providerPNG(uri){const raw=atob(uri.slice("data:image/png;base64,".length)),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:"image/png"});}
  function syncCandidateGallery(){
   syncAuditExports();const bar=$("review-gallery");if(!bar)return;
@@ -1146,7 +1198,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function restoreDirectorCandidate(index){
   const item=directorGallery[index];if(!item||JSON.stringify(state)!==item.base){clearAI();return aiMessage("Candidate gallery is stale; the original artwork changed.");}
-  directorGalleryIndex=index;aiRawImage=item.rawImage||null;aiAudit=item.audit||null;aiMaster=item.master;aiFinished=item.finished;aiFinishNote=item.note;aiFinishRequest=item.request;aiLocalAssets=item.assets;aiBase=item.base;aiScope=item.scope;aiOriginalPrompt=item.prompt;aiPortfolio=item.portfolio;aiConstructionStages=[...(item.construction||[])];syncConstructionReview();
+  $("image-revision-consent").checked=false;directorGalleryIndex=index;aiRawImage=item.rawImage||null;aiAudit=item.audit||null;aiMaster=item.master;aiFinished=item.finished;aiFinishNote=item.note;aiFinishRequest=item.request;aiLocalAssets=item.assets;aiBase=item.base;aiScope=item.scope;aiOriginalPrompt=item.prompt;aiPortfolio=item.portfolio;aiConstructionStages=[...(item.construction||[])];syncConstructionReview();
   $("ai-summary").textContent=item.summary;$("ai-usage").textContent=item.usage;$("ai-result").hidden=false;
   showAICandidateView(true);syncCandidateGallery();
   aiMessage("Candidate "+(index+1)+" selected. Original artwork unchanged.");
