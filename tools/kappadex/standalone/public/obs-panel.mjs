@@ -1,0 +1,12 @@
+import {ObsClient,inspectObs,alignObs} from './obs.mjs';
+export function mountObsPanel(getLayout){
+ const $=id=>document.getElementById(id),client=new ObsClient();
+ let inspection=null,busy=false,connectionEpoch=0;
+ const announce=t=>$('obs-status').textContent=t;
+ function enabled(){ $('obs-connect').disabled=busy;$('obs-disconnect').disabled=busy;$('obs-align').disabled=busy||!inspection||!client.ready}
+ function clear(){inspection=null;$('obs-mapping').hidden=true;$('obs-sources').replaceChildren();enabled()}
+ $('obs-connect').onclick=async()=>{busy=true;clear();enabled();const epoch=++connectionEpoch;try{const password=$('obs-password').value;$('obs-password').value='';await client.connect(password);const found=await inspectObs(client);if(epoch!==connectionEpoch)return;inspection=found;$('obs-scene').textContent='Current OBS scene: '+found.scene;for(const [part,label] of [['game','Gameplay'],['camera','Facecam'],['chat','Optional chat']]){const field=document.createElement('label');field.textContent=label;const select=document.createElement('select');select.dataset.obsPart=part;select.add(new Option('Do not change',''));for(const item of found.items)select.add(new Option(item.sourceName+' (#'+item.sceneItemId+')',String(item.sceneItemId)));field.append(select);$('obs-sources').append(field)}$('obs-mapping').hidden=false;announce('Connected. Select the existing OBS sources explicitly.')}catch(e){client.close();clear();announce(e.message)}finally{busy=false;enabled()}};
+ $('obs-disconnect').onclick=()=>{connectionEpoch++;client.close();clear();announce('Disconnected')};
+ $('obs-align').onclick=async()=>{if(!inspection||busy)return;const state=getLayout();if(!state.published)return announce('Publish your current layout before aligning OBS.');const mapping={};for(const el of $('obs-sources').querySelectorAll('select'))if(el.value!==''&&state.layout[el.dataset.obsPart]?.visible)mapping[el.dataset.obsPart]=Number(el.value);if(!Object.keys(mapping).length)return announce('Select at least one visible region.');if(!confirm('Align selected sources in OBS scene "'+inspection.scene+'" to KappaDex '+state.scene+'? This changes source geometry.'))return;busy=true;enabled();try{const done=await alignObs(client,inspection,mapping,state.layout);announce('Verified geometry: '+done.join(', ')+'. Check the actual OBS preview.')}catch(e){announce(e.message)}finally{busy=false;enabled()}};
+ window.addEventListener('pagehide',()=>client.close());
+}

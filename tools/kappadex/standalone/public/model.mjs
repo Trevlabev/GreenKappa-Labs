@@ -9,3 +9,18 @@ export function clampRect(v,f){const a=v&&typeof v==="object"?v:f;const w=int(a.
 export function cleanState(v){if(!v||v.schema!==1)throw Error("Invalid schema");const s=defaults();s.scene=scenes.includes(v.scene)?v.scene:s.scene;for(const sc of scenes)for(const p of parts)s.layouts[sc][p]=clampRect(v.layouts?.[sc]?.[p],s.layouts[sc][p]);for(const k of ["accent","background","surface","foreground"])if(/^#[0-9a-f]{6}$/i.test(v.theme?.[k]||""))s.theme[k]=v.theme[k];s.theme.style=Object.hasOwn(themes,v.theme?.style)?v.theme.style:"midnight";for(const k of ["creator","title","game","note"])s[k]=str(v[k],s[k],k==="note"?180:80);for(const k of ["episode","encounters","shiny","milestones"])s[k]=int(v[k],s[k],0,999999);s.spoiler=typeof v.spoiler==="boolean"?v.spoiler:true;s.party=Array.from({length:6},(_,i)=>{const p=v.party?.[i]||{};return{name:str(p.name,"",48),nickname:str(p.nickname,"",40),level:str(p.level,"",12),status:statuses.includes(p.status)?p.status:"Healthy",image:typeof p.image==="string"&&p.image.length<=450000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.image)?p.image:"",artSource:str(p.artSource,"",160)}});s.journal=Array.isArray(v.journal)?v.journal.slice(0,100).filter(x=>x&&typeof x.text==="string").map(x=>({text:str(x.text,"",240),at:str(x.at,"",40)})):[];return s}
 export function onAir(s){const {journal,...rest}=s;return rest}
 export function exactQuery(index,q,blind,search){const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");const n=norm(q);if(n.length<2)return[];return blind?index.species.filter(s=>norm(s.id)===n||norm(s.name)===n).slice(0,10):search(index,q,40)}
+
+export function safeVariants(results,blind,reveal=false){
+ return !blind||reveal?results:results.map(s=>({...s,variants:s.variants.filter(v=>v.preferred===true).slice(0,1)})).filter(s=>s.variants.length);
+}
+export function updatePartyField(p,key,value){
+ if(!['name','nickname','level','status'].includes(key))return {...p};
+ const next={...p,[key]:value};
+ if(key==='name'&&String(value).trim().toLowerCase()!==String(p.name).trim().toLowerCase()){next.image='';next.artSource=''}
+ return next;
+}
+export function adjustLevel(value,delta){
+ if(!Number.isSafeInteger(delta)||![-1,1].includes(delta))return String(value||'');
+ const n=/^\d+$/.test(String(value))?Number(value):0;
+ return String(Math.max(1,Math.min(100,n+delta)));
+}
