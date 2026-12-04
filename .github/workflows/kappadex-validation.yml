@@ -1,0 +1,33 @@
+name: KappaDex local runtime
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/kappadex/**'
+      - '.github/workflows/kappadex-validation.yml'
+  pull_request:
+    paths:
+      - 'tools/kappadex/**'
+      - '.github/workflows/kappadex-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        working-directory: tools/kappadex/standalone
+        run: |
+          node --check server.mjs
+          node --check public/app.mjs
+          node --check public/render.mjs
+          node --check public/overlay.mjs
+      - name: Model and HTTP integration
+        working-directory: tools/kappadex/standalone
+        run: npm test

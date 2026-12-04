@@ -22,7 +22,7 @@ const appShells=new Map([
 ]);
 // Ignore HTML-shaped strings inside embedded code, while still validating actual script/link tags.
 function markupOnly(s){return s.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script\s*>)/gi,'$1$2').replace(/(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi,'$1$2')}
-const all=walk(root),fileSet=new Set(all),html=new Map(all.filter(p=>p.endsWith('.html')).map(p=>[p,markupOnly(fs.readFileSync(p,'utf8'))]));
+const all=walk(root),fileSet=new Set(all),html=new Map(all.filter(p=>p.endsWith('.html')&&!p.startsWith('tools/kappadex/standalone/public/')).map(p=>[p,markupOnly(fs.readFileSync(p,'utf8'))]));
 const ids=new Map([...html].map(([p,s])=>[p,new Set([...s.matchAll(/\bid=["']([^"']+)["']/g)].map(m=>m[1]))]));
 const redirects=new Set(['sourcebooks','adventures','oldest-house','supergiant','cosmic-wheel','metaphor','warframe','records-house','dead-air','ballots','silent-auction']);
 const fail=(p,m)=>issues.push(p+': '+m);
