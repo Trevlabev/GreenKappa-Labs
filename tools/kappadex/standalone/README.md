@@ -1,4 +1,4 @@
-# KappaDex Live 0.3.0 — standalone control room
+# KappaDex Live 0.3.1 — standalone control room
 
 Independent fan-oriented OBS companion. This is the canonical source location within GreenKappa-Labs. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
 
@@ -27,3 +27,6 @@ Quick level +/- and faint/revive controls, one-step party undo (session only), a
 Tabbed inspector, fast party controls and variant gallery. User-supplied form labels persist locally per variant; no canonical names inferred. Local background artwork, pattern, opacity and optional sprite motion. For actual two-frame animation import a horizontal image with two equal cells and enable the slot's two-frame switch and Style > Animate sprites. Icon-cell semantics in the pack remain unmapped. Private pack v0.2 recovers 12 sprites; installer accepts both verified versions and refuses overwrite. Move old library-pack aside with server stopped to upgrade.
 
 Projects: save named profiles (same name replaces), restore as draft, five automatic prior-live checkpoints and twelve named profiles retained. Data stored in profiles.json outside the checkout. Export for long-term backups. Adventure: manual one-caught/missed encounter per area rule and a manual audience poll ticker. No Twitch chat integration or automatic game tracking. OBS setup still requires physical testing.
+
+## 0.3.1 OBS rehearsal tools
+Inspect an existing scene without switching it. An explicit idle-only switch is available. Alignment records original writable transforms in browser memory before writing; Restore last alignment rechecks item identity, locks, idle state and verifies readback. No automatic rollback, scene creation, live-output control or guaranteed recovery after disconnect. The snapshot is cleared on disconnect or reconnect and replaced by the next alignment. If OBS changes concurrently, inspect manually. Named profiles no longer silently evict old named profiles when full. Physical OBS acceptance is still required.

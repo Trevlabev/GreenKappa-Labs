@@ -31,3 +31,30 @@ jobs:
       - name: Model and HTTP integration
         working-directory: tools/kappadex/standalone
         run: npm test
+
+  browser-smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[kappadex-browser]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependency
+        working-directory: tools/kappadex/standalone
+        run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - name: Install Chromium
+        working-directory: tools/kappadex/standalone
+        run: npx playwright install chromium --with-deps
+      - name: Browser smoke test
+        working-directory: tools/kappadex/standalone
+        run: node tests/browser-smoke.mjs
+      - name: Save rendered screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kappadex-browser-qa
+          path: tools/kappadex/standalone/kappadex-*.png
+          if-no-files-found: ignore
+          retention-days: 7
