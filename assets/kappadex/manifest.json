@@ -1,0 +1,553 @@
+{
+  "product": "KappaDex Live",
+  "version": "1.0.0",
+  "palette": {
+    "ink": "#101A15",
+    "forest": "#438763",
+    "mint": "#79C991",
+    "lime": "#C8E7A2",
+    "gold": "#E4C977",
+    "ivory": "#F4F1E4",
+    "panel": "#1A2C25",
+    "line": "#335345",
+    "red": "#F07172",
+    "blue": "#75C9D5",
+    "violet": "#B6A0E7"
+  },
+  "assets": [
+    {
+      "path": "icons/party.svg",
+      "category": "icons",
+      "name": "party",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: party. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/collection.svg",
+      "category": "icons",
+      "name": "collection",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: collection. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/capture.svg",
+      "category": "icons",
+      "name": "capture",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: capture. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/camera.svg",
+      "category": "icons",
+      "name": "camera",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: camera. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/gameplay.svg",
+      "category": "icons",
+      "name": "gameplay",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: gameplay. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/chat.svg",
+      "category": "icons",
+      "name": "chat",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: chat. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/encounter.svg",
+      "category": "icons",
+      "name": "encounter",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: encounter. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/shiny.svg",
+      "category": "icons",
+      "name": "shiny",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: shiny. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/badge.svg",
+      "category": "icons",
+      "name": "badge",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: badge. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/journal.svg",
+      "category": "icons",
+      "name": "journal",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: journal. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/spoiler-shield.svg",
+      "category": "icons",
+      "name": "spoiler-shield",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: spoiler-shield. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/lock.svg",
+      "category": "icons",
+      "name": "lock",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: lock. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/layout.svg",
+      "category": "icons",
+      "name": "layout",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: layout. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/scenes.svg",
+      "category": "icons",
+      "name": "scenes",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: scenes. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/palette.svg",
+      "category": "icons",
+      "name": "palette",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: palette. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/broadcast.svg",
+      "category": "icons",
+      "name": "broadcast",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: broadcast. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/browser-source.svg",
+      "category": "icons",
+      "name": "browser-source",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: browser-source. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/route.svg",
+      "category": "icons",
+      "name": "route",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: route. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/pin.svg",
+      "category": "icons",
+      "name": "pin",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: pin. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/counter.svg",
+      "category": "icons",
+      "name": "counter",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: counter. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/heart.svg",
+      "category": "icons",
+      "name": "heart",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: heart. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/alert.svg",
+      "category": "icons",
+      "name": "alert",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: alert. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/poll.svg",
+      "category": "icons",
+      "name": "poll",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: poll. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/export.svg",
+      "category": "icons",
+      "name": "export",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: export. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/settings.svg",
+      "category": "icons",
+      "name": "settings",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: settings. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/pause.svg",
+      "category": "icons",
+      "name": "pause",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: pause. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/plus.svg",
+      "category": "icons",
+      "name": "plus",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: plus. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/minus.svg",
+      "category": "icons",
+      "name": "minus",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: minus. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/reset.svg",
+      "category": "icons",
+      "name": "reset",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: reset. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/check.svg",
+      "category": "icons",
+      "name": "check",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: check. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/close.svg",
+      "category": "icons",
+      "name": "close",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: close. Inherit text color when inlined."
+    },
+    {
+      "path": "icons/eye.svg",
+      "category": "icons",
+      "name": "eye",
+      "width": 24,
+      "height": 24,
+      "description": "Interface glyph: eye. Inherit text color when inlined."
+    },
+    {
+      "path": "mascot/kappa-neutral.svg",
+      "category": "mascot",
+      "name": "kappa-neutral",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-wink.svg",
+      "category": "mascot",
+      "name": "kappa-wink",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-success.svg",
+      "category": "mascot",
+      "name": "kappa-success",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-surprise.svg",
+      "category": "mascot",
+      "name": "kappa-surprise",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-curious.svg",
+      "category": "mascot",
+      "name": "kappa-curious",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-oops.svg",
+      "category": "mascot",
+      "name": "kappa-oops",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "mascot/kappa-sleep.svg",
+      "category": "mascot",
+      "name": "kappa-sleep",
+      "width": 224,
+      "height": 192,
+      "description": "Original kappa character expression for alerts, empty states and promotional artwork."
+    },
+    {
+      "path": "brand/kappadex-mark.svg",
+      "category": "brand",
+      "name": "kappadex-mark",
+      "width": 128,
+      "height": 128,
+      "description": "Simplified original kappa discovery mark; alternate working mark, not replacement of approved logo."
+    },
+    {
+      "path": "brand/kappadex-icon-tile.svg",
+      "category": "brand",
+      "name": "kappadex-icon-tile",
+      "width": 128,
+      "height": 128,
+      "description": "App icon tile on Deep Pond background."
+    },
+    {
+      "path": "badges/badge-leaf.svg",
+      "category": "badges",
+      "name": "badge-leaf",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "badges/badge-flame.svg",
+      "category": "badges",
+      "name": "badge-flame",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "badges/badge-water.svg",
+      "category": "badges",
+      "name": "badge-water",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "badges/badge-stone.svg",
+      "category": "badges",
+      "name": "badge-stone",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "badges/badge-spark.svg",
+      "category": "badges",
+      "name": "badge-spark",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "badges/badge-moon.svg",
+      "category": "badges",
+      "name": "badge-moon",
+      "width": 64,
+      "height": 64,
+      "description": "Original generic achievement badge; does not correspond to any specific game."
+    },
+    {
+      "path": "frames/gameplay-16x9.svg",
+      "category": "frames",
+      "name": "gameplay-16x9",
+      "width": 1600,
+      "height": 900,
+      "description": "Transparent-center overlay border; place above the video or chat source. No capture functionality."
+    },
+    {
+      "path": "frames/facecam-4x3.svg",
+      "category": "frames",
+      "name": "facecam-4x3",
+      "width": 480,
+      "height": 360,
+      "description": "Transparent-center overlay border; place above the video or chat source. No capture functionality."
+    },
+    {
+      "path": "frames/facecam-16x9.svg",
+      "category": "frames",
+      "name": "facecam-16x9",
+      "width": 640,
+      "height": 360,
+      "description": "Transparent-center overlay border; place above the video or chat source. No capture functionality."
+    },
+    {
+      "path": "frames/facecam-square.svg",
+      "category": "frames",
+      "name": "facecam-square",
+      "width": 400,
+      "height": 400,
+      "description": "Transparent-center overlay border; place above the video or chat source. No capture functionality."
+    },
+    {
+      "path": "frames/chat-panel.svg",
+      "category": "frames",
+      "name": "chat-panel",
+      "width": 420,
+      "height": 680,
+      "description": "Transparent-center overlay border; place above the video or chat source. No capture functionality."
+    },
+    {
+      "path": "widgets/party-strip-empty.svg",
+      "category": "widgets",
+      "name": "party-strip-empty",
+      "width": 960,
+      "height": 164,
+      "description": "Six empty party slots; decorative overlay backing, data supplied separately."
+    },
+    {
+      "path": "widgets/progress-track.svg",
+      "category": "widgets",
+      "name": "progress-track",
+      "width": 420,
+      "height": 30,
+      "description": "Empty progress track; no implied value."
+    },
+    {
+      "path": "widgets/live-indicator.svg",
+      "category": "widgets",
+      "name": "live-indicator",
+      "width": 112,
+      "height": 36,
+      "description": "Decorative live-state indicator; use only when broadcasting."
+    },
+    {
+      "path": "widgets/spoiler-safe-indicator.svg",
+      "category": "widgets",
+      "name": "spoiler-safe-indicator",
+      "width": 176,
+      "height": 36,
+      "description": "Visual badge for a configured spoiler-safe session; not a security guarantee."
+    },
+    {
+      "path": "illustrations/broadcast-showcase.svg",
+      "category": "illustrations",
+      "name": "broadcast-showcase",
+      "width": 640,
+      "height": 384,
+      "description": "Conceptual broadcast layout with original creatures and stylized facecam placeholder."
+    },
+    {
+      "path": "illustrations/overlay-studio.svg",
+      "category": "illustrations",
+      "name": "overlay-studio",
+      "width": 640,
+      "height": 384,
+      "description": "Concept illustration of a modular overlay editor; not a screenshot."
+    },
+    {
+      "path": "illustrations/party-management.svg",
+      "category": "illustrations",
+      "name": "party-management",
+      "width": 640,
+      "height": 384,
+      "description": "Illustrates a six-member party and status cards using fictional creatures."
+    },
+    {
+      "path": "illustrations/spoiler-free-discovery.svg",
+      "category": "illustrations",
+      "name": "spoiler-free-discovery",
+      "width": 640,
+      "height": 384,
+      "description": "Conceptual progressive disclosure illustration with locked entries."
+    },
+    {
+      "path": "illustrations/encounter-tracking.svg",
+      "category": "illustrations",
+      "name": "encounter-tracking",
+      "width": 640,
+      "height": 384,
+      "description": "Illustrative counters and activity histogram; numbers are fictional."
+    },
+    {
+      "path": "illustrations/scene-flexibility.svg",
+      "category": "illustrations",
+      "name": "scene-flexibility",
+      "width": 640,
+      "height": 384,
+      "description": "Four schematic layouts for gameplay, reactions, chatting and team-focused sessions."
+    },
+    {
+      "path": "backgrounds/pond-night.svg",
+      "category": "backgrounds",
+      "name": "pond-night",
+      "width": 1920,
+      "height": 1080,
+      "description": "Decorative 16:9 background for website or stream scenes; no text."
+    },
+    {
+      "path": "backgrounds/topographic.svg",
+      "category": "backgrounds",
+      "name": "topographic",
+      "width": 1920,
+      "height": 1080,
+      "description": "Decorative 16:9 background for website or stream scenes; no text."
+    },
+    {
+      "path": "backgrounds/signal-grid.svg",
+      "category": "backgrounds",
+      "name": "signal-grid",
+      "width": 1920,
+      "height": 1080,
+      "description": "Decorative 16:9 background for website or stream scenes; no text."
+    },
+    {
+      "path": "backgrounds/capture-pattern.svg",
+      "category": "backgrounds",
+      "name": "capture-pattern",
+      "width": 1920,
+      "height": 1080,
+      "description": "Decorative 16:9 background for website or stream scenes; no text."
+    }
+  ],
+  "notes": "All graphics are original programmatically authored SVG. UI illustrations are concepts; fictional demo creatures are not actual game assets.",
+  "websiteAdaptation": {
+    "excluded": "Six standalone demo creatures and all embedded demo creature artwork; neutral placeholders substituted in illustrations.",
+    "source": "KappaDex_Vector_Assets_v1.0.zip",
+    "modifiedIllustrations": 4
+  }
+}

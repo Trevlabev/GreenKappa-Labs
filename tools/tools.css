@@ -129,3 +129,6 @@
 .gkt-page .gkt-release-grid>.gkt-release-handoff .gkt-release-copy ul{margin-bottom:.8rem}
 @media(max-width:1010px){.gkt-page .gkt-release-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gkt-page .gkt-release-grid>.gkt-release-court{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}.gkt-page .gkt-release-grid>.gkt-release-court .gkt-release-art{height:100%;aspect-ratio:auto}.gkt-page .gkt-release-grid>.gkt-release-court .gkt-release-art img{height:100%;object-fit:contain}}
 @media(max-width:740px){.gkt-page .gkt-release-grid{grid-template-columns:1fr}.gkt-page .gkt-release-grid>.gkt-release-court{grid-column:auto;display:flex;flex-direction:column}.gkt-page .gkt-release-grid>.gkt-release-court .gkt-release-art{height:auto;aspect-ratio:16/10}.gkt-page .gkt-release-grid>.gkt-release-handoff{grid-column:auto;display:flex;flex-direction:column}.gkt-page .gkt-release-grid>.gkt-release-handoff .gkt-release-mark{width:100%;min-height:180px;aspect-ratio:16/9}}
+
+/* KappaDex product lockup */
+.gkt-kappadex-brand{display:block;width:min(100%,600px);margin:24px 0;border-radius:12px;overflow:hidden;background:#050809}.gkt-kappadex-brand img{display:block;width:100%;height:auto}.gkt-kappadex-brand:focus-visible{outline:3px solid #79c991;outline-offset:4px}
