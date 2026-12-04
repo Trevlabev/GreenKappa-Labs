@@ -1,0 +1,279 @@
+{
+  "schema": "greenkappa.public-portfolio.v1",
+  "updated": "2026-12-04",
+  "studio": {
+    "name": "GreenKappa Labs",
+    "tagline": "Strange ideas. Serious systems.",
+    "description": "Independent games, creative software, interactive worlds and applied technology.",
+    "contact": "GreenkappaLabs@gmail.com",
+    "youtube": "https://www.youtube.com/@GreenkappaLabs",
+    "divisions": {
+      "interactive": "Persistent interactive experiences",
+      "games": "Original games",
+      "worlds": "Sourcebooks and adventures",
+      "tools": "Creative and operational software"
+    }
+  },
+  "products": [
+    {
+      "id": "tablearc",
+      "name": "TableArc",
+      "division": "interactive",
+      "aliases": [
+        "tablearc",
+        "table arc",
+        "d&d",
+        "dungeons and dragons"
+      ],
+      "status": "Active desktop development",
+      "access": "Product overview",
+      "route": "/tablearc/",
+      "description": "Local-first AI-assisted tabletop RPG engine separating narration from canonical campaign state, rules, maps and saves.",
+      "limits": "Public production availability and current build validation are not established here."
+    },
+    {
+      "id": "tablearc-red",
+      "name": "TableArc RED",
+      "division": "interactive",
+      "aliases": [
+        "tablearc red",
+        "table arc red",
+        "cyberpunk red",
+        "night city"
+      ],
+      "status": "Standalone source prototype",
+      "access": "Product overview",
+      "route": "/tablearc-red/",
+      "description": "Separate Cyberpunk RED AI-GM desktop project with structured gigs, tactical tools and campaign records.",
+      "limits": "No certified public Windows installer; rules coverage is partial."
+    },
+    {
+      "id": "agent-fault",
+      "name": "AGENT/FAULT",
+      "division": "games",
+      "aliases": [
+        "agent/fault",
+        "agent fault",
+        "agentfault",
+        "classic",
+        "cascade"
+      ],
+      "status": "Substantially complete digital game",
+      "access": "Public browser game",
+      "route": "/card-games/agent-fault/",
+      "description": "AI party game where players sabotage an AI's task. Classic uses separate responses; Cascade builds one increasingly chaotic conversation.",
+      "limits": "Ongoing balance and multiplayer refinement; physical print certification remains pending.",
+      "launchTargets": {
+        "classic": "https://agent-fault-classic-cf.grenkappa459.workers.dev/",
+        "cascade": "https://agent-fault-classic-cf.grenkappa459.workers.dev/cascade/"
+      }
+    },
+    {
+      "id": "small-gods",
+      "name": "Small Gods, Large Debts",
+      "division": "games",
+      "aliases": [
+        "small gods",
+        "large debts",
+        "sgld",
+        "sg:ld",
+        "devotion",
+        "glory"
+      ],
+      "status": "Tabletop prototype",
+      "access": "Product overview",
+      "route": "/card-games/small-gods-large-debts/",
+      "description": "Mythic negotiation strategy game about power, debt, favors and obligations.",
+      "limits": "Deck composition, balance and manufacturing remain under development."
+    },
+    {
+      "id": "no-such-room",
+      "name": "No Such Room",
+      "division": "games",
+      "aliases": [
+        "no such room",
+        "shifting house",
+        "not to scale"
+      ],
+      "status": "Tabletop prototype and browser concept demo",
+      "access": "Public concept demo",
+      "route": "/card-games/not-to-scale/",
+      "description": "Cooperative spatial strategy about shifting architecture.",
+      "limits": "The browser microgame is simplified and does not implement the full tabletop rules.",
+      "launchTargets": {
+        "demo": "/playground/not-to-scale/"
+      }
+    },
+    {
+      "id": "bi-panic",
+      "name": "BI PANIC!",
+      "division": "games",
+      "aliases": [
+        "bi panic",
+        "bi-panic",
+        "panic die"
+      ],
+      "status": "18+ local browser prototype",
+      "access": "Public local pass-and-play; adults only",
+      "route": "/card-games/bi-panic/",
+      "description": "Adult bisexual party game built around confessions, dares and the Panic Die.",
+      "limits": "Not an online multiplayer or certified physical edition.",
+      "launchTargets": {
+        "play": "/card-games/bi-panic/play/"
+      }
+    },
+    {
+      "id": "worlds",
+      "name": "GreenKappa Worlds",
+      "division": "worlds",
+      "aliases": [
+        "worlds",
+        "sourcebooks",
+        "adventures",
+        "oldest house",
+        "records house",
+        "dead air"
+      ],
+      "status": "Illustrated development portfolio",
+      "access": "Public catalog",
+      "route": "/worlds/",
+      "description": "Universe sourcebooks and separate tabletop adventures, including unofficial fan adaptations.",
+      "limits": "Development drafts and fan projects are not official licensed releases.",
+      "launchTargets": {
+        "sourcebooks": "/worlds/sourcebooks/",
+        "adventures": "/worlds/adventures/"
+      }
+    },
+    {
+      "id": "inklith",
+      "name": "INKLITH",
+      "division": "tools",
+      "aliases": [
+        "inklith",
+        "inklithlite",
+        "inklith lite",
+        "vector forge",
+        "tattoo",
+        "vector illustration",
+        "psd"
+      ],
+      "status": "Flagship in development; Lite private alpha",
+      "access": "Product overview; Lite sign-in required",
+      "route": "/tools/inklith/",
+      "description": "Creative software family for illustration, linework, material studies and tattoo production. INKLITHLite is the existing private browser studio.",
+      "limits": "Flagship hybrid painting and production features are development goals; no native release announced.",
+      "launchTargets": {
+        "lite": "https://vector-forge-private.grenkappa459.workers.dev/"
+      }
+    },
+    {
+      "id": "kappadex",
+      "name": "KappaDex Live",
+      "division": "tools",
+      "aliases": [
+        "kappadex",
+        "kappa dex",
+        "pokemon",
+        "pokémon",
+        "obs",
+        "streaming",
+        "broadcast"
+      ],
+      "status": "Local application prototype and public preview",
+      "access": "Public interactive preview",
+      "route": "/tools/kappadex/",
+      "description": "Independent fan-oriented streaming companion with facecam-forward layouts, party tracking and manual discovery.",
+      "limits": "Website preview is not a full streaming application; real-stream acceptance remains unverified."
+    },
+    {
+      "id": "flowglass",
+      "name": "Flowglass",
+      "division": "tools",
+      "aliases": [
+        "flowglass",
+        "dependency map",
+        "dependency graph"
+      ],
+      "status": "Working browser alpha",
+      "access": "Public",
+      "route": "/flowglass/",
+      "description": "Local-first dependency graph editor and structural change-impact analysis.",
+      "limits": "Does not discover tenant assets or infer production risk."
+    },
+    {
+      "id": "filingproof",
+      "name": "FilingProof",
+      "division": "tools",
+      "aliases": [
+        "filingproof",
+        "filing proof",
+        "pdf preflight"
+      ],
+      "status": "Working browser alpha",
+      "access": "Public",
+      "route": "/filingproof/",
+      "description": "Local PDF technical preflight and source-aware reference profiles.",
+      "limits": "Not legal advice, filing submission, court acceptance or redaction certification."
+    },
+    {
+      "id": "courtflow",
+      "name": "CourtFlow",
+      "division": "tools",
+      "aliases": [
+        "courtflow",
+        "court flow",
+        "court simulator"
+      ],
+      "status": "Working browser alpha",
+      "access": "Public",
+      "route": "/courtflow/",
+      "description": "Synthetic court casework simulation and workflow design.",
+      "limits": "Uses fictional cases, not real court records."
+    },
+    {
+      "id": "handoff-atlas",
+      "name": "Handoff Atlas",
+      "division": "tools",
+      "aliases": [
+        "handoff atlas",
+        "runbook",
+        "procedure builder"
+      ],
+      "status": "Working browser alpha",
+      "access": "Public",
+      "route": "/tools/handoff-atlas/",
+      "description": "Branching procedure builder and guided runner.",
+      "limits": "No authenticated backend or official audit log."
+    },
+    {
+      "id": "proofline",
+      "name": "Proofline",
+      "division": "tools",
+      "aliases": [
+        "proofline",
+        "proof line",
+        "claim traceability"
+      ],
+      "status": "Design concept",
+      "access": "Concept description",
+      "route": "/tools/#gkt-proofline-title",
+      "description": "Proposed claim-to-source traceability and decision review workspace.",
+      "limits": "No public application."
+    },
+    {
+      "id": "lorelock",
+      "name": "Lorelock",
+      "division": "tools",
+      "aliases": [
+        "lorelock",
+        "lore lock",
+        "canon continuity"
+      ],
+      "status": "Design concept",
+      "access": "Concept description",
+      "route": "/tools/#gkt-lorelock-title",
+      "description": "Proposed continuity workspace for fiction and tabletop narratives.",
+      "limits": "No public application."
+    }
+  ]
+}
