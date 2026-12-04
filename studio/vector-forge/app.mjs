@@ -18,6 +18,7 @@ import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry
 import {readPlanarGuides,planarArtboardPath} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
 import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations} from "./artistic-scene.mjs";
+import {planSceneMaterial} from "./scene-material.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
 import {ASSET_LIMIT,validateAssetPack,surfaceRelief,surfaceLighting} from "./asset-core.mjs";
@@ -261,7 +262,34 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const target=lookup(svg,$("scene-object").value),members=artisticMembers(svg,target),list=$("scene-members");
   list.replaceChildren(...members.slice(0,48).map(el=>{const item=document.createElement("div");item.textContent=label(el)+" · "+(el.getAttribute("data-vf-art-role")||"unassigned role");return item;}));
   $("scene-status").textContent=target?members.length+" visible source regions · "+(members.length>48?"scope exceeds 48-region revision limit":"paint/material-only scope"):"Select or register an object. Group adjacent siblings first to organize multipart artwork.";
+  sceneMaterialStatus();
  }
+
+ function localSceneMaterialPlan(){
+  const svg=parse(state.svg),object=lookup(svg,$("scene-object").value);
+  const members=artisticMembers(svg,object).filter(el=>el.closest("[data-vf-object-kind]")===object);
+  const owned=new Set([...svg.querySelectorAll("[data-vf-owner]")].map(el=>el.getAttribute("data-vf-owner")));
+  const descriptors=members.map(el=>{let color=sourceSurfaceFill(el).trim();if(/^#[0-9a-f]{3}$/i.test(color))color="#"+[...color.slice(1)].map(c=>c+c).join("");
+   // Reject masked/clipped/sculpted/translucent and baked geometry instead of guessing effective color/alpha.
+   let opaque=true;for(let cur=el;cur;cur=cur.parentElement){if(["opacity","fill-opacity"].some(k=>cur.hasAttribute(k)&&Number(cur.getAttribute(k))!==1)){opaque=false;break;}}
+   return {id:el.id,role:el.getAttribute("data-vf-art-role")||"",color,eligible:surfaceEligible(el)&&!el.closest("[mask],[clip-path],[data-vf-sculpt]")&&!owned.has(el.id)&&opaque};
+  });
+  return planSceneMaterial(descriptors,state.effects,{material:$("scene-material").value,strength:Number($("scene-material-strength").value)/100,angle:Number($("scene-material-angle").value),replaceExisting:$("scene-material-replace").checked});
+ }
+ function sceneMaterialStatus(){
+  if(!state)return;
+  try{const plan=localSceneMaterialPlan(),counts={};for(const row of plan.rows)counts[row.status]=(counts[row.status]||0)+1;
+   $("scene-material-status").textContent=Object.entries(counts).map(([k,v])=>v+" "+k).join(" · ")+". Nested registered objects excluded.";
+   $("scene-material-preview").disabled=!plan.changed||directorBusy||localBusy;
+  }catch(e){$("scene-material-status").textContent=e.message;$("scene-material-preview").disabled=true;}
+ }
+ for(const id of ["scene-material","scene-material-strength","scene-material-angle","scene-material-replace"])$(id).addEventListener("input",sceneMaterialStatus);
+ $("scene-material-preview").onclick=()=>{if(localBusy||directorBusy)return;try{
+  const key=JSON.stringify(state),plan=localSceneMaterialPlan();if(!plan.changed)throw Error("No eligible tagged base or plane regions.");
+  const next={...structuredClone(state),effects:plan.effects,name:treatmentName(state,"Role-aware material")};
+  showLocalFinish(next,key,"geometry","Role-aware "+$("scene-material").value+" · "+plan.changed+" surface assignments · source geometry unchanged · no paid request");
+ }catch(e){$("scene-material-status").textContent=e.message;status(e.message);}};
+
  $("scene-object").onchange=()=>updateArtisticMembers();
  $("scene-register").onclick=()=>{try{
   const svg=parse(state.svg),el=lookup(svg,selected);if(!el||!regions(svg).includes(el)||el.closest("[data-vf-owner]"))throw Error("Select an editable source path first.");
