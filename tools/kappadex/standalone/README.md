@@ -1,4 +1,4 @@
-# KappaDex Live 0.2.1 — standalone control room
+# KappaDex Live 0.3.0 — standalone control room
 
 Independent fan-oriented OBS companion. This is the canonical source location within GreenKappa-Labs. The existing website preview is separate. Reconstructed from the original v0.1.0 implementation described in the studio conversation because its original ZIP was not available during consolidation. Existing schema-1 backups remain importable; this is not claimed to be a byte-identical migration.
 
@@ -22,3 +22,8 @@ Run `npm test` from standalone, which runs the local model, HTTP integration and
 
 ## 0.2.1 broadcast improvements
 Quick level +/- and faint/revive controls, one-step party undo (session only), and name edits clear previous species artwork. Blind exact-name searches now return only preferred base-form normal front sprites by default; explicitly reveal other variants for the current query if desired. Rejuvenation art is still not guaranteed canonical. For the experimental OBS alignment panel, enable authenticated OBS WebSocket v5 at 127.0.0.1:4455, open the target scene in OBS, publish the KappaDex layout, connect, map existing capture sources manually and confirm alignment while not streaming or recording. The password stays in browser memory only and is cleared from the field. The tool checks base canvas, source identity/locks, idle stream/record state and transform readback. It never starts/stops outputs or creates sources. Changes may be partial if OBS rejects a transform; use OBS Undo or manually restore geometry. No automatic rollback or physical OBS validation yet. Browser WebSocket support and OBS configuration are required.
+
+## 0.3.0 production desk
+Tabbed inspector, fast party controls and variant gallery. User-supplied form labels persist locally per variant; no canonical names inferred. Local background artwork, pattern, opacity and optional sprite motion. For actual two-frame animation import a horizontal image with two equal cells and enable the slot's two-frame switch and Style > Animate sprites. Icon-cell semantics in the pack remain unmapped. Private pack v0.2 recovers 12 sprites; installer accepts both verified versions and refuses overwrite. Move old library-pack aside with server stopped to upgrade.
+
+Projects: save named profiles (same name replaces), restore as draft, five automatic prior-live checkpoints and twelve named profiles retained. Data stored in profiles.json outside the checkout. Export for long-term backups. Adventure: manual one-caught/missed encounter per area rule and a manual audience poll ticker. No Twitch chat integration or automatic game tracking. OBS setup still requires physical testing.
