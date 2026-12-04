@@ -33,7 +33,7 @@
 </div>
 <div id="bp-loader" role="status">Dealing the cards…</div><a class="bp-studio-link" href="../" aria-label="Back to BI PANIC product page">← Product page</a>
 <script>window.BP_IMAGES={"ivory":{},"noir":{},"back":"","die":""};</script><script src="assets/back.js"></script><script src="assets/die.js"></script><script src="assets/ivory-01.js"></script><script src="assets/ivory-02.js"></script><script src="assets/ivory-03.js"></script><script src="assets/ivory-04.js"></script><script src="assets/ivory-05.js"></script><script src="assets/ivory-06.js"></script><script src="assets/noir-01.js"></script><script src="assets/noir-02.js"></script><script src="assets/noir-03.js"></script><script src="assets/noir-04.js"></script><script src="assets/noir-05.js"></script><script src="assets/noir-06.js"></script><script src="assets/cards-v1.1-P.js?v=20261123"></script><script>'use strict';
-/* BI PANIC! v1.0-P pass-and-play — deterministic UI, authentic source textures.
+/* BI PANIC! v1.0-rc.1 pass-and-play — deterministic UI, authentic source textures.
    60 cards, 3 hands, four D4 outcomes, private lineup, ALL IN, no scores.
    No server, analytics, third-party requests, or identity disclosure. */
 (() => {
@@ -55,6 +55,8 @@
   let g = null;
   let screen = 'welcome';
   let modal = '';
+  let renderedModal = '';
+  let modalReturnAction = null;
   let galleryQuery = '';
   let galleryLevel = 'ALL';
   let setup = {count:4,theme:'ivory',names:['Player 1','Player 2','Player 3','Player 4'],adults:false};
@@ -122,8 +124,8 @@
     const prompt=g.outcome===4?'spill':g.prompt;
     const isBi=g.variant==='bi';const text=c[(isBi?'bi_panic_':'')+prompt];
     return `<div class="row space-between">${cardTag(c.id)}<span class="tiny">${h(c.category)}</span></div>
-    <div class="toggle-group" role="group" aria-label="Select challenge format"><button class="${!isBi?'active':''}" data-action="variant" data-value="standard">STANDARD</button><button class="${isBi?'active':''}" data-action="variant" data-value="bi">BI PANIC ⚡</button></div>
-    ${g.outcome!==4?`<div class="toggle-group" role="group" aria-label="Select challenge type"><button class="${prompt==='spill'?'active':''}" data-action="prompt" data-value="spill">SPILL</button><button class="blue ${prompt==='dare'?'active':''}" data-action="prompt" data-value="dare">DARE</button></div>`:''}
+    <div class="toggle-group" role="group" aria-label="Select challenge format"><button class="${!isBi?'active':''}" data-action="variant" data-value="standard" aria-pressed="${!isBi}">STANDARD</button><button class="${isBi?'active':''}" data-action="variant" data-value="bi" aria-pressed="${isBi}">BI PANIC ⚡</button></div>
+    ${g.outcome!==4?`<div class="toggle-group" role="group" aria-label="Select challenge type"><button class="${prompt==='spill'?'active':''}" data-action="prompt" data-value="spill" aria-pressed="${prompt==='spill'}">SPILL</button><button class="blue ${prompt==='dare'?'active':''}" data-action="prompt" data-value="dare" aria-pressed="${prompt==='dare'}">DARE</button></div>`:''}
     <div class="prompt-card ${prompt==='dare'?'dare':''}"><div class="prompt-label">${isBi?'⚡ BI PANIC ':''}${prompt.toUpperCase()}</div><div class="prompt-text">${h(text)}</div></div>
     <div class="variant-note">${isBi?'The BI PANIC variation escalates the challenge.':'Standard version — switch to BI PANIC for the twist.'}</div>`;
   }
@@ -156,13 +158,16 @@
   function rules(){return `<div class="modal-backdrop" data-action="close-modal"><section role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal" data-stop="true"><button class="btn ghost mini modal-close" data-action="close-modal">✕ CLOSE</button><div class="eyebrow">ONE MINUTE RULEBOOK</div><h2 id="modal-title" class="title">HOW TO <span class="neon">PANIC.</span></h2><p>BI PANIC! is a 4–12-player, 18+ party game. Every player starts with three cards. The player taking the turn rotates clockwise. After resolving a card, discard it and refill its owner's hand; reshuffle discards when the draw pile runs out.</p><div class="rule-list"><div><strong>🚀 1 · ME TIME:</strong> Pick one card from your hand. You take the challenge.</div><div><strong>✿ 2 · YOUR PROBLEM:</strong> Pick a card from your hand. Invite another player to receive it.</div><div><strong>⇄ 3 · THE LINEUP:</strong> Other players privately offer one face-up card; the roller picks one and chooses a recipient. With 7+ players, only the three players to the left submit.</div><div><strong>💋 4 · ALL IN:</strong> Choose a card from your hand; everyone may answer its SPILL. No DARE on this result.</div></div><div class="subpanel"><strong>CHOOSE YOUR CHAOS</strong><p>Every card has SPILL and DARE, each with a STANDARD and BI PANIC version. The receiver chooses which to attempt. BI PANIC offers the more chaotic bisexual-themed variation; no one must disclose their identity.</p><strong>EVERYONE CAN PASS.</strong><p style="margin-bottom:0">No obligation to disclose sexual history or identity, kiss or touch someone, send messages, or drink. Contact requires clear agreement from everyone involved, and should not occur when someone is too impaired to consent. If a chosen recipient declines, select someone else or discard the card. Continue until the group stops.</p></div><p class="tiny">Digital edition v1.0-rc.1 uses the revised v1.1-P 60-card content. Physical manufacture and human playtesting remain pending.</p></section></div>`;}
   function gallery(){const rows=CARDS.filter(c=>(galleryLevel==='ALL'||c.level===galleryLevel)&&(!galleryQuery||`${c.title} ${c.id} ${c.category} ${c.spill} ${c.dare} ${c.bi_panic_spill} ${c.bi_panic_dare}`.toLowerCase().includes(galleryQuery.toLowerCase())));
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" data-stop="true" role="dialog" aria-modal="true" aria-label="Card library" style="max-width:1010px"><button class="btn ghost mini modal-close" data-action="close-modal">✕ CLOSE</button><div class="eyebrow">ALL 60 PROTOTYPE CARDS</div><h2 class="title">THE CARD LIBRARY</h2><div class="gallery-toolbar"><input id="gallery-search" aria-label="Search cards" placeholder="Search titles or prompts" value="${h(galleryQuery)}"><select id="gallery-level" aria-label="Filter by intensity"><option ${galleryLevel==='ALL'?'selected':''}>ALL</option><option ${galleryLevel==='PINK'?'selected':''}>PINK</option><option ${galleryLevel==='PURPLE'?'selected':''}>PURPLE</option><option ${galleryLevel==='BLUE'?'selected':''}>BLUE</option></select><button class="btn mini ghost" data-action="switch-theme">${(g?.theme||setup.theme)==='ivory'?'SWITCH TO NOIR':'SWITCH TO IVORY'}</button></div><p class="tiny">${rows.length} matching cards. Library view shows unplayed content; it is disabled during an active game to preserve private hands.</p><div class="gallery-grid">${rows.map(c=>`<button class="gallery-item" data-action="gallery-preview" data-id="${c.id}"><img loading="lazy" src="${cardSrc(c.id)}" alt="${h(c.title)}"><strong>${h(c.id)} · ${h(c.title)}</strong></button>`).join('')}</div></section></div>`;}
-  function preview(id){const c=BY_ID[id];return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" data-stop="true" style="max-width:530px;text-align:center"><button class="btn ghost mini modal-close" data-action="gallery">← BACK</button><h2>${h(c.title)}</h2><img alt="${h(c.title)} card front" style="width:min(100%,370px);border-radius:15px" src="${cardSrc(id)}"></section></div>`;}
+  function preview(id){const c=BY_ID[id];return `<div class="modal-backdrop" data-action="close-modal"><section class="modal" data-stop="true" role="dialog" aria-modal="true" aria-label="Card preview" style="max-width:530px;text-align:center"><button class="btn ghost mini modal-close" data-action="gallery">← BACK</button><h2>${h(c.title)}</h2><img alt="${h(c.title)} card front" style="width:min(100%,370px);border-radius:15px" src="${cardSrc(id)}"></section></div>`;}
   function render(){let content=screen==='welcome'?welcome():screen==='setup'?lobby():g?gameView():welcome();
     if(modal==='rules')content+=rules();if(modal==='gallery')content+=gallery();if(modal.startsWith('preview:'))content+=preview(modal.split(':')[1]);
-    root.innerHTML=content;
+    const previousModal=renderedModal;
+    root.innerHTML=content;renderedModal=modal;
+    if(modal&&modal!==previousModal){root.querySelector('.modal-close')?.focus();}
+    else if(!modal&&previousModal&&modalReturnAction){root.querySelector('[data-action="'+modalReturnAction+'"]')?.focus();modalReturnAction=null;}
   }
   function roll(){if(!g||g.phase!=='roll-ready'||diceAnimating)return;diceAnimating=true;const activeGame=g;const n=rand(4)+1;const result = () => {
-    diceAnimating=false;if(g!==activeGame||g.phase!=='roll-ready')return;update(s=>{s.outcome=n;s.variant='standard';s.prompt='spill';s.selected=null;s.owner=null;s.recipient=null;s.submissions=[];
+    if(g!==activeGame||g.phase!=='roll-ready')return;diceAnimating=false;update(s=>{s.outcome=n;s.variant='standard';s.prompt='spill';s.selected=null;s.owner=null;s.recipient=null;s.submissions=[];
       if(n===3){const cap=s.players.length>=7?3:s.players.length-1;s.queue=Array.from({length:cap},(_,j)=>(s.roller+j+1)%s.players.length);s.queueAt=0;s.phase='lineup-handoff';}
       else{s.phase='choose-own';}
     });};
@@ -194,8 +199,8 @@
     if(t.getAttribute('data-action')==='close-modal' && e.target.closest('[data-stop]') && !e.target.closest('button[data-action="close-modal"]'))return;
     const act=t.dataset.action;
     if(act==='close-modal'){modal='';render();return;}
-    if(act==='rules'){modal='rules';render();return;}
-    if(act==='gallery'){if(g)return;modal='gallery';render();return;}
+    if(act==='rules'){if(!modal)modalReturnAction='rules';modal='rules';render();return;}
+    if(act==='gallery'){if(g)return;if(!modal)modalReturnAction='gallery';modal='gallery';render();return;}
     if(act==='gallery-preview'){modal='preview:'+t.dataset.id;render();return;}
     if(act==='switch-theme'){if(g){update(s=>{s.theme=s.theme==='ivory'?'noir':'ivory'});}else{setup.theme=setup.theme==='ivory'?'noir':'ivory';render();}return;}
     if(act==='forget-save'){if(confirm('Delete the saved game from this device?')){clearSave();render();}return;}
@@ -231,7 +236,11 @@
   root.addEventListener('change',e=>{if(e.target.id==='adults'){setup.adults=e.target.checked;const btn=root.querySelector('[data-action=start]');if(btn)btn.disabled=!setup.adults;}
     if(e.target.id==='gallery-level'){galleryLevel=e.target.value;render();}
   });
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal){modal='';render();}});
+  document.addEventListener('keydown',e=>{
+    if(!modal)return;
+    if(e.key==='Escape'){e.preventDefault();modal='';render();return;}
+    if(e.key==='Tab'){const dialog=root.querySelector('.modal');if(!dialog)return;const nodes=Array.from(dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href], [tabindex="0"]'));if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1],active=document.activeElement;if(!dialog.contains(active)||(e.shiftKey&&active===first)||(!e.shiftKey&&active===last)){e.preventDefault();(e.shiftKey?last:first).focus();}}
+  });
   // Public diagnostics expose counts only; never reveal private hands or mutate the game.
   window.BP={manifest:()=>({cards:CARDS.length,levelCounts:Object.fromEntries(['PINK','PURPLE','BLUE'].map(x=>[x,CARDS.filter(c=>c.level===x).length]))})};
   render();document.getElementById("bp-loader")?.remove();
