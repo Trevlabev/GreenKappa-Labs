@@ -4,14 +4,15 @@
   "studio": {
     "name": "GreenKappa Labs",
     "tagline": "Strange ideas. Serious systems.",
-    "description": "Independent games, creative software, interactive worlds and applied technology.",
+    "description": "Independent games, creative software, interactive worlds, applied technology and media.",
     "contact": "GreenkappaLabs@gmail.com",
     "youtube": "https://www.youtube.com/@GreenkappaLabs",
     "divisions": {
       "interactive": "Persistent interactive experiences",
       "games": "Original games",
       "worlds": "Sourcebooks and adventures",
-      "tools": "Creative and operational software"
+      "tools": "Creative and operational software",
+      "media": "Video essays, studio films and development notes"
     }
   },
   "products": [

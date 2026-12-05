@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];
-const routes=['index.html','tablearc/index.html','tablearc-red/index.html','card-games/index.html','card-games/not-to-scale/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','playground/index.html','playground/not-to-scale/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','flowglass/index.html','filingproof/index.html','courtflow/index.html','tools/handoff-atlas/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','journal/index.html','work/index.html','privacy.html'];
+const routes=['index.html','tablearc/index.html','tablearc-red/index.html','card-games/index.html','card-games/not-to-scale/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','playground/index.html','playground/not-to-scale/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','flowglass/index.html','filingproof/index.html','courtflow/index.html','tools/handoff-atlas/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','work/index.html','privacy.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.
 const appMounts=[
@@ -72,9 +72,15 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const home=html.get('index.html')||'';
  const slides=[...home.matchAll(/<article\b[^>]*\bdata-showcase-slide\b[^>]*\baria-label="(\d+) of (\d+): ([^"]+)"/g)];
  const tabs=[...home.matchAll(/<button\b[^>]*\bdata-showcase-tab="(\d+)"[^>]*\baria-label="([^"]+)"[^>]*>/g)];
- if(slides.length!==12||tabs.length!==slides.length)fail('index.html','expected 12 synchronized hero slides and tabs');
+ if(slides.length!==14||tabs.length!==slides.length)fail('index.html','expected 14 synchronized portfolio slides and controls');
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
+ const expectedCategories=['all','interactive','games','worlds','tools','media'];
+ const categoryTabs=[...home.matchAll(/data-portfolio-category="([^"]+)"/g)].map(m=>m[1]);
+ if(categoryTabs.join(',')!==expectedCategories.join(','))fail('index.html','missing or misordered category tabs');
+ for(const category of expectedCategories.slice(1))if(!home.includes('data-category="'+category+'"'))fail('index.html','empty gallery category '+category);
+ if(!home.includes('data-video-id="JGyx11ttAOQ"')||home.indexOf('class="gkl-studio-film"')<home.indexOf('class="gkl-showcase-footnote"'))fail('index.html','studio film missing or not below gallery');
+ for(const [page,id] of [['media/recursive-nature-of-reality/index.html','b68idzgaCng'],['media/horror-of-bureaucracy/index.html','_JQugnsHGEg']])if(!(html.get(page)||'').includes('data-video-id="'+id+'"'))fail(page,'verified essay player missing');
  const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
  if(kd!==7||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must immediately follow Universe Sourcebooks');
  const kdSlide=home.match(/<article\b[^>]*gkl-portfolio-kappadex[^>]*>[\s\S]*?<\/article>/);
