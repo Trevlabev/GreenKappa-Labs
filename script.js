@@ -78,26 +78,33 @@
     const next = $("[data-showcase-next]", gallery);
     const pause = $("[data-showcase-pause]", gallery);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const categoryTabs = $$("[data-portfolio-category]", gallery);
+    const panel = $("#portfolio-panel", gallery);
+    const categories = categoryTabs.map(t => t.dataset.portfolioCategory);
+    let category = "all", visible = slides.map((_,i) => i);
     let current = 0, paused = motion.matches, timer = null, interacting = false;
     const position = $(".gkl-showcase-position", gallery);
     function show(index) {
-      current = (index + slides.length) % slides.length;
-      slides.forEach((slide, i) => {
-        const active = i === current;
+      const slot = (index + visible.length) % visible.length;
+      current = slot;
+      const activeIndex = visible[slot];
+      slides.forEach((slide,i) => {
+        const active = i === activeIndex;
         slide.classList.toggle("is-active", active);
         slide.setAttribute("aria-hidden", String(!active));
         slide.inert = !active;
+        if (visible.includes(i)) slide.setAttribute("aria-label", (visible.indexOf(i)+1) + " of " + visible.length + ": " + (slide.dataset.slideName || "Featured project"));
       });
-      tabs.forEach((tab, i) => {
-        tab.classList.toggle("is-active", i === current);
-        tab.setAttribute("aria-current", String(i === current));
+      tabs.forEach((tab,i) => {
+        tab.hidden = !visible.includes(i);
+        tab.classList.toggle("is-active", i === activeIndex);
+        tab.setAttribute("aria-current", String(i === activeIndex));
       });
-      if (position) {
-        const name = slides[current].getAttribute("aria-label")?.split(": ").slice(1).join(": ") || "Featured project";
-        position.textContent = "Viewing " + (current + 1) + " of " + slides.length + " · " + name;
-      }
+      if (position) position.textContent = "Viewing " + (slot+1) + " of " + visible.length + " · " + slides[activeIndex].dataset.slideName;
     }
+    slides.forEach(slide => { slide.dataset.slideName = slide.getAttribute("aria-label").split(": ").slice(1).join(": ") || "Featured project"; });
     function controls() {
+      if (!pause) return;
       pause.textContent = paused ? "Play" : "Pause";
       pause.setAttribute("aria-pressed", String(paused));
       pause.setAttribute("aria-label", paused ? "Resume automatic gallery rotation" : "Pause automatic gallery rotation");
@@ -105,13 +112,33 @@
     function sync() {
       if (timer !== null) clearInterval(timer);
       timer = null;
-      if (!paused && !document.hidden && !interacting)
+      if (!paused && !document.hidden && !interacting && visible.length > 1)
         timer = setInterval(() => show(current + 1), 6500);
     }
     function navigate(index) { show(index); sync(); }
+    function selectCategory(value, updateUrl) {
+      if (!categories.includes(value)) value = "all";
+      category = value;
+      visible = slides.map((s,i) => i).filter(i => value === "all" || slides[i].dataset.category === value);
+      if (!visible.length) { visible = slides.map((_,i) => i); category = "all"; }
+      categoryTabs.forEach(t => { const active=t.dataset.portfolioCategory===category; t.setAttribute("aria-selected",String(active)); t.tabIndex=active?0:-1; });
+      if (panel) panel.setAttribute("aria-labelledby","portfolio-tab-"+category);
+      show(0); sync();
+      if (updateUrl) { const url=new URL(location.href); if(category==="all")url.searchParams.delete("portfolio");else url.searchParams.set("portfolio",category); history.replaceState(null,"",url); }
+    }
+    categoryTabs.forEach((tab,i) => {
+      tab.addEventListener("click", () => { paused=true; controls(); selectCategory(tab.dataset.portfolioCategory,true); });
+      tab.addEventListener("keydown", event => {
+        const keys=["ArrowLeft","ArrowRight","Home","End"];
+        if(!keys.includes(event.key))return;
+        event.preventDefault(); event.stopPropagation();
+        const nextIndex=event.key==="Home"?0:event.key==="End"?categoryTabs.length-1:(i+(event.key==="ArrowRight"?1:-1)+categoryTabs.length)%categoryTabs.length;
+        const nextTab=categoryTabs[nextIndex]; nextTab.focus(); nextTab.click();
+      });
+    });
     prev.addEventListener("click", () => navigate(current - 1));
     next.addEventListener("click", () => navigate(current + 1));
-    tabs.forEach((tab, i) => tab.addEventListener("click", () => navigate(i)));
+    tabs.forEach((tab,i) => tab.addEventListener("click", () => { const index=visible.indexOf(i); if(index>=0)navigate(index); }));
 
     // Pause rotation while visitors read or operate the carousel.
     gallery.addEventListener("mouseenter", () => { interacting = true; sync(); });
@@ -121,7 +148,7 @@
       if (!gallery.contains(event.relatedTarget)) { interacting = false; sync(); }
     });
     gallery.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      if (!event.target.closest("[data-portfolio-category]") && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
         event.preventDefault();
         navigate(current + (event.key === "ArrowRight" ? 1 : -1));
       }
@@ -183,8 +210,22 @@
       if (motion.matches) paused = true;
       controls(); sync();
     });
-    show(0); controls(); sync();
+    if(categoryTabs.length) selectCategory(new URL(location.href).searchParams.get("portfolio") || "all",false); else show(0); controls(); sync();
   }
+
+  // The first click explicitly opts into loading the YouTube player.
+  $("[data-video-id]").forEach(link => link.addEventListener("click", event => {
+    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button!==0)return;
+    const id=link.dataset.videoId;
+    if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+    event.preventDefault();
+    const frame=document.createElement("iframe");
+    frame.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1";
+    frame.title=link.dataset.videoTitle || "GreenKappa Labs video";
+    frame.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
+    frame.allowFullscreen=true; frame.referrerPolicy="strict-origin-when-cross-origin";
+    link.replaceWith(frame); frame.focus();
+  }));
 
   const copyButtons = $$("[data-copy]");
   copyButtons.forEach((button) => {

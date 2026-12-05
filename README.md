@@ -6,7 +6,8 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 
 | Route | Function | Status |
 | --- | --- | --- |
-| `/` | Twelve-slide gallery, four studio divisions, and product discovery | Public-facing site |
+| `/` | Filtered fourteen-slide gallery, five studio disciplines, studio introduction and product discovery | Public-facing site |
+| `/interactive/` | Interactive RPG software catalog | Public portfolio hub |
 | `/tablearc/` | Original TableArc local-first RPG engine | Active development |
 | `/tablearc-red/` | Standalone Cyberpunk RED AI-GM and operations-console project | v0.5.0 source prototype; Windows acceptance pending |
 | `/card-games/` | Four original card-driven games | In development |
@@ -25,7 +26,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/tools/handoff-atlas/` | Procedure builder, branching guided runner and handoff history | Working browser alpha v0.1 |
 | `/tools/inklith/` | INKLITH product family | Lite private alpha; flagship development |
 | `/tools/kappadex/` | KappaDex Live streaming companion | Local prototype and public preview |
-| `/media/` | Studio media and YouTube | Public publishing hub |
+| `/media/` | Studio introduction, two published essays and Lab Notes | Public publishing hub |
 | `/work/` | Portfolio and case studies | Public-facing site |
 | `/journal/` | Development notes | First entry implemented |
 
