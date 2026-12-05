@@ -95,3 +95,7 @@ The website now includes four optimized WebP promotional assets under `assets/pr
 Run `node tests/site-integrity.mjs` to verify local HTML links, image references, anchors, canonical routes, accessibility basics, and sitemap entries. Run `node tests/site-navigation.mjs` after starting a local HTTP server and installing Playwright to exercise the public marketing pages on desktop and mobile. GitHub Actions also exercises the primary gallery and application entrypoints.
 
 Maintained marketing pages are intentionally separate from research artifacts (such as AGENT/FAULT experiment reports and the legacy redirect). Automated checks cannot establish human accessibility, legal review, product fitness, or long-session application reliability.
+
+
+### Studio introduction source asset
+The homepage and Media hub prefer the same-origin `/assets/greenkappa-studio-intro.mp4` when a visitor starts playback. If the file is absent or fails to decode, the verified YouTube publication is the fallback. The source master is GreenKappa_Opening_v0.5.1.mp4 (31.27 seconds, H.264/AAC); the prepared web derivative is 1280×720, H.264/AAC with fast-start metadata. Upload the derivative at the exact asset path above. No Google Drive sharing changes are needed. Focused homepage tabs pause the studio video when hidden.

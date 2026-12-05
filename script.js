@@ -227,18 +227,44 @@
     if(categoryTabs.length) selectCategory(new URL(location.href).searchParams.get("portfolio") || "all",false); else show(0); controls(); sync();
   }
 
-  // The first click explicitly opts into loading the YouTube player.
-  $("[data-video-id]").forEach(link => link.addEventListener("click", event => {
-    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button!==0)return;
-    const id=link.dataset.videoId;
-    if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+  // Studio film uses a same-origin MP4 when present; essays and unavailable assets retain the YouTube fallback.
+  $$("[data-video-id]").forEach(link => link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const id = link.dataset.videoId;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
     event.preventDefault();
-    const frame=document.createElement("iframe");
-    frame.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1";
-    frame.title=link.dataset.videoTitle || "GreenKappa Labs video";
-    frame.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
-    frame.allowFullscreen=true; frame.referrerPolicy="strict-origin-when-cross-origin";
-    link.hidden=true; link.after(frame); frame.focus();
+    if (link.hidden) return;
+    const title = link.dataset.videoTitle || "GreenKappa Labs video";
+    const showYouTube = () => {
+      if (link.closest("[hidden]") && !link.hidden) return;
+      const overview = link.closest("[data-portfolio-overview]");
+      if (overview?.hidden) { link.hidden = false; return; }
+      const frame = document.createElement("iframe");
+      frame.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1";
+      frame.title = title;
+      frame.allow = "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      link.hidden = true; link.after(frame); frame.focus();
+    };
+    if (link.dataset.nativeVideo === "/assets/greenkappa-studio-intro.mp4") {
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", title);
+      video.addEventListener("error", () => {
+        video.remove(); link.hidden = false;
+        if (!link.closest("[data-portfolio-overview]")?.hidden) showYouTube();
+      }, { once: true });
+      link.hidden = true;
+      link.after(video);
+      video.src = link.dataset.nativeVideo;
+      video.focus();
+      video.play().catch(() => { /* Native controls remain available if autoplay is denied. */ });
+    } else {
+      showYouTube();
+    }
   }));
 
   const copyButtons = $$("[data-copy]");
