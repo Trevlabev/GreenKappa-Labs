@@ -76,6 +76,8 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
  const expectedCategories=['all','interactive','games','worlds','tools','media'];
+ for(const category of expectedCategories.slice(1))if(!home.includes('data-focused-catalog="'+category+'" hidden'))fail('index.html','missing focused catalog '+category);
+ if(!home.includes('data-portfolio-overview><section class="gkl-studio-film"'))fail('index.html','studio film must be overview-only');
  const categoryTabs=[...home.matchAll(/data-portfolio-category="([^"]+)"/g)].map(m=>m[1]);
  if(categoryTabs.join(',')!==expectedCategories.join(','))fail('index.html','missing or misordered category tabs');
  for(const category of expectedCategories.slice(1))if(!home.includes('data-category="'+category+'"'))fail('index.html','empty gallery category '+category);

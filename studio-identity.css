@@ -148,3 +148,11 @@
 .gkl-editorial-essay{max-width:900px;margin-inline:auto}
 .gkl-video-trigger:focus-visible,.gkl-editorial-card a:focus-visible,.gkl-discipline-row a:focus-visible{outline:3px solid var(--gkl-brass);outline-offset:-3px}
 @media(max-width:680px){.gkl-category-tabs button{flex:0 0 auto;padding:.65rem .75rem}.gkl-media-slide{display:flex;flex-direction:column;justify-content:center}.gkl-media-slide-image{height:auto;flex:0 0 auto;width:100%;aspect-ratio:16/9}.gkl-media-slide-copy{padding:1.2rem}.gkl-editorial-grid{grid-template-columns:1fr}.gkl-discipline-row{grid-template-columns:2rem minmax(0,1fr);gap:.6rem}.gkl-discipline-link{grid-column:2}.gkl-studio-masthead .gkl-showcase-tab{min-width:36px}.gkl-studio-identity .site-header .brand-text strong{font-size:1rem}}
+
+/* Focused portfolio view: preserve the editorial overview only for All. */
+[data-portfolio-overview][hidden],[data-focused-catalog][hidden],.gkl-video-trigger[hidden]{display:none!important}
+.gkl-focused-catalog{min-width:0}
+.gkl-focused-media{padding-block:clamp(2rem,5vw,4rem);color:var(--gkl-ink)}
+.gkl-focused-media h2{font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-.05em;margin:.5rem 0 1.5rem}
+.gkl-focused-media .gkl-portfolio-kicker{color:var(--gkl-muted)}
+.gkl-focused-media-more{margin-top:1.5rem}

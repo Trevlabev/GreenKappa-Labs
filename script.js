@@ -123,6 +123,20 @@
       if (!visible.length) { visible = slides.map((_,i) => i); category = "all"; }
       categoryTabs.forEach(t => { const active=t.dataset.portfolioCategory===category; t.setAttribute("aria-selected",String(active)); t.tabIndex=active?0:-1; });
       if (panel) panel.setAttribute("aria-labelledby","portfolio-tab-"+category);
+      document.querySelectorAll("[data-portfolio-overview]").forEach(section => {
+        const hide = category !== "all";
+        if(hide && !section.hidden){
+          section.querySelectorAll("video").forEach(video=>video.pause());
+          section.querySelectorAll(".gkl-video-shell iframe").forEach(frame=>{
+            const fallback=frame.previousElementSibling;
+            if(fallback && fallback.matches("[data-video-id]"))fallback.hidden=false;
+            frame.remove();
+          });
+        }
+        section.hidden=hide;
+      });
+      document.querySelectorAll("[data-focused-catalog]").forEach(section => { section.hidden=section.dataset.focusedCatalog!==category; });
+
       show(0); sync();
       if (updateUrl) { const url=new URL(location.href); if(category==="all")url.searchParams.delete("portfolio");else url.searchParams.set("portfolio",category); history.replaceState(null,"",url); }
     }
@@ -224,7 +238,7 @@
     frame.title=link.dataset.videoTitle || "GreenKappa Labs video";
     frame.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
     frame.allowFullscreen=true; frame.referrerPolicy="strict-origin-when-cross-origin";
-    link.replaceWith(frame); frame.focus();
+    link.hidden=true; link.after(frame); frame.focus();
   }));
 
   const copyButtons = $$("[data-copy]");
