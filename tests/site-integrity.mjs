@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import './studio-interactions.mjs';
 import './arcana-studio-guide.mjs';
 import './studio-editorial.mjs';
+import './journal-publication.mjs';
 import vm from 'node:vm';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];

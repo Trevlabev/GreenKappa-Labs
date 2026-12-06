@@ -17,11 +17,14 @@ const fileLimit = 25 * 1024 * 1024; // Cloudflare Pages static asset limit.
 const rootFiles = [
   'index.html', '404.html', 'privacy.html', 'robots.txt',
   'sitemap.xml', 'site.webmanifest', 'style.css', 'studio.css',
-  'script.js', 'arcana-config.js', 'arcana-widget.js'
+  'script.js', 'arcana-config.js', 'arcana-widget.js',
+  'studio-identity.css', 'studio-subpages.css', 'studio-editorial.css', 'flagship.css',
+  'data/products.json', 'data/connections.json', 'journal/feed.xml'
 ];
 const publicDirectories = [
   'assets', 'card-games', 'courtflow', 'filingproof', 'flowglass',
-  'journal', 'playground', 'tablearc', 'tablearc-red', 'tools', 'work', 'worlds'
+  'journal', 'playground', 'tablearc', 'tablearc-red', 'tools', 'work', 'worlds',
+  'discover', 'interactive', 'media'
 ];
 
 // Backend and developer-only directories are never included in public output.
@@ -74,7 +77,8 @@ for (const dir of publicDirectories) copyDirectory(dir);
 
 for (const required of [
   'index.html', 'assets/greenkappa-logo.png',
-  'card-games/agent-fault/index.html', 'tools/index.html'
+  'card-games/agent-fault/index.html', 'tools/index.html', 'journal/feed.xml',
+  'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+    <title>GreenKappa Labs — Lab Notes</title>
+    <link>https://greenkappalabs.art/journal/</link>
+    <description>Documented design decisions, engineering notes, game-design hypotheses and release evidence.</description>
+    <language>en</language>
+    <atom:link href="https://greenkappalabs.art/journal/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>A portfolio is not an inventory.</title>
+      <link>https://greenkappalabs.art/journal/a-portfolio-not-an-inventory/</link>
+      <guid isPermaLink="true">https://greenkappalabs.art/journal/a-portfolio-not-an-inventory/</guid>
+      <description>Why the studio now distinguishes a curated selection of working projects from the larger development archive.</description>
+      <category>Studio decisions</category>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>The state beneath the story.</title>
+      <link>https://greenkappalabs.art/journal/the-state-beneath-the-story/</link>
+      <guid isPermaLink="true">https://greenkappalabs.art/journal/the-state-beneath-the-story/</guid>
+      <description>Why narrative output and canonical game state need different responsibilities in an AI-assisted RPG.</description>
+      <category>Engineering</category>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Failure as a game mechanic.</title>
+      <link>https://greenkappalabs.art/journal/failure-as-a-game-mechanic/</link>
+      <guid isPermaLink="true">https://greenkappalabs.art/journal/failure-as-a-game-mechanic/</guid>
+      <description>AGENT/FAULT turns the unpredictability of an AI response into the subject of play.</description>
+      <category>Game design</category>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Local knowledge before live AI.</title>
+      <link>https://greenkappalabs.art/journal/local-knowledge-before-live-ai/</link>
+      <guid isPermaLink="true">https://greenkappalabs.art/journal/local-knowledge-before-live-ai/</guid>
+      <description>How Arcana became a studio navigator without making generative AI the default for ordinary project questions.</description>
+      <category>Engineering</category>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Release evidence, not release claims.</title>
+      <link>https://greenkappalabs.art/journal/release-evidence-not-release-claims/</link>
+      <guid isPermaLink="true">https://greenkappalabs.art/journal/release-evidence-not-release-claims/</guid>
+      <description>What the first expanded browser verification established about the studio website—and what it did not.</description>
+      <category>Release notes</category>
+      <pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+</channel></rss>
