@@ -256,7 +256,7 @@
     const fail = () => { if (status?.matches(".gkl-native-video-status")) status.hidden = false; };
     video.addEventListener("error", fail);
     video.querySelector("source")?.addEventListener("error", fail);
-    if(video.error) fail();
+    if(video.error || video.networkState === 3) fail();
     video.addEventListener("loadedmetadata", () => { if(status?.matches(".gkl-native-video-status")) status.hidden = true; });
   });
   $$("[data-video-id]").forEach(link => link.addEventListener("click", event => {
