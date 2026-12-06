@@ -19,8 +19,7 @@
         "tablearc-lite",
         "inklith-lite",
         "agent-fault",
-        "kappadex",
-        "bi-panic"
+        "kappadex"
       ],
       "basis": "Editorial ranking balancing technical complexity, implementation maturity and usefulness; not measured certification."
     }
@@ -174,8 +173,7 @@
       "actionLabel": "Explore and play (18+)",
       "actionUrl": "/card-games/bi-panic/",
       "image": null,
-      "visibility": "listed",
-      "featuredRank": 5
+      "visibility": "listed"
     },
     {
       "id": "worlds",
