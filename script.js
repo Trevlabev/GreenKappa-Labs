@@ -7,7 +7,7 @@
   const directory = $("[data-directory-grid]");
   if(directory){
     const filter = $(".gkl-directory-filters"), search=$("#directory-search"), division=$("#directory-division"), experience=$("#directory-experience"), count=$("#directory-count"), empty=$("#directory-empty");
-    const cards=$("[data-product-id]",directory);
+    const cards=$$("[data-product-id]",directory);
     if(filter && search && division && experience){
       filter.hidden=false;
       const query=new URLSearchParams(location.search);
