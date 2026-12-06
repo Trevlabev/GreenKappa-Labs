@@ -180,3 +180,6 @@
 .gkl-studio-masthead .gkl-showcase-tab{min-width:36px;min-height:40px;padding:0 .4rem}
 @media(max-width:680px){.gkl-studio-masthead .gkl-showcase-tabs{order:4;flex:0 1 100%;display:flex;flex-wrap:wrap;gap:.25rem;max-width:100%;width:auto}.gkl-studio-masthead .gkl-showcase-tab{min-width:29px;min-height:34px;padding:0 .25rem}.gkl-studio-masthead .gkl-showcase-controls{gap:.35rem}}
 .gkl-showcase-tabs [hidden]{display:none!important}
+
+/* Native studio player: explicit dimensions avoid mobile flex sizing ambiguity. */
+.gkl-video-shell .gkl-studio-native-video{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;background:#09130f}.gkl-native-video-status{font-size:.85rem;margin:.6rem 0;line-height:1.5}.gkl-native-video-status[hidden]{display:none!important}

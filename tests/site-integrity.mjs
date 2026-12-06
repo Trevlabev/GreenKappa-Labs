@@ -83,8 +83,9 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const categoryTabs=[...home.matchAll(/data-portfolio-category="([^"]+)"/g)].map(m=>m[1]);
  if(categoryTabs.join(',')!==expectedCategories.join(','))fail('index.html','missing or misordered category tabs');
  for(const category of expectedCategories.slice(1))if(!home.includes('data-category="'+category+'"'))fail('index.html','empty gallery category '+category);
- if(!home.includes('data-native-video="/assets/greenkappa-studio-intro.mp4"'))fail('index.html','native studio video hook missing');
- if(!home.includes('data-video-id="JGyx11ttAOQ"')||home.indexOf('class="gkl-studio-film"')<home.indexOf('class="gkl-showcase-footnote"'))fail('index.html','studio film missing or not below gallery');
+ for(const page of ['index.html','media/index.html']){const content=html.get(page)||'';if(!/<video\b[^>]*\bcontrols\b[^>]*\bplaysinline\b[^>]*>[\s\S]*?<source src="\/assets\/greenkappa-studio-intro\.mp4" type="video\/mp4">/.test(content))fail(page,'native studio video markup missing');if(!content.includes('https://www.youtube.com/watch?v=JGyx11ttAOQ'))fail(page,'studio film fallback link missing');}
+ if(!fileSet.has('assets/greenkappa-studio-intro.mp4'))fail('assets/greenkappa-studio-intro.mp4','native video asset missing');
+ if(!home.includes('class="gkl-studio-native-video"')||home.indexOf('class="gkl-studio-film"')<home.indexOf('class="gkl-showcase-footnote"'))fail('index.html','studio film missing or not below gallery');
  for(const [page,id] of [['media/recursive-nature-of-reality/index.html','b68idzgaCng'],['media/horror-of-bureaucracy/index.html','_JQugnsHGEg']])if(!(html.get(page)||'').includes('data-video-id="'+id+'"'))fail(page,'verified essay player missing');
  const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
  if(kd!==6||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must follow Universe Sourcebooks');
