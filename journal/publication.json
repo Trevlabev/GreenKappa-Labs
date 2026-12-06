@@ -1,0 +1,47 @@
+[
+  {
+    "slug": "a-portfolio-not-an-inventory",
+    "category": "Studio decisions",
+    "lines": [
+      "A PORTFOLIO IS NOT",
+      "AN INVENTORY."
+    ],
+    "motif": 0
+  },
+  {
+    "slug": "the-state-beneath-the-story",
+    "category": "Engineering",
+    "lines": [
+      "THE STATE BENEATH",
+      "THE STORY."
+    ],
+    "motif": 1
+  },
+  {
+    "slug": "failure-as-a-game-mechanic",
+    "category": "Game design",
+    "lines": [
+      "FAILURE AS A",
+      "GAME MECHANIC."
+    ],
+    "motif": 2
+  },
+  {
+    "slug": "local-knowledge-before-live-ai",
+    "category": "Engineering",
+    "lines": [
+      "LOCAL KNOWLEDGE",
+      "BEFORE LIVE AI."
+    ],
+    "motif": 3
+  },
+  {
+    "slug": "release-evidence-not-release-claims",
+    "category": "Release notes",
+    "lines": [
+      "RELEASE EVIDENCE,",
+      "NOT RELEASE CLAIMS."
+    ],
+    "motif": 4
+  }
+]
