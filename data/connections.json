@@ -1,0 +1,220 @@
+{
+  "themes": [
+    {
+      "id": "agency",
+      "name": "Narrative & agency",
+      "desc": "How choices become persistent events, and how stories define the space of possible action.",
+      "color": "#91c8a8"
+    },
+    {
+      "id": "systems",
+      "name": "Rules & consequences",
+      "desc": "How formal structures, incentives and institutions shape outcomes.",
+      "color": "#daba83"
+    },
+    {
+      "id": "creative",
+      "name": "Human & machine",
+      "desc": "How tools mediate creativity, authorship and AI-assisted interaction.",
+      "color": "#9db5dc"
+    },
+    {
+      "id": "reality",
+      "name": "Worlds & reality",
+      "desc": "How fictional settings, authored worlds and recursive narratives relate.",
+      "color": "#c5a5d7"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "tablearc-lite",
+      "label": [
+        "TableArc",
+        "Lite"
+      ],
+      "x": 105,
+      "y": 85,
+      "themes": [
+        "agency",
+        "creative"
+      ],
+      "reason": "The browser candidate explores how interactive narration can connect to persistent campaign state.",
+      "name": "TableArc Lite",
+      "route": "/tablearc/lite/",
+      "status": "Hosted development candidate"
+    },
+    {
+      "id": "agent-fault",
+      "label": [
+        "AGENT/",
+        "FAULT"
+      ],
+      "x": 365,
+      "y": 85,
+      "themes": [
+        "systems",
+        "creative"
+      ],
+      "reason": "AI unpredictability becomes a formal game mechanic through interference, comparison and escalation.",
+      "name": "AGENT/FAULT",
+      "route": "/card-games/agent-fault/",
+      "status": "Substantially complete digital game"
+    },
+    {
+      "id": "inklith-lite",
+      "label": [
+        "INKLITH",
+        "Lite"
+      ],
+      "x": 105,
+      "y": 235,
+      "themes": [
+        "creative"
+      ],
+      "reason": "Creative software mediates the relationship between artistic intent and editable representations.",
+      "name": "INKLITH Lite",
+      "route": "/tools/inklith/#inklith-lite",
+      "status": "Private working alpha"
+    },
+    {
+      "id": "kappadex",
+      "label": [
+        "KappaDex",
+        "Live"
+      ],
+      "x": 365,
+      "y": 235,
+      "themes": [
+        "creative",
+        "systems"
+      ],
+      "reason": "Creator-oriented interfaces organize a live presentation and the state behind it.",
+      "name": "KappaDex Live",
+      "route": "/tools/kappadex/",
+      "status": "Independent local application in development and public preview"
+    },
+    {
+      "id": "worlds",
+      "label": [
+        "GreenKappa",
+        "Worlds"
+      ],
+      "x": 105,
+      "y": 385,
+      "themes": [
+        "agency",
+        "reality"
+      ],
+      "reason": "Illustrated worlds and adventures translate fictional settings into possible tabletop experiences.",
+      "name": "GreenKappa Worlds",
+      "route": "/worlds/",
+      "status": "Illustrated development portfolio"
+    },
+    {
+      "id": "recursive-reality",
+      "label": [
+        "Recursive",
+        "Reality"
+      ],
+      "x": 365,
+      "y": 385,
+      "themes": [
+        "agency",
+        "reality"
+      ],
+      "reason": "The essay examines recursive narratives and authored reality in fiction.",
+      "name": "The Recursive Nature of Reality",
+      "route": "/media/recursive-nature-of-reality/",
+      "status": "Published video essay · 42:32"
+    },
+    {
+      "id": "small-gods",
+      "label": [
+        "Small Gods",
+        "Large Debts"
+      ],
+      "x": 105,
+      "y": 535,
+      "themes": [
+        "systems"
+      ],
+      "reason": "Power and obligations become explicit incentives in a negotiation strategy prototype.",
+      "name": "Small Gods, Large Debts",
+      "route": "/card-games/small-gods-large-debts/",
+      "status": "Tabletop prototype"
+    },
+    {
+      "id": "bureaucracy",
+      "label": [
+        "Horror of",
+        "Bureaucracy"
+      ],
+      "x": 365,
+      "y": 535,
+      "themes": [
+        "systems",
+        "reality"
+      ],
+      "reason": "The essay interprets institutional authority and the administration of reality through Control.",
+      "name": "CONTROL: The Horror of Bureaucracy",
+      "route": "/media/horror-of-bureaucracy/",
+      "status": "Published video essay · 22:35"
+    }
+  ],
+  "edges": [
+    {
+      "from": "tablearc-lite",
+      "to": "worlds",
+      "theme": "agency",
+      "label": "Campaign agency and playable settings"
+    },
+    {
+      "from": "tablearc-lite",
+      "to": "recursive-reality",
+      "theme": "agency",
+      "label": "Narrative agency and authored reality"
+    },
+    {
+      "from": "tablearc-lite",
+      "to": "agent-fault",
+      "theme": "creative",
+      "label": "AI-mediated interaction"
+    },
+    {
+      "from": "inklith-lite",
+      "to": "kappadex",
+      "theme": "creative",
+      "label": "Tools that mediate creative presentation"
+    },
+    {
+      "from": "agent-fault",
+      "to": "small-gods",
+      "theme": "systems",
+      "label": "Rules and player incentives"
+    },
+    {
+      "from": "kappadex",
+      "to": "agent-fault",
+      "theme": "systems",
+      "label": "Interface state and interaction rules"
+    },
+    {
+      "from": "worlds",
+      "to": "recursive-reality",
+      "theme": "reality",
+      "label": "Fictional realities and worldbuilding"
+    },
+    {
+      "from": "recursive-reality",
+      "to": "bureaucracy",
+      "theme": "reality",
+      "label": "Shared interest in Remedy's fictional worlds"
+    },
+    {
+      "from": "small-gods",
+      "to": "bureaucracy",
+      "theme": "systems",
+      "label": "Institutional rules, power and obligations"
+    }
+  ]
+}

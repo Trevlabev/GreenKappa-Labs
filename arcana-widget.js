@@ -43,6 +43,7 @@
     }
     if(/\b(contact|email|collaborat\w*|founder|creator of|builder)\b/.test(q))return {answer:"GreenKappa Labs is an independent creative-technology studio founded by Trevor Leininger. Contact: "+studioPortfolio.studio.contact+".",products:[],links:[nav("Contact","/#contact"),nav("Engineering portfolio","/work/")]};
     if(/\b(engineering|case stud\w*|technical portfolio|professional portfolio|selected work)\b/.test(q))return {answer:"Explore the studio's documented engineering work, including TableArc, INKLITH and AGENT/FAULT. The case studies distinguish implementation evidence from development goals.",products:[],links:[nav("Work portfolio","/work/"),nav("TableArc","/work/tablearc/"),nav("INKLITH","/work/inklith/"),nav("AGENT/FAULT","/work/agent-fault/")]};
+    if(/\b(connections|relationship map|studio atlas|connected ideas|project relationships)\b/.test(q))return {answer:"The Studio Atlas maps editorial themes across selected games, software, worlds and essays. Connections are interpretations, not technical dependencies.",products:[],links:[nav("Studio Atlas","/discover/connections/")]};
     if(/\b(lab notes|journal|changelog|release notes|development journal)\b/.test(q))return {answer:"Lab Notes is the studio's development journal. Consult the individual product pages for current access and limitations.",products:[],links:[nav("Lab Notes","/journal/")]};
     if(/\b(featured|flagship|strongest|working projects|recommended|recommend|start here|best projects)\b/.test(q)){
       const list=ranked(all.filter(p=>p.featuredRank));

@@ -1,0 +1,3 @@
+# Studio editorial surfaces
+
+Lab Notes: five source-linked editorial notes (December 5, 2026 Eastern). The earlier moving-house note is preserved at a noindex archive route and is not promoted. Atlas: eight listed projects, four interpretive themes, nine edges. `data/connections.json` is the graph source; its inline snapshot on the atlas page supports no-fetch interaction. Update both in the same commit; integrity tests detect drift and unlisted nodes. The map is not an integration or dependency graph. Existing homepage and gallery are untouched. No new dependencies, paid services or application access changes.
