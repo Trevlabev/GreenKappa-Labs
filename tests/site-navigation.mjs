@@ -3,7 +3,7 @@ import {chromium} from "playwright";
 
 const origin="http://127.0.0.1:8765";
 const pages=[
-  "/", "/tablearc/", "/tablearc-red/", "/card-games/",
+  "/", "/discover/", "/tablearc/lite/", "/media/", "/interactive/", "/tools/inklith/", "/tools/kappadex/", "/card-games/bi-panic/", "/tablearc/", "/tablearc-red/", "/card-games/",
   "/card-games/not-to-scale/", "/card-games/small-gods-large-debts/",
   "/card-games/agent-fault/", "/card-games/playtest/",
   "/worlds/", "/worlds/sourcebooks/", "/worlds/adventures/",

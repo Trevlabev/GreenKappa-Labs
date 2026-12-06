@@ -6,6 +6,14 @@ on:
       - 'index.html'
       - 'script.js'
       - 'style.css'
+      - 'studio-identity.css'
+      - 'studio-subpages.css'
+      - 'flagship.css'
+      - 'discover/**'
+      - 'interactive/**'
+      - 'media/**'
+      - 'data/products.json'
+      - 'tests/studio-interactions.mjs'
       - 'assets/**'
       - 'sitemap.xml'
       - 'arcana-config.js'
@@ -33,6 +41,14 @@ on:
       - 'index.html'
       - 'script.js'
       - 'style.css'
+      - 'studio-identity.css'
+      - 'studio-subpages.css'
+      - 'flagship.css'
+      - 'discover/**'
+      - 'interactive/**'
+      - 'media/**'
+      - 'data/products.json'
+      - 'tests/studio-interactions.mjs'
       - 'assets/**'
       - 'sitemap.xml'
       - 'arcana-config.js'
@@ -93,14 +109,35 @@ jobs:
         run: npm install --no-save --no-audit --no-fund playwright@1.56.1
       - name: Install Chromium
         run: npx playwright install chromium --with-deps
-      - name: Exercise homepage gallery, Tools, and Flowglass at desktop and mobile sizes
+      - name: Capture and verify curated homepage, directory and public product previews
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/greenkappa-site.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           sleep 2
           timeout --signal=TERM --kill-after=20s 7m node tests/site-showcase.mjs
+      - name: Verify navigation on public marketing pages
+        if: always()
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/greenkappa-nav.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          sleep 2
           timeout --signal=TERM --kill-after=20s 7m node tests/site-navigation.mjs
+      - name: Preserve release QA screenshots and genuine public-preview recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-release-evidence
+          path: artifacts/studio-release/
+          retention-days: 14
+      - name: Probe public deployment (report only)
+        if: always()
+        run: |
+          set +e
+          curl -fsSL --max-time 20 https://greenkappalabs.art/ -o /tmp/public-home.html
+          if grep -q 'gkl-studio-native-video' /tmp/public-home.html; then echo 'Native player markup observed on public domain'; else echo 'Public HTML unavailable or stale'; fi
+          curl -fsSL --max-time 20 -r 0-1023 -D - -o /tmp/video-probe.bin https://greenkappalabs.art/assets/greenkappa-studio-intro.mp4
+          echo 'Public probe is informational; verify Content-Type and byte-range response separately.'
 
   # Opt-in screenshots and layout geometry for marketing subpages. The
   # [responsive-verify] PR marker makes this run deliberate, not routine.
