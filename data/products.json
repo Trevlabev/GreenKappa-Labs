@@ -1,6 +1,6 @@
 {
   "schema": "greenkappa.public-portfolio.v1",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "studio": {
     "name": "GreenKappa Labs",
     "tagline": "Strange ideas. Serious systems.",
@@ -30,7 +30,13 @@
       "access": "Product overview",
       "route": "/tablearc/",
       "description": "Local-first AI-assisted tabletop RPG engine separating narration from canonical campaign state, rules, maps and saves.",
-      "limits": "Public production availability and current build validation are not established here."
+      "limits": "Public production availability and current build validation are not established here.",
+      "type": "RPG software",
+      "stageKey": "development",
+      "experience": "overview",
+      "actionLabel": "Explore TableArc",
+      "actionUrl": "/tablearc/",
+      "image": "/assets/promos/tablearc-overview-approved.png"
     },
     {
       "id": "tablearc-red",
@@ -46,7 +52,13 @@
       "access": "Product overview",
       "route": "/tablearc-red/",
       "description": "Separate Cyberpunk RED AI-GM desktop project with structured gigs, tactical tools and campaign records.",
-      "limits": "No certified public Windows installer; rules coverage is partial."
+      "limits": "No certified public Windows installer; rules coverage is partial.",
+      "type": "RPG software",
+      "stageKey": "development",
+      "experience": "overview",
+      "actionLabel": "Explore TableArc RED",
+      "actionUrl": "/tablearc-red/",
+      "image": "/assets/promos/tablearc-red-gallery-approved.png"
     },
     {
       "id": "agent-fault",
@@ -67,7 +79,13 @@
       "launchTargets": {
         "classic": "https://agent-fault-classic-cf.grenkappa459.workers.dev/",
         "cascade": "https://agent-fault-classic-cf.grenkappa459.workers.dev/cascade/"
-      }
+      },
+      "type": "Digital party game",
+      "stageKey": "public-prototype",
+      "experience": "play",
+      "actionLabel": "Play Classic",
+      "actionUrl": "https://agent-fault-classic-cf.grenkappa459.workers.dev/",
+      "image": "/card-games/agent-fault/promo/AF_PROMO_DRIVE_AI_INSANE_20261118.webp"
     },
     {
       "id": "small-gods",
@@ -85,7 +103,13 @@
       "access": "Product overview",
       "route": "/card-games/small-gods-large-debts/",
       "description": "Mythic negotiation strategy game about power, debt, favors and obligations.",
-      "limits": "Deck composition, balance and manufacturing remain under development."
+      "limits": "Deck composition, balance and manufacturing remain under development.",
+      "type": "Tabletop strategy game",
+      "stageKey": "development",
+      "experience": "overview",
+      "actionLabel": "Explore the game",
+      "actionUrl": "/card-games/small-gods-large-debts/",
+      "image": "/card-games/assets/sgld-20261120/eight-deities.webp"
     },
     {
       "id": "no-such-room",
@@ -103,7 +127,13 @@
       "limits": "The browser microgame is simplified and does not implement the full tabletop rules.",
       "launchTargets": {
         "demo": "/playground/not-to-scale/"
-      }
+      },
+      "type": "Spatial puzzle",
+      "stageKey": "public-prototype",
+      "experience": "play",
+      "actionLabel": "Play the concept demo",
+      "actionUrl": "/playground/not-to-scale/",
+      "image": "/card-games/assets/no-such-room-vertical-promo-approved-20261118.jpg"
     },
     {
       "id": "bi-panic",
@@ -121,7 +151,13 @@
       "limits": "Not an online multiplayer or certified physical edition.",
       "launchTargets": {
         "play": "/card-games/bi-panic/play/"
-      }
+      },
+      "type": "Adult party game · 18+",
+      "stageKey": "public-prototype",
+      "experience": "play",
+      "actionLabel": "Explore and play (18+)",
+      "actionUrl": "/card-games/bi-panic/",
+      "image": null
     },
     {
       "id": "worlds",
@@ -143,7 +179,13 @@
       "launchTargets": {
         "sourcebooks": "/worlds/sourcebooks/",
         "adventures": "/worlds/adventures/"
-      }
+      },
+      "type": "Sourcebook and adventure library",
+      "stageKey": "development",
+      "experience": "read",
+      "actionLabel": "Browse Worlds",
+      "actionUrl": "/worlds/",
+      "image": "/worlds/assets/adventure-records-house.webp"
     },
     {
       "id": "inklith",
@@ -165,7 +207,13 @@
       "limits": "Flagship hybrid painting and production features are development goals; no native release announced.",
       "launchTargets": {
         "lite": "https://vector-forge-private.grenkappa459.workers.dev/"
-      }
+      },
+      "type": "Creative software",
+      "stageKey": "private-alpha",
+      "experience": "overview",
+      "actionLabel": "Explore INKLITH",
+      "actionUrl": "/tools/inklith/",
+      "image": "/assets/promos/inklith-line-color.svg"
     },
     {
       "id": "kappadex",
@@ -185,7 +233,13 @@
       "route": "/tools/kappadex/",
       "description": "Independent fan-oriented streaming companion with Design Studio, Live Command, Adventure Archive, local sprite selection and experimental OBS integration.",
       "limits": "The public preview is not the full application. Physical OBS and production release acceptance remain unverified.",
-      "repository": "https://github.com/Trevlabev/KappaDex"
+      "repository": "https://github.com/Trevlabev/KappaDex",
+      "type": "Creator software",
+      "stageKey": "public-preview",
+      "experience": "try",
+      "actionLabel": "Explore interactive preview",
+      "actionUrl": "/tools/kappadex/",
+      "image": "/assets/kappadex/brand/kappadex-live-logo.webp"
     },
     {
       "id": "flowglass",
@@ -200,7 +254,13 @@
       "access": "Public",
       "route": "/flowglass/",
       "description": "Local-first dependency graph editor and structural change-impact analysis.",
-      "limits": "Does not discover tenant assets or infer production risk."
+      "limits": "Does not discover tenant assets or infer production risk.",
+      "type": "Workflow software",
+      "stageKey": "public-alpha",
+      "experience": "try",
+      "actionLabel": "Launch Flowglass",
+      "actionUrl": "/flowglass/",
+      "image": "/assets/promos/flowglass-gallery-wide.webp"
     },
     {
       "id": "filingproof",
@@ -215,7 +275,13 @@
       "access": "Public",
       "route": "/filingproof/",
       "description": "Local PDF technical preflight and source-aware reference profiles.",
-      "limits": "Not legal advice, filing submission, court acceptance or redaction certification."
+      "limits": "Not legal advice, filing submission, court acceptance or redaction certification.",
+      "type": "PDF preflight tool",
+      "stageKey": "public-alpha",
+      "experience": "try",
+      "actionLabel": "Launch FilingProof",
+      "actionUrl": "/filingproof/",
+      "image": "/assets/promos/filingproof-gallery.webp"
     },
     {
       "id": "courtflow",
@@ -230,7 +296,13 @@
       "access": "Public",
       "route": "/courtflow/",
       "description": "Synthetic court casework simulation and workflow design.",
-      "limits": "Uses fictional cases, not real court records."
+      "limits": "Uses fictional cases, not real court records.",
+      "type": "Workflow simulator",
+      "stageKey": "public-alpha",
+      "experience": "try",
+      "actionLabel": "Launch CourtFlow",
+      "actionUrl": "/courtflow/",
+      "image": "/assets/promos/courtflow-gallery.avif"
     },
     {
       "id": "handoff-atlas",
@@ -245,7 +317,13 @@
       "access": "Public",
       "route": "/tools/handoff-atlas/",
       "description": "Branching procedure builder and guided runner.",
-      "limits": "No authenticated backend or official audit log."
+      "limits": "No authenticated backend or official audit log.",
+      "type": "Procedure builder",
+      "stageKey": "public-alpha",
+      "experience": "try",
+      "actionLabel": "Launch Handoff Atlas",
+      "actionUrl": "/tools/handoff-atlas/",
+      "image": null
     },
     {
       "id": "proofline",
@@ -260,7 +338,13 @@
       "access": "Concept description",
       "route": "/tools/#gkt-proofline-title",
       "description": "Proposed claim-to-source traceability and decision review workspace.",
-      "limits": "No public application."
+      "limits": "No public application.",
+      "type": "Evidence traceability",
+      "stageKey": "concept",
+      "experience": "overview",
+      "actionLabel": "Read concept",
+      "actionUrl": "/tools/#gkt-proofline-title",
+      "image": null
     },
     {
       "id": "lorelock",
@@ -275,7 +359,56 @@
       "access": "Concept description",
       "route": "/tools/#gkt-lorelock-title",
       "description": "Proposed continuity workspace for fiction and tabletop narratives.",
-      "limits": "No public application."
+      "limits": "No public application.",
+      "type": "Narrative continuity",
+      "stageKey": "concept",
+      "experience": "overview",
+      "actionLabel": "Read concept",
+      "actionUrl": "/tools/#gkt-lorelock-title",
+      "image": null
+    },
+    {
+      "id": "recursive-reality",
+      "name": "The Recursive Nature of Reality",
+      "division": "media",
+      "aliases": [
+        "house of leaves",
+        "remedy connected universe",
+        "recursive reality",
+        "video essay"
+      ],
+      "type": "Video essay",
+      "status": "Published video essay · 42:32",
+      "access": "Public video",
+      "route": "/media/recursive-nature-of-reality/",
+      "description": "Recursive narratives, impossible spaces and authored reality in House of Leaves and Remedy's connected worlds.",
+      "limits": "Interpretive analysis of published fiction.",
+      "stageKey": "published",
+      "experience": "watch",
+      "actionLabel": "Watch the essay",
+      "actionUrl": "/media/recursive-nature-of-reality/",
+      "image": "https://i.ytimg.com/vi/b68idzgaCng/hqdefault.jpg"
+    },
+    {
+      "id": "bureaucracy",
+      "name": "CONTROL: The Horror of Bureaucracy",
+      "division": "media",
+      "aliases": [
+        "horror of bureaucracy",
+        "administration of reality",
+        "control essay"
+      ],
+      "type": "Video essay",
+      "status": "Published video essay · 22:35",
+      "access": "Public video",
+      "route": "/media/horror-of-bureaucracy/",
+      "description": "Bureaucracy, institutional authority and the administration of reality through Control.",
+      "limits": "Interpretive analysis of published fiction.",
+      "stageKey": "published",
+      "experience": "watch",
+      "actionLabel": "Watch the essay",
+      "actionUrl": "/media/horror-of-bureaucracy/",
+      "image": "https://i.ytimg.com/vi/_JQugnsHGEg/hqdefault.jpg"
     }
   ]
 }

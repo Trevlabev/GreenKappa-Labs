@@ -46,15 +46,15 @@
     if (/\b(contact|email|youtube|channel|collaborat|founder|creator|builder)\b/.test(q)) return {answer:"GreenKappa Labs is an independent studio founded by Trevor Leininger. Contact: GreenkappaLabs@gmail.com. Studio YouTube: https://www.youtube.com/@GreenkappaLabs. See selected work and development notes on the website.",products:[]};
     if (/\b(play|playable|try|available|public|download|launch)\b/.test(q)) {
       const onlyGames = /\b(game|games|play)\b/.test(q) && !/\b(tools|software)\b/.test(q);
-      const list=studioPortfolio.products.filter(function(p){return /public/i.test(p.access) && !/catalog/i.test(p.access) && (!onlyGames || p.division==="games");});
+      const list=studioPortfolio.products.filter(function(p){return /public/i.test(p.access) && !/catalog/i.test(p.access) && p.division!=="media" && (!onlyGames || p.division==="games");});
       return {answer:"Available to explore: "+list.map(function(p){return p.name+" ("+p.status+")";}).join("; ")+". INKLITHLite requires authorized sign-in.",products:list};
     }
-    const division = /\b(games|game|tabletop|card games)\b/.test(q)?"games":/\b(tools|software|utility|utilities)\b/.test(q)?"tools":/\b(worlds|sourcebooks|adventures)\b/.test(q)?"worlds":/\b(interactive|rpg)\b/.test(q)?"interactive":null;
+    const division = /\b(media|video|videos|essay|essays|watch)\b/.test(q)?"media":/\b(games|game|tabletop|card games)\b/.test(q)?"games":/\b(tools|software|utility|utilities)\b/.test(q)?"tools":/\b(worlds|sourcebooks|adventures)\b/.test(q)?"worlds":/\b(interactive|rpg)\b/.test(q)?"interactive":null;
     if (division) {
       const list=studioPortfolio.products.filter(function(p){return p.division===division;});
       return {answer:"GreenKappa "+division.charAt(0).toUpperCase()+division.slice(1)+": "+list.map(function(p){return p.name+" — "+p.status;}).join("; ")+".",products:list};
     }
-    if (/\b(greenkappa|studio|projects|portfolio|products|who|help|hello|hi|about|what do you do)\b/.test(q)) return {answer:"I am Arcana, the GreenKappa Labs studio assistant. Strange ideas. Serious systems. The studio develops interactive RPG software, original games, tabletop worlds, creative technology and operational tools. Ask me about TableArc, INKLITH, AGENT/FAULT, KappaDex Live, other projects, access or development status.",products:[]};
+    if (/\b(greenkappa|studio|projects|portfolio|products|who|help|hello|hi|about|what do you do)\b/.test(q)) return {answer:"I am Arcana, the GreenKappa Labs studio assistant. Strange ideas. Serious systems. The studio develops interactive RPG software, original games, tabletop worlds, creative technology, operational tools and video essays. Ask me about TableArc, INKLITH, AGENT/FAULT, KappaDex Live, other projects, access or development status.",products:[]};
     return {answer:"I don't have a verified public answer to that question. Ask about a named GreenKappa Labs project, what you can try, or how to contact the studio. I won't invent private details or unverified release claims.",products:[]};
   }
   function renderStudioSources(products) {

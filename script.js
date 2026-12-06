@@ -4,6 +4,29 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
 
+  const directory = $("[data-directory-grid]");
+  if(directory){
+    const filter = $(".gkl-directory-filters"), search=$("#directory-search"), division=$("#directory-division"), experience=$("#directory-experience"), count=$("#directory-count"), empty=$("#directory-empty");
+    const cards=$("[data-product-id]",directory);
+    if(filter && search && division && experience){
+      filter.hidden=false;
+      const query=new URLSearchParams(location.search);
+      if(Array.from(division.options).some(o=>o.value===query.get("division")))division.value=query.get("division");
+      if(Array.from(experience.options).some(o=>o.value===query.get("experience")))experience.value=query.get("experience");
+      const update=()=>{
+        const terms=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        let shown=0;
+        cards.forEach(card=>{
+          const match=(division.value==="all"||card.dataset.division===division.value)&&(experience.value==="all"||card.dataset.experience===experience.value)&&terms.every(term=>card.dataset.search.toLowerCase().includes(term));
+          card.hidden=!match;if(match)shown++;
+        });
+        count.textContent=shown+" of "+cards.length+" entries";empty.hidden=shown>0;
+      };
+      search.addEventListener("input",update);division.addEventListener("change",update);experience.addEventListener("change",update);
+      $("#directory-reset").addEventListener("click",()=>{search.value="";division.value="all";experience.value="all";update();search.focus();});update();
+    }
+  }
+
   const year = $("#year");
   if (year) year.textContent = String(new Date().getFullYear());
 
@@ -82,7 +105,7 @@
     const panel = $("#portfolio-panel", gallery);
     const categories = categoryTabs.map(t => t.dataset.portfolioCategory);
     let category = "all", visible = slides.map((_,i) => i);
-    let current = 0, paused = motion.matches, timer = null, interacting = false;
+    let current = 0, paused = true, timer = null, interacting = false;
     const position = $(".gkl-showcase-position", gallery);
     function show(index) {
       const slot = (index + visible.length) % visible.length;
@@ -100,9 +123,23 @@
         tab.classList.toggle("is-active", i === activeIndex);
         tab.setAttribute("aria-current", String(i === activeIndex));
       });
+      const activeTab = tabs[activeIndex];
+      if (activeTab && activeTab.parentElement) { const strip=activeTab.parentElement; const left=activeTab.offsetLeft-strip.offsetLeft; if(left<strip.scrollLeft||left+activeTab.offsetWidth>strip.scrollLeft+strip.clientWidth) strip.scrollLeft=Math.max(0,left-strip.clientWidth/2+activeTab.offsetWidth/2); }
       if (position) position.textContent = "Viewing " + (slot+1) + " of " + visible.length + " · " + slides[activeIndex].dataset.slideName;
     }
     slides.forEach(slide => { slide.dataset.slideName = slide.getAttribute("aria-label").split(": ").slice(1).join(": ") || "Featured project"; });
+    // Use existing approved slide artwork for a scrollable, labelled filmstrip.
+    tabs.forEach((tab,i) => {
+      const source = slides[i]?.querySelector("img");
+      if (!source) return;
+      const thumb = document.createElement("img");
+      thumb.alt = ""; thumb.loading = "lazy"; thumb.decoding = "async";
+      thumb.src = source.getAttribute("src");
+      const name = document.createElement("span");
+      name.textContent = tab.getAttribute("aria-label").replace(/^Show /,"");
+      tab.replaceChildren(thumb,name);
+      tab.classList.add("gkl-showcase-thumb");
+    });
     function controls() {
       if (!pause) return;
       pause.textContent = paused ? "Play" : "Pause";
@@ -162,7 +199,7 @@
       if (!gallery.contains(event.relatedTarget)) { interacting = false; sync(); }
     });
     gallery.addEventListener("keydown", (event) => {
-      if (!event.target.closest("[data-portfolio-category]") && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      if (!event.target.closest("[data-portfolio-category],select,input,textarea") && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
         event.preventDefault();
         navigate(current + (event.key === "ArrowRight" ? 1 : -1));
       }
