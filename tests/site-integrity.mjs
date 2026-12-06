@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];
-const routes=['index.html','tablearc/index.html','tablearc-red/index.html','card-games/index.html','card-games/not-to-scale/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','playground/index.html','playground/not-to-scale/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','flowglass/index.html','filingproof/index.html','courtflow/index.html','tools/handoff-atlas/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','work/courtflow/index.html','work/flowglass/index.html','privacy.html'];
+const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/not-to-scale/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','playground/index.html','playground/not-to-scale/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','flowglass/index.html','filingproof/index.html','courtflow/index.html','tools/handoff-atlas/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','work/courtflow/index.html','work/flowglass/index.html','privacy.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.
 const appMounts=[
@@ -72,7 +72,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const home=html.get('index.html')||'';
  const slides=[...home.matchAll(/<article\b[^>]*\bdata-showcase-slide\b[^>]*\baria-label="(\d+) of (\d+): ([^"]+)"/g)];
  const tabs=[...home.matchAll(/<button\b[^>]*\bdata-showcase-tab="(\d+)"[^>]*\baria-label="([^"]+)"[^>]*>/g)];
- if(slides.length!==14||tabs.length!==slides.length)fail('index.html','expected 14 synchronized portfolio slides and controls');
+ if(slides.length!==12||tabs.length!==slides.length)fail('index.html','expected 12 synchronized portfolio slides and controls');
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
  const expectedCategories=['all','interactive','games','worlds','tools','media'];
@@ -85,7 +85,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(!home.includes('data-video-id="JGyx11ttAOQ"')||home.indexOf('class="gkl-studio-film"')<home.indexOf('class="gkl-showcase-footnote"'))fail('index.html','studio film missing or not below gallery');
  for(const [page,id] of [['media/recursive-nature-of-reality/index.html','b68idzgaCng'],['media/horror-of-bureaucracy/index.html','_JQugnsHGEg']])if(!(html.get(page)||'').includes('data-video-id="'+id+'"'))fail(page,'verified essay player missing');
  const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
- if(kd!==7||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must immediately follow Universe Sourcebooks');
+ if(kd!==3||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex curated gallery position');
  const kdSlide=home.match(/<article\b[^>]*gkl-portfolio-kappadex[^>]*>[\s\S]*?<\/article>/);
  if(!kdSlide||!kdSlide[0].includes('href="tools/kappadex/"')||!kdSlide[0].includes('kappadex-live-logo.webp')||!kdSlide[0].includes('broadcast-showcase.svg'))fail('index.html','KappaDex gallery link or hero assets missing');
 }
@@ -147,12 +147,12 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
     const directory=html.get('discover/index.html')||'';
     for(const p of registry.products){
       if(!p.type||!p.stageKey||!p.experience||!p.actionLabel||!p.actionUrl)fail('data/products.json','missing discovery metadata '+p.id);
-      if(!directory.includes('data-product-id="'+p.id+'"'))fail('discover/index.html','missing registry entry '+p.id);
+      if(p.visibility==='unlisted'?directory.includes('data-product-id="'+p.id+'"'):!directory.includes('data-product-id="'+p.id+'"'))fail('discover/index.html','visibility mismatch '+p.id);
       const target=local('index.html',p.actionUrl);
       if(target&&!fileSet.has(target.file))fail('data/products.json','missing action destination '+p.actionUrl);
     }
     const directoryIds=[...directory.matchAll(/data-product-id="([^"]+)"/g)].map(m=>m[1]);
-    if(directoryIds.length!==registry.products.length||new Set(directoryIds).size!==directoryIds.length)fail('discover/index.html','directory and registry inventory mismatch');
+    if(directoryIds.length!==registry.products.filter(p=>p.visibility!=='unlisted').length||new Set(directoryIds).size!==directoryIds.length)fail('discover/index.html','directory and registry inventory mismatch');
     const af=registry.products.find(p=>p.id==='agent-fault');
     for(const target of Object.values(af.launchTargets)){
       for(const page of ['index.html','card-games/index.html','card-games/agent-fault/index.html']){

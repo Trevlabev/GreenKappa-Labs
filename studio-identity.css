@@ -172,3 +172,5 @@
 .gkl-case-study{max-width:900px;margin-inline:auto}.gkl-case-study .lab-section{padding-block:1.6rem;border-top:1px solid var(--gkl-light-edge)}.gkl-case-study .lab-section p{max-width:74ch;line-height:1.7}.gkl-work-studies .lab-card h3{font-size:1.3rem}
 .gkl-discover-card :focus-visible,.gkl-directory-filters :focus-visible,.gkl-case-study :focus-visible{outline:3px solid #3a765a;outline-offset:3px}
 @media(max-width:700px){.gkl-directory-filters{grid-template-columns:1fr 1fr}.gkl-directory-filters label:first-child{grid-column:1/-1}.gkl-directory-filters button{grid-column:1/-1}.gkl-discover-grid{grid-template-columns:1fr}.gkl-studio-masthead .gkl-showcase-thumb{flex-basis:96px;min-width:96px}.gkl-studio-identity .site-header .brand-text small{display:none}}
+
+[data-unlisted][hidden]{display:none!important}.gkl-curated-focus{padding-block:2rem}.gkl-curated-focus .gkl-discover-grid{margin-top:1rem}

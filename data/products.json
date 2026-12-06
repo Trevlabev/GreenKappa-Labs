@@ -13,6 +13,16 @@
       "worlds": "Sourcebooks and adventures",
       "tools": "Creative and operational software",
       "media": "Video essays, studio films and development notes"
+    },
+    "featuredPolicy": {
+      "order": [
+        "tablearc-lite",
+        "inklith-lite",
+        "agent-fault",
+        "kappadex",
+        "bi-panic"
+      ],
+      "basis": "Editorial ranking balancing technical complexity, implementation maturity and usefulness; not measured certification."
     }
   },
   "products": [
@@ -36,7 +46,8 @@
       "experience": "overview",
       "actionLabel": "Explore TableArc",
       "actionUrl": "/tablearc/",
-      "image": "/assets/promos/tablearc-overview-approved.png"
+      "image": "/assets/promos/tablearc-overview-approved.png",
+      "visibility": "listed"
     },
     {
       "id": "tablearc-red",
@@ -58,7 +69,8 @@
       "experience": "overview",
       "actionLabel": "Explore TableArc RED",
       "actionUrl": "/tablearc-red/",
-      "image": "/assets/promos/tablearc-red-gallery-approved.png"
+      "image": "/assets/promos/tablearc-red-gallery-approved.png",
+      "visibility": "listed"
     },
     {
       "id": "agent-fault",
@@ -85,7 +97,9 @@
       "experience": "play",
       "actionLabel": "Play Classic",
       "actionUrl": "https://agent-fault-classic-cf.grenkappa459.workers.dev/",
-      "image": "/card-games/agent-fault/promo/AF_PROMO_DRIVE_AI_INSANE_20261118.webp"
+      "image": "/card-games/agent-fault/promo/AF_PROMO_DRIVE_AI_INSANE_20261118.webp",
+      "visibility": "listed",
+      "featuredRank": 3
     },
     {
       "id": "small-gods",
@@ -109,7 +123,8 @@
       "experience": "overview",
       "actionLabel": "Explore the game",
       "actionUrl": "/card-games/small-gods-large-debts/",
-      "image": "/card-games/assets/sgld-20261120/eight-deities.webp"
+      "image": "/card-games/assets/sgld-20261120/eight-deities.webp",
+      "visibility": "listed"
     },
     {
       "id": "no-such-room",
@@ -133,7 +148,8 @@
       "experience": "play",
       "actionLabel": "Play the concept demo",
       "actionUrl": "/playground/not-to-scale/",
-      "image": "/card-games/assets/no-such-room-vertical-promo-approved-20261118.jpg"
+      "image": "/card-games/assets/no-such-room-vertical-promo-approved-20261118.jpg",
+      "visibility": "unlisted"
     },
     {
       "id": "bi-panic",
@@ -157,7 +173,9 @@
       "experience": "play",
       "actionLabel": "Explore and play (18+)",
       "actionUrl": "/card-games/bi-panic/",
-      "image": null
+      "image": null,
+      "visibility": "listed",
+      "featuredRank": 5
     },
     {
       "id": "worlds",
@@ -185,7 +203,8 @@
       "experience": "read",
       "actionLabel": "Browse Worlds",
       "actionUrl": "/worlds/",
-      "image": "/worlds/assets/adventure-records-house.webp"
+      "image": "/worlds/assets/adventure-records-house.webp",
+      "visibility": "listed"
     },
     {
       "id": "inklith",
@@ -213,7 +232,8 @@
       "experience": "overview",
       "actionLabel": "Explore INKLITH",
       "actionUrl": "/tools/inklith/",
-      "image": "/assets/promos/inklith-line-color.svg"
+      "image": "/assets/promos/inklith-line-color.svg",
+      "visibility": "listed"
     },
     {
       "id": "kappadex",
@@ -239,7 +259,9 @@
       "experience": "try",
       "actionLabel": "Explore interactive preview",
       "actionUrl": "/tools/kappadex/",
-      "image": "/assets/kappadex/brand/kappadex-live-logo.webp"
+      "image": "/assets/kappadex/brand/kappadex-live-logo.webp",
+      "visibility": "listed",
+      "featuredRank": 4
     },
     {
       "id": "flowglass",
@@ -260,7 +282,8 @@
       "experience": "try",
       "actionLabel": "Launch Flowglass",
       "actionUrl": "/flowglass/",
-      "image": "/assets/promos/flowglass-gallery-wide.webp"
+      "image": "/assets/promos/flowglass-gallery-wide.webp",
+      "visibility": "unlisted"
     },
     {
       "id": "filingproof",
@@ -281,7 +304,8 @@
       "experience": "try",
       "actionLabel": "Launch FilingProof",
       "actionUrl": "/filingproof/",
-      "image": "/assets/promos/filingproof-gallery.webp"
+      "image": "/assets/promos/filingproof-gallery.webp",
+      "visibility": "unlisted"
     },
     {
       "id": "courtflow",
@@ -302,7 +326,8 @@
       "experience": "try",
       "actionLabel": "Launch CourtFlow",
       "actionUrl": "/courtflow/",
-      "image": "/assets/promos/courtflow-gallery.avif"
+      "image": "/assets/promos/courtflow-gallery.avif",
+      "visibility": "unlisted"
     },
     {
       "id": "handoff-atlas",
@@ -323,7 +348,8 @@
       "experience": "try",
       "actionLabel": "Launch Handoff Atlas",
       "actionUrl": "/tools/handoff-atlas/",
-      "image": null
+      "image": null,
+      "visibility": "unlisted"
     },
     {
       "id": "proofline",
@@ -344,7 +370,8 @@
       "experience": "overview",
       "actionLabel": "Read concept",
       "actionUrl": "/tools/#gkt-proofline-title",
-      "image": null
+      "image": null,
+      "visibility": "unlisted"
     },
     {
       "id": "lorelock",
@@ -365,7 +392,8 @@
       "experience": "overview",
       "actionLabel": "Read concept",
       "actionUrl": "/tools/#gkt-lorelock-title",
-      "image": null
+      "image": null,
+      "visibility": "unlisted"
     },
     {
       "id": "recursive-reality",
@@ -387,7 +415,8 @@
       "experience": "watch",
       "actionLabel": "Watch the essay",
       "actionUrl": "/media/recursive-nature-of-reality/",
-      "image": "https://i.ytimg.com/vi/b68idzgaCng/hqdefault.jpg"
+      "image": "https://i.ytimg.com/vi/b68idzgaCng/hqdefault.jpg",
+      "visibility": "listed"
     },
     {
       "id": "bureaucracy",
@@ -408,7 +437,53 @@
       "experience": "watch",
       "actionLabel": "Watch the essay",
       "actionUrl": "/media/horror-of-bureaucracy/",
-      "image": "https://i.ytimg.com/vi/_JQugnsHGEg/hqdefault.jpg"
+      "image": "https://i.ytimg.com/vi/_JQugnsHGEg/hqdefault.jpg",
+      "visibility": "listed"
+    },
+    {
+      "id": "tablearc-lite",
+      "name": "TableArc Lite",
+      "division": "interactive",
+      "aliases": [
+        "tablearc lite",
+        "tablearc-lite"
+      ],
+      "type": "Browser RPG software",
+      "status": "Hosted development candidate",
+      "access": "Current runtime access unverified",
+      "route": "/tablearc/lite/",
+      "description": "Browser edition of TableArc intended to make persistent campaign and AI-GM workflows accessible without desktop installation.",
+      "limits": "Previously reported hosted candidate; current runtime and end-to-end gameplay have not been independently reverified.",
+      "stageKey": "public-preview",
+      "experience": "try",
+      "actionLabel": "Open browser candidate",
+      "actionUrl": "https://tablearc-lite-candidate.grenkappa459.workers.dev/runtime/",
+      "image": "/assets/promos/tablearc-overview-approved.png",
+      "visibility": "listed",
+      "featuredRank": 1
+    },
+    {
+      "id": "inklith-lite",
+      "name": "INKLITH Lite",
+      "division": "tools",
+      "aliases": [
+        "inklith lite",
+        "inklithlite",
+        "vector forge"
+      ],
+      "type": "Browser illustration software",
+      "status": "Private working alpha",
+      "access": "Authorized sign-in required",
+      "route": "/tools/inklith/#inklith-lite",
+      "description": "Browser studio for vector illustration, linework, material studies and evolving tattoo production workflows.",
+      "limits": "Private alpha; export compatibility and production acceptance remain under validation.",
+      "stageKey": "private-alpha",
+      "experience": "try",
+      "actionLabel": "Open studio · sign-in required",
+      "actionUrl": "https://vector-forge-private.grenkappa459.workers.dev/",
+      "image": "/assets/promos/inklith-line-color.svg",
+      "visibility": "listed",
+      "featuredRank": 2
     }
   ]
 }

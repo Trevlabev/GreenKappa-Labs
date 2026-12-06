@@ -11,7 +11,7 @@
   let studioPortfolio = null;
   const studioReady = fetch("/data/products.json", {cache:"no-cache"})
     .then(function(response) { if (!response.ok) throw new Error("Portfolio unavailable"); return response.json(); })
-    .then(function(data) { if (!Array.isArray(data.products)) throw new Error("Invalid portfolio"); studioPortfolio = data; return data; })
+    .then(function(data) { if (!Array.isArray(data.products)) throw new Error("Invalid portfolio"); studioPortfolio = {...data,products:data.products.filter(p=>p.visibility!=="unlisted")}; return studioPortfolio; })
     .catch(function() { return null; });
   const studioRoutes = {interactive:"/#interactive", games:"/card-games/", worlds:"/worlds/", tools:"/tools/"};
   function normalized(value) { return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
