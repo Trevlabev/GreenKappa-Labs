@@ -47,3 +47,6 @@ Do not claim WCAG conformance without manual and automated assessment.
 2. Editorial homepage and dedicated Studio Showcase, curated selected work.
 3. Experience Lab, real product demonstrations and technical evidence.
 4. Studio-wide Arcana backend, publishing and audience engagement.
+
+## Studio navigator refinement — 2026-12-05
+The existing leaf-and-circuit mark is isolated using a scoped header crop of the original PNG; the master logo and social preview are unchanged. Arcana uses a distinct geometric navigator emblem, the existing forest/verdigris/brass palette, local registry answers, contextual prompts and direct links. Original TableArc AI is retained as an explicit opt-in mode. No backend migration or expanded public access is implied. The accepted gallery now has ten original artwork-led slides, compact controls, and separate four-project featured recommendations; the earlier twelve-slide baseline is superseded.

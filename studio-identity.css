@@ -183,3 +183,7 @@
 
 /* Native studio player: explicit dimensions avoid mobile flex sizing ambiguity. */
 .gkl-video-shell .gkl-studio-native-video{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;background:#09130f}.gkl-native-video-status{font-size:.85rem;margin:.6rem 0;line-height:1.5}.gkl-native-video-status[hidden]{display:none!important}
+
+/* Use the actual existing mark without repeating the embedded wordmark. Source PNG is 1254px square; mark bounds approximately x77–399/y437–763. */
+.gkl-studio-identity .site-header .brand-mark{position:relative;overflow:hidden;background:#fff}
+.gkl-studio-identity .site-header .brand-mark img[src$="greenkappa-logo.png"]{position:absolute;width:314%;height:314%;max-width:none;max-height:none;object-fit:contain;left:-8.6%;top:-100.4%;transform:none;margin:0}

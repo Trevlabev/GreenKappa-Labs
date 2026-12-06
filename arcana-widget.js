@@ -7,61 +7,77 @@
   const IS_RED_PAGE = Boolean(document.body && document.body.classList.contains("red-page"));
 
 
-  // Studio portfolio is the public reference; legacy TableArc live AI remains explicitly scoped.
+  // Local, public studio reference. No automatic AI requests.
   let studioPortfolio = null;
-  const studioReady = fetch("/data/products.json", {cache:"no-cache"})
-    .then(function(response) { if (!response.ok) throw new Error("Portfolio unavailable"); return response.json(); })
-    .then(function(data) { if (!Array.isArray(data.products)) throw new Error("Invalid portfolio"); studioPortfolio = {...data,products:data.products.filter(p=>p.visibility!=="unlisted")}; return studioPortfolio; })
-    .catch(function() { return null; });
-  const studioRoutes = {interactive:"/#interactive", games:"/card-games/", worlds:"/worlds/", tools:"/tools/"};
-  function normalized(value) { return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
-  function matchProducts(question) {
-    if (!studioPortfolio) return [];
-    const q = " " + normalized(question) + " ";
-    const matches = studioPortfolio.products.map(function(p) {
-      const score = p.aliases.reduce(function(best, alias) {
-        const a = normalized(alias);
-        return a && q.indexOf(" " + a + " ") >= 0 ? Math.max(best,a.length) : best;
-      },0);
-      return {p:p,score:score};
-    }).filter(function(entry){return entry.score>0;}).sort(function(a,b){return b.score-a.score;});
-    // Avoid treating the original as a second match when RED was explicitly named.
-    if (matches.some(function(x){return x.p.id==="tablearc-red";}) && /table\s*arc red/.test(normalized(question)) && !/original|compare|difference|versus/.test(q)) return matches.filter(function(x){return x.p.id!=="tablearc";}).map(function(x){return x.p;});
-    return matches.map(function(x){return x.p;});
+  const studioReady = fetch("/data/products.json", {cache:"no-cache",signal:AbortSignal.timeout(8000)})
+    .then(response => {if(!response.ok)throw new Error("Portfolio unavailable");return response.json();})
+    .then(data => {if(!Array.isArray(data.products))throw new Error("Invalid portfolio");studioPortfolio={...data,products:data.products.filter(p=>p.visibility==="listed")};return studioPortfolio;})
+    .catch(()=>null);
+  const studioRoutes={interactive:"/interactive/",games:"/card-games/",worlds:"/worlds/",tools:"/tools/",media:"/media/"};
+  const divisionLabels={interactive:"Interactive",games:"Games",worlds:"Worlds",tools:"Tools",media:"Media"};
+  function normalized(value){return String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+  function matchProducts(question){
+    if(!studioPortfolio)return [];
+    const q=" "+normalized(question)+" ";
+    const matches=studioPortfolio.products.map(p=>({p,score:[p.name,...p.aliases].reduce((best,a)=>{const v=normalized(a);return v&&q.includes(" "+v+" ")?Math.max(best,v.length):best},0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+    const compare=/\b(compare|difference|versus|vs|original|both|editions)\b/.test(q);
+    return matches.filter(x=>compare||!(x.p.id==="tablearc"&&matches.some(y=>["tablearc-lite","tablearc-red"].includes(y.p.id)))&&!(x.p.id==="inklith"&&matches.some(y=>y.p.id==="inklith-lite"))).map(x=>x.p);
   }
-  function studioAnswer(question, priorHistory) {
-    const q = normalized(question);
-    if (!studioPortfolio) return {answer:"The public studio reference could not load. Explore GreenKappa Labs at https://greenkappalabs.art/ or email GreenkappaLabs@gmail.com.",products:[]};
-    let products = matchProducts(question);
-    if (!products.length && /^(what|how|can|is|does|where|when|why|and|tell|more|it|that)/.test(q) && /\b(it|that|this|they|more|its|them)\b/.test(q)) {
-      const previous = (priorHistory || []).filter(function(m){return m.role==="user";}).slice(-1)[0];
-      if(previous) products=matchProducts(previous.content);
+  function ranked(products){return [...products].sort((a,b)=>(a.featuredRank||99)-(b.featuredRank||99))}
+  function nav(label,url){return {label,url}}
+  function studioAnswer(question,priorHistory,technical=false){
+    const q=normalized(question);
+    if(!studioPortfolio)return {answer:"The studio reference is temporarily unavailable. You can still explore the project directory or contact the studio.",products:[],links:[nav("Project directory","/discover/"),nav("Contact","/#contact")]};
+    const all=studioPortfolio.products;
+    let products=matchProducts(question);
+    const comparison=/\b(compare|difference|versus|editions|both)\b/.test(q);
+    if(comparison&&/\btable\s*arc\b/.test(q))products=all.filter(p=>["tablearc","tablearc-lite","tablearc-red"].includes(p.id));
+    if(comparison&&/\binklith\b/.test(q))products=all.filter(p=>["inklith","inklith-lite"].includes(p.id));
+    if(!products.length&&/^(what|how|can|is|does|where|when|why|and|tell|more|it|that)/.test(q)&&/\b(it|that|this|they|more|its|them)\b/.test(q)){
+      const previous=(priorHistory||[]).filter(m=>m.role==="user").slice(-1)[0];
+      if(previous)products=matchProducts(previous.content);
     }
-    if (products.length) {
-      return {answer:products.slice(0,3).map(function(p){
-        const targets = p.launchTargets ? Object.entries(p.launchTargets).map(function(x){return x[0]+": "+x[1];}).join("\n") : "";
-        return p.name+" — "+p.status+".\n"+p.description+"\nAccess: "+p.access+". "+p.limits+(targets?"\n"+targets:"");
-      }).join("\n\n"),products:products.slice(0,3)};
+    if(products.length){
+      const list=products.slice(0,3);
+      return {answer:list.map(p=>p.name+" — "+p.status+".\n"+p.description+"\nAccess: "+p.access+".\n"+(technical||comparison?"Limitations: "+p.limits:"Current limitation: "+p.limits)).join("\n\n"),products:list,links:[]};
     }
-    if (/\b(contact|email|youtube|channel|collaborat|founder|creator|builder)\b/.test(q)) return {answer:"GreenKappa Labs is an independent studio founded by Trevor Leininger. Contact: GreenkappaLabs@gmail.com. Studio YouTube: https://www.youtube.com/@GreenkappaLabs. See selected work and development notes on the website.",products:[]};
-    if (/\b(play|playable|try|available|public|download|launch)\b/.test(q)) {
-      const onlyGames = /\b(game|games|play)\b/.test(q) && !/\b(tools|software)\b/.test(q);
-      const list=studioPortfolio.products.filter(function(p){return /public/i.test(p.access) && !/catalog/i.test(p.access) && p.division!=="media" && (!onlyGames || p.division==="games");});
-      return {answer:"Available to explore: "+list.map(function(p){return p.name+" ("+p.status+")";}).join("; ")+". INKLITHLite requires authorized sign-in.",products:list};
+    if(/\b(contact|email|collaborat\w*|founder|creator of|builder)\b/.test(q))return {answer:"GreenKappa Labs is an independent creative-technology studio founded by Trevor Leininger. Contact: "+studioPortfolio.studio.contact+".",products:[],links:[nav("Contact","/#contact"),nav("Engineering portfolio","/work/")]};
+    if(/\b(engineering|case stud\w*|technical portfolio|professional portfolio|selected work)\b/.test(q))return {answer:"Explore the studio's documented engineering work, including TableArc, INKLITH and AGENT/FAULT. The case studies distinguish implementation evidence from development goals.",products:[],links:[nav("Work portfolio","/work/"),nav("TableArc","/work/tablearc/"),nav("INKLITH","/work/inklith/"),nav("AGENT/FAULT","/work/agent-fault/")]};
+    if(/\b(lab notes|journal|changelog|release notes|development journal)\b/.test(q))return {answer:"Lab Notes is the studio's development journal. Consult the individual product pages for current access and limitations.",products:[],links:[nav("Lab Notes","/journal/")]};
+    if(/\b(featured|flagship|strongest|working projects|recommended|recommend|start here|best projects)\b/.test(q)){
+      const list=ranked(all.filter(p=>p.featuredRank));
+      return {answer:"Start with our selected working projects, in studio priority order:\n"+list.map(p=>p.name+" — "+p.status+"; "+p.access).join("\n")+".",products:list,links:[nav("Project directory","/discover/")]};
     }
-    const division = /\b(media|video|videos|essay|essays|watch)\b/.test(q)?"media":/\b(games|game|tabletop|card games)\b/.test(q)?"games":/\b(tools|software|utility|utilities)\b/.test(q)?"tools":/\b(worlds|sourcebooks|adventures)\b/.test(q)?"worlds":/\b(interactive|rpg)\b/.test(q)?"interactive":null;
-    if (division) {
-      const list=studioPortfolio.products.filter(function(p){return p.division===division;});
-      return {answer:"GreenKappa "+division.charAt(0).toUpperCase()+division.slice(1)+": "+list.map(function(p){return p.name+" — "+p.status;}).join("; ")+".",products:list};
+    if(/\b(play|playable|try|available|public|download|launch|working software)\b/.test(q)&&!/\b(essay|essays|watch|video|videos)\b/.test(q)){
+      const games=/\b(game|games|play|playable)\b/.test(q)&&!/\b(software|tools)\b/.test(q);
+      const list=ranked(all.filter(p=>p.featuredRank&&(games?p.experience==="play":["play","try"].includes(p.experience))));
+      return {answer:(games?"For public play, start with AGENT/FAULT.":"These are the selected interactive experiences. Access varies:") +"\n"+list.map(p=>p.name+" — "+p.access+".").join("\n")+(games?"\nOther games are listed in the Games catalog.":""),products:list,links:[nav(games?"Games catalog":"Project directory",games?"/card-games/":"/discover/")]};
     }
-    if (/\b(greenkappa|studio|projects|portfolio|products|who|help|hello|hi|about|what do you do)\b/.test(q)) return {answer:"I am Arcana, the GreenKappa Labs studio assistant. Strange ideas. Serious systems. The studio develops interactive RPG software, original games, tabletop worlds, creative technology, operational tools and video essays. Ask me about TableArc, INKLITH, AGENT/FAULT, KappaDex Live, other projects, access or development status.",products:[]};
-    return {answer:"I don't have a verified public answer to that question. Ask about a named GreenKappa Labs project, what you can try, or how to contact the studio. I won't invent private details or unverified release claims.",products:[]};
+    const division=/\b(media|video|videos|essay|essays|watch|youtube|channel)\b/.test(q)?"media":/\b(games|game|tabletop)\b/.test(q)?"games":/\b(tools|software|utilities)\b/.test(q)?"tools":/\b(worlds|sourcebooks|adventures)\b/.test(q)?"worlds":/\b(interactive|rpg)\b/.test(q)?"interactive":null;
+    if(division){
+      const list=ranked(all.filter(p=>p.division===division&&p.id!=="bi-panic"));
+      return {answer:"GreenKappa "+divisionLabels[division]+":\n"+list.map(p=>p.name+" — "+p.status).join("\n")+".",products:list,links:[nav(divisionLabels[division]+" catalog",studioRoutes[division]),...(division==="media"?[nav("Studio YouTube",studioPortfolio.studio.youtube)]:[])]};
+    }
+    if(/\b(greenkappa|studio|projects|portfolio|products|who|help|hello|hi|about|what do you do)\b/.test(q))return {answer:"I'm Arcana, the GreenKappa Labs studio navigator. "+studioPortfolio.studio.tagline+" Explore original games, interactive experiences, creative software, illustrated worlds and video essays. I use the public studio registry and distinguish previews, private alphas and released material.",products:ranked(all.filter(p=>p.featuredRank)),links:[nav("Explore studio","/discover/"),nav("Work","/work/")]};
+    return {answer:"I don't have a verified public answer to that question. Try a project name, a division, what you can play, or the engineering portfolio.",products:[],links:[nav("Project directory","/discover/")]};
   }
-  function renderStudioSources(products) {
-    const container = $("arcanaWidgetSources");
-    if (!container) return;
-    container.innerHTML = (products||[]).map(function(p){return '<a href="'+escapeHtml(p.route)+'">'+escapeHtml(p.name)+' · '+escapeHtml(p.status)+'</a>';}).join(" ");
-    container.hidden = !(products||[]).length;
+  function safeLink(url){try{const u=new URL(url,location.origin);return u.protocol==="https:"||u.origin===location.origin?u.href:null}catch{return null}}
+  function renderStudioSources(products,links=[]){
+    const container=$("arcanaWidgetSources");if(!container)return;
+    const destinations=[];
+    for(const p of products||[]){
+      destinations.push(nav(p.name,p.route));
+      if(p.actionUrl&&p.actionUrl!==p.route)destinations.push(nav(p.actionLabel||"Open "+p.name,p.actionUrl));
+      if(p.id==="agent-fault"&&p.launchTargets?.cascade)destinations.push(nav("Play Cascade",p.launchTargets.cascade));
+    }
+    destinations.push(...links);
+    container.replaceChildren();
+    const seen=new Set();
+    for(const d of destinations){
+      const url=safeLink(d.url);if(!url||seen.has(url))continue;seen.add(url);
+      const link=document.createElement("a");link.href=url;link.textContent=d.label;container.appendChild(link);
+    }
+    container.hidden=!seen.size;
   }
 
   let history = [];
@@ -253,19 +269,19 @@
         </div>
 
         <button id="arcanaAssistantLauncher" class="arcana-assistant-launcher" type="button"
-          aria-haspopup="dialog" aria-expanded="false" aria-controls="arcanaAssistantPanel">
-          <span class="arcana-launcher-avatar"><img src="${ASSET_ROOT}idle.gif" alt=""></span>
+          aria-label="Open Arcana studio navigator" aria-haspopup="dialog" aria-expanded="false" aria-controls="arcanaAssistantPanel">
+          <span class="arcana-launcher-avatar"><img src="/assets/arcana/studio-navigator.svg" alt=""></span>
           <span class="arcana-launcher-copy"><b>Ask Arcana</b><small>GreenKappa Labs assistant</small></span>
           <i aria-hidden="true"></i>
         </button>
 
         <section id="arcanaAssistantPanel" class="arcana-assistant-panel" role="dialog"
-          aria-modal="false" aria-labelledby="arcanaAssistantTitle" aria-hidden="true">
+          aria-modal="false" aria-labelledby="arcanaAssistantTitle" aria-hidden="true" inert>
           <header class="arcana-assistant-header">
             <div class="arcana-assistant-identity">
-              <span class="arcana-header-avatar"><img id="arcanaWidgetSprite" src="${ASSET_ROOT}idle.gif" alt=""></span>
+              <span class="arcana-header-avatar"><img id="arcanaWidgetSprite" src="/assets/arcana/studio-navigator.svg" alt=""></span>
               <span>
-                <strong id="arcanaAssistantTitle">Ask Arcana</strong>
+                <strong id="arcanaAssistantTitle">Arcana</strong>
                 <small id="arcanaWidgetStatus"><i></i><span>Starting guide</span></small>
               </span>
             </div>
@@ -274,7 +290,7 @@
               <span>Answer style</span>
               <select id="arcanaWidgetMode" aria-label="Arcana answer style">
                 <option value="recruiter">Quick</option>
-                <option value="technical">Technical</option>
+                <option value="technical">Technical</option><option value="tablearc-ai">TableArc AI (online)</option>
               </select>
             </label>
 
@@ -287,7 +303,7 @@
               <div class="arcana-widget-message-avatar">A</div>
               <div class="arcana-widget-bubble">
                 <strong>Arcana</strong>
-                <p>Hi. I’m Arcana, the GreenKappa Labs assistant. Ask about our games, interactive worlds, creative software, operational tools, or what you can try today.</p>
+                <p>Explore the studio with me. I use the public project registry, without calling an AI service by default.</p>
               </div>
             </article>
           </div>
@@ -295,7 +311,7 @@
           <div id="arcanaWidgetPrompts" class="arcana-widget-prompts" aria-label="Suggested questions">
             <button type="button" data-arcana-widget-question="What does GreenKappa Labs make?">Explore the studio</button>
             <button type="button" data-arcana-widget-question="Which games can I play?">What can I play?</button>
-            <button type="button" data-arcana-widget-question="What is INKLITH?">Explore INKLITH</button>
+            <button type="button" data-arcana-widget-question="Which working projects do you recommend?">Selected projects</button><button type="button" data-arcana-widget-question="Show me the engineering portfolio">Engineering work</button><button type="button" data-arcana-widget-question="Which essays can I watch?">Watch essays</button><button type="button" data-arcana-widget-question="Explore fictional worlds">Worlds</button>
           </div>
 
           <div id="arcanaWidgetSources" class="arcana-widget-sources" hidden></div>
@@ -307,7 +323,7 @@
                 placeholder="Type a question…"></textarea>
               <button id="arcanaWidgetSend" type="submit" aria-label="Send question">→</button>
             </div>
-            <small>Enter sends · Shift + Enter adds a line · Do not submit sensitive information</small>
+            <small>Local studio reference by default. TableArc AI mode sends a named TableArc question to the existing online service. Do not submit sensitive information.</small>
           </form>
         </section>
       </div>`;
@@ -326,11 +342,7 @@
   }
 
   function setSprite(name) {
-    const sprite = $("arcanaWidgetSprite");
-    const launcher = document.querySelector(".arcana-launcher-avatar img");
-    const source = ASSET_ROOT + name + ".gif";
-    if (sprite) sprite.src = source;
-    if (launcher && name !== "review") launcher.src = source;
+    const assistant=$("arcanaAssistant");if(assistant)assistant.dataset.activity=name;
   }
 
   function addMessage(role, text, pendingId) {
@@ -443,7 +455,8 @@
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000)
     });
 
     const data = await response.json().catch(function () { return {}; });
@@ -483,14 +496,14 @@
     const matched = matchProducts(clean);
     // Only explicitly named original TableArc questions may use the legacy TableArc AI.
     // Do not transmit studio-wide history to that service.
-    const originalOnly = matched.length === 1 && matched[0].id === "tablearc";
+    const originalOnly = matched.length === 1 && matched[0].id === "tablearc" && mode?.value === "tablearc-ai";
     if (!originalOnly || !CONFIG.apiEndpoint) {
-      const local = studioAnswer(clean, priorHistory);
+      const local = studioAnswer(clean, priorHistory, mode?.value==="technical");
       updateMessage(pendingId, local.answer);
-      renderStudioSources(local.products);
+      renderStudioSources(local.products, local.links);
       history.push({role:"assistant",content:local.answer});
       history=history.slice(-8);
-      setStatus("Studio reference", "offline", "Grounded in the public portfolio; not a live AI response.");
+      setStatus("Studio reference", "ready", "Grounded in the public portfolio; no AI request.");
       setSprite("waving");
       busy=false;
       if(send) send.disabled=false;
@@ -502,7 +515,7 @@
       const data = await postChat({
         question: clean,
         history: [],
-        mode: mode ? mode.value : "recruiter"
+        mode: "technical"
       });
 
       const answer = String(data.answer || "I could not produce an answer.").trim();
@@ -513,9 +526,9 @@
       setStatus("TableArc AI online", "ready", "Legacy TableArc-specific service.");
       setSprite("waving");
     } catch (error) {
-      const fallback = studioAnswer(clean, priorHistory);
+      const fallback = studioAnswer(clean, priorHistory, mode?.value==="technical");
       updateMessage(pendingId, fallback.answer);
-      renderStudioSources(fallback.products);
+      renderStudioSources(fallback.products, fallback.links);
       history.push({ role: "assistant", content: fallback.answer });
       history = history.slice(-8);
       setStatus("Built-in guide active", "offline", error && error.message ? error.message : "The live AI request failed.");
@@ -542,10 +555,12 @@
     lastFocusedElement = document.activeElement;
     isOpen = true;
     assistant.dataset.state = "open";
+    panel.inert=false;
     panel.setAttribute("aria-hidden", "false");
+    launcher.inert=true;
     launcher.setAttribute("aria-expanded", "true");
     if (nudge) nudge.hidden = true;
-    sessionStorage.setItem("arcana-nudge-dismissed", "1");
+    try {sessionStorage.setItem("arcana-nudge-dismissed", "1");} catch {}
     updateBodyLock();
 
     window.requestAnimationFrame(function () {
@@ -564,7 +579,9 @@
 
     isOpen = false;
     assistant.dataset.state = "closed";
+    panel.inert=true;
     panel.setAttribute("aria-hidden", "true");
+    launcher.inert=false;
     launcher.setAttribute("aria-expanded", "false");
     updateBodyLock();
 
@@ -627,7 +644,7 @@
 
     nudgeClose.addEventListener("click", function () {
       $("arcanaNudge").hidden = true;
-      sessionStorage.setItem("arcana-nudge-dismissed", "1");
+      try {sessionStorage.setItem("arcana-nudge-dismissed", "1");} catch {}
     });
 
     document.addEventListener("keydown", function (event) {
@@ -638,15 +655,17 @@
 
     setStatus("Loading studio reference", "loading");
     studioReady.then(function(data) {
-      setStatus(data ? "Studio reference ready" : "Studio reference unavailable", "offline", "Public portfolio; live AI is currently scoped to original TableArc.");
+      setStatus(data ? "Studio reference ready" : "Studio reference unavailable", data?"ready":"offline", "Local public portfolio. Original TableArc AI is opt-in.");
     });
 
-    if (sessionStorage.getItem("arcana-nudge-dismissed") === "1") {
-      $("arcanaNudge").hidden = true;
-    } else {
-      window.setTimeout(function () {
-        if (!isOpen && $("arcanaNudge")) $("arcanaNudge").classList.add("visible");
-      }, 900);
+    // Avoid an unsolicited floating overlay; the launcher is sufficient.
+    $("arcanaNudge").hidden=true;
+    const currentPath=location.pathname;
+    const contextQuestions=[["/tablearc/lite/","What is TableArc Lite?"],["/tablearc-red/","What is TableArc RED?"],["/tablearc/","Compare TableArc editions"],["/tools/inklith/","Compare INKLITH editions"],["/tools/kappadex/","What is KappaDex Live?"],["/card-games/agent-fault/","What is AGENT/FAULT?"],["/media/","Which essays can I watch?"]]; 
+    const contextual=contextQuestions.find(([prefix])=>currentPath.startsWith(prefix));
+    if(contextual){
+      const prompts=$("arcanaWidgetPrompts"),button=document.createElement("button");
+      button.type="button";button.textContent="About this page";button.addEventListener("click",()=>ask(contextual[1]));prompts.prepend(button);
     }
 
     if (window.location.hash === "#ask-arcana") {
