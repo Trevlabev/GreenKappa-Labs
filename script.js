@@ -123,23 +123,9 @@
         tab.classList.toggle("is-active", i === activeIndex);
         tab.setAttribute("aria-current", String(i === activeIndex));
       });
-      const activeTab = tabs[activeIndex];
-      if (activeTab && activeTab.parentElement) { const strip=activeTab.parentElement; const left=activeTab.offsetLeft-strip.offsetLeft; if(left<strip.scrollLeft||left+activeTab.offsetWidth>strip.scrollLeft+strip.clientWidth) strip.scrollLeft=Math.max(0,left-strip.clientWidth/2+activeTab.offsetWidth/2); }
       if (position) position.textContent = "Viewing " + (slot+1) + " of " + visible.length + " · " + slides[activeIndex].dataset.slideName;
     }
     slides.forEach(slide => { slide.dataset.slideName = slide.getAttribute("aria-label").split(": ").slice(1).join(": ") || "Featured project"; });
-    // Use existing approved slide artwork for a scrollable, labelled filmstrip.
-    tabs.forEach((tab,i) => {
-      const source = slides[i]?.querySelector("img");
-      if (!source) return;
-      const thumb = document.createElement("img");
-      thumb.alt = ""; thumb.loading = "lazy"; thumb.decoding = "async";
-      thumb.src = source.getAttribute("src");
-      const name = document.createElement("span");
-      name.textContent = tab.getAttribute("aria-label").replace(/^Show /,"");
-      tab.replaceChildren(thumb,name);
-      tab.classList.add("gkl-showcase-thumb");
-    });
     function controls() {
       if (!pause) return;
       pause.textContent = paused ? "Play" : "Pause";

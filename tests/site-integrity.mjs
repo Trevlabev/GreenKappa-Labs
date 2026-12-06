@@ -72,9 +72,11 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const home=html.get('index.html')||'';
  const slides=[...home.matchAll(/<article\b[^>]*\bdata-showcase-slide\b[^>]*\baria-label="(\d+) of (\d+): ([^"]+)"/g)];
  const tabs=[...home.matchAll(/<button\b[^>]*\bdata-showcase-tab="(\d+)"[^>]*\baria-label="([^"]+)"[^>]*>/g)];
- if(slides.length!==12||tabs.length!==slides.length)fail('index.html','expected 12 synchronized portfolio slides and controls');
+ if(slides.length!==10||tabs.length!==slides.length)fail('index.html','expected 10 synchronized portfolio slides and controls');
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
+ if(slides[0]?.[3]!=='TableArc'||slides.some(s=>/TableArc Lite|INKLITH Lite|No Such Room|Flowglass|FilingProof|CourtFlow/i.test(s[3])))fail('index.html','gallery should preserve approved art without duplicate Lite or unlisted slides');
+ if(fs.readFileSync('script.js','utf8').includes('gkl-showcase-thumb'))fail('script.js','gallery must retain compact controls');
  const expectedCategories=['all','interactive','games','worlds','tools','media'];
  for(const category of expectedCategories.slice(1))if(!home.includes('data-focused-catalog="'+category+'" hidden'))fail('index.html','missing focused catalog '+category);
  if(!home.includes('data-portfolio-overview><section class="gkl-studio-film"'))fail('index.html','studio film must be overview-only');
@@ -85,7 +87,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(!home.includes('data-video-id="JGyx11ttAOQ"')||home.indexOf('class="gkl-studio-film"')<home.indexOf('class="gkl-showcase-footnote"'))fail('index.html','studio film missing or not below gallery');
  for(const [page,id] of [['media/recursive-nature-of-reality/index.html','b68idzgaCng'],['media/horror-of-bureaucracy/index.html','_JQugnsHGEg']])if(!(html.get(page)||'').includes('data-video-id="'+id+'"'))fail(page,'verified essay player missing');
  const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
- if(kd!==3||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex curated gallery position');
+ if(kd!==6||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must follow Universe Sourcebooks');
  const kdSlide=home.match(/<article\b[^>]*gkl-portfolio-kappadex[^>]*>[\s\S]*?<\/article>/);
  if(!kdSlide||!kdSlide[0].includes('href="tools/kappadex/"')||!kdSlide[0].includes('kappadex-live-logo.webp')||!kdSlide[0].includes('broadcast-showcase.svg'))fail('index.html','KappaDex gallery link or hero assets missing');
 }
