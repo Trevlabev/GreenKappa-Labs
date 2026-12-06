@@ -12,3 +12,5 @@
 .gkl-related{background:#12241d;color:#edf1e8;padding:clamp(1.5rem,5vw,3.5rem) clamp(1rem,5vw,4rem);margin-top:2rem}.gkl-related h2{font:700 clamp(1.4rem,3vw,2.3rem)/1.2 system-ui;margin:0 0 1rem;color:#edf1e8}.gkl-related>div{display:flex;flex-wrap:wrap;gap:.7rem}.gkl-related a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #527768;border-radius:5px;padding:.5rem .8rem;color:#bce7ce;text-decoration:none}
 .gkl-subpage-kicker{font:700 .78rem/1.4 system-ui;text-transform:uppercase;letter-spacing:.08em}
 @media(max-width:700px){.gkl-studio-context{display:grid;gap:.3rem}.gkl-section-nav,.gkl-context-launch{padding-bottom:.2rem}.gkl-studio-context .gkl-context-launch a{white-space:normal;flex:1}.gkl-related>div{display:grid}}
+
+.gkl-playtest-disclosure{margin:0;font-size:.8rem;color:#bce7ce}

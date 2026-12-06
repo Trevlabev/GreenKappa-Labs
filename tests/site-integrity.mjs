@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];
-const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/not-to-scale/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','playground/index.html','playground/not-to-scale/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','flowglass/index.html','filingproof/index.html','courtflow/index.html','tools/handoff-atlas/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','work/courtflow/index.html','work/flowglass/index.html','privacy.html'];
+const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.
 const appMounts=[
@@ -153,6 +153,16 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
     }
     const directoryIds=[...directory.matchAll(/data-product-id="([^"]+)"/g)].map(m=>m[1]);
     if(directoryIds.length!==registry.products.filter(p=>p.visibility!=='unlisted').length||new Set(directoryIds).size!==directoryIds.length)fail('discover/index.html','directory and registry inventory mismatch');
+    const featured=registry.products.filter(p=>p.featuredRank).sort((a,b)=>a.featuredRank-b.featuredRank).map(p=>p.id);
+    const home=html.get('index.html')||'';
+    const experience=home.match(/<section class="gkl-experience"[\s\S]*?<\/section>/)?.[0]||'';
+    const actual=[...experience.matchAll(/data-product-id="([^"]+)"/g)].map(m=>m[1]);
+    if(featured.join(',')!==actual.join(','))fail('index.html','curated working projects order mismatch');
+    for(const p of ["playground/index.html","playground/not-to-scale/index.html","card-games/not-to-scale/index.html","flowglass/index.html","filingproof/index.html","courtflow/index.html","tools/handoff-atlas/index.html","work/courtflow/index.html","work/flowglass/index.html"]){
+      const page=html.get(p)||'';
+      if(!page.includes('name="robots" content="noindex,follow"'))fail(p,'unlisted route missing noindex');
+      if(urls.includes(domain+'/'+p.replace(/index\.html$/,'')))fail('sitemap.xml','unlisted route indexed '+p);
+    }
     const af=registry.products.find(p=>p.id==='agent-fault');
     for(const target of Object.values(af.launchTargets)){
       for(const page of ['index.html','card-games/index.html','card-games/agent-fault/index.html']){

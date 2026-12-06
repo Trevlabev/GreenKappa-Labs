@@ -1,0 +1,3 @@
+# Curated portfolio
+
+Featured order: TableArc Lite, INKLITH Lite, AGENT/FAULT, KappaDex Live, BI PANIC!. The order is editorial (complexity and implementation maturity), not release certification. The browser candidate and private studio access are labelled separately. Seven registry projects are unlisted; related standalone pages and Playground are noindex and omitted from sitemap. Existing source, assets and direct routes are retained. Unlisted is not authentication. Shared subpage chrome is in studio-subpages.css. The native introduction asset remains pending. Runtime access, responsive rendering and live deployment require independent verification.
