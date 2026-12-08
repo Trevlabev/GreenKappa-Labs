@@ -25,6 +25,31 @@ test("password auth, same-origin login, expiry generation, logout and protected 
   assert.equal(cookie,"__Host-vf_login="+csrf);
   return worker.fetch(post("/auth/login",{...data,csrf},origin,cookie,siteHeader),env);
  }
+ // Multiple desktop tabs must keep the same valid challenge; cross-site POST must not replace it.
+ const first=await worker.fetch(get("/login"),env);
+ const firstCookie=first.headers.get("set-cookie").split(";")[0];
+ const firstCsrf=(await first.text()).match(/name="csrf" value="([0-9a-f]{64})"/)[1];
+ assert.match(first.headers.get("set-cookie"),/Secure; HttpOnly; SameSite=Lax; Max-Age=1800/);
+ const second=await worker.fetch(get("/login",firstCookie),env);
+ assert.equal(second.headers.get("set-cookie").split(";")[0],firstCookie);
+ assert.equal((await second.text()).match(/name="csrf" value="([0-9a-f]{64})"/)[1],firstCsrf);
+ assert.equal((await worker.fetch(get("/auth/login"),env)).headers.get("location"),"/login");
+ const fields={role:"owner",password:env.STUDIO_OWNER_PASSWORD,csrf:firstCsrf};
+ const blocked=await worker.fetch(post("/auth/login",fields,"https://other.example.test",firstCookie,"cross-site"),env);
+ assert.equal(blocked.status,403);
+ assert.equal(blocked.headers.get("set-cookie"),null);
+ const missing=await worker.fetch(post("/auth/login",fields,site,""),env);
+ assert.equal(missing.status,403);assert.match(await missing.text(),/cookie missing, expired or invalid/);
+ const stale=await worker.fetch(post("/auth/login",{...fields,csrf:"0".repeat(64)},site,firstCookie),env);
+ assert.equal(stale.status,403);assert.match(await stale.text(),/form is stale/);
+ assert.equal(stale.headers.get("set-cookie").split(";")[0],firstCookie);
+ const duplicate=await worker.fetch(post("/auth/login",fields,site,firstCookie+"; "+firstCookie),env);
+ assert.equal(duplicate.status,403);
+ assert.equal(values.has("attempts"),false,"Rejected challenges must not reserve password attempts");
+ const fromFirst=await worker.fetch(post("/auth/login",fields,site,firstCookie),env);
+ assert.equal(fromFirst.status,303);
+ assert.match(fromFirst.headers.get("set-cookie"),/Secure; HttpOnly; SameSite=Strict/);
+ assert.equal((await authorize(get("/",fromFirst.headers.get("set-cookie").split(";")[0]),env)).role,"owner");
  assert.equal(await authorize(get("/"),env),null);
  assert.equal((await worker.fetch(get("/api/library"),env)).status,401);
  assert.equal((await worker.fetch(get("/app.mjs"),env)).headers.get("location"),"/login");
