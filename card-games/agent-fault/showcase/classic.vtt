@@ -1,0 +1,76 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.184
+Agent Fault is a party game for four to
+eight players, built around the
+
+00:00:04.184 --> 00:00:07.459
+idea that making an artificial
+intelligence fail at its job can be
+
+00:00:07.459 --> 00:00:11.260
+considerably more entertaining than
+watching it succeed.
+
+00:00:12.000 --> 00:00:14.648
+I designed sixty-six cards across three
+decks.
+
+00:00:14.648 --> 00:00:17.219
+Scenarios establish the objective.
+
+00:00:17.219 --> 00:00:20.789
+Interference cards alter how the AI
+approaches it.
+
+00:00:20.789 --> 00:00:23.929
+And Fault cards introduce hidden
+conditions
+
+00:00:23.929 --> 00:00:26.310
+under which the system can fail.
+
+00:00:27.000 --> 00:00:29.686
+Every round, one player becomes the
+Judge.
+
+00:00:29.686 --> 00:00:32.414
+They reveal the assignment, secretly
+give the
+
+00:00:32.414 --> 00:00:34.770
+AI a personality, and draw a Fault card.
+
+00:00:34.770 --> 00:00:39.290
+Everyone else independently decides how
+they want to interfere with it.
+
+00:00:40.000 --> 00:00:42.969
+The submissions are shuffled
+anonymously, and the
+
+00:00:42.969 --> 00:00:44.784
+AI generates a response to each one.
+
+00:00:44.784 --> 00:00:49.419
+The Judge rewards their favorite, with
+an additional point available for
+
+00:00:49.419 --> 00:00:52.640
+triggering one of the established
+failure conditions.
+
+00:00:53.000 --> 00:00:56.762
+What I particularly enjoy about this
+kind of game design is that I don't
+
+00:00:56.762 --> 00:00:59.578
+have to write every possible joke.
+
+00:00:59.578 --> 00:01:03.784
+I design the conditions under which
+something funny might happen.
+
+00:01:03.784 --> 00:01:06.350
+The players and the AI figure out the
+rest.

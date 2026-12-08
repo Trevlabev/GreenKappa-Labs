@@ -64,7 +64,8 @@ function copyDirectory(relativeDirectory) {
       if (!excludedDirectories.has(entry.name)) copyDirectory(relativePath);
       continue;
     }
-    if (!entry.isFile() || !extensions.has(extname(entry.name).toLowerCase())) continue;
+    const approvedShowcaseMedia = relativePath.split(sep).join('/').startsWith('card-games/agent-fault/showcase/') && ['.mp3', '.vtt'].includes(extname(entry.name).toLowerCase());
+    if (!entry.isFile() || (!extensions.has(extname(entry.name).toLowerCase()) && !approvedShowcaseMedia)) continue;
     if (/\.(?:test|spec)\.[cm]?js$/i.test(entry.name)) continue;
     copyPublicFile(relativePath);
   }
