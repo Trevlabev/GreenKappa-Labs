@@ -15,7 +15,7 @@ import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
-import {readPlanarGuides,planarArtboardPath} from "./planar-completion.mjs";
+import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
 import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
@@ -31,6 +31,7 @@ import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentation
 import {compositeGeometryKey,effectiveProfiles,canRebuildSelected,tracePathRecords,referenceGroups,boundaryBand,compareSeam,nearestSharedPaint,validateCompositeBudget} from "./composite-reconstruction.mjs";
 import {applyCompositeFinish,replaceRegisteredGroup,assertReplaceableGroup} from "./reconstruction-finish.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
+import {createMotionZip,motionRange,motionLayerPath} from "./motion-export.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
@@ -274,7 +275,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    let opaque=true;for(let cur=el;cur;cur=cur.parentElement){if(["opacity","fill-opacity"].some(k=>cur.hasAttribute(k)&&Number(cur.getAttribute(k))!==1)){opaque=false;break;}}
    return {id:el.id,role:el.getAttribute("data-vf-art-role")||"",color,eligible:surfaceEligible(el)&&!el.closest("[mask],[clip-path],[data-vf-sculpt]")&&!owned.has(el.id)&&opaque};
   });
-  return planSceneMaterial(descriptors,state.effects,{material:$("scene-material").value,strength:Number($("scene-material-strength").value)/100,angle:Number($("scene-material-angle").value),replaceExisting:$("scene-material-replace").checked});
+  return planSceneMaterial(descriptors,state.effects,{material:$("scene-material").value,strength:Number($("scene-material-strength").value)/100,angle:Number($("scene-material-angle").value),replaceExisting:$("scene-material-replace").checked,form:$("scene-material-form").value,protectInk:$("scene-material-protect-ink").checked});
  }
  function sceneMaterialStatus(){
   if(!state)return;
@@ -283,7 +284,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("scene-material-preview").disabled=!plan.changed||directorBusy||localBusy;
   }catch(e){$("scene-material-status").textContent=e.message;$("scene-material-preview").disabled=true;}
  }
- for(const id of ["scene-material","scene-material-strength","scene-material-angle","scene-material-replace"])$(id).addEventListener("input",sceneMaterialStatus);
+ for(const id of ["scene-material","scene-material-strength","scene-material-angle","scene-material-replace","scene-material-form","scene-material-protect-ink"])$(id).addEventListener("input",sceneMaterialStatus);
  $("scene-material-preview").onclick=()=>{if(localBusy||directorBusy)return;try{
   const key=JSON.stringify(state),plan=localSceneMaterialPlan();if(!plan.changed)throw Error("No eligible tagged base or plane regions.");
   const next={...structuredClone(state),effects:plan.effects,name:treatmentName(state,"Role-aware material")};
@@ -1497,7 +1498,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function updateMask(fn){try{maskReady();rememberMask();editMask=fn(editMask||new Uint8Array(guideCanvas.width*guideCanvas.height));drawGuide();}catch(e){traceStatus(e.message);}}
  $("trace-guide-edit-mask").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a named region first.");resetMaskDraft();editingGuide=i;editMask=partitionSemanticRegions(guideCanvas.width,guideCanvas.height,[region]).labels;$("trace-guide-mode").value="mask";$("trace-guide-name").value=region.name;$("trace-guide-protect").checked=region.protect;syncGuideMode();drawGuide();traceStatus("Edit the mask, then Update named region to commit. Existing region remains unchanged until update.");}catch(e){traceStatus(e.message);}};
  function currentTraceProfile(){return normalizeComponentProfile({detail:Number($("trace-detail").value),colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked});}
- function setTraceProfile(p){$("trace-detail").value=p.detail;$("trace-colors").value=p.colors;$("trace-min").value=p.minArea;$("trace-white").checked=p.removeWhite;$("trace-smooth").checked=p.smoothing;}
+ function setTraceProfile(p){$("trace-preset").value="custom";$("trace-detail").value=p.detail;$("trace-colors").value=p.colors;$("trace-min").value=p.minArea;$("trace-white").checked=p.removeWhite;$("trace-smooth").checked=p.smoothing;}
+ const tracePresets=Object.freeze({simple:{detail:128,colors:8,minArea:8,smoothing:false},clean:{detail:192,colors:16,minArea:4,smoothing:true},detail:{detail:320,colors:32,minArea:3,smoothing:true},precision:{detail:448,colors:48,minArea:2,smoothing:true},maximum:{detail:512,colors:64,minArea:1,smoothing:true}});
+ const extendedTrace=p=>p.detail>320||p.colors>32;
+ $("trace-preset").onchange=()=>{if($("trace-start").disabled){$("trace-preset").value="custom";return;}const p=tracePresets[$("trace-preset").value];if(!p)return;const preset=$("trace-preset").value;setTraceProfile({...p,removeWhite:$("trace-white").checked});$("trace-preset").value=preset;discardTrace();syncCompositeControls();traceStatus("Reconstruction level set. For a named component, save these settings as its profile before rebuilding.");};
+ for(const id of ["trace-detail","trace-colors","trace-min","trace-smooth","trace-white"])$(id).addEventListener("change",()=>{$("trace-preset").value="custom";discardTrace();syncCompositeControls();});
  function syncGuideProfile(){
   const r=guideRegions[Number($("trace-guide-list").value)],p=r?.profile;
   $("trace-guide-profile-status").textContent=!r?"No selected component.":p?r.name+" · "+p.detail+" px crop · "+p.colors+" colors · min "+p.minArea+" samples"+(r.protect?" · protection overrides merging/smoothing":""):r.name+" · uses current trace settings.";
@@ -1608,7 +1613,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const reference=previous&&rebuild?previous.reference:await (async()=>{
    traceStatus("Building shared boundary reference…");
    const rgba=traceSample(img,{sx:0,sy:0,sw:W,sh:H,width:w,height:h},regions,null);
-   const result=await compositeWorker(rgba,w,h,{colors:global.colors,minArea:global.minArea,removeWhite:global.removeWhite,smoothing:false,semanticRegions:regions},stale);
+   const result=await compositeWorker(rgba,w,h,{colors:global.colors,minArea:global.minArea,removeWhite:global.removeWhite,smoothing:false,extended:global.colors>32,semanticRegions:regions},stale);
    const records=tracePathRecords(result),groups=referenceGroups(result,records,regions.length),labels=partitionSemanticRegions(w,h,regions).labels;
    return {groups,labels,palette:[...new Set(records.map(p=>p.fill))]};
   })();
@@ -1625,7 +1630,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     let rgba;
     try{rgba=traceSample(img,crop,regions,i);}catch(e){if(!/Region has no owned samples/.test(e.message))throw e;}
     if(rgba&&rgba.some((v,j)=>j%4===3&&v>=96)){
-     const comparison=rgba.slice(),trace=await compositeWorker(rgba,crop.width,crop.height,{colors:profile.colors,minArea:region.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:region.protect?false:profile.smoothing},stale);
+     const comparison=rgba.slice(),trace=await compositeWorker(rgba,crop.width,crop.height,{colors:profile.colors,minArea:region.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:region.protect?false:profile.smoothing,extended:extendedTrace(profile)},stale);
      let result=trace;
      if(!region.protect){try{result=await refineNativeTrace(trace,comparison,{cancelled:stale});}catch(e){if(stale())throw e;}}
      if(stale())throw Error("Reconstruction canceled or source changed.");
@@ -1713,6 +1718,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(stale())throw Error("Canvas or source changed. Trace again.");
    if(!img.complete||!img.naturalWidth)throw Error("Reference is still loading.");
    const component=componentOnly?semanticRegions[componentIndex]:null;if(componentOnly&&!component)throw Error("Select a named component first.");const profile=component?.profile||currentTraceProfile(),crop=component?componentFrame(semanticRegions,componentIndex,img.naturalWidth,img.naturalHeight,profile.detail):null;
+   if(guided&&!crop&&profile.detail>320)throw Error("For Precision or Maximum with named regions, choose independent component or composite scope; full-frame guided partition uses a 320 px grid.");
    const long=profile.detail,scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=crop?crop.width:Math.max(1,Math.round(img.naturalWidth*scale)),height=crop?crop.height:Math.max(1,Math.round(img.naturalHeight*scale));
    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Image processing unavailable.");
    if(crop)ctx.drawImage(img,crop.sx,crop.sy,crop.sw,crop.sh,0,0,width,height);else ctx.drawImage(img,0,0,width,height);let rgba=ctx.getImageData(0,0,width,height).data;canvas.width=canvas.height=1;if(crop)rgba=extractComponentRGBA(rgba,width,height,semanticRegions,componentIndex,"source",crop.frame).rgba;const comparison=hybrid?rgba.slice():null;
@@ -1735,7 +1741,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     finally{if(traceGeneration===token)stopTrace();}
    };
    worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try lower detail.");}};
-   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
+   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,extended:extendedTrace(profile),...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
   }catch(e){if(traceGeneration===token){stopTrace();discardTrace();traceStatus(e.message);}}
  };
  $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate",guided=$("trace-engine").value==="guided",context=pendingComposite;compositeSession=null;discardTrace();if(guided||context)next.id=uid();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{if(!context||context.kind==="composite")clearAI();next.id=uid();}commit(next,null);committedComposite=context?{id:state.id,session:context.session,baselineSVG:context.baselineSVG}:null;syncCompositeControls();traceStatus(context?"Composite draft applied. Undo restores prior artwork; untouched registered groups can be selectively replaced in this session.":ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
@@ -1832,6 +1838,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    return {mode,layers,rebuilt,comparison:comparePSDComposite(master,rebuilt)};
   }finally{composite.width=composite.height=1;}
  }
+ // Registered animation package: same artboard origin, cropped texture plus offsets, optional editable SVG.
+ $("export-motion").onclick=async()=>{
+  const btn=$("export-motion"),notice=$("motion-status");btn.disabled=true;
+  const say=m=>{notice.textContent=m;status(m);};
+  let composite=null,full=null,layer=null,crop=null;
+  try{
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
+   const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
+   const [w,h]=componentExportSize(vb,Number($("motion-edge").value));
+   const start=Number($("motion-start").value||1),end=Number($("motion-end").value||atoms.length);
+   const range=motionRange(atoms.length,start,end,w,h),includeSVG=$("motion-svg").checked,zip=createMotionZip();
+   const prefix=(source.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"inklith")+"-motion";
+   const encode=async c=>{const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!b)throw Error("PNG encoding failed.");return new Uint8Array(await b.arrayBuffer());};
+   const clear=c=>{if(c)c.width=c.height=1;};
+   const pixels=c=>c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+   const chosen=range.count===atoms.length?svg.cloneNode(true):isolatePSDLayer(svg,mode,range.first,range.last);
+   say("Rendering registered artwork master…");
+   full=await rasterCanvas(svg.cloneNode(true),w,h);zip.add("master.png",await encode(full));clear(full);full=null;
+   zip.add("master.svg",serial(svg));zip.add("artwork.json",JSON.stringify(source));
+   composite=document.createElement("canvas");composite.width=w;composite.height=h;const ctx=composite.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Compositing canvas unavailable.");
+   const records=[];
+   for(let i=range.first;i<range.last;i++){
+    say("Preparing motion layer "+(i+1)+" / "+atoms.length+"…");
+    const name=atoms[i].name,isolated=isolatePSDLayer(svg,mode,i,i+1);
+    if(includeSVG)zip.add(motionLayerPath(i,name,"svg"),serial(isolated));
+    layer=await rasterCanvas(isolated,w,h);ctx.drawImage(layer,0,0);
+    const rgba=pixels(layer),box=cropPSDLayer(name,rgba,w,h),path=motionLayerPath(i,name);
+    crop=document.createElement("canvas");crop.width=box.width;crop.height=box.height;
+    const cropCtx=crop.getContext("2d");if(!cropCtx)throw Error("Layer canvas unavailable.");
+    cropCtx.putImageData(new ImageData(new Uint8ClampedArray(box.rgba),box.width,box.height),0,0);
+    zip.add(path,await encode(crop));
+    records.push({index:i,name,png:path,svg:includeSVG?motionLayerPath(i,name,"svg"):null,x:box.left,y:box.top,width:box.width,height:box.height,pivot:[box.left+box.width/2,box.top+box.height/2],empty:!rgba.some((v,j)=>j%4===3&&v!==0)});
+    clear(crop);crop=null;clear(layer);layer=null;
+   }
+   full=await rasterCanvas(chosen,w,h);const comparison=comparePSDComposite(pixels(full),pixels(composite));
+   zip.add("selected-reference.png",await encode(full));zip.add("reassembled.png",await encode(composite));
+   zip.add("manifest.json",JSON.stringify({format:"inklith.motion-package",version:1,sourceName:source.name,artboard:{width:w,height:h,viewBox:vb,origin:"top-left",units:"pixels"},layerOrder:"back-to-front",mode,totalComponents:atoms.length,range:{start,end},comparison,provenance:{method:"INKLITH materialized document layer isolation",sourceImageOrigin:"not inferred",occludedGeometry:"not reconstructed by export",aiDetector:"not evaluated"},layers:records},null,2));
+   zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
+   const blob=zip.finish();download(blob,prefix+"-"+start+"-"+end+".zip");
+   say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
+  }catch(e){say("Motion package failed: "+e.message);}
+  finally{for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=false;}
+ };
  let preparedPSDReference=null,preparedPSDLayers=null;
  function selectedPSDLayerCanvas(){
   if(!preparedPSDLayers)return null;
@@ -1877,7 +1926,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const count=mode==="components"?componentCount:mode==="compact"?Math.min(8,groupCount):groupCount;
    if(!count)throw Error("Canvas is empty.");
    if(count>(mode==="components"?PSD_COMPONENT_LIMIT:PSD_MAX_LAYERS))throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
-   const resolution=Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
+   const resolution=requested==="components"?Number($("psd-component-edge").value):Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
    let result,master,downsized=false;
    for(let attempt=0;attempt<5;attempt++){
     say(rangeLabel+"Preparing "+count+" "+mode+" at "+w+" × "+h+" px…");
@@ -1886,6 +1935,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     try{result=await renderPSDStack(svg,mode,w,h,master,say);break;}
     catch(e){
      if(e.code!=="PSD_PIXEL_BUDGET"||attempt===4)throw e;
+     if(requested==="components")throw Error("Fixed component batch exceeds the mobile memory budget. Choose fewer components or the same lower batch resolution for every PSD; no batch was silently resized.");
      const edge=Math.max(w,h),ratio=vb[2]/vb[3],areaFactor=Math.min(ratio,1/ratio);
      const safeEdge=Math.floor(Math.sqrt(PSD_STACK_PIXEL_BUDGET/((count+2)*areaFactor)));
      const next=attempt===3?Math.min(edge-1,safeEdge):Math.min(edge-1,Math.floor(edge*Math.min(.8,Math.sqrt(PSD_STACK_PIXEL_BUDGET/e.estimatedPixels)*.90)));
@@ -2192,6 +2242,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  if($("planar-load")){
   let planarBase=null,planarVB=null,planarPoints=[],planarDrawing=null,planarOverlay=null;
   const msg=s=>{$("planar-status").textContent=s;};
+  const curved=()=>$("planar-shape").value==="ellipse",guideCount=()=>curved()?2:4,completion=(guides,v)=>curved()?ellipticalArtboardPath(guides,v):planarArtboardPath(guides,v);
+  $("planar-shape").onchange=()=>{$("planar-guides").value="";planarPoints=[];$("planar-guide-help").textContent=curved()?"Two complete, perpendicular diameters sharing a center (x1 y1 x2 y2, percentages). The artist specifies both visible or inferred endpoints.":"Four supporting edge segments in boundary order (x1 y1 x2 y2, percentages).";try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
   function checkPlanarBase(){if(!state||!planarBase||JSON.stringify(state)!==planarBase)throw Error("Artwork changed. Load the current artwork again.");}
   function drawPlanarGuides(){
    if(!planarDrawing||!planarOverlay)return;
@@ -2199,32 +2251,33 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const guides=readPlanarGuides($("planar-guides").value),v=planarVB,xy=p=>[v[0]+p[0]*v[2]/100,v[1]+p[1]*v[3]/100],r=Math.min(v[2],v[3])*.008;
    for(const g of guides){const a=xy(g[0]),b=xy(g[1]);planarOverlay.append(node("path",{d:"M"+a.join(" ")+"L"+b.join(" "),fill:"none",stroke:"#fbbf24","stroke-width":2,"vector-effect":"non-scaling-stroke","stroke-dasharray":"5 3"}));for(const p of [a,b])planarOverlay.append(node("circle",{cx:p[0],cy:p[1],r,fill:"#fbbf24",stroke:"#20182b","stroke-width":1,"vector-effect":"non-scaling-stroke"}));}
    if(planarPoints.length){const p=xy(planarPoints[0]);planarOverlay.append(node("circle",{cx:p[0],cy:p[1],r,fill:"#fbbf24"}));}
-   if(guides.length===4){const q=planarArtboardPath(guides,v);planarOverlay.append(node("path",{d:q.d,fill:"#44c6bb","fill-opacity":".18",stroke:"#44c6bb","stroke-width":2,"stroke-dasharray":"6 3","vector-effect":"non-scaling-stroke"}));msg("Four guides ready. Cyan indicates the inferred full silhouette, not a verified hidden-pixel mask.");}
-   else msg(guides.length+"/4 edges · "+(planarPoints.length?"tap the second endpoint.":"tap two points along the next supporting edge."));
+   if(guides.length===guideCount()){const q=completion(guides,v);planarOverlay.append(node("path",{d:q.d,fill:"#44c6bb","fill-opacity":".18",stroke:"#44c6bb","stroke-width":2,"stroke-dasharray":"6 3","vector-effect":"non-scaling-stroke"}));msg("Guides ready. Cyan indicates the inferred full silhouette, not a verified hidden-pixel mask.");}
+   else msg(guides.length+"/"+guideCount()+(curved()?" diameters":" edges")+" · "+(planarPoints.length?"tap the second endpoint.":curved()?"tap the endpoints of the next diameter.":"tap two points along the next supporting edge."));
   }
   $("planar-load").onclick=()=>{try{
    if(!state)throw Error("Open artwork first.");planarBase=JSON.stringify(state);planarVB=parseViewBox(parse(state.svg).getAttribute("viewBox"));planarPoints=[];
    planarDrawing=reviewClone(state,"planar-guide-");planarDrawing.setAttribute("width","100%");planarDrawing.removeAttribute("height");planarDrawing.style.cssText="width:100%;height:auto;display:block;max-height:340px;cursor:crosshair;touch-action:manipulation";
    planarOverlay=node("g",{"pointer-events":"none"});planarDrawing.append(planarOverlay);$("planar-canvas").replaceChildren(planarDrawing);
-   planarDrawing.addEventListener("click",event=>{try{checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length>=4)throw Error("Four guides entered. Edit coordinates or clear to start again.");const m=planarDrawing.getScreenCTM();if(!m)throw Error("Guide canvas not ready.");const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse()),v=planarVB,x=(p.x-v[0])*100/v[2],y=(p.y-v[1])*100/v[3];if(x<0||x>100||y<0||y>100)throw Error("Tap inside the artboard.");planarPoints.push([Number(x.toFixed(3)),Number(y.toFixed(3))]);if(planarPoints.length===2){guides.push(planarPoints);planarPoints=[];$("planar-guides").value=guides.map(g=>g.flat().join(" ")).join("\n");}drawPlanarGuides();}catch(e){msg(e.message);}});
+   planarDrawing.addEventListener("click",event=>{try{checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length>=guideCount())throw Error("All guides entered. Edit coordinates or clear to start again.");const m=planarDrawing.getScreenCTM();if(!m)throw Error("Guide canvas not ready.");const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse()),v=planarVB,x=(p.x-v[0])*100/v[2],y=(p.y-v[1])*100/v[3];if(x<0||x>100||y<0||y>100)throw Error("Tap inside the artboard.");planarPoints.push([Number(x.toFixed(3)),Number(y.toFixed(3))]);if(planarPoints.length===2){guides.push(planarPoints);planarPoints=[];$("planar-guides").value=guides.map(g=>g.flat().join(" ")).join("\n");}drawPlanarGuides();}catch(e){msg(e.message);}});
    drawPlanarGuides();
   }catch(e){msg(e.message);}};
   $("planar-guides").oninput=()=>{planarPoints=[];try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
   $("planar-clear").onclick=()=>{$("planar-guides").value="";planarPoints=[];try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
-  $("planar-preview").onclick=()=>{if(localBusy||directorBusy)return;try{
-   checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length!==4)throw Error("Enter four ordered supporting edges.");
-   const q=planarArtboardPath(guides,planarVB),base=structuredClone(state),svg=parse(base.svg),mode=$("planar-mode").value;
+  $("planar-preview").onclick=async()=>{if(localBusy||directorBusy)return;localBusy=true;$("planar-preview").disabled=true;try{
+   checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length!==guideCount())throw Error(curved()?"Enter two complete diameter guides.":"Enter four ordered supporting edges.");
+   const q=completion(guides,planarVB),base=structuredClone(state),svg=parse(base.svg),mode=$("planar-mode").value,kind=curved()?"elliptical":"planar",strict=$("planar-preserve").checked,key=planarBase;
    if(mode==="replace"){
     const el=lookup(svg,selected);if(!el||el.localName!=="path"||el.parentElement!==svg||!regions(svg).includes(el)||!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(el.getAttribute("fill")||"")||base.effects[el.id]||[svg,el].some(e=>["transform","mask","clip-path","opacity","fill-opacity","display","visibility","data-vf-owner","data-vf-sculpt","data-vf-family","data-vf-role"].some(k=>e.hasAttribute(k))))throw Error("Replacement requires an untransformed, top-level, opaque, solid-filled path without effects or masks.");
     if([...svg.querySelectorAll("*")].some(e=>e!==el&&(e.getAttribute("data-vf-owner")===el.id||[...e.attributes].some(a=>a.value.includes("url(#"+el.id+")")||a.name==="href"&&a.value==="#"+el.id))))throw Error("Path is referenced by another component; add behind instead.");
-    el.setAttribute("d",q.d);el.setAttribute("fill-rule","nonzero");
-   }else if(mode==="behind"){
-    const shape=node("path",{id:uid(),d:q.d,fill:$("planar-color").value,stroke:"none","data-vf-label":"Guided planar completion"});
-    const before=[...svg.children].find(e=>!["defs","title","desc"].includes(e.localName));svg.insertBefore(shape,before||null);
+    el.setAttribute("d",q.d);el.setAttribute("fill-rule","nonzero");el.setAttribute("data-vf-label",(label(el).replace(/ · inferred (?:planar|elliptical)$/,"").slice(0,75)+" · inferred "+kind));
+   }else if(mode==="behind"||mode==="behind-selected"){
+    const shape=node("path",{id:uid(),d:q.d,fill:$("planar-color").value,stroke:"none","data-vf-label":kind==="planar"&&mode==="behind"?"Guided planar completion":"Inferred "+kind+" completion"});
+    let before;if(mode==="behind-selected"){before=lookup(svg,selected);if(!before||before.parentElement!==svg||!regions(svg).includes(before)||base.effects[before.id]||svg.hasAttribute("transform"))throw Error("Select an eligible top-level component without a material effect or transformed artboard.");}else before=[...svg.children].find(e=>!["defs","title","desc"].includes(e.localName));svg.insertBefore(shape,before||null);
    }else throw Error("Unknown completion mode.");
-   const next={...base,name:treatmentName(base,"Planar completion"),svg:serial(parse(serial(svg)))};
-   showLocalFinish(next,planarBase,"geometry","Artist-guided planar completion · "+Number(q.area.toFixed(2))+" square artboard units · inferred geometry only");msg("Preview ready. Apply creates a new undoable study; discard preserves the source.");
-  }catch(e){msg(e.message);status(e.message);}};
+   const next={...base,name:treatmentName(base,kind+" completion"),svg:serial(parse(serial(svg)))};
+   let evidence="";if(strict){const ratio=planarVB[2]/planarVB[3],w=Math.max(1,Math.round(768*Math.min(1,ratio))),h=Math.max(1,Math.round(768*Math.min(1,1/ratio)));async function pixels(s){const c=await rasterCanvas(materialize(s.svg,s.effects),w,h);try{return c.getContext("2d").getImageData(0,0,w,h).data;}finally{c.width=c.height=1;}}const delta=completionPixelDelta(await pixels(base),await pixels(next));if(!delta.unchanged)throw Error("Preserve-visible gate refused: "+delta.changed+" rendered pixels changed at "+w+" × "+h+". Adjust guides or explicitly disable the gate to review a visible change.");evidence=" · exact sampled visible match at "+w+" × "+h;}
+   showLocalFinish(next,key,"geometry","Artist-guided "+kind+" completion · "+Number(q.area.toFixed(2))+" square artboard units · inferred geometry only"+evidence);msg("Preview ready. Apply creates a new undoable study; discard preserves the source."+evidence);
+  }catch(e){msg(e.message);status(e.message);}finally{localBusy=false;$("planar-preview").disabled=false;}};
  }
 
  // Geometry studies use a bounded alpha sampling grid and reconstruct editable paths.
@@ -2374,9 +2427,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("body3d-export-uv").onclick=()=>{try{const s=bodySettings();drawPlacementAtlas(atlas,placements,s.length,s.circ);canvasDownload(atlas,"inklith-uv-layout.png");}catch(e){bodyStatus(e.message);}};
  $("body3d-save").onclick=()=>{try{const data={format:"inklith.body-layout",version:1,...bodySettings(),placements:placements.map(p=>({...p,image:p.image.toDataURL("image/png")}))};validateLayout(data);download(new Blob([JSON.stringify(data)],{type:"application/json"}),"inklith-body-layout.json");bodyStatus("Portable local layout exported. It contains the captured artwork images.");}catch(e){bodyStatus(e.message);}};
  bindFile("body3d-import",async f=>{if(bodyBusy)return;if(f.size>16500000)throw Error("Layout file exceeds 16.5 MB.");const data=validateLayout(JSON.parse(await f.text()));if(placements.length&&!confirm("Replace the current placement layout?"))return;const token=++bodyToken;bodyLock(true);const next=[];let adopted=false;try{for(const p of data.placements){const image=await imageFromURL(p.image);if(image.width>768||image.height>768||Math.abs(image.width/image.height-p.aspect)>.001)throw Error("Invalid placement image dimensions.");next.push({...p,image:reducedImage(image)});}if(token!==bodyToken)return;placements.forEach(p=>releaseImage(p.image));placements=next;adopted=true;activePlacement=null;for(const [id,v] of [["body3d-part",data.part],["body3d-length",data.length],["body3d-circ",data.circ],["body3d-skin",data.skin]])$(id).value=v;refreshPlacements();dirtyBody();bodyStatus("Portable layout restored locally.");}finally{if(!adopted)next.forEach(p=>releaseImage(p.image));bodyLock(false);}});
- let orbit=null;bodyCanvas.style.touchAction="none";bodyCanvas.addEventListener("pointerdown",e=>{orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:val("body3d-yaw"),pitch:val("body3d-pitch")};bodyCanvas.setPointerCapture(e.pointerId);});
+ let orbit=null;bodyCanvas.style.touchAction="none";bodyCanvas.addEventListener("pointerdown",e=>{if(orbit||e.button>0)return;orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:val("body3d-yaw"),pitch:val("body3d-pitch")};bodyCanvas.setPointerCapture(e.pointerId);});
  bodyCanvas.addEventListener("pointermove",e=>{if(!orbit||orbit.id!==e.pointerId)return;$("body3d-yaw").value=((orbit.yaw+(e.clientX-orbit.x)*.8+540)%360+360)%360-180;$("body3d-pitch").value=Math.max(-65,Math.min(65,orbit.pitch+(e.clientY-orbit.y)*.4));renderBody();});
- for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,()=>orbit=null);
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])bodyCanvas.addEventListener(event,e=>{if(orbit?.id===e.pointerId)orbit=null;});
  for(const [id,yaw] of [["body3d-front",0],["body3d-back",180],["body3d-side",90]])$(id).onclick=()=>{$("body3d-yaw").value=yaw;$("body3d-pitch").value=0;renderBody();};
  refreshPlacements();
 
@@ -2576,7 +2629,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("native-diagnose").onclick=()=>{const p=nativeCurrent();if(!p||!p.visible||!nativeFull)return;try{if(nativeDirty)nativeDraw();const patch=tattooChart(nativeFull,p),im=p.image.getContext("2d").getImageData(0,0,p.image.width,p.image.height),d=diagnoseWrap(patch,p.warp,im.data,im.width,im.height),canvas=$("native-diagnostic-map"),ctx=canvas.getContext("2d"),colors=["#56565d","#479b76","#dd6253","#dfa74e"],size=canvas.width/d.res;for(let i=0;i<d.cells.length;i++){ctx.fillStyle=colors[d.cells[i]];ctx.fillRect(i%d.res*size,Math.floor(i/d.res)*size,size,size);}canvas.hidden=false;nativeDiagnosticKey=JSON.stringify([p.id,p.u,p.v,p.width,p.height,p.rotation,p.projection,p.warp,p.visible]);$("native-diagnostic-result").textContent=(d.opaque?(100*d.covered/d.opaque).toFixed(1)+"% of sampled opaque artwork maps to chart ("+d.covered+"/"+d.opaque+"); "+(d.opaque-d.covered)+" missing, "+d.overlap+" ambiguous.":"No opaque samples at this resolution.")+" Lattice area ratio "+d.distortion.min.toFixed(2)+"–"+d.distortion.max.toFixed(2)+"× (not anatomical strain).";}catch(e){nativeStatus(e.message);}};
  function nativeCamera(x,y){return {yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),aspect:nativeCanvas.width/nativeCanvas.height,x,y,zoom:Number($("native-zoom").value)/100,panX:nativePanX,panY:nativePanY};}
  function nativePointer(e){const b=nativeCanvas.getBoundingClientRect();if(!b.width||!b.height)return null;const scale=Math.min(b.width/nativeCanvas.width,b.height/nativeCanvas.height),dw=nativeCanvas.width*scale,dh=nativeCanvas.height*scale;return {x:2*(e.clientX-b.left-(b.width-dw)/2)/dw-1,y:1-2*(e.clientY-b.top-(b.height-dh)/2)/dh,dw,dh};}
- function nativeSetMode(mode){nativeMode=mode;for(const m of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+m).setAttribute("aria-pressed",String(m===mode));nativeCanvas.style.cursor=mode==="orbit"||mode==="pan"?"grab":mode==="stretch"?"nwse-resize":mode==="rotate"||mode==="warp"?"crosshair":"move";$("native-gesture-hint").textContent={move:"Drag a tattoo to move it; tap skin to reposition.",orbit:"Drag to rotate the body without moving any tattoo.",stretch:"Drag horizontally or vertically to resize selected tattoo.",rotate:"Drag left or right to rotate the selected tattoo without turning the body.",warp:"Drag visible lattice points on skin, or edit points in the inspector chart.",pan:"Drag to reframe the anatomy without moving tattoos."}[mode];if(mode==="warp")$("native-warp-panel").open=true;nativeSchedule();}
+ function nativeSetMode(mode){nativeMode=mode;for(const m of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+m).setAttribute("aria-pressed",String(m===mode));nativeCanvas.style.cursor=mode==="orbit"||mode==="pan"?"grab":mode==="stretch"?"nwse-resize":mode==="rotate"||mode==="warp"?"crosshair":"move";$("native-gesture-hint").textContent={move:"Drag a tattoo to move it; tap skin to reposition.",orbit:"Drag to rotate; use two fingers to zoom and pan on touch screens.",stretch:"Drag horizontally or vertically to resize selected tattoo.",rotate:"Drag left or right to rotate the selected tattoo without turning the body.",warp:"Drag visible lattice points on skin, or edit points in the inspector chart.",pan:"Drag to reframe; pinch with two fingers to zoom without moving tattoos."}[mode];if(mode==="warp")$("native-warp-panel").open=true;nativeSchedule();}
  function nativeSelectRegion(retain=false){if(!nativeFull)return;try{const region=$("native-uv-region").value,target=regionMesh(nativeFull,nativeBuckets,region);nativeMesh=anatomicalFocus(nativeFull,nativeBuckets,region);nativePanX=nativePanY=0;$("native-zoom").value=100;drawUVGuide(nativeGuide,target);const p=nativeCurrent();if(retain&&p)nativeWrite(p);else{nativeActive=null;const {yaw,pitch,u,v}=focusCameraAnchor(nativeMesh,target,nativeCanvas.width/nativeCanvas.height);$("native-uv-yaw").value=yaw;$("native-uv-pitch").value=pitch;const width=Math.min(15,Math.max(2,target.extent/nativeFull.extent*nativeHeight()*.24))/nativeHeight();nativeWrite({u,v,width,rotation:0,projection:"wrap",opacity:.9});}nativeList();nativeDraw();nativeStatus(REGION_NAMES[nativeMesh.region]+" selected. Add a tattoo or select existing artwork.");}catch(e){nativeStatus(e.message);}}
  function nativeDraw(){if(!nativeMesh)return;try{if(!nativeViewer)nativeViewer=createBodyViewer(nativeCanvas);if(nativeDirty){drawSurfaceDecals(nativeAtlas,nativeFull,nativePlacements);nativeViewer.setArtwork(nativeAtlas);nativeDirty=false;}
  nativeViewer.draw({part:"reference",length:1,circ:1,width:1,height:1,yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),around:0,vertical:50,rotation:0,opacity:1,skin:[1,3,5].map(i=>parseInt($("native-uv-skin").value.slice(i,i+2),16)/255),referenceMesh:nativeMesh,atlas:true,zoom:Number($("native-zoom").value)/100,panX:nativePanX,panY:nativePanY,material:$("native-material").value,detail:Number($("native-detail").value)/100});const p=nativeCurrent(),d=p&&decalDimensions(p);$("native-uv-region-info").textContent=REGION_NAMES[nativeMesh.region]+" · "+nativePlacements.length+"/12 tattoos"+(p?" · "+nativeInches(d.width).toFixed(2)+" × "+nativeInches(d.height).toFixed(2)+" in (projected)":" · Add or select a tattoo");nativeWarpOverlay();nativeInvalidateDiagnostic();}catch(e){nativeStatus(e.message);}}
@@ -2629,7 +2682,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  nativeCanvas.addEventListener("pointerup",e=>{const g=nativeOrbit;if(!g||g.id!==e.pointerId)return;nativeOrbit=null;
  if(g.mode==="move"){if(!g.moved&&!g.selected&&g.hit)nativeMoveTo(g.hit);nativeList();nativeStatus(nativeCurrent()?"Tattoo selected. Drag to move or switch to Stretch.":"Location selected. Add another tattoo here.");}else if(g.mode==="stretch"&&g.moved)nativeStatus("Tattoo dimensions updated.");else if(g.mode==="rotate"&&g.moved)nativeStatus("Tattoo rotation updated.");if(["move","stretch","rotate","warp"].includes(g.mode))compositionCommit();
  });
- for(const event of ["pointercancel","lostpointercapture"])nativeCanvas.addEventListener(event,()=>{if(nativeOrbit){nativeOrbit=null;compositionCommit();}});
+ for(const event of ["pointercancel","lostpointercapture"])nativeCanvas.addEventListener(event,e=>{if(nativeOrbit?.id===e.pointerId){const g=nativeOrbit;nativeOrbit=null;if(["move","stretch","rotate","warp"].includes(g.mode))compositionCommit();}});
  $("native-uv-save").onclick=()=>{try{if(!nativeMesh)throw Error("Load anatomical mesh first.");const snapshot=compositionSnapshot();download(new Blob([snapshot],{type:"application/json"}),"inklith-surface-layout.json");nativeStatus("Surface placement layout saved locally.");}catch(e){nativeStatus(e.message);}};
  bindFile("native-uv-import",async f=>{if(nativeBusy)return;if(f.size>16500000)throw Error("Layout exceeds 16.5 MB.");const data=validateSurfaceLayout(JSON.parse(await f.text()));if(nativePlacements.length&&!confirm("Replace current anatomical tattoo layout?"))return;nativeBusy=true;const epoch=compositionEpoch,next=[];let adopted=false;try{await nativeLoad();for(const p of data.placements){if(!surfaceAnchor(surfaceTopology(nativeFull),p.u,p.v))throw Error("Saved placement is outside the original anatomical surface.");const im=await imageFromURL(p.image);if(im.width>768||im.height>768)throw Error("Invalid anatomy artwork dimensions.");next.push({...p,image:reducedImage(im)});}if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=next;adopted=true;nativeActive=null;$("native-uv-region").value=data.region;$("native-uv-skin").value=data.skin;$("native-uv-height").value=(data.bodyHeight/INCH_CM).toFixed(2);nativeDirty=true;nativeSelectRegion();nativeStatus("Surface layout restored.");compositionCommit();}finally{if(!adopted)next.forEach(p=>releaseImage(p.image));nativeBusy=false;}});
  $("export-complete").onclick=async()=>{try{const doc=await documentCapture(structuredClone(state),documentSession);download(new Blob([JSON.stringify(doc)],{type:"application/json"}),doc.artwork.name.replace(/[^a-z0-9_-]+/gi,"-")+".inklith.json");status("Unified project exported: artwork, anatomy and settings.");}catch(e){status("Complete backup failed: "+e.message+" — use artwork and anatomy exports separately.");}};
@@ -2709,7 +2762,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const touches=new Map();let cameraStart=null;
   const snap=()=>{const points=[...touches.values()];if(!points.length){cameraStart=null;return;}const p=points.length===1?{...points[0],d:0}:viewPair(points[0],points[1]);cameraStart={...p,mode:nativeMode,yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),zoom:Number($("native-zoom").value),panX:nativePanX,panY:nativePanY};};
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-  nativeCanvas.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"||(!touches.size&&(!isPhone()||!["orbit","pan"].includes(nativeMode)||!nativeMesh||!compositionReady||compositionRestoring||nativeOrbit)))return;e.preventDefault();e.stopImmediatePropagation();if(touches.size>=2||(touches.size&&nativeMode!==cameraStart?.mode))return;nativeCanvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});snap();},{capture:true});
+  nativeCanvas.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"||(!touches.size&&(!["orbit","pan"].includes(nativeMode)||!nativeMesh||!compositionReady||compositionRestoring||nativeOrbit)))return;e.preventDefault();e.stopImmediatePropagation();if(touches.size>=2||(touches.size&&nativeMode!==cameraStart?.mode))return;nativeCanvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});snap();},{capture:true});
   nativeCanvas.addEventListener("pointermove",e=>{if(!touches.has(e.pointerId)||!cameraStart)return;e.preventDefault();e.stopImmediatePropagation();touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(nativeMode!==cameraStart.mode)return;const points=[...touches.values()],p=points.length===1?points[0]:viewPair(points[0],points[1]),dx=p.x-cameraStart.x,dy=p.y-cameraStart.y,rect=nativeCanvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
    if(points.length===2&&cameraStart.d>=4){$("native-zoom").value=clamp(Math.round(cameraStart.zoom*p.d/cameraStart.d),50,250);nativePanX=clamp(cameraStart.panX+2*dx/rect.width,-2.5,2.5);nativePanY=clamp(cameraStart.panY-2*dy/rect.height,-2.5,2.5);}
    else if(cameraStart.mode==="orbit"){$("native-uv-yaw").value=((cameraStart.yaw+dx*.8+540)%360+360)%360-180;$("native-uv-pitch").value=clamp(cameraStart.pitch+dy*.4,-65,65);}

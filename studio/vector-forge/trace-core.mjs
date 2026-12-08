@@ -1,9 +1,11 @@
 import {roundPolygon,fitRasterContour} from "./advanced.mjs";
 import {partitionSemanticRegions} from "./semantic-trace.mjs";
 export function traceRaster(rgba,w,h,opts={}){
- if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||rgba.length!==w*h*4)throw Error("Trace input exceeds the 320×320 pixel budget.");
+ const extended=opts.extended===true, pixelBudget=extended?262144:102400, edge=extended?512:320;
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>edge||h>edge||w*h>pixelBudget||rgba.length!==w*h*4)throw Error(`Trace input exceeds the ${edge}×${edge} pixel budget.`);
+ if(extended&&Array.isArray(opts.semanticRegions)&&opts.semanticRegions.length&&w*h>102400)throw Error("Full-frame guided partition remains bounded to 320 px. Use independent component or composite reconstruction for higher detail.");
  const clamp=(v,a,b,f)=>Number.isFinite(Number(v))?Math.min(b,Math.max(a,Math.round(Number(v)))):f;
- const colors=clamp(opts.colors,2,32,16),minArea=clamp(opts.minArea,1,40,3),removeWhite=opts.removeWhite===true;
+ const colors=clamp(opts.colors,2,extended?64:32,16),minArea=clamp(opts.minArea,1,40,3),removeWhite=opts.removeWhite===true;
  const hist=new Map(),n=w*h,labels=new Int16Array(n).fill(-1);
  for(let i=0;i<n;i++){const k=i*4,r=rgba[k],g=rgba[k+1],b=rgba[k+2];if(rgba[k+3]<96||removeWhite&&Math.min(r,g,b)>244)continue;const key=(r>>3)*1024+(g>>3)*32+(b>>3);const p=hist.get(key)||[0,0,0,0];p[0]+=r;p[1]+=g;p[2]+=b;p[3]++;hist.set(key,p);}
  if(!hist.size)throw Error("No visible pixels to trace.");
@@ -34,5 +36,5 @@ export function traceRaster(rgba,w,h,opts={}){
  if(commands>20000)throw Error("Trace exceeds editable geometry budget. Lower resolution or color count.");
  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><title>Local raster reconstruction</title>'+paths.map((p,i)=>'<path id="vf-trace-'+i+'" data-vf-label="Color '+(p.color+1)+' / region '+(i+1)+'" fill="'+p.fill+'" fill-rule="evenodd" d="'+p.d+'"/>').join("")+'</svg>';
  if(svg.length>175000)throw Error("Trace exceeds AI-compatible size. Reduce resolution or color count.");
- return {svg,regions:paths.length,colors:palette.length,commands,width:w,height:h,...(semantic?{semantic:{groups:semantic.groups,regionGroups:paths.map(p=>p.group)}}:{}),...(opts.returnContours===true?{contours}:{})};
+ return {svg,regions:paths.length,colors:palette.length,commands,width:w,height:h,...(extended?{extended:true}:{}),...(semantic?{semantic:{groups:semantic.groups,regionGroups:paths.map(p=>p.group)}}:{}),...(opts.returnContours===true?{contours}:{})};
 }

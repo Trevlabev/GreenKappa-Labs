@@ -1,5 +1,7 @@
 # Inklith (formerly Vector Forge) private AI deployment — development alpha
 
+> **Historical production record.** The instructions below describe the original GreenKappa Labs deployment. Do not execute its deploy commands or reuse its credentials from the independent INKLITH repository. The current default Wrangler target is isolated staging, with public URLs disabled and no deploy authorization. See [canonical deployment boundary](../../../DEPLOYMENT.md).
+
 The browser UI and Worker code are committed to the development branch. This document does not establish live deployment or billing.
 
 ## Architecture and deployment (v0.5)

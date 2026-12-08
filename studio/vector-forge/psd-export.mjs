@@ -1,12 +1,20 @@
 // PSD interoperability. Only the local, self-hosted library sees artwork.
 import {alphaBounds} from "./psd.mjs";
 export const PSD_COMPONENT_LIMIT=256,PSD_STACK_PIXEL_BUDGET=12000000;
+// Group-level effects operate on a composited subtree. Splitting that subtree
+// into normal PSD layers changes its alpha or interaction with the backdrop.
+const NON_PAINT=new Set(["defs","title","desc","metadata","style","linearGradient","radialGradient","clipPath","mask","pattern","filter","marker","symbol"]);
+const GROUP_EFFECTS=["opacity","mask","clip-path","filter","mix-blend-mode","isolation","enable-background","style"];
+export function canSplitPSDGroup(el){
+ const own=el.getAttribute("data-vf-label");
+ return el.localName==="g"&&!GROUP_EFFECTS.some(k=>el.hasAttribute(k))&&!el.hasAttribute("data-vf-owner")&&!el.hasAttribute("class")&&!String(own||"").startsWith("Linework / ");
+}
 export function layerAtoms(svg,mode="groups"){
  const atoms=[];function walk(el,path=[]){
   for(const ch of [...el.children]){
-   if(["defs","title","desc","linearGradient","radialGradient","clipPath","mask","pattern"].includes(ch.localName)||ch.getAttribute("display")==="none"||ch.getAttribute("visibility")==="hidden")continue;
+   if(NON_PAINT.has(ch.localName)||ch.getAttribute("display")==="none"||ch.getAttribute("visibility")==="hidden"||/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i.test(ch.getAttribute("style")||""))continue;
    const own=ch.getAttribute("data-vf-label"),name=own||ch.id||ch.localName,trail=[...path,name];
-   const safe=ch.localName==="g"&&!["opacity","mask","clip-path"].some(k=>ch.hasAttribute(k))&&!ch.hasAttribute("data-vf-owner")&&!String(own||"").startsWith("Linework / ");
+   const safe=canSplitPSDGroup(ch);
    if(mode==="components"&&safe)walk(ch,trail);else atoms.push({el:ch,name:trail.join(" / ")});
   }
  }walk(svg);return atoms;

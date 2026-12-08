@@ -39,7 +39,7 @@ export function connectedSelection(rgba,w,h,raw,tolerance=40,edgeTolerance=255){
  return positive;
 }
 export function normalizeComponentProfile(p){
- if(!p||![128,192,320].includes(p.detail)||![8,16,24,32].includes(p.colors)||!Number.isInteger(p.minArea)||p.minArea<1||p.minArea>40||typeof p.removeWhite!=="boolean"||typeof p.smoothing!=="boolean")throw Error("Invalid component trace settings.");
+ if(!p||![128,192,320,448,512].includes(p.detail)||![8,16,24,32,48,64].includes(p.colors)||!Number.isInteger(p.minArea)||p.minArea<1||p.minArea>40||typeof p.removeWhite!=="boolean"||typeof p.smoothing!=="boolean")throw Error("Invalid component trace settings.");
  return {detail:p.detail,colors:p.colors,minArea:p.minArea,removeWhite:p.removeWhite,smoothing:p.smoothing};
 }
 export function normalizeSemanticRegions(raw=[]){

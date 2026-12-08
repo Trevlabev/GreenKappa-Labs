@@ -33,7 +33,7 @@ function absolutePath(item){
  }).join(" ");
 }
 export async function refineNativeTrace(result,reference,{cancelled=()=>false,tolerance=.55,protectedIds=[],protectedMask=null}={}){
- const w=result.width,h=result.height;if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>102400||reference.length!==w*h*4)throw Error("Invalid trace sample.");
+ const w=result.width,h=result.height;if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>(result.extended===true?262144:102400)||w>(result.extended===true?512:320)||h>(result.extended===true?512:320)||reference.length!==w*h*4)throw Error("Invalid trace sample.");
  const svg=new DOMParser().parseFromString(result.svg,"image/svg+xml").documentElement;
  if(svg.localName!=="svg"||svg.querySelector("parsererror")||svg.querySelectorAll("*").length>1501)throw Error("Unexpected native trace document.");
  const paths=[...svg.querySelectorAll("path")];if(!paths.length||paths.length!==result.regions||paths.some(p=>p.parentNode!==svg||p.hasAttribute("transform")||!/^#[0-9a-f]{6}$/i.test(p.getAttribute("fill")||"")||p.getAttribute("fill-rule")!=="evenodd"))throw Error("Unexpected native trace geometry.");

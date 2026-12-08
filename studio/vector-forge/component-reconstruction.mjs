@@ -43,7 +43,7 @@ export function extractComponentRGBA(rgba,w,h,raw,index,mode="source",frame){
 }
 export function componentFrame(raw,index,sourceWidth,sourceHeight,detail){
  const regions=normalizeSemanticRegions(raw),r=regions[index];
- if(!r||!Number.isInteger(sourceWidth)||!Number.isInteger(sourceHeight)||sourceWidth<1||sourceHeight<1||sourceWidth>32768||sourceHeight>32768||![128,192,320].includes(detail))throw Error("Invalid component crop.");
+ if(!r||!Number.isInteger(sourceWidth)||!Number.isInteger(sourceHeight)||sourceWidth<1||sourceHeight<1||sourceWidth>32768||sourceHeight>32768||![128,192,320,448,512].includes(detail))throw Error("Invalid component crop.");
  let left,top,right,bottom;
  if(r.kind==="polygon"){left=Math.min(...r.points.map(p=>p[0]));right=Math.max(...r.points.map(p=>p[0]));top=Math.min(...r.points.map(p=>p[1]));bottom=Math.max(...r.points.map(p=>p[1]));}
  else if(r.kind==="mask"){
