@@ -50,6 +50,22 @@ async function run(browserType,name,base){
     await ready(page);await page.reload();await ready(page);await page.waitForFunction(()=>takes.length===2&&segments[0].text==='Second segment.');
     await page.locator('#backupInput').setInputFiles(backupPath);await page.waitForFunction(()=>projectTitle.endsWith('(restored)')&&!busy);await saved(page);assert.equal(await page.evaluate(()=>takes.length),2);
     await page.setViewportSize({width:390,height:844});await checkLayout(page);await page.locator('#focusMode').click();assert(await page.locator('#takesPanel').isHidden());await page.locator('#studioMode').click();assert(await page.locator('#takesPanel').isVisible());
+    // Explicit text-file import: filename order, CRLF, source metadata, preserved paragraphs, append and duplicate rejection.
+    await page.locator('#scriptFormat').selectOption('auto');await page.locator('#scriptDestination').selectOption('replace');
+    await page.locator('#scriptFiles').setInputFiles([{name:'02-ending.txt',mimeType:'text/plain',buffer:Buffer.from('Last part.\n---\nFinal line.')},{name:'01-intro.txt',mimeType:'text/plain',buffer:Buffer.from('\uFEFF=== SEGMENT INTRO | Introduction ===\r\nFirst paragraph.\r\n\r\nSecond paragraph.\r\n=== SEGMENT CORE | Core argument ===\r\nMain text.')}]);
+    await page.waitForFunction(()=>!busy&&segments.length===4&&segments[0].code==='INTRO');
+    assert.deepEqual(await page.evaluate(()=>segments.map(s=>[s.code,s.source,s.text])),[['INTRO','01-intro.txt','First paragraph.\n\nSecond paragraph.'],['CORE','01-intro.txt','Main text.'],['S003','02-ending.txt','Last part.'],['S004','02-ending.txt','Final line.']]);
+    assert.equal(await page.evaluate(()=>takes.length),2,'replacing script deleted existing takes');
+    assert.match(await page.locator('#filename').textContent(),/_INTRO_T01_RAW\.wav/);
+    assert.equal(await page.evaluate(()=>parseScriptText(document.getElementById('script').value,'auto',1).segments.length),4);
+    await page.locator('#scriptDestination').selectOption('append');
+    await page.locator('#scriptFiles').setInputFiles({name:'03-duplicate.txt',mimeType:'text/plain',buffer:Buffer.from('=== SEGMENT INTRO ===\nDuplicate.')});
+    await page.waitForFunction(()=>!busy&&document.getElementById('importStatus').textContent.includes('Duplicate segment ID'));
+    assert.equal(await page.evaluate(()=>segments.length),4);
+    await page.locator('#scriptFiles').setInputFiles({name:'04-extra.txt',mimeType:'text/plain',buffer:Buffer.from('=== SEGMENT BONUS | Extra ===\nBonus passage.')});
+    await page.waitForFunction(()=>!busy&&segments.length===5&&segments[4].code==='BONUS');
+    await saved(page);await page.reload();await ready(page);
+    await page.waitForFunction(()=>segments.length===5&&segments[0].title==='Introduction'&&segments[4].code==='BONUS');
     const tone=await page.evaluate(()=>{const a=Float32Array.from({length:48000},(_,i)=>.1*Math.sin(2*Math.PI*1000*i/48000));return loudnessMetrics(a,48000);});assert(Math.abs(tone.lufs+23.0)<.15);assert(Math.abs(tone.samplePeak+20)<.01);
     assert.deepEqual(errors,[],'browser page errors');console.log(name+' PASS: real browser startup, storage, script, audio export, waveform editing, ZIP recovery, mobile layout, loudness fixture');
   }catch(e){console.error(name+' diagnostics:',await page.evaluate(()=>({status:document.getElementById('status')?.textContent,storage:document.getElementById('storage')?.textContent,message:document.getElementById('message')?.textContent})).catch(()=>({})),errors);throw e;}finally{await browser.close();}
