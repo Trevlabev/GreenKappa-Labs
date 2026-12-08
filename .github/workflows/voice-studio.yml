@@ -1,0 +1,28 @@
+name: Voice Studio browser regression
+on:
+  push:
+    paths:
+      - 'tools/voice-studio/**'
+      - 'tests/voice-studio-smoke.cjs'
+      - '.github/workflows/voice-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voice-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Playwright
+        run: npm install --no-save --ignore-scripts --no-package-lock playwright@1.51.1
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run Voice Studio regression
+        run: node tests/voice-studio-smoke.cjs
