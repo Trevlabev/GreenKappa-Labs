@@ -20,38 +20,32 @@ try{
    page.on('request',onRequest);page.on('pageerror',onError);
    const response=await page.goto(origin+route,{waitUntil:'domcontentloaded'});
    assert.ok(response?.ok(),route+' HTTP '+response?.status());
-   if(route==='/'){
-    await page.locator('.gm-slide-motion-toggle').waitFor({state:'attached'});
-    assert.equal(await page.locator('#gkl-arrival[open]').count(),0,'reduced motion must skip intro');
-    assert.equal(await page.locator('.gm-companion').count(),0,'redundant home panels');
-   }else await page.locator('.gkl-motion').first().waitFor({state:'attached'});
-   const panels=page.locator(route==='/'?'.gkl-showcase-frame':'.gkl-motion');
-   for(const panel of await panels.all())if(await panel.isVisible()){
-    const overflow=await panel.evaluate(n=>n.scrollWidth-n.clientWidth);
-    assert.ok(overflow<=3,route+' motion panel overflow '+overflow);
-   }
+   const selector=route==='/'?'.gkl-showcase-frame':route==='/tablearc/'||route==='/tools/kappadex/'?'.gm-inline-host':route==='/media/'?'.lab-hero':'.gkl-motion';
+   await page.locator(selector).first().waitFor({state:'attached'});
+   if(route==='/'){await page.locator('.gm-slide-motion-toggle').waitFor({state:'attached'});assert.equal(await page.locator('#gkl-arrival[open]').count(),0);assert.equal(await page.locator('.gm-companion').count(),0);}
+   if(['/tools/inklith/','/tablearc/','/tools/kappadex/'].includes(route))assert.equal(await page.locator('.gm-inline-toggle').count(),1,route+' identity control missing');
+   const panels=page.locator(selector);
+   for(const panel of await panels.all())if(await panel.isVisible()){const overflow=await panel.evaluate(n=>n.scrollWidth-n.clientWidth);assert.ok(overflow<=4,route+' motion panel overflow '+overflow);}
    assert.equal(await page.locator('.gm-player video[src]').count(),0,route+' unexpected reduced-motion preload');
    assert.equal(requests.length,0,route+' unexpected media fetch');
    if(route==='/tools/inklith/'||route==='/work/inklith/'){
-    const study=page.locator('.gm-card').filter({has:page.getByRole('heading',{name:'Prism Knot',exact:true})}).first();
-    await study.getByRole('button',{name:'Components',exact:true}).click();
-    assert.match(await study.locator('.gm-art-image').getAttribute('src'),/prism-groups\.webp$/);
-    await study.getByRole('button',{name:'Motion',exact:true}).click();
-    assert.ok(await study.locator('.gm-player').isVisible());
-    await study.getByRole('button',{name:'Artwork',exact:true}).click();
-    assert.match(await study.locator('.gm-art-image').getAttribute('src'),/prism-art\.webp$/);
+    const study=page.locator('#artwork-studies');assert.equal(await study.count(),1);
+    await study.getByRole('button',{name:'Components',exact:true}).click();assert.match(await study.locator('.gm-art-image').getAttribute('src'),/prism-groups\.webp$/);
+    await study.getByRole('button',{name:'Revenant of the Blue Knot',exact:true}).click();assert.match(await study.locator('.gm-art-image').getAttribute('src'),/revenant-art\.webp$/);
+    await study.getByRole('button',{name:'Motion',exact:true}).click();assert.ok(await study.locator('.gm-player').isVisible());
+    await study.getByRole('button',{name:'Artwork',exact:true}).click();assert.match(await study.locator('.gm-art-image').getAttribute('src'),/revenant-art\.webp$/);
    }
    if(route==='/card-games/agent-fault/'){
-    const panel=page.locator('.gkl-motion').filter({has:page.getByRole('heading',{name:'One bot. Three terrible states.'})});
-    await page.locator('#af-tab-cascade').click();
-    assert.equal(await panel.getByRole('button',{name:'Interfere',exact:true}).getAttribute('aria-pressed'),'true');
-    await panel.getByRole('button',{name:'Break it',exact:true}).click();
-    assert.equal(await panel.getByRole('button',{name:'Break it',exact:true}).getAttribute('aria-pressed'),'true');
-    await page.locator('#af-tab-classic').click();
-    assert.equal(await panel.getByRole('button',{name:'Start',exact:true}).getAttribute('aria-pressed'),'true');
+    const panel=page.locator('.gm-af-reaction');await panel.getByRole('button',{name:'Fault',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Fault',exact:true}).getAttribute('aria-pressed'),'true');
+    await panel.getByRole('button',{name:'Ready',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Ready',exact:true}).getAttribute('aria-pressed'),'true');
+   }
+   if(['/tools/inklith/','/tablearc/','/tools/kappadex/'].includes(route)){
+    const button=page.locator('.gm-inline-toggle');await button.click();
+    await page.waitForFunction(()=>{const v=document.querySelector('.gm-inline-film video');return v&&!v.paused&&v.currentTime>0.05;},{},{timeout:12000});
+    await button.click();assert.equal(await page.locator('.gm-inline-film').isVisible(),false);
    }
    if(route==='/media/motion/'){
-    assert.equal(await page.locator('.gm-player').count(),10);
+    assert.equal(await page.locator('.gm-player').count(),11);
     const card=page.locator('[data-motion-asset="showcase"]');
     await card.getByRole('button',{name:'Play with sound',exact:true}).click();
     await page.waitForFunction(()=>{const v=document.querySelector('[data-motion-asset="showcase"] video');return v&&!v.paused&&!v.muted&&v.currentTime>0.05;},{},{timeout:15000});

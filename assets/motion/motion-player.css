@@ -12,3 +12,39 @@
 .gkl-showcase-controls .gm-slide-motion-toggle{min-height:44px;padding:.45rem .8rem;border:1px solid #6d9683;border-radius:8px;background:transparent;color:#d4e9db;font:600 .82rem/1.2 system-ui,sans-serif;cursor:pointer}
 .gkl-showcase-controls .gm-slide-motion-toggle[aria-pressed=true]{background:#20392e;color:#eaf5ef}
 .gkl-showcase-controls .gm-slide-motion-toggle:focus-visible{outline:2px solid #a2e752;outline-offset:2px}
+
+/* Editorial motion: restrained controls, original visual contexts. */
+.gkl-motion{--gm-accent:#9ad2b2;border:0;border-radius:0;background:#10201a;margin-block:clamp(24px,5vw,64px);padding:clamp(18px,3vw,36px)}
+.gkl-motion .gm-card{border:0;border-top:1px solid #39604a;border-radius:0;padding:16px 0;background:transparent}
+.gkl-motion .gm-actions button{flex:0 1 auto;background:transparent;border-color:#527768;color:#eaf5ef;font-size:.84rem;padding:8px 12px}
+.gkl-motion .gm-actions button[aria-pressed=true],.gkl-motion .gm-actions .gm-primary{background:#9ad2b2;color:#10201a;border-color:#9ad2b2}
+.gkl-motion .gm-actions .gm-replay,.gkl-motion [hidden]{display:none!important}
+.gkl-motion .gm-status{min-height:0;font-size:.78rem}
+.gkl-motion .gm-media{border-radius:6px}
+.gm-inline-host{position:relative;isolation:isolate;min-width:0}
+.gm-inline-film{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#f0f5f1;overflow:hidden;border-radius:inherit}
+.gm-inline-film[hidden]{display:none!important}
+.gm-inline-film video{display:block;width:100%;height:100%;object-fit:contain;max-width:100%;max-height:100%;min-height:0}
+.gm-inline-actions{display:flex;justify-content:flex-end;align-items:center;margin:.45rem 0;min-width:0}
+.gm-inline-toggle{font:600 .82rem/1.3 system-ui,sans-serif;min-height:44px;padding:.5rem .8rem;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.gm-inline-toggle:focus-visible,.gm-text-link:focus-visible{outline:3px solid #86ba93;outline-offset:3px}
+.gm-text-link{display:inline-flex;min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:.2em;color:inherit}
+.gm-sr-only{position:absolute!important;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.gm-study-workspace{max-width:1180px;border-block:1px solid #39604a}
+.gm-study-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:clamp(16px,4vw,44px)}
+.gm-study-visual{min-width:0;background:#111820;border-radius:8px;overflow:hidden}
+.gm-study-visual>.gm-art-image{display:block;aspect-ratio:4/3;object-fit:contain;max-height:540px}
+.gm-study-visual .gm-player{padding:8px}
+.gm-study-copy{min-width:0}
+.gm-study-selector{border-bottom:1px solid #39604a;padding-bottom:10px}
+.gm-af-reaction.gkl-motion{display:grid;grid-template-columns:minmax(100px,190px) minmax(0,1fr);align-items:center;gap:12px;margin:12px 0;width:100%;max-width:none;padding:12px 0;border-block:1px solid #675584;background:transparent;color:#fff6e9}
+.gm-af-reaction .gm-player{max-width:190px}
+.gm-af-reaction .gm-media{background:#211934}
+.gm-af-reaction .gm-actions button{border-color:#8877a6;color:#fff6e9}
+.gm-af-reaction .gm-actions button[aria-pressed=true]{background:#d1ed37;color:#211934;border-color:#d1ed37}
+.gm-af-reaction .gm-actions{gap:6px;margin:4px 0}
+.gm-af-reaction .gm-caption{margin:0;color:#e6d8f2}
+.gm-af-reaction .gm-kicker{color:#d4bde9}
+[data-motion-gallery]>.gkl-motion{background:transparent;color:inherit;border-bottom:1px solid #426052}
+[data-motion-gallery] .gm-card{background:#14251e;color:#eaf5ef;padding:16px;border-radius:8px;border:1px solid #426052}
+@media(max-width:650px){.gkl-motion{width:calc(100% - 28px);padding:16px 0;margin-block:26px}.gm-study-workspace{padding:16px}.gm-study-layout{grid-template-columns:minmax(0,1fr);gap:14px}.gm-af-reaction.gkl-motion{grid-template-columns:minmax(90px,125px) minmax(0,1fr);gap:10px}.gm-af-reaction .gm-actions button{padding:6px 9px;font-size:.76rem}.gm-study-selector button{min-width:0;overflow-wrap:anywhere}[data-motion-gallery]>.gkl-motion{padding:16px}}
