@@ -151,3 +151,5 @@ if(errors.length){
 }else{
   console.log('PASS: 8 marketing pages at 320, 390, 768 and 1280px; no document overflow, clipped titles, lost navigation targets or overlapping hero bands.');
 }
+
+await import('./motion-responsive.mjs');

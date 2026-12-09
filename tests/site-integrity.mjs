@@ -1,3 +1,4 @@
+import './motion-integrity.mjs';
 import fs from 'node:fs';
 import './studio-interactions.mjs';
 import './arcana-studio-guide.mjs';
