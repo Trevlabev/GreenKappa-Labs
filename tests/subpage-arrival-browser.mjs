@@ -33,17 +33,33 @@ try{
   }
   await context.close();
  }
- for(const mode of ['skip','escape','error','anchor','no-js']){
-  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',javaScriptEnabled:mode!=='no-js'}),page=await context.newPage();
-  let requested=0;await page.route('**/arrival/inklith-arrival.mp4',r=>{requested++;return mode==='error'?r.abort():r.continue();});
-  await page.goto(origin+'/tools/inklith/'+(mode==='anchor'?'#evidence':''),{waitUntil:'domcontentloaded'});
-  if(mode==='skip')await page.locator('.gkl-page-arrival-skip').click();
+ for(const mode of ['skip','escape','error','anchor','anchor-skip','anchor-error','anchor-reduced','no-js']){
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:mode==='anchor-reduced'?'reduce':'no-preference',javaScriptEnabled:mode!=='no-js'}),page=await context.newPage();
+  let requested=0;await page.route('**/arrival/inklith-arrival.mp4',r=>{requested++;return mode==='error'||mode==='anchor-error'?r.abort():r.continue();});
+  await page.goto(origin+'/tools/inklith/'+(mode.startsWith('anchor')?'#evidence':''),{waitUntil:'domcontentloaded'});
+  if(mode==='anchor'){await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});}
+  if(mode==='skip'||mode==='anchor-skip')await page.locator('.gkl-page-arrival-skip').click();
   if(mode==='escape'){await page.locator('.gkl-page-arrival[open]').waitFor();await page.keyboard.press('Escape');}
   await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
   assert.ok(await page.locator('main').isVisible(),mode+' page content');
-  if(mode==='anchor'||mode==='no-js')assert.equal(requested,0);
+  if(mode==='anchor-reduced'||mode==='no-js')assert.equal(requested,0);
+  if(mode.startsWith('anchor')){assert.equal(new URL(page.url()).hash,'#evidence');await page.waitForFunction(()=>{const r=document.getElementById('evidence').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});if(mode==='anchor')assert.ok(requested>0,'section entry must request animation');}
   if(mode==='anchor'||mode==='skip'){await page.reload({waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});await page.locator('.gkl-page-arrival-skip').click();}
   await context.close();
  }
+ // Follow a real cross-page section link twice, including after the destination has been seen.
+ for(const width of [390,1366]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference'}),page=await context.newPage();
+  for(let visit=0;visit<2;visit++){
+   await page.goto(origin+'/media/',{waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
+   await page.locator('a[href="/card-games/agent-fault/#showcase"]').first().click();
+   await page.waitForURL('**/card-games/agent-fault/#showcase');await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});
+   await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
+   await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
+   await page.waitForFunction(()=>{const r=document.getElementById('showcase').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});
+  }
+  await context.close();
+ }
+ console.log('PASS: cross-page section links replay even on repeated visits; reveal target after playback, skip and failed media.');
  console.log('PASS: 24 reduced-motion routes, sixteen normal arrival sequences, repeated refresh replay and ordinary revisit suppression, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
 }finally{await browser.close();}
