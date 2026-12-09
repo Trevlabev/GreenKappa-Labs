@@ -237,7 +237,86 @@
       "actionLabel": "Browse Worlds",
       "actionUrl": "/worlds/",
       "image": "/worlds/assets/adventure-records-house.webp",
-      "visibility": "listed"
+      "visibility": "listed",
+      "editorial": {
+        "version": "1.0",
+        "library": [
+          {
+            "id": "oldest-house",
+            "title": "The Oldest House",
+            "route": "/worlds/sourcebooks/oldest-house/",
+            "cover": "/worlds/assets/oldest-house-cover.webp",
+            "status": "Compiled sourcebook suite",
+            "catalog": "/worlds/sourcebooks/"
+          },
+          {
+            "id": "supergiant",
+            "title": "The Supergiant Collection",
+            "route": "/worlds/sourcebooks/supergiant/",
+            "cover": "/worlds/assets/supergiant-cover.webp",
+            "status": "Illustrated proof collection",
+            "catalog": "/worlds/sourcebooks/"
+          },
+          {
+            "id": "cosmic-wheel",
+            "title": "The Cosmic Wheel Codex",
+            "route": "/worlds/sourcebooks/cosmic-wheel/",
+            "cover": "/worlds/assets/cosmic-wheel-cover.webp",
+            "status": "Illustrated alpha · v0.3.1",
+            "catalog": "/worlds/sourcebooks/"
+          },
+          {
+            "id": "metaphor",
+            "title": "Metaphor: The Election of Futures",
+            "route": "/worlds/sourcebooks/metaphor/",
+            "cover": "/worlds/assets/metaphor-cover.webp",
+            "status": "Four-volume illustrated draft",
+            "catalog": "/worlds/sourcebooks/"
+          },
+          {
+            "id": "warframe",
+            "title": "Warframe: Origin System",
+            "route": "/worlds/sourcebooks/warframe/",
+            "cover": "/worlds/assets/warframe-cover.webp",
+            "status": "Illustrated working draft",
+            "catalog": "/worlds/sourcebooks/"
+          },
+          {
+            "id": "records-house",
+            "title": "The Records House",
+            "route": "/worlds/adventures/records-house/",
+            "cover": "/worlds/assets/adventure-records-house.webp",
+            "status": "Illustrated working edition",
+            "catalog": "/worlds/adventures/"
+          },
+          {
+            "id": "dead-air",
+            "title": "Dead Air: The Unanswered Line",
+            "route": "/worlds/adventures/dead-air/",
+            "cover": "/worlds/assets/adventure-dead-air.webp",
+            "status": "Illustrated GM edition v1.1",
+            "catalog": "/worlds/adventures/"
+          },
+          {
+            "id": "ballots",
+            "title": "Ballots Under Glass",
+            "route": "/worlds/adventures/ballots/",
+            "cover": "/worlds/assets/adventure-ballots-under-glass.webp",
+            "status": "Illustrated v0.2.0 playtest draft",
+            "catalog": "/worlds/adventures/"
+          },
+          {
+            "id": "silent-auction",
+            "title": "The Silent Auction",
+            "route": "/worlds/adventures/silent-auction/",
+            "cover": "/worlds/assets/adventure-silent-auction-gm-cover.webp",
+            "status": "Included in illustrated GM manual",
+            "catalog": "/worlds/adventures/"
+          }
+        ],
+        "updated": "2026-12-09",
+        "scope": "Public catalog dossiers only"
+      }
     },
     {
       "id": "inklith",

@@ -14,3 +14,6 @@ Scope: marketing exhibits, no application runtime modifications. Brand Source of
 | No Such Room | playground/not-to-scale/demo.js | Demonstration of swap behavior, not full rules |
 
 The new optional editorial metadata extends data/products.json without replacing existing launch or status fields. No external dependencies, model calls or telemetry. Source record date is not an assertion of live deployment. Rollback by reverting scoped website content commits.
+
+## Library and editorial records
+Nine dossiers derive from existing public Worlds catalog descriptions and cover art; no manuscript downloads or new rights claims. Three case studies now contain explicit architecture/acceptance discussion and public evidence images. Two existing Lab Notes have expanded body content, preserving deterministic publication metadata. Motion Lab documents the existing component pipeline and original product scores. The new optional Worlds editorial.library records refer to existing public sourcebook/adventure catalog IDs.
