@@ -29,6 +29,14 @@ export function exportSize(v,longEdge=3000){
 
 export function validPaint(value){return /^(?:none|transparent|currentColor|#[0-9a-f]{3,8}|[a-z]{1,24}|rgba?\([\d\s.,%+-]+\)|hsla?\([\d\s.,%+-]+\)|url\(#[A-Za-z_][\w:.-]*\))$/i.test(String(value).trim());}
 
+// SVG paint-order is a bounded presentation attribute, never executable CSS.
+export function validPaintOrder(value){
+ const v=String(value??"").trim();
+ if(v==="normal"||v==="inherit")return true;
+ const parts=v.split(/\s+/);
+ return parts.length>=1&&parts.length<=3&&new Set(parts).size===parts.length&&parts.every(p=>["fill","stroke","markers"].includes(p));
+}
+
 export function materialSettings(input={}){
  if(input?.type==="surface")return surfaceSettings(input);
  if(input?.type==="fabricated")return fabricationSettings(input);

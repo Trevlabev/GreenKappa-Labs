@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath} from "../core.mjs";
+import {strokeOutline,parseViewBox,exportSize,validPaint,validPaintOrder,materialSettings,moveTransform,editablePath,formatEditablePath} from "../core.mjs";
 test("valid viewBox and proportional raster output",()=>{assert.deepEqual(parseViewBox("0 0 400 540"),[0,0,400,540]);assert.deepEqual(exportSize([0,0,400,540],3000),[2222,3000]);assert.throws(()=>parseViewBox("0 0 -1 10"));assert.throws(()=>exportSize([0,0,1,1],9000));});
 test("variable contour is a closed finite path",()=>{assert.equal(strokeOutline([],8),"");const d=strokeOutline([{x:0,y:0,p:.15},{x:10,y:20,p:.9},{x:20,y:10,p:.5}],10);assert.match(d,/^M.*Z$/);assert.doesNotMatch(d,/NaN|Infinity/);});
 test("paint input permits internal references only",()=>{assert.ok(validPaint("#23abcd"));assert.ok(validPaint("url(#vf-local)"));assert.ok(!validPaint("url(https://evil.example/a)"));assert.ok(!validPaint("javascript:alert(1)"));});
 test("material settings are bounded",()=>{assert.equal(materialSettings({angle:900,spacing:-3,type:"other"}).angle,180);assert.equal(materialSettings({spacing:-3}).spacing,.5);assert.equal(materialSettings({type:"other"}).type,"satin");});
 test("transform movement uses parent coordinates",()=>{assert.equal(moveTransform("rotate(20)",5,-3),"translate(5 -3) rotate(20)");assert.throws(()=>moveTransform("",NaN,2));});
 test("editable absolute curves round trip and reject unsupported syntax",()=>{const source="M0 0 C10 10 20 20 30 30 Q40 40 50 50 Z";assert.equal(editablePath(source).length,4);assert.equal(formatEditablePath(editablePath(source)),source);assert.equal(editablePath("M1 2 3 4 L5 6").length,3);assert.equal(editablePath("m0 0 l5 5"),null);assert.equal(editablePath("M0 0 C2 3"),null);assert.equal(editablePath("M0 0 A1 2 0 0 0 5 6"),null);});
+
+test("SVG paint-order permits only safe presentation keywords",()=>{for(const v of ["normal","inherit","stroke","stroke fill","fill stroke markers","markers fill stroke"," stroke  fill "])assert.equal(validPaintOrder(v),true,v);for(const v of ["","stroke stroke","normal fill","stroke,fill","url(#local)","stroke;fill:red","javascript:alert(1)","stroke fill markers fill","unknown","url(https://example.com)"])assert.equal(validPaintOrder(v),false,v);});

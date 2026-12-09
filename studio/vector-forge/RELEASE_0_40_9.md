@@ -1,0 +1,3 @@
+# INKLITH Lite 0.40.9 — SVG proposal compatibility
+
+Fixes the reported Director rejection `Unsupported attribute: paint-order`. Native SVG paint-order is preserved, with a strict keyword-only validator. No arbitrary CSS, external URLs, scripts or new elements are authorized. Director instructions now describe accepted ordering. Node tests cover valid and invalid values; the existing mocked browser proposal/apply/export fixture now includes stroke-first ordering. No automatic paid retries; previously rejected provider output may need a new request. Current artwork and deployment configuration are unchanged. CI and live verification required.

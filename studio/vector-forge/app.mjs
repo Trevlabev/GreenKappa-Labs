@@ -34,7 +34,7 @@ import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs"
 import {createMotionZip,motionRange,motionLayerPath} from "./motion-export.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
-import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
+import {strokeOutline,parseViewBox,exportSize,validPaint,validPaintOrder,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
 import {normalizePathData,isValidPathData} from "./svg-path.mjs";
 let phoneShellReady=false,componentMapSnapshot=null,pixelProtectionProject=null,pixelProtectedIds=new Set();
 let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=null,coreItems=[],coreKey="",coreBusy=false,referenceMesh=null,referenceViewer=null;
@@ -42,7 +42,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern image".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster data-vf-object-kind data-vf-art-role".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity paint-order opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster data-vf-object-kind data-vf-art-role".split(" "));
  // Non-rendering metadata from SVG authoring tools and model proposals is safe to discard.
  // Match only unnamespaced, explicitly listed attributes; never relax the rendering allowlist.
  const discardMetadata=new Set(["role","aria-label","aria-labelledby","aria-describedby","aria-hidden","aria-description","aria-roledescription","aria-details","aria-live","aria-atomic","aria-busy"]);
@@ -76,6 +76,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     else if(k==="href"){if(el.localName==="image"){if(attr.namespaceURI)throw Error("Raster image references must use plain href.");pngDimensions(v);continue;}if(!/^#[A-Za-z_][\w:.-]*$/.test(v))throw Error("Only local SVG references are allowed.");refs.push([el,attr,v.slice(1),false]);}
     else if(/^url\(/i.test(v)){const m=v.match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);if(!m||!["fill","stroke","clip-path","mask"].includes(k))throw Error("External or unsupported SVG reference.");refs.push([el,attr,m[1],true]);}
     else if(/url\s*\(/i.test(v)||/javascript:|https?:|data:/i.test(v))throw Error("External or unsafe SVG resource.");
+    else if(k==="paint-order"&&(attr.namespaceURI||!validPaintOrder(v)))throw Error("Invalid SVG paint-order. Use normal or unique fill/stroke/markers keywords.");
     else if(paintAttrs.has(k)&&!validPaint(v))throw Error(`Unsupported paint: ${v}`);
     else if(k==="data-vf-sculpt"){if(v.length>20000)throw Error("Sculpt metadata exceeds limit.");sculptSpec(JSON.parse(v));}
     else if(k==="data-vf-family"&&!/^IK-CF-[a-z0-9-]{1,90}$/.test(v))throw Error("Invalid color family ID.");
