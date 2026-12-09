@@ -324,7 +324,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   localBusy=true;setBusy(true);$("scene-revise").disabled=true;let control=null,sent=false;
   try{
    const image=await scenePreview(base);if(JSON.stringify(state)!==key||!$("scene-consent").checked)throw Error("Artwork or consent changed before submission.");
-   control=aiSignal(270000);sent=true;msg("Submitting one paid component revision.");
+   control=aiSignal(450000);sent=true;msg("Submitting one paid component revision.");
    const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"edit",prompt,svg:base.svg,context,selected:"",selectedOnly:false,componentScope:scope,images:[image],portfolio:false,finish:"none",finishRenderer:"ai"})});
    if(JSON.stringify(state)!==key)throw Error("Artwork changed during revision.");
    assertComponentOperations(data.proposal?.operations,scope);
@@ -1428,7 +1428,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
    const context=includeCanvas?JSON.stringify({regions:regions(parse(source.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:source.effects}).slice(0,16000):"";
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission. Try again.");
-   aiMessage(["create","reconstruct"].includes(task)?"Constructing editable SVG artwork · complex designs may take several minutes. Paid request submitted. Keep this page open.":"Developing "+(task==="edit"?"artwork revision":"critique")+" · paid request submitted. Keep this page open.");control=aiSignal(["create","reconstruct"].includes(task)?330000:task==="edit"?270000:175000);sent=true;
+   aiMessage(["create","reconstruct"].includes(task)?"Constructing editable SVG artwork · complex designs may take several minutes. Paid request submitted. Keep this page open.":"Developing "+(task==="edit"?"artwork revision":"critique")+" · paid request submitted. Keep this page open.");control=aiSignal(["create","reconstruct"].includes(task)?630000:task==="edit"?450000:175000);sent=true;
    const requestedAt=performance.now();const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
    const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
@@ -1780,7 +1780,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
    const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
    const guide=aiFinishRequest?.artDirection||"";const prompt=composeBrief("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nRefinement direction: "+direction,guide);
-   control=aiSignal(task==="reconstruct"?330000:270000);const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest,...(stage?{stage}:{})})});
+   control=aiSignal(task==="reconstruct"?630000:450000);const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
    const next=candidateFromProposal(data.proposal,base,task,scope);
    if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");const changed=next.svg!==base.svg||JSON.stringify(next.effects)!==JSON.stringify(base.effects);aiAudit=null;aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiConstructionStages=task==="reconstruct"?[]:constructionProgress(aiConstructionStages,stage,changed);syncConstructionReview();showAICandidateView(true);}

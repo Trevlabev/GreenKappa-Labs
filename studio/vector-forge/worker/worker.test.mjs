@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{authorize,validateInput,validateProposal,buildRequest,readProposal,StudioQuota,proposalTimeoutMs} from "./worker.mjs";
+import worker,{authorize,validateInput,validateProposal,buildRequest,readProposal,StudioQuota,proposalTimeoutMs,proposalOutputTokens} from "./worker.mjs";
 const base={mode:"edit",prompt:"Recolor red iris",svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>',context:"{}",selected:"vf-red-iris",selectedOnly:true,images:[]};
 const op={action:"fill",target:"vf-red-iris",label:"",text:"",colors:["#ff3355"],numbers:[]};
 const p={summary:"Red iris recolored.",svg:"",operations:[op]};
 test("strict request boundaries",()=>{assert.deepEqual(validateInput(base),{finish:"none",finishRenderer:"ai",...base});assert.throws(()=>validateInput({...base,prompt:""}));assert.throws(()=>validateInput({...base,images:["https://example.com/image.jpg"]}));assert.throws(()=>validateInput({...base,svg:"a".repeat(180001)}));assert.throws(()=>validateInput({...base,selected:""}));});
 test("edit proposal scope, paint and mode",()=>{assert.equal(validateProposal(p,base),p);assert.throws(()=>validateProposal({...p,operations:[{...op,target:"vf-green"}]},base));assert.throws(()=>validateProposal({...p,operations:[{...op,colors:["url(https://example.com)"]}]},base));assert.throws(()=>validateProposal({...p,svg:"<svg/>"},base));assert.throws(()=>validateProposal(p,{...base,mode:"critique"}));});
-test("structured API request with bounded output",()=>{const r=buildRequest(base,{});assert.equal(r.model,"gpt-6.2-sol");assert.equal(r.store,false);assert.equal(r.text.format.strict,true);assert.equal(r.max_output_tokens,6500);assert.equal(buildRequest({...base,mode:"create"},{}).max_output_tokens,14000);assert.equal(buildRequest({...base,mode:"critique"},{}).max_output_tokens,2500);});
+test("structured API request with bounded output",()=>{const r=buildRequest(base,{});assert.equal(r.model,"gpt-6.2-sol");assert.equal(r.store,false);assert.equal(r.text.format.strict,true);assert.equal(r.max_output_tokens,16000);assert.equal(buildRequest({...base,mode:"create"},{}).max_output_tokens,32000);assert.equal(buildRequest({...base,mode:"critique"},{}).max_output_tokens,2500);});
 test("no model partial or refusal is applied",()=>{const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(p)}]}]};assert.deepEqual(readProposal(response,base),p);assert.throws(()=>readProposal({...response,status:"incomplete"},base));assert.throws(()=>readProposal({status:"completed",output:[{type:"message",content:[{type:"refusal",refusal:"No."}]}]},base));});
 test("password auth, same-origin login, expiry generation, logout and protected routes",async()=>{
  const env={STUDIO_OWNER_PASSWORD:"test-only-owner-strong-phrase",STUDIO_ARTIST_PASSWORD:"test-only-artist-strong-phrase"};
@@ -115,7 +115,7 @@ test("advanced planning is text only and cannot return artwork operations",()=>{
 
 test("public release probe exposes only the fixed public commit, never private assets",async()=>{const commit="a".repeat(40),env={ASSETS:{fetch:async req=>{assert.equal(new URL(req.url).pathname,"/release.json");return new Response(JSON.stringify({commit,private:"not exposed"}));}}};const r=await worker.fetch(new Request("https://studio.example.test/api/release"),env);assert.equal(r.status,200);assert.deepEqual(await r.json(),{commit});assert.equal(r.headers.get("cache-control"),"no-store");const invalid=await worker.fetch(new Request("https://studio.example.test/api/release"),{ASSETS:{fetch:async()=>new Response(JSON.stringify({commit:"not a commit"}))}});assert.equal(invalid.status,503);assert.equal((await worker.fetch(new Request("https://studio.example.test/api/release",{method:"POST"}),env)).status,401);});
 
-test("complex vector construction and revision have independent bounded time budgets",()=>{assert.equal(proposalTimeoutMs("create"),300000);assert.equal(proposalTimeoutMs("edit"),240000);assert.equal(proposalTimeoutMs("plan"),150000);assert.equal(proposalTimeoutMs("critique"),150000);});
+test("complex vector construction and revision have independent bounded time budgets",()=>{assert.equal(proposalTimeoutMs("create"),600000);assert.equal(proposalTimeoutMs("edit"),420000);assert.equal(proposalTimeoutMs("plan"),150000);assert.equal(proposalTimeoutMs("critique"),150000);});
 
 test("restored Rebuild mode returns complete native vector proposals without changing protected regions",()=>{
  const b=validateInput({...base,mode:"reconstruct",selectedOnly:false,selected:""});
@@ -126,9 +126,9 @@ test("restored Rebuild mode returns complete native vector proposals without cha
  assert.throws(()=>validateProposal({...full,svg:"   "},b));
  assert.throws(()=>validateProposal(full,{...b,mode:"edit"}));
  const built=buildRequest(b,{});
- assert.equal(built.max_output_tokens,14000);
+ assert.equal(built.max_output_tokens,32000);
  assert.equal(built.reasoning.effort,"medium");
- assert.equal(proposalTimeoutMs("reconstruct"),300000);
+ assert.equal(proposalTimeoutMs("reconstruct"),600000);
  assert.match(built.input[0].content,/Reconstruct: return a complete new self-contained SVG/);
 });
 
@@ -155,3 +155,5 @@ test("semantic scope is bounded and enforced at provider boundary",()=>{
  assert.doesNotThrow(()=>validateSceneProposal(proposal,b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,target:"vf-c"}]},b));assert.throws(()=>validateSceneProposal({...proposal,operations:[{...op,action:"delete",colors:[]}]},b));
  assert.throws(()=>validateSceneInput({...b,mode:"create"}));assert.throws(()=>validateSceneInput({...b,componentScope:["vf-a","vf-a"]}));
 });
+
+test("detailed artwork has a higher bounded budget, while planning and critique stay unchanged",()=>{for(const [mode,tokens,ms] of [["create",32000,600000],["reconstruct",32000,600000],["edit",16000,420000],["plan",2500,150000],["critique",2500,150000]]){assert.equal(proposalOutputTokens(mode),tokens);assert.equal(proposalTimeoutMs(mode),ms);assert.equal(buildRequest({...base,mode},{}).max_output_tokens,tokens);}assert.throws(()=>readProposal({status:"incomplete",incomplete_details:{reason:"max_output_tokens"}},{mode:"create"}),/output limit.*no automatic paid retry/);});
