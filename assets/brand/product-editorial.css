@@ -1,0 +1,81 @@
+/* GreenKappa product editorial v1.0 — marketing surfaces only.
+   The original product art, playable runtime, and product palettes are retained. */
+.gkl-fp-inklith .gkl-fp-hero{background:radial-gradient(ellipse at 78% 40%,#432c35 0%,transparent 62%),#161619}
+.gkl-fp-inklith .gkl-fp-hero-art img{border-radius:4px}
+.gkl-fp-inklith .gkl-product-microcopy{font-size:.8rem;line-height:1.5;color:var(--fp-muted);max-width:48ch}
+.gkl-fp-inklith .gm-artwork-jump{flex:0 0 auto;padding:.5rem .2rem;color:var(--fp-accent)}
+.gkl-fp-inklith #artwork-studies.gkl-motion{--gm-accent:#ff987c;--gm-muted:#d1cbd3;background:#232329;color:#f3f0e7;border-color:#51464d;width:min(1320px,calc(100% - 2rem));margin:0 auto;padding:clamp(1rem,4vw,3rem)}
+.gkl-fp-inklith #artwork-studies .gm-kicker{color:#ff987c}
+.gkl-fp-inklith #artwork-studies .gm-caption,.gkl-fp-inklith #artwork-studies .gm-note{color:#d1cbd3}
+.gkl-fp-inklith #artwork-studies .gm-actions button{border-color:#846573;color:#f3f0e7}
+.gkl-fp-inklith #artwork-studies .gm-actions button[aria-pressed=true],.gkl-fp-inklith #artwork-studies .gm-actions .gm-primary{background:#ff987c;color:#29232a;border-color:#ff987c}
+.gkl-fp-inklith #artwork-studies .gm-study-selector{border-color:#51464d}
+.gkl-fp-inklith .gkl-fp-feature{border-radius:3px}
+.gkl-fp-inklith .gkl-fp-light .gkl-fp-feature{border:0;border-top:2px solid #b77f72;background:transparent;padding-inline:.25rem}
+/* AGENT/FAULT — one coherent game cover + pitch rather than a film before the hero. */
+body.game-detail-page[data-game="agent-fault"] .gd-hero{width:min(1480px,calc(100% - 2rem));padding-block:clamp(1.4rem,3vw,3rem)!important}
+body.game-detail-page[data-game="agent-fault"] .gd-hero-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);max-width:none;gap:clamp(1.5rem,4vw,4rem);align-items:center}
+body.game-detail-page[data-game="agent-fault"] .gd-intro{display:block;min-width:0}
+body.game-detail-page[data-game="agent-fault"] .gd-hero h1{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:.5rem 0 .75rem!important;overflow:visible!important;clip:auto!important;white-space:normal!important;font:900 clamp(2.2rem,5vw,5.7rem)/.95 system-ui,sans-serif!important;letter-spacing:-.07em;overflow-wrap:anywhere}
+body.game-detail-page[data-game="agent-fault"] .gd-hero h1 em{display:inline;font-style:normal;font-weight:inherit;color:#e5f91b}
+body.game-detail-page[data-game="agent-fault"] .gd-hero .gd-lead{font-size:clamp(1.25rem,2.5vw,2.2rem);line-height:1.1;margin:.4rem 0 .8rem}
+body.game-detail-page[data-game="agent-fault"] .gd-hero .af-hero-meta{margin:.7rem 0}
+body.game-detail-page[data-game="agent-fault"] .gd-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+body.game-detail-page[data-game="agent-fault"] .gd-actions a{width:auto;min-height:44px;text-align:center;padding:.55rem .8rem}
+body.game-detail-page[data-game="agent-fault"] .gd-actions a.gd-button-primary{background:#e5f91b;color:#141736;border-color:#e5f91b}
+body.game-detail-page[data-game="agent-fault"] .gd-specs{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding-top:.8rem;margin:0}
+body[data-game="agent-fault"] .gd-hero .af-cinema-hero{margin:0;width:100%;min-width:0;border-radius:6px;box-shadow:0 18px 60px #08091e88}
+body[data-game="agent-fault"] .gd-hero .af-cinema-hero video{object-fit:contain;aspect-ratio:1280/600}
+body[data-game="agent-fault"] .gd-hero .af-cinema-hero button,body[data-game="agent-fault"] .gd-hero .af-hero-film{position:static;display:inline-flex;align-items:center;min-height:44px;margin:.45rem .35rem .45rem .45rem;padding:.4rem .55rem;font-size:.78rem}
+body[data-game="agent-fault"] .gkl-choice-af{border-block:1px solid #66558e}
+body[data-game="agent-fault"] .gkl-choice-af .gkl-choice-grid article{border-radius:2px;border-top:3px solid #c982ec}
+body[data-game="agent-fault"] .gkl-choice-af .gkl-choice-grid article:nth-child(2){border-top-color:#e5f91b}
+body[data-game="agent-fault"] .af-release-section{border:0;border-top:1px solid #66558e;border-radius:0;background:transparent}
+/* Small Gods — preserve the pantheon; compact the opening into a mythic editorial spread. */
+body[data-game="small-gods-large-debts"] .sgld-hero__inner{min-height:0;padding-block:clamp(2rem,5vw,5rem) 2rem}
+body[data-game="small-gods-large-debts"] .sgld-hero__art{width:100%;margin:0;transform:none}
+body[data-game="small-gods-large-debts"] .sgld-hero__art figcaption{margin-right:0}
+body[data-game="small-gods-large-debts"] .sgld-onpage{min-height:48px;max-width:100%;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
+body[data-game="small-gods-large-debts"] .sgld-onpage a{display:inline-flex;align-items:center;min-height:44px}
+body[data-game="small-gods-large-debts"] .sgld-hero h1{font-size:clamp(3.8rem,7.2vw,8.2rem)}
+/* BI PANIC — campaign, adult-only consent, then original deck. */
+.bp-page .bp-hero-consent{font-size:.84rem;line-height:1.5;color:#f5d4e9;border-left:2px solid #ff65b3;padding-left:.65rem}
+.bp-page .bp-campaign{gap:clamp(.9rem,3vw,2rem);padding-bottom:1.5rem}
+.bp-page .bp-campaign-copy .bp-kicker{padding-bottom:.5rem;margin-bottom:.5rem}
+.bp-page .bp-facts{margin-bottom:1.5rem}
+.bp-page .gkl-choice-bp{padding-block:1.25rem;border-block:1px solid #745470}
+.bp-page .gkl-choice-bp .gkl-choice-grid article{background:transparent;border:0;border-top:2px solid #f8a5d2;border-radius:0;padding-inline:.3rem}
+.bp-page .gkl-choice-bp .gkl-choice-grid article:nth-child(2){border-top-color:#91a5ff}
+/* No Such Room — approved architectural art is the hero, not an appendix. */
+.nsr-page .nsr-topline{margin-bottom:clamp(1rem,3vw,2.4rem)}
+.nsr-page .nsr-hero-layout{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;gap:clamp(1.2rem,4vw,3.5rem)}
+.nsr-page .nsr-hero h1{font-size:clamp(3.2rem,7vw,7rem)}
+.nsr-page .nsr-hero-copy{min-width:0}
+.nsr-page .nsr-hero-layout .nsr-art-study-figure{width:min(100%,390px);margin:0 auto}
+.nsr-page .nsr-entry-actions{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin-top:.9rem}
+.nsr-page .nsr-entry-actions .nsr-cta{min-height:44px;margin-top:0;padding:.45rem 0}
+.nsr-page .nsr-entry-actions .nsr-cta-primary{background:#9ad2cb;color:#102635!important;padding:.6rem .8rem;border:0;border-radius:3px}
+.nsr-page .nsr-entry-note{font-size:.78rem;line-height:1.5;color:#afc8c6;margin:.7rem 0 0}
+.nsr-page .nsr-specs{margin-top:1.5rem;padding-block:1rem}
+.nsr-page .nsr-art-study-layout{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){
+ body.game-detail-page[data-game="agent-fault"] .gd-hero-layout{grid-template-columns:minmax(0,1fr);gap:1rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero__inner{padding:1.5rem 1.2rem;gap:1rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero h1{display:grid;grid-template-columns:max-content max-content;gap:.1em .18em;font-size:clamp(2rem,9.8vw,4.4rem);line-height:.9;letter-spacing:-.075em;justify-content:start}
+ body[data-game="small-gods-large-debts"] .sgld-hero__thesis{margin:1rem 0 .65rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero__lead{margin:0 0 .8rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero__actions{gap:.45rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero__actions a{min-height:44px;padding:.65rem .8rem;font-size:.8rem}
+ body[data-game="small-gods-large-debts"] .sgld-hero__art img{animation:none}
+ .nsr-page .nsr-hero-layout{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .nsr-page .nsr-hero h1{font-size:clamp(3.2rem,13vw,5.8rem)}
+ .nsr-page .nsr-hero-layout .nsr-art-study-figure{width:min(100%,320px)}
+ .nsr-page .nsr-hero-layout .nsr-art-study-figure img{max-height:360px}
+}
+@media(max-width:560px){
+ .gkl-fp-inklith #artwork-studies.gkl-motion{width:100%;padding:1rem}
+ .bp-page .bp-campaign-line{font-size:clamp(2rem,9vw,3.9rem);margin:.5rem 0}
+ .bp-page .bp-facts>div{padding:.65rem .8rem}
+ .bp-page .bp-facts strong{font-size:1.7rem}
+ .bp-page .bp-hero-consent{margin:.6rem 0}
+}
