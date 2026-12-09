@@ -44,6 +44,11 @@ try{
     await page.waitForFunction(()=>{const v=document.querySelector('.gm-inline-film video');return v&&!v.paused&&v.currentTime>0.05;},{},{timeout:12000});
     await button.click();assert.equal(await page.locator('.gm-inline-film').isVisible(),false);
    }
+   if(route==='/tablearc/'){
+    const exhibit=page.locator('#tablearc-d20');await exhibit.locator('summary').click();await exhibit.locator('svg polygon').first().waitFor();
+    const points=await exhibit.locator('svg polygon').first().getAttribute('points');await exhibit.getByRole('button',{name:'Rotate right'}).click();assert.notEqual(await exhibit.locator('svg polygon').first().getAttribute('points'),points,'D20 rotation must change geometry');await exhibit.locator('summary').click();
+   }
+   if(route==='/tools/kappadex/'){const dl=page.locator('#broadcast-assets a[download]');assert.match(await dl.getAttribute('href'),/\.webm$/);}
    if(route==='/media/motion/'){
     assert.equal(await page.locator('.gm-player').count(),11);
     const card=page.locator('[data-motion-asset="showcase"]');

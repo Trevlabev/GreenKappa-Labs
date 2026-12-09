@@ -40,3 +40,6 @@ const home=fs.readFileSync('index.html','utf8');
 assert.ok(home.includes('id="gkl-arrival"')&&home.includes('gkl-arrival-v1')&&home.includes('studio-arrival.mp4'));
 assert.ok(!fs.readFileSync('assets/motion/motion-player.js','utf8').includes('A companion identity study;'));
 console.log('PASS: arrival media SHA-256 and homepage integration.');
+
+for(const [file,hash] of [['assets/motion/TA_D20_Concept.glb','d70393455576f3963e2639bff7e9afa58be72bb70f702669e5adeeb60231d6c0'],['assets/motion/KappaDex_Signal_Acquired_540p_Alpha.webm','b93a59a8040133ea3832db2c6a40d652927fed4408eaa146dca4a96f9548efa0']])assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file+' exact checksum');
+new Function(fs.readFileSync('assets/motion/d20-viewer.js','utf8'));
