@@ -1,7 +1,7 @@
 /* Shared subpage arrival system. No persistent overlay without JS. */
 .gkl-page-arrival:not([open]){display:none!important}
 .gkl-page-arrival[open]{position:fixed;inset:0;box-sizing:border-box;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#f0f5f1;color:#102622;display:grid;place-items:center;overflow:hidden;opacity:1;transition:opacity .24s ease-out;z-index:2147483647}
-.gkl-page-arrival::backdrop{background:#f0f5f1}
+.gkl-page-arrival::backdrop{background:transparent}
 .gkl-page-arrival.gkl-page-arrival-exit{opacity:0;pointer-events:none}
 .gkl-page-arrival video{display:block;width:min(92vw,720px,120svh);height:auto;aspect-ratio:4/3;object-fit:contain;max-width:100%;max-height:84svh}
 .gkl-page-arrival-skip{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);min-height:44px;padding:0 18px;border:1px solid #789685;border-radius:999px;background:transparent;color:#102622;font:600 .85rem/1.2 system-ui,sans-serif;cursor:pointer}
