@@ -46,7 +46,14 @@
       "actionLabel": "Explore TableArc",
       "actionUrl": "/tablearc/",
       "image": "/assets/promos/tablearc-overview-approved.png",
-      "visibility": "listed"
+      "visibility": "listed",
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/tablearc/#gx-tablearc",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "tablearc-red",
@@ -98,7 +105,14 @@
       "actionUrl": "https://agent-fault-classic-cf.grenkappa459.workers.dev/",
       "image": "/card-games/agent-fault/promo/AF_PROMO_DRIVE_AI_INSANE_20261118.webp",
       "visibility": "listed",
-      "featuredRank": 3
+      "featuredRank": 3,
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/card-games/agent-fault/#gx-agent-fault",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "small-gods",
@@ -123,7 +137,14 @@
       "actionLabel": "Explore the game",
       "actionUrl": "/card-games/small-gods-large-debts/",
       "image": "/card-games/assets/sgld-20261120/eight-deities.webp",
-      "visibility": "listed"
+      "visibility": "listed",
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/card-games/small-gods-large-debts/#gx-small-gods",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "no-such-room",
@@ -148,7 +169,14 @@
       "actionLabel": "Play the concept demo",
       "actionUrl": "/playground/not-to-scale/",
       "image": "/card-games/assets/no-such-room-vertical-promo-approved-20261118.jpg",
-      "visibility": "unlisted"
+      "visibility": "unlisted",
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/card-games/not-to-scale/#gx-no-such-room",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "bi-panic",
@@ -173,7 +201,14 @@
       "actionLabel": "Explore and play (18+)",
       "actionUrl": "/card-games/bi-panic/",
       "image": null,
-      "visibility": "listed"
+      "visibility": "listed",
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/card-games/bi-panic/#gx-bi-panic",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "worlds",
@@ -231,7 +266,14 @@
       "actionLabel": "Explore INKLITH",
       "actionUrl": "/tools/inklith/",
       "image": "/assets/promos/inklith-line-color.svg",
-      "visibility": "listed"
+      "visibility": "listed",
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/tools/inklith/#gx-inklith",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09"
+      }
     },
     {
       "id": "kappadex",
@@ -259,7 +301,16 @@
       "actionUrl": "/tools/kappadex/",
       "image": "/assets/kappadex/brand/kappadex-live-logo.webp",
       "visibility": "listed",
-      "featuredRank": 4
+      "featuredRank": 4,
+      "editorial": {
+        "version": "1.0",
+        "exhibit": "/tools/kappadex/#gx-kappadex",
+        "evidence": "docs/content-evidence-20261209.md",
+        "kind": "illustrative public exhibit",
+        "updated": "2026-12-09",
+        "release": "1.0.0-rc.1 (repository-reported)",
+        "releaseEvidence": "https://github.com/Trevlabev/KappaDex/blob/main/RELEASE.md"
+      }
     },
     {
       "id": "flowglass",

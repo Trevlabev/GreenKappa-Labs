@@ -188,6 +188,8 @@
   <script defer src="/assets/motion/motion-player.js?v=20261209-editorial-2"></script>
   <script defer src="/assets/motion/d20-viewer.js?v=20261209-01"></script>
 <link rel="stylesheet" href="/assets/motion/arrival/arrival.css?v=1"><link rel="preload" as="script" href="/assets/motion/arrival/arrival.js?v=4"><link rel="stylesheet" href="/assets/brand/product-editorial.css?v=20261209-02">
+<link rel="stylesheet" href="/assets/exhibits/editorial.css?v=1">
+<script defer src="/assets/exhibits/editorial.js?v=1"></script>
 </head>
 
 <body class="tablearc-page"><script src="/assets/motion/arrival/arrival.js?v=4" data-arrival="tablearc" data-title="TableArc" data-clip="tablearc"></script>
@@ -479,7 +481,11 @@
         <a class="button secondary dark-secondary" href="https://www.linkedin.com/company/greenkappa-labs" target="_blank" rel="noreferrer">LinkedIn ↗</a>
       </div>
     </section>
-  <section class="gkl-related"><h2>Continue exploring.</h2><div><a href="/tablearc-red/">TableArc RED ↗</a><a href="/work/tablearc/">Engineering case study ↗</a><a href="/interactive/">Interactive ↗</a><a href="/discover/">Studio directory ↗</a></div></section></main>
+  <section class="gx-exhibit gx-tablearc" id="gx-tablearc" aria-labelledby="gx-tablearc-title"><div class="gx-inner"><header class="gx-heading"><p class="gx-eyebrow">SYSTEMS / AUTHORITY</p><h2 id="gx-tablearc-title">One action. Two kinds of truth.</h2><p>A sentence can describe a door opening. A game engine must decide whether the door actually opened. Explore a small deterministic example of the boundary between proposed intent, adjudication and durable state.</p></header><div class="gx-split"><div><fieldset><legend>Choose an illustrative result</legend><label><input type="radio" name="gx-ta-result" value="success" checked> Lock opened</label><label><input type="radio" name="gx-ta-result" value="failure"> Lock remains closed</label></fieldset><p id="gx-ta-phase" class="gx-eyebrow">01 / Intent</p><h3 id="gx-ta-title">Attempt to enter the study</h3><p id="gx-ta-text">The player asks to pick the lock. An intent is not a state change.</p><div class="gx-tabs"><button type="button" id="gx-ta-next">Resolve next stage</button><button type="button" id="gx-ta-reset">Reset example</button></div></div><div class="gx-code"><h3>Canonical record</h3><pre id="gx-ta-state" aria-live="polite">{
+  "door": "locked",
+  "location": "hall",
+  "saved": false
+}</pre></div></div><div class="gx-comparison"><article><h3>Desktop</h3><p>Local-first development engine, structured campaign records and desktop workflows.</p><a href="/tablearc/#product">Inspect interfaces →</a></article><article><h3>Lite</h3><p>Browser-oriented candidate; current end-to-end acceptance is separate.</p><a href="/tablearc/lite/">Explore Lite →</a></article><article><h3>RED</h3><p>Separate Cyberpunk RED prototype; partial rules coverage.</p><a href="/tablearc-red/">Explore RED →</a></article></div><p class="gx-note">Teaching exhibit only: no model call, dice rule implementation, save file or TableArc runtime connection.</p></div></section><section class="gkl-related"><h2>Continue exploring.</h2><div><a href="/tablearc-red/">TableArc RED ↗</a><a href="/work/tablearc/">Engineering case study ↗</a><a href="/interactive/">Interactive ↗</a><a href="/discover/">Studio directory ↗</a></div></section></main>
 
   <footer class="site-footer dark-footer">
     <div>
