@@ -8,7 +8,8 @@ try{
  for(const width of [320,390,768,1280]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',isMobile:width<=390,hasTouch:width<=390});
   const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
-  assert.ok(await page.locator('.gkl-experience').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('.gkl-studio-film'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.ok(await page.locator('.gkl-studio-film').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('.gkl-experience'))&Node.DOCUMENT_POSITION_FOLLOWING)),'studio introduction must precede working projects');
+  assert.ok(await page.locator('.gkl-showcase-frame').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('.gkl-studio-film'))&Node.DOCUMENT_POSITION_FOLLOWING)),'studio introduction must follow the featured carousel');
   if(width<=760){
    const launch=page.locator('.gkl-header-arcana');
    await launch.waitFor({state:'visible'});
