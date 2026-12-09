@@ -20,8 +20,12 @@ try{
    page.on('request',onRequest);page.on('pageerror',onError);
    const response=await page.goto(origin+route,{waitUntil:'domcontentloaded'});
    assert.ok(response?.ok(),route+' HTTP '+response?.status());
-   await page.locator('.gkl-motion').first().waitFor({state:'attached'});
-   const panels=page.locator('.gkl-motion');
+   if(route==='/'){
+    await page.locator('.gm-slide-motion-toggle').waitFor({state:'attached'});
+    assert.equal(await page.locator('#gkl-arrival[open]').count(),0,'reduced motion must skip intro');
+    assert.equal(await page.locator('.gm-companion').count(),0,'redundant home panels');
+   }else await page.locator('.gkl-motion').first().waitFor({state:'attached'});
+   const panels=page.locator(route==='/'?'.gkl-showcase-frame':'.gkl-motion');
    for(const panel of await panels.all())if(await panel.isVisible()){
     const overflow=await panel.evaluate(n=>n.scrollWidth-n.clientWidth);
     assert.ok(overflow<=3,route+' motion panel overflow '+overflow);

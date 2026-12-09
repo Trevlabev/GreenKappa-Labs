@@ -32,3 +32,11 @@ for(const route of ['index.html','tools/inklith/index.html','work/inklith/index.
 }
 new Function(fs.readFileSync('assets/motion/motion-player.js','utf8'));
 console.log('PASS: motion manifest, 11 exact video SHA-256 hashes, 15 WebP signatures, eight page integrations; '+total+' video bytes.');
+
+const arrival=fs.readFileSync('assets/motion/studio-arrival.mp4');
+assert.equal(arrival.length,151746);
+assert.equal(createHash('sha256').update(arrival).digest('hex'),'2192ac6df4b309d1db2393ead0c57e50a983b68d64e4190b69e13f2fd7dfa096');
+const home=fs.readFileSync('index.html','utf8');
+assert.ok(home.includes('id="gkl-arrival"')&&home.includes('gkl-arrival-v1')&&home.includes('studio-arrival.mp4'));
+assert.ok(!fs.readFileSync('assets/motion/motion-player.js','utf8').includes('A companion identity study;'));
+console.log('PASS: arrival media SHA-256 and homepage integration.');

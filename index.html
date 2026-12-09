@@ -42,12 +42,49 @@
 <link rel="stylesheet" href="/studio-identity.css?v=20261209-mobile-media-fix">
 
   <!-- GKL Motion Layer v0.1 -->
-  <link rel="stylesheet" href="/assets/motion/motion-player.css?v=20261208-01">
+  <link rel="stylesheet" href="/assets/motion/motion-player.css?v=20261209-arrival">
   <script defer src="/assets/motion/v03/manifest.js"></script>
-  <script defer src="/assets/motion/motion-player.js?v=20261208-01"></script>
+  <script defer src="/assets/motion/motion-player.js?v=20261209-arrival"></script>
+  <style id="gkl-arrival-style">
+/* Arrival ident: no blocking dependency or permanent splash screen. */
+#gkl-arrival:not([open]){display:none!important}
+#gkl-arrival[open]{position:fixed;inset:0;margin:0;border:0;border-radius:0;padding:0;box-sizing:border-box;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;background:#f0f5f1;color:#102622;display:grid;place-items:center;overflow:hidden;opacity:1;transition:opacity .28s ease-out}
+#gkl-arrival::backdrop{background:transparent}
+#gkl-arrival.gkl-arrival-exit{opacity:0;pointer-events:none}
+#gkl-arrival video{display:block;width:min(88vw,640px,106svh);height:auto;aspect-ratio:4/3;object-fit:contain;max-width:100%;max-height:80svh}
+#gkl-arrival-skip{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);min-height:44px;background:transparent;border:1px solid #7b9a87;border-radius:999px;color:#102622;padding:0 18px;font:600 .85rem/1.1 system-ui,sans-serif;cursor:pointer}
+#gkl-arrival-skip:focus-visible{outline:2px solid #17764b;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#gkl-arrival[open]{transition:none}}
+</style>
 </head>
 
 <body class="gkl-studio-identity gkl-studio-home">
+<dialog id="gkl-arrival" aria-label="GreenKappa Labs opening animation">
+  <video id="gkl-arrival-video" muted playsinline preload="none" aria-hidden="true" width="768" height="576"></video>
+  <button id="gkl-arrival-skip" type="button" autofocus>Skip intro</button>
+</dialog>
+<script>
+/* Inline at the start of body so the ident appears before the page is painted. */
+(()=>{
+  'use strict';
+  const dialog=document.getElementById('gkl-arrival'),video=document.getElementById('gkl-arrival-video'),skip=document.getElementById('gkl-arrival-skip');
+  const key='gkl-arrival-v1',reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const network=navigator.connection;
+  if(!dialog||!video||!skip||typeof dialog.showModal!=='function'||reduce.matches||network?.saveData||/^(slow-2g|2g)$/.test(network?.effectiveType||'')||document.hidden||location.hash||new URLSearchParams(location.search).has('portfolio')||performance.getEntriesByType('navigation')[0]?.type==='back_forward')return;
+  try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{return;}
+  let done=false,deadline=0,fade=0;
+  const close=()=>{clearTimeout(fade);if(dialog.open)dialog.close();video.pause();video.removeAttribute('src');video.load();};
+  function finish(immediate=false){if(done){if(immediate)close();return;}done=true;clearTimeout(deadline);if(immediate||reduce.matches){close();return;}dialog.classList.add('gkl-arrival-exit');fade=setTimeout(close,300);}
+  skip.addEventListener('click',()=>finish(true));
+  dialog.addEventListener('cancel',e=>{e.preventDefault();finish(true);});
+  dialog.addEventListener('close',()=>{done=true;clearTimeout(deadline);clearTimeout(fade);video.pause();});
+  video.addEventListener('ended',()=>finish());video.addEventListener('error',()=>finish(true));
+  reduce.addEventListener?.('change',e=>{if(e.matches)finish(true);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finish(true);});
+  window.addEventListener('pagehide',()=>finish(true),{once:true});
+  try{dialog.showModal();deadline=setTimeout(()=>finish(true),3600);video.muted=true;video.defaultMuted=true;video.playsInline=true;video.src='/assets/motion/studio-arrival.mp4';Promise.resolve(video.play()).catch(()=>finish(true));}catch{finish(true);}
+})();
+</script>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
@@ -168,7 +205,7 @@
       <div class="gkl-showcase-tabs" aria-label="Choose a project"><button type="button" class="gkl-showcase-tab is-active" data-showcase-tab="0" aria-label="Show TableArc" aria-current="true">01</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="1" aria-label="Show Inklith · Tattoo Design Studio" aria-current="false">02</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="2" aria-label="Show TableArc RED" aria-current="false">03</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="3" aria-label="Show AGENT/FAULT — digital game" aria-current="false">04</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="4" aria-label="Show Small Gods, Large Debts — original mythic strategy game" aria-current="false">05</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="5" aria-label="Show GreenKappa Worlds Universe Sourcebooks" aria-current="false">06</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="6" aria-label="Show KappaDex Live · GreenKappa Tools" aria-current="false">07</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="7" aria-label="Show GreenKappa Worlds Custom Adventures" aria-current="false">08</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="8" aria-label="Show The Recursive Nature of Reality" aria-current="false">09</button><button type="button" class="gkl-showcase-tab" data-showcase-tab="9" aria-label="Show CONTROL: The Horror of Bureaucracy" aria-current="false">10</button></div>
       <button class="gkl-showcase-arrow" type="button" data-showcase-next aria-label="Next featured project">›</button><button class="gkl-showcase-pause" type="button" data-showcase-pause aria-pressed="false" aria-label="Start automatic gallery rotation">Play</button>
     </div>
-  </div><p class="gkl-showcase-position" aria-live="polite">Viewing 1 of 10 · TableArc</p><p class="gkl-gallery-swipe-hint">Swipe left or right to browse featured projects · <a href="/discover/">Complete project index ↗</a></p><p class="gkl-showcase-footnote">Selected studio work · Live digital games, working tools, illustrated worlds, tabletop prototypes and video essays · Promotional artwork is illustrative</p>
+  </div><p class="gkl-showcase-position" aria-live="polite">Viewing 1 of 10 · TableArc</p><p class="gkl-gallery-swipe-hint">Swipe left or right to browse featured projects · <a href="/discover/">Complete project index ↗</a> · <a href="/media/motion/">Motion Lab ↗</a></p><p class="gkl-showcase-footnote">Selected studio work · Live digital games, working tools, illustrated worlds, tabletop prototypes and video essays · Promotional artwork is illustrative</p>
 </section>
 
 
