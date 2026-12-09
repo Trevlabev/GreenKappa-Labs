@@ -140,7 +140,7 @@
 .gkl-editorial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem}
 .gkl-editorial-card{border:1px solid var(--gkl-edge);border-radius:var(--gkl-radius);overflow:hidden;background:#14251e;color:var(--gkl-ivory)}
 .gkl-editorial-card a{display:block;color:inherit;text-decoration:none;height:100%}
-.gkl-editorial-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.gkl-editorial-card img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:16/9;object-fit:contain;background:#080e0b}
 .gkl-editorial-card a>div{padding:1.25rem}
 .gkl-editorial-card h3{font-size:clamp(1.2rem,2.4vw,1.8rem);line-height:1.2;margin:.5rem 0;color:var(--gkl-ivory)}
 .gkl-editorial-card p{color:var(--gkl-dark-muted)}
@@ -154,7 +154,8 @@
 .gkl-focused-catalog{min-width:0}
 .gkl-focused-media{padding-block:clamp(2rem,5vw,4rem);color:var(--gkl-ink)}
 .gkl-focused-media h2{font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-.05em;margin:.5rem 0 1.5rem}
-.gkl-focused-media .gkl-portfolio-kicker{color:var(--gkl-muted)}
+.gkl-focused-media>.gkl-portfolio-kicker{color:var(--gkl-muted)}
+.gkl-focused-media .gkl-editorial-card .gkl-portfolio-kicker{color:var(--gkl-dark-muted)}
 .gkl-focused-media-more{margin-top:1.5rem}
 
 .gkl-video-shell video{display:block;width:100%;height:100%;object-fit:contain;background:#09130f;border:0}
@@ -184,6 +185,6 @@
 /* Native studio player: explicit dimensions avoid mobile flex sizing ambiguity. */
 .gkl-video-shell .gkl-studio-native-video{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;background:#09130f}.gkl-native-video-status{font-size:.85rem;margin:.6rem 0;line-height:1.5}.gkl-native-video-status[hidden]{display:none!important}
 
-/* Use the actual existing mark without repeating the embedded wordmark. Source PNG is 1254px square; mark bounds approximately x77–399/y437–763. */
-.gkl-studio-identity .site-header .brand-mark{position:relative;overflow:hidden;background:#fff}
-.gkl-studio-identity .site-header .brand-mark img[src$="greenkappa-logo.png"]{position:absolute;width:314%;height:314%;max-width:none;max-height:none;object-fit:contain;left:-8.6%;top:-100.4%;transform:none;margin:0}
+/* Adopted standalone emblem GK-BR-005. Keep legacy img markup as a decorative fallback; no geometric cropping. */
+.gkl-studio-identity .site-header .brand-mark{position:relative;overflow:hidden;background:#fff url("/assets/brand/GK-BR-005_Emblem.svg") center/auto 80% no-repeat}
+.gkl-studio-identity .site-header .brand-mark img[src$="greenkappa-logo.png"]{visibility:hidden;position:static;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;inset:auto;transform:none;margin:0}
