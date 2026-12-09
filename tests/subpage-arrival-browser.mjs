@@ -23,7 +23,13 @@ try{
    await page.screenshot({path:output+'/'+path.replace(/\//g,'-')+width+'.png'});
    await dialog.waitFor({state:'hidden',timeout:5000});
    assert.equal(await page.locator('.gkl-page-arrival').count(),0);
-   await page.reload({waitUntil:'domcontentloaded'});assert.equal(await page.locator('.gkl-page-arrival').count(),0,path+' repeat visit');
+   await page.reload({waitUntil:'domcontentloaded'});await dialog.waitFor({state:'visible',timeout:3000});
+   if(routes.slice(0,4).includes(path))await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
+   else assert.ok(await dialog.locator('.ga-title,.gkl-page-arrival-title strong').isVisible());
+   await dialog.waitFor({state:'hidden',timeout:5000});
+   await page.reload({waitUntil:'domcontentloaded'});await dialog.waitFor({state:'visible',timeout:3000});await dialog.locator('.gkl-page-arrival-skip').click();
+   await dialog.waitFor({state:'hidden',timeout:5000});
+   await page.goto(origin+path,{waitUntil:'domcontentloaded'});assert.equal(await page.locator('.gkl-page-arrival').count(),0,path+' ordinary revisit');
   }
   await context.close();
  }
@@ -36,7 +42,8 @@ try{
   await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
   assert.ok(await page.locator('main').isVisible(),mode+' page content');
   if(mode==='anchor'||mode==='no-js')assert.equal(requested,0);
+  if(mode==='anchor'||mode==='skip'){await page.reload({waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});await page.locator('.gkl-page-arrival-skip').click();}
   await context.close();
  }
- console.log('PASS: 24 reduced-motion routes, sixteen normal arrival/return visits including three bespoke vector arrivals, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
+ console.log('PASS: 24 reduced-motion routes, sixteen normal arrival sequences, repeated refresh replay and ordinary revisit suppression, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
 }finally{await browser.close();}

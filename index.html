@@ -69,9 +69,11 @@
   'use strict';
   const dialog=document.getElementById('gkl-arrival'),video=document.getElementById('gkl-arrival-video'),skip=document.getElementById('gkl-arrival-skip');
   const key='gkl-arrival-v1',reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const navigationType=performance.getEntriesByType('navigation')[0]?.type,refresh=navigationType==='reload';
   const network=navigator.connection;
-  if(!dialog||!video||!skip||typeof dialog.showModal!=='function'||reduce.matches||network?.saveData||/^(slow-2g|2g)$/.test(network?.effectiveType||'')||document.hidden||location.hash||new URLSearchParams(location.search).has('portfolio')||performance.getEntriesByType('navigation')[0]?.type==='back_forward')return;
-  try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{return;}
+  if(!dialog||!video||!skip||typeof dialog.showModal!=='function'||reduce.matches||network?.saveData||/^(slow-2g|2g)$/.test(network?.effectiveType||'')||document.hidden||(!refresh&&(location.hash||new URLSearchParams(location.search).has('portfolio')))||navigationType==='back_forward')return;
+  // Explicit refresh always replays; ordinary revisits remain session-aware.
+  try{if(!refresh&&sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch{}
   let done=false,deadline=0,fade=0;
   const close=()=>{clearTimeout(fade);if(dialog.open)dialog.close();video.pause();video.removeAttribute('src');video.load();};
   function finish(immediate=false){if(done){if(immediate)close();return;}done=true;clearTimeout(deadline);if(immediate||reduce.matches){close();return;}dialog.classList.add('gkl-arrival-exit');fade=setTimeout(close,300);}

@@ -11,7 +11,15 @@ try{
   await page.waitForFunction(()=>document.querySelector('#gkl-arrival-video').currentTime>0.1,{},{timeout:3000});
   await page.locator('#gkl-arrival').waitFor({state:'hidden',timeout:5000});
   await page.reload({waitUntil:'domcontentloaded'});
-  assert.equal(await page.locator('#gkl-arrival[open]').count(),0,'repeat visit must skip');
+  await page.locator('#gkl-arrival[open]').waitFor({state:'attached'});
+  await page.waitForFunction(()=>document.querySelector('#gkl-arrival-video').currentTime>0.1,{},{timeout:3000});
+  await page.locator('#gkl-arrival').waitFor({state:'hidden',timeout:5000});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#gkl-arrival[open]').waitFor({state:'attached'});
+  await page.locator('#gkl-arrival-skip').click();
+  await page.locator('#gkl-arrival').waitFor({state:'hidden',timeout:5000});
+  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#gkl-arrival[open]').count(),0,'ordinary same-session revisit must skip');
   assert.equal(await page.locator('.gm-companion').count(),0);
   const button=page.locator('.gm-slide-motion-toggle');
   await button.waitFor({state:'visible'});
@@ -31,7 +39,8 @@ try{
   await page.locator('#gkl-arrival').waitFor({state:'hidden',timeout:5000});
   assert.ok(await page.locator('main').isVisible(),mode+' content unavailable');
   if(['reduce','hash','no-js'].includes(mode))assert.equal(requested,0,mode+' unexpectedly fetched intro');
+  if(mode==='hash'||mode==='skip'){await page.reload({waitUntil:'domcontentloaded'});await page.locator('#gkl-arrival[open]').waitFor({state:'attached'});await page.locator('#gkl-arrival-skip').click();}
   await context.close();
  }
- console.log('PASS: arrival completion, session bypass, inline carousel motion, skip, Escape, reduced motion, failed media, direct anchor and no-JS fallback.');
+ console.log('PASS: arrival completion, repeated refresh playback, ordinary revisit bypass, inline carousel motion, skip, Escape, reduced motion, failed media, direct anchor and no-JS fallback.');
 }finally{await browser.close();}
