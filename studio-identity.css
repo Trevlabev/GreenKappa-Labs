@@ -235,3 +235,55 @@
  .gkl-studio-editorial .lab-hero{padding-block:2rem 1.5rem}
  .gkl-studio-editorial .lab-hero h1{font-size:clamp(2rem,9vw,3.7rem);line-height:1.05}
 }
+
+/* Studio typography roles, native fonts only. Product-specific lettering is untouched. */
+.gkl-studio-identity{
+ --gkl-type-display:var(--gkl-font);
+ --gkl-type-body:var(--gkl-font);
+ --gkl-type-meta:var(--gkl-mono);
+ --gkl-type-small:.8125rem;
+ --gkl-type-body-size:1rem;
+ --gkl-type-section:clamp(1.75rem,3.5vw,3.1rem);
+ --gkl-type-leading:1.58;
+}
+.gkl-studio-editorial .lab-hero h1,.gkl-studio-home .gkl-showcase-intro h1{font-family:var(--gkl-type-display)}
+.gkl-studio-editorial .lab-lede,.gkl-studio-home .gkl-experience-lede{font-family:var(--gkl-type-body);line-height:var(--gkl-type-leading)}
+.gkl-experience-paths{display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin:0 0 1.3rem;padding-bottom:.8rem;border-bottom:1px solid var(--gkl-light-edge)}
+.gkl-experience-paths a{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font-size:.92rem;font-weight:700;color:var(--gkl-forest);text-decoration:underline;text-underline-offset:.22em}
+.gkl-experience-paths a:focus-visible{outline:3px solid #3a765a;outline-offset:2px}
+.gkl-directory-page .lab-hero{padding-block:clamp(1.8rem,4vw,3.5rem) 1.3rem}
+.gkl-directory-page .lab-hero h1{font-size:clamp(2.4rem,6vw,4.5rem);margin:.6rem 0 .9rem;max-width:18ch}
+.gkl-directory-page .gkl-directory{padding-block:1rem 2.5rem}
+.gkl-directory-page .gkl-directory>h2{font-size:var(--gkl-type-section)}
+.gkl-directory-page .gkl-directory-filters label{color:var(--gkl-ivory)}
+.gkl-directory-intents{display:flex;gap:.4rem;flex-wrap:wrap;margin:.75rem 0 1rem}
+.gkl-directory-intents[hidden]{display:none}
+.gkl-directory-intents button{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border-radius:6px;border:1px solid #608572;background:transparent;color:var(--gkl-ivory);font:650 .85rem/1.3 var(--gkl-type-body);cursor:pointer}
+.gkl-directory-intents button[aria-pressed=true]{background:var(--gkl-verdigris);color:var(--gkl-obsidian);border-color:var(--gkl-verdigris)}
+.gkl-directory-intents button:focus-visible{outline:3px solid var(--gkl-brass);outline-offset:2px}
+.gkl-directory-page #directory-count{font:500 .8rem/1.4 var(--gkl-type-meta);color:var(--gkl-dark-muted);margin:.75rem 0}
+.gkl-directory-page .gkl-discover-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.gkl-directory-page .gkl-discover-card{border-radius:8px}
+.gkl-directory-page .gkl-discover-copy .gkl-portfolio-kicker,.gkl-studio-home .gkl-discover-copy .gkl-portfolio-kicker{color:#356349;font-size:.7rem;letter-spacing:.04em}
+.gkl-directory-page .gkl-discover-copy h3 a{text-decoration:none}
+.gkl-directory-page .gkl-discover-copy h3 a:hover{text-decoration:underline}
+.gkl-directory-page .gkl-discover-copy .gkl-product-state{font-size:.8rem;line-height:1.4;color:#526359}
+.gkl-directory-page .gkl-discover-copy p:not(.gkl-portfolio-kicker):not(.gkl-product-state){font-size:.94rem;line-height:1.5}
+.gkl-directory-page .gkl-discover-actions a:not(.gkl-discover-primary){display:inline-flex;min-height:44px;align-items:center}
+.gkl-directory-page .gkl-discover-copy summary{min-height:36px;display:list-item;padding:.35rem 0}
+@media(max-width:1000px){.gkl-directory-page .gkl-discover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .gkl-directory-page .gkl-discover-grid{grid-template-columns:minmax(0,1fr);gap:.65rem}
+ .gkl-directory-page .gkl-discover-card{display:grid;grid-template-columns:clamp(76px,25vw,120px) minmax(0,1fr);align-items:start}
+ .gkl-directory-page .gkl-discover-card:not(:has(.gkl-discover-image)){grid-template-columns:minmax(0,1fr)}
+ .gkl-directory-page .gkl-discover-image{height:auto;aspect-ratio:1;align-self:start;margin:.65rem 0 .65rem .65rem;border-radius:4px;overflow:hidden}
+ .gkl-directory-page .gkl-discover-copy{padding:.75rem;gap:.38rem;min-width:0}
+ .gkl-directory-page .gkl-discover-copy h3{font-size:1.12rem;line-height:1.2;overflow-wrap:anywhere}
+ .gkl-directory-page .gkl-discover-copy .gkl-portfolio-kicker{font-size:.63rem}
+ .gkl-directory-page .gkl-discover-actions{gap:.35rem;padding-top:.25rem}
+ .gkl-directory-page .gkl-discover-primary{font-size:.8rem;padding:.45rem .65rem;overflow-wrap:anywhere}
+ .gkl-directory-page .gkl-discover-actions a:not(.gkl-discover-primary){font-size:.82rem}
+ .gkl-directory-page .gkl-directory-filters{gap:.5rem}
+ .gkl-directory-intents button{padding:.4rem .65rem;font-size:.8rem}
+ .gkl-experience-paths{gap:.15rem .7rem}
+}

@@ -18,6 +18,30 @@ try{
    report.push({width,...m});if(width===390)await page.locator('.gkl-showcase-frame').screenshot({path:out+'/slide-'+(i+1)+'.png'});
    await next.click();
   }
+  for(const category of ['interactive','games','worlds','tools','media']){
+   await page.locator('[data-portfolio-category="'+category+'"]').click();
+   assert.equal(await page.locator('.gkl-studio-film').isVisible(),false,category+' studio film must remain overview only');
+   assert.equal(await page.locator('.gkl-experience').isVisible(),false,category+' overview projects must be hidden');
+   assert.ok(await page.locator('[data-focused-catalog="'+category+'"]').isVisible(),category+' focused catalog');
+  }
+  await page.locator('[data-portfolio-category="all"]').click();
+  assert.ok(await page.locator('.gkl-studio-film').isVisible());
+  await page.goto('http://127.0.0.1:8765/discover/?experience=play',{waitUntil:'domcontentloaded'});
+  const grid=page.locator('[data-directory-grid]');
+  assert.equal(await grid.locator('[data-product-id]:not([hidden])').count(),2);
+  await page.locator('[data-experience-choice="try"]').click();
+  assert.equal(await grid.locator('[data-product-id]:not([hidden])').count(),3);
+  assert.equal(new URL(page.url()).searchParams.get('experience'),'try');
+  await page.locator('#directory-search').fill('KappaDex');
+  assert.equal(await grid.locator('[data-product-id]:not([hidden])').count(),1);
+  await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#directory-search').inputValue(),'KappaDex');
+  assert.equal(await grid.locator('[data-product-id]:not([hidden])').count(),1);
+  await page.locator('#directory-reset').click();
+  assert.equal(await grid.locator('[data-product-id]:not([hidden])').count(),12);
+  assert.equal(new URL(page.url()).searchParams.has('q'),false);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=8));
+  if(width===390)await page.screenshot({path:out+'/directory-390.png',fullPage:true});
   await context.close();
  }
  console.log('PASS: all 10 homepage slides at four viewport widths, active-slide geometry, project links and homepage section order.');
