@@ -1,0 +1,17 @@
+/* Shared subpage arrival system. No persistent overlay without JS. */
+.gkl-page-arrival:not([open]){display:none!important}
+.gkl-page-arrival[open]{position:fixed;inset:0;box-sizing:border-box;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#f0f5f1;color:#102622;display:grid;place-items:center;overflow:hidden;opacity:1;transition:opacity .24s ease-out;z-index:2147483647}
+.gkl-page-arrival::backdrop{background:#f0f5f1}
+.gkl-page-arrival.gkl-page-arrival-exit{opacity:0;pointer-events:none}
+.gkl-page-arrival video{display:block;width:min(92vw,720px,120svh);height:auto;aspect-ratio:4/3;object-fit:contain;max-width:100%;max-height:84svh}
+.gkl-page-arrival-skip{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);min-height:44px;padding:0 18px;border:1px solid #789685;border-radius:999px;background:transparent;color:#102622;font:600 .85rem/1.2 system-ui,sans-serif;cursor:pointer}
+.gkl-page-arrival-skip:focus-visible{outline:2px solid #17764b;outline-offset:3px}
+.gkl-page-arrival-title{display:grid;justify-items:center;gap:18px;text-align:center;width:min(88vw,760px);padding:16px;box-sizing:border-box}
+.gkl-page-arrival-title img{width:clamp(60px,14vw,104px);height:clamp(60px,14vw,104px);object-fit:contain;animation:gkl-mark-in .55s cubic-bezier(.2,.8,.2,1) both}
+.gkl-page-arrival-title small{color:#37584b;font:650 .7rem/1.4 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;animation:gkl-title-in .45s .12s both}
+.gkl-page-arrival-title strong{max-width:100%;overflow-wrap:anywhere;font:750 clamp(1.8rem,6vw,3.5rem)/1.05 system-ui,sans-serif;letter-spacing:-.045em;color:#102622;animation:gkl-title-in .55s .18s cubic-bezier(.2,.8,.2,1) both}
+.gkl-page-arrival-title:after{content:'';height:2px;width:56px;background:#17764b;transform-origin:center;animation:gkl-line-in .55s .25s both}
+@keyframes gkl-mark-in{from{opacity:0;transform:translateY(7px) scale(.86)}to{opacity:1;transform:none}}
+@keyframes gkl-title-in{from{opacity:0;transform:translateY(10px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0)}}
+@keyframes gkl-line-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.gkl-page-arrival[open]{transition:none}.gkl-page-arrival-title *,.gkl-page-arrival-title:after{animation:none!important}}
