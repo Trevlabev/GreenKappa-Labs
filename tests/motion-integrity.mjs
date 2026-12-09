@@ -43,3 +43,10 @@ console.log('PASS: arrival media SHA-256 and homepage integration.');
 
 for(const [file,hash] of [['assets/motion/TA_D20_Concept.glb','d70393455576f3963e2639bff7e9afa58be72bb70f702669e5adeeb60231d6c0'],['assets/motion/KappaDex_Signal_Acquired_540p_Alpha.webm','b93a59a8040133ea3832db2c6a40d652927fed4408eaa146dca4a96f9548efa0']])assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file+' exact checksum');
 new Function(fs.readFileSync('assets/motion/d20-viewer.js','utf8'));
+
+// Short product arrivals: verify exact media and early-loading markup.
+for(const [id,hash] of Object.entries({"agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
+const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/worlds/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/"];
+for(const route of arrivalRoutes){const html=fs.readFileSync(route.slice(1)+'index.html','utf8');assert.equal((html.match(/data-arrival="/g)||[]).length,1,route+' arrival markup');assert.match(html,/<body\b[^>]*>\s*<script src="\/assets\/motion\/arrival\/arrival\.js\?v=1"/);assert.ok(html.includes('/assets/motion/arrival/arrival.css?v=1'));}
+new Function(fs.readFileSync('assets/motion/arrival/arrival.js','utf8'));
+console.log('PASS: 24 curated subpage arrival integrations and four exact MP4 hashes.');

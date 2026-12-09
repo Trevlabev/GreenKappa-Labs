@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {chromium} from 'playwright';
+const routes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/worlds/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/"],origin='http://127.0.0.1:8765';
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+const output='artifacts/subpage-arrival';fs.mkdirSync(output,{recursive:true});
+try{
+ const reduced=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ const rp=await reduced.newPage();
+ for(const path of routes){let media=0;const req=r=>{if(r.url().includes('/arrival/')&&r.url().endsWith('.mp4'))media++};rp.on('request',req);const res=await rp.goto(origin+path,{waitUntil:'domcontentloaded'});assert.ok(res?.ok(),path);assert.equal(await rp.locator('.gkl-page-arrival').count(),0,path+' reduced motion');assert.equal(media,0);rp.off('request',req);}
+ await reduced.close();
+ for(const width of [390,1366]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference',isMobile:width===390,hasTouch:width===390});
+  const page=await context.newPage();
+  for(const path of routes.slice(0,5)){
+   await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+   const dialog=page.locator('.gkl-page-arrival[open]');
+   await dialog.waitFor({state:'visible',timeout:3000});
+   if(path!==routes[4])await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
+   else assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());
+   const geometry=await dialog.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,sw:el.scrollWidth,sh:el.scrollHeight}));
+   assert.ok(geometry.sw<=geometry.w+2&&geometry.sh<=geometry.h+2,path+' dialog overflow');
+   await page.screenshot({path:output+'/'+path.replace(/\//g,'-')+width+'.png'});
+   await dialog.waitFor({state:'hidden',timeout:5000});
+   assert.equal(await page.locator('.gkl-page-arrival').count(),0);
+   await page.reload({waitUntil:'domcontentloaded'});assert.equal(await page.locator('.gkl-page-arrival').count(),0,path+' repeat visit');
+  }
+  await context.close();
+ }
+ for(const mode of ['skip','escape','error','anchor','no-js']){
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',javaScriptEnabled:mode!=='no-js'}),page=await context.newPage();
+  let requested=0;await page.route('**/arrival/inklith-arrival.mp4',r=>{requested++;return mode==='error'?r.abort():r.continue();});
+  await page.goto(origin+'/tools/inklith/'+(mode==='anchor'?'#evidence':''),{waitUntil:'domcontentloaded'});
+  if(mode==='skip')await page.locator('.gkl-page-arrival-skip').click();
+  if(mode==='escape'){await page.locator('.gkl-page-arrival[open]').waitFor();await page.keyboard.press('Escape');}
+  await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
+  assert.ok(await page.locator('main').isVisible(),mode+' page content');
+  if(mode==='anchor'||mode==='no-js')assert.equal(requested,0);
+  await context.close();
+ }
+ console.log('PASS: 24 reduced-motion routes, ten normal arrival/return visits, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
+}finally{await browser.close();}
