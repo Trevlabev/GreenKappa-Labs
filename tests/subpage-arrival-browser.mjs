@@ -12,12 +12,12 @@ try{
  for(const width of [390,1366]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference',isMobile:width===390,hasTouch:width===390});
   const page=await context.newPage();
-  for(const path of routes.slice(0,5)){
+  for(const path of [...routes.slice(0,5),...routes.slice(12,15)]){
    await page.goto(origin+path,{waitUntil:'domcontentloaded'});
    const dialog=page.locator('.gkl-page-arrival[open]');
    await dialog.waitFor({state:'visible',timeout:3000});
-   if(path!==routes[4])await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
-   else assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());
+   if(routes.slice(0,4).includes(path))await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
+   else if(path===routes[4])assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(1450);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
    const geometry=await dialog.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,sw:el.scrollWidth,sh:el.scrollHeight}));
    assert.ok(geometry.sw<=geometry.w+2&&geometry.sh<=geometry.h+2,path+' dialog overflow');
    await page.screenshot({path:output+'/'+path.replace(/\//g,'-')+width+'.png'});
@@ -38,5 +38,5 @@ try{
   if(mode==='anchor'||mode==='no-js')assert.equal(requested,0);
   await context.close();
  }
- console.log('PASS: 24 reduced-motion routes, ten normal arrival/return visits, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
+ console.log('PASS: 24 reduced-motion routes, sixteen normal arrival/return visits including three bespoke vector arrivals, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
 }finally{await browser.close();}
