@@ -1,3 +1,4 @@
+import './content-integrity.mjs';
 import './motion-integrity.mjs';
 import fs from 'node:fs';
 import './studio-interactions.mjs';
