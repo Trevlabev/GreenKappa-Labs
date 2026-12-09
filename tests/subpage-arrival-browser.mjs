@@ -17,7 +17,7 @@ try{
    const dialog=page.locator('.gkl-page-arrival[open]');
    await dialog.waitFor({state:'visible',timeout:3000});
    if(routes.slice(0,4).includes(path))await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
-   else if(path===routes[4])assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(1450);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
+   else if(path===routes[4])assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(2050);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
    const geometry=await dialog.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,sw:el.scrollWidth,sh:el.scrollHeight}));
    assert.ok(geometry.sw<=geometry.w+2&&geometry.sh<=geometry.h+2,path+' dialog overflow');
    await page.screenshot({path:output+'/'+path.replace(/\//g,'-')+width+'.png'});
