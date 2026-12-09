@@ -156,7 +156,7 @@ jobs:
   # Opt-in screenshots and layout geometry for marketing subpages. The
   # [responsive-verify] PR marker makes this run deliberate, not routine.
   responsive-marketing:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[responsive-verify]'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[responsive-verify]')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[subpage-verify]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

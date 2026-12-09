@@ -42,7 +42,7 @@ try{
       await page.evaluate(()=>document.fonts?.ready||Promise.resolve());
       if(route==='/card-games/'){
         const availability=await page.locator('.cg-status').innerText();
-        if(!availability.includes('Play online:')||!availability.includes('In development:')){
+        if(!availability.includes('Live multiplayer:')||!availability.includes('Local browser game:')||!availability.includes('Tabletop development:')){
           errors.push(route+' @ '+width+'px: mixed product availability status missing');
         }
       }
@@ -78,9 +78,9 @@ try{
         });
       }
       const info=await page.evaluate(()=>{
-        const bar=document.querySelector('.gkl-context-nav');
-        const trail=bar?.querySelector('.gkl-context-trail');
-        const links=bar?.querySelector('.gkl-context-links');
+        const bar=document.querySelector('.gkl-studio-context,.gkl-context-nav');
+        const trail=bar?.querySelector('nav[aria-label="Breadcrumb"]');
+        const links=bar?.querySelector('.gkl-division-nav,.gkl-context-links');
         const header=document.querySelector('.site-header');
         const hero=bar?.nextElementSibling;
         const activeTrail=trail?.querySelectorAll('[aria-current="page"]').length||0;
