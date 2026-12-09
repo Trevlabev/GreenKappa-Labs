@@ -23,3 +23,9 @@
 .gkl-studio-context .gkl-division-nav a:hover{background:#1c332a}
 .gkl-studio-context .gkl-division-nav a:focus-visible{outline-offset:-3px}
 @media(max-width:700px){.gkl-studio-context{grid-template-columns:minmax(0,1fr);padding:.5rem 1rem;gap:.2rem}.gkl-studio-context .gkl-section-nav,.gkl-studio-context .gkl-division-nav{min-width:0;max-width:100%;gap:.25rem}.gkl-studio-context .gkl-section-nav a{padding:0 .55rem}}
+
+/* Wayfinding: compact breadcrumb, accessible scrollable links, fewer heavy button outlines. */
+.gkl-studio-context .gkl-section-nav a{border-color:transparent;border-bottom:1px solid #567468;border-radius:0}
+.gkl-studio-context .gkl-section-nav a:hover{background:#20392e}
+.gkl-studio-context .gkl-division-nav a,.gkl-studio-context .gkl-section-nav a{font-size:.8rem}
+@media(max-width:700px){.gkl-studio-context{padding:.45rem 1rem;gap:.15rem}.gkl-studio-context ol{font-size:.75rem;line-height:1.4}.gkl-studio-context .gkl-section-nav,.gkl-studio-context .gkl-division-nav{padding-bottom:.1rem}.gkl-related{margin-top:1rem;padding-block:1.25rem}.gkl-related>div{display:flex;gap:.4rem}.gkl-related a{font-size:.8rem}}

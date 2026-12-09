@@ -29,3 +29,8 @@
 .gkl-choice-action{margin-top:auto;display:inline-flex;align-items:center;min-height:44px;padding:.6rem .9rem;font:750 .9rem/1.4 system-ui,sans-serif;border-radius:6px;text-decoration:none!important;background:var(--choice-accent);color:#171d20!important}.gkl-choice-action:hover{filter:brightness(1.07)}
 .gkl-choice-note{color:var(--choice-muted);font:400 .86rem/1.6 system-ui,sans-serif;margin:1rem 0 0}.gkl-choice-note a{color:var(--choice-accent);text-decoration:underline}.gkl-flagship-choice a:focus-visible{outline:3px solid var(--choice-accent);outline-offset:4px}
 @media(max-width:700px){.gkl-choice-grid{grid-template-columns:1fr}.gkl-choice-action{width:100%;justify-content:center}.gkl-choice-note{font-size:.85rem}}
+
+/* Compact flagship editorial rhythm; retain distinct product palettes. */
+.gkl-fp-lede{max-width:60ch;line-height:1.55}
+.gkl-fp-section p:not(.gkl-fp-kicker){line-height:1.6}
+@media(max-width:760px){.gkl-fp-hero{padding-block:1.6rem 2rem}.gkl-fp-frame{gap:1.2rem}.gkl-flagship .gkl-fp-hero h1{font-size:clamp(2.5rem,10vw,4.3rem)!important;line-height:1.03;margin:.4rem 0 .8rem}.gkl-fp-lede{font-size:1rem}.gkl-fp-actions{flex-direction:row;align-items:center;gap:.5rem;margin:1rem 0 .7rem}.gkl-fp-action{flex:1 1 130px;padding:.6rem .7rem;font-size:.85rem}.gkl-fp-section{padding-block:1.65rem}.gkl-flagship .gkl-fp-section h2{font-size:clamp(1.55rem,6.5vw,2.4rem);line-height:1.14}.gkl-fp-feature-grid{margin-top:1rem;gap:.7rem}.gkl-fp-feature{padding:1rem}.gkl-flagship-choice{padding-block:1.35rem}.gkl-flagship-choice h2{margin:.3rem 0 .8rem}.gkl-choice-grid article{padding:1rem}.gkl-choice-action{width:auto}}

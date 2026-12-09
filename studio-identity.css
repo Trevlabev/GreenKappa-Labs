@@ -188,3 +188,50 @@
 /* Adopted standalone emblem GK-BR-005. Keep legacy img markup as a decorative fallback; no geometric cropping. */
 .gkl-studio-identity .site-header .brand-mark{position:relative;overflow:hidden;background:#fff url("/assets/brand/GK-BR-005_Emblem.svg") center/auto 80% no-repeat}
 .gkl-studio-identity .site-header .brand-mark img[src$="greenkappa-logo.png"]{visibility:hidden;position:static;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;inset:auto;transform:none;margin:0}
+
+/* Editorial density: keep product art intact; allow the active slide to set its own height. */
+.gkl-studio-home .gkl-showcase-intro>p,.gkl-studio-home .gkl-experience-lede{line-height:1.55}
+.gkl-studio-home .gkl-experience{padding:clamp(1.8rem,4vw,3.5rem) 0}
+.gkl-studio-home .gkl-studio-film,.gkl-studio-home .gkl-discipline-index,.gkl-studio-home .gkl-focused-media{padding-block:clamp(1.8rem,4vw,3.5rem)}
+.gkl-studio-home .gkl-discover-card{box-shadow:none}
+.gkl-studio-home .gkl-discover-card .gkl-discover-copy p{line-height:1.5}
+.gkl-studio-home .gkl-discover-card .gkl-discover-copy details{font-size:.85rem}
+.gkl-studio-home .gkl-showcase-controls{gap:.35rem}
+.gkl-studio-identity .site-header .brand-mark img[src$="GK-BR-005_Emblem.svg"]{display:block;padding:9%;width:100%;height:100%;object-fit:contain}
+.gkl-studio-editorial .lab-hero h1,.gkl-studio-home .gkl-showcase-intro h1{text-wrap:balance}
+.gkl-studio-editorial .lab-hero>p:not(.lab-kicker):not(.lab-eyebrow){max-width:65ch}
+@media(max-width:760px){
+ .gkl-studio-identity .site-header{padding:.48rem 1rem;gap:.6rem}
+ .gkl-studio-identity .site-header .brand-mark{width:40px;height:40px}
+ .gkl-studio-masthead .gkl-showcase{padding-top:1.55rem}
+ .gkl-studio-masthead .gkl-showcase-intro .eyebrow{margin-bottom:.65rem}
+ .gkl-studio-masthead .gkl-showcase-intro h1{font-size:clamp(2.55rem,10.5vw,4.4rem);line-height:1.02}
+ .gkl-studio-masthead .gkl-showcase-intro>p{font-size:.98rem}
+ .gkl-studio-masthead .gkl-showcase-viewport{height:auto;min-height:0}
+ .gkl-studio-masthead .gkl-showcase-slide.is-active{position:relative;inset:auto;height:auto;min-height:0;transform:none}
+ .gkl-studio-masthead .gkl-showcase-slide:not(.is-active){display:none!important}
+ .gkl-studio-masthead .gkl-showcase-slide.gkl-art-slide .gkl-art-mobile-caption{flex:0 0 auto;justify-content:flex-start;padding:1rem;gap:.4rem}
+ .gkl-studio-masthead .gkl-art-mobile-caption h2{font-size:clamp(1.65rem,7vw,2.65rem);line-height:1.1;overflow-wrap:anywhere}
+ .gkl-studio-masthead .gkl-art-mobile-caption>strong{margin-top:.2rem;padding:.55rem .7rem}
+ .gkl-studio-masthead .gkl-portfolio-slide .gkl-portfolio-media{flex:0 0 auto;height:auto;aspect-ratio:4/3;min-height:0}
+ .gkl-studio-masthead .gkl-portfolio-slide .gkl-portfolio-copy{flex:0 0 auto;justify-content:flex-start;padding:1rem}
+ .gkl-studio-masthead .gkl-portfolio-slide .gkl-portfolio-copy h2{font-size:clamp(1.8rem,7.2vw,3rem);line-height:1.04}
+ .gkl-studio-masthead .gkl-theme-inklith.is-active{grid-template-rows:auto auto}
+ .gkl-studio-masthead .gkl-theme-inklith .ik-gallery-art{height:auto;min-height:0;padding:.8rem}
+ .gkl-studio-masthead .gkl-theme-inklith .ik-gallery-art img{width:100%;height:auto;max-height:none;aspect-ratio:900/570;object-fit:contain}
+ .gkl-studio-masthead .gkl-theme-inklith .ik-gallery-copy{padding:1rem;gap:.55rem}
+ .gkl-studio-masthead .gkl-theme-inklith .ik-gallery-wordmark{font-size:clamp(2rem,8vw,3.5rem)}
+ .gkl-studio-masthead .gkl-media-slide-copy{padding:1rem;min-height:0}
+ .gkl-studio-masthead .gkl-media-slide-copy h2{font-size:clamp(1.65rem,7vw,2.7rem)}
+ .gkl-studio-masthead .gkl-showcase-controls{padding:.45rem .45rem;row-gap:.25rem}
+ .gkl-studio-masthead .gkl-showcase-tabs{flex:0 0 100%;display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+ .gkl-studio-masthead .gkl-showcase-tabs .gkl-showcase-tab{flex:0 0 auto;min-width:36px;min-height:44px}
+ .gkl-studio-masthead .gkl-showcase-arrow{min-width:44px}
+ .gkl-studio-masthead .gkl-showcase-position{margin:.45rem 0 0;font-size:.78rem}
+ .gkl-studio-masthead .gkl-gallery-swipe-hint{margin:.45rem 0 0}
+ .gkl-studio-masthead .gkl-showcase-footnote{margin:.45rem 0 0}
+ .gkl-studio-home .gkl-studio-film h2,.gkl-studio-home .gkl-focused-media h2,.gkl-studio-home .gkl-experience h2,.gkl-studio-home .gkl-discipline-index h2{font-size:clamp(1.7rem,7vw,2.5rem);line-height:1.12;margin:.45rem 0 1rem}
+ .gkl-studio-home .gkl-discover-card .gkl-discover-copy{padding:1rem}
+ .gkl-studio-editorial .lab-hero{padding-block:2rem 1.5rem}
+ .gkl-studio-editorial .lab-hero h1{font-size:clamp(2rem,9vw,3.7rem);line-height:1.05}
+}

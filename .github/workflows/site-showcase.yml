@@ -229,3 +229,26 @@ jobs:
           name: subpage-motion-review
           path: artifacts/marketing-responsive/motion/
           retention-days: 14
+
+  editorial-density:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[editorial-verify]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - name: Verify all gallery slides and editorial order
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/gkl-density.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          sleep 2
+          node tests/editorial-density.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editorial-density-review
+          path: artifacts/editorial-density/
+          retention-days: 14
