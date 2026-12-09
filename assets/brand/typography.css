@@ -1,0 +1,9 @@
+/* Editorial web typography v1.0: original upstream Latin variable WOFF2, OFL 1.1. */
+@font-face{font-family:"Space Grotesk";src:url("/assets/brand/fonts/space-grotesk-latin.woff2") format("woff2");font-style:normal;font-weight:300 700;font-display:swap}
+@font-face{font-family:"Manrope";src:url("/assets/brand/fonts/manrope-latin.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap}
+body.gkl-studio-identity,body.gkl-fp-inklith,body.tablearc-page,body.kd-page,body[data-game="agent-fault"],body[data-game="small-gods-large-debts"],body.bp-page,body.nsr-page{--gkl-editorial-display:"Space Grotesk",system-ui,sans-serif;--gkl-editorial-body:"Manrope",system-ui,sans-serif;--gkl-font:var(--gkl-editorial-body);--gkl-type-display:var(--gkl-editorial-display);--gkl-type-body:var(--gkl-editorial-body);font-family:var(--gkl-editorial-body)}
+body.gkl-studio-identity .gkl-showcase-intro h1,body.gkl-studio-identity .lab-hero h1,body.gkl-studio-identity .gkl-experience h2,body.gkl-studio-identity .gkl-studio-film h2,body.gkl-studio-identity .gkl-discipline-index h2,body.gkl-studio-identity .gkl-focused-media h2{font-family:var(--gkl-editorial-display);font-weight:700}
+body.gkl-fp-inklith .gkl-fp-hero h1,body.gkl-fp-inklith .gkl-fp-section h2,body.kd-page h2,body.tablearc-page h1,body.tablearc-page .section-heading h2{font-family:var(--gkl-editorial-display);font-weight:700}
+body[data-game="agent-fault"] .gd-hero h1{font-family:var(--gkl-editorial-display)!important;font-weight:700!important}
+body.gkl-fp-inklith .gkl-fp-lede,body.gkl-fp-inklith .gkl-fp-section p:not(.gkl-fp-kicker),body[data-game="agent-fault"] .gd-intro-copy,body.kd-page .kd-hero p:not(.kd-kicker):not(.kd-status),body.tablearc-page .tablearc-hero .lede{font-family:var(--gkl-editorial-body)}
+/* Product-specific serif display type, original wordmarks and runtime interfaces stay intact. */

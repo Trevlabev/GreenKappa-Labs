@@ -1,3 +1,4 @@
+@import url("/assets/brand/typography.css?v=1");
 /* GreenKappa product editorial v1.0 — marketing surfaces only.
    The original product art, playable runtime, and product palettes are retained. */
 .gkl-fp-inklith .gkl-fp-hero{background:radial-gradient(ellipse at 78% 40%,#432c35 0%,transparent 62%),#161619}
@@ -79,3 +80,31 @@ body[data-game="small-gods-large-debts"] .sgld-hero h1{font-size:clamp(3.8rem,7.
  .bp-page .bp-facts strong{font-size:1.7rem}
  .bp-page .bp-hero-consent{margin:.6rem 0}
 }
+
+/* TableArc: documented application viewport and immediate access to the prototype. */
+.tablearc-page .tablearc-hero.perfected-hero{min-height:0;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:clamp(1.25rem,4vw,3rem);padding-block:clamp(1.5rem,4vw,4rem)}
+.tablearc-page .tablearc-hero h1{font-size:clamp(2.3rem,5.1vw,5rem);line-height:1.02;letter-spacing:-.045em}
+.tablearc-page .ta-hero-emphasis{color:#dfc088}
+.tablearc-page .tablearc-hero .visual-frame{transform:none;border-radius:8px;border-color:#8f7e60;background:#0b1720}
+.tablearc-page .tablearc-hero .visual-frame img{height:auto;object-fit:contain}
+.tablearc-page .tablearc-hero figcaption{color:#d1d8e0;padding:.65rem 0 0}
+.tablearc-page .tablearc-hero .hero-actions{gap:.55rem}
+.tablearc-page .compact-proof div{border-radius:0;border:0;border-top:1px solid #8f7e60;background:transparent;padding:.7rem 0}
+.tablearc-page .product-gallery{border-radius:8px}
+.tablearc-page .gallery-tabs{gap:.2rem}
+.tablearc-page .gallery-tabs button{min-height:44px}
+.tablearc-page .video-player-card{box-shadow:none}
+/* KappaDex: working broadcast preview immediately after the hero. */
+.kd-page .kd-hero{padding-block:clamp(1.5rem,4vw,4rem)}
+.kd-page .kd-hero .kd-product-logo{margin:8px 0 12px;max-width:490px}
+.kd-page .kd-hero h2{font-size:clamp(1.7rem,3.5vw,2.9rem)}
+.kd-page .kd-hero .kd-art{border-radius:7px;box-shadow:none}
+.kd-page .kd-actions{margin:1rem 0 .65rem;gap:.5rem}
+.kd-page .kd-actions .lab-action{min-height:44px}
+.kd-page #preview{padding-block:clamp(1.5rem,3vw,3rem);border-top:2px solid #79c991}
+.kd-page #preview .kd-demo{gap:.8rem;min-width:0}
+.kd-page #preview .kd-stage,.kd-page #preview .kd-controls{border-radius:6px}
+.kd-page .gkl-choice-kd .gkl-choice-grid article{background:transparent;border:0;border-top:2px solid #79c991;border-radius:0;padding-inline:.3rem}
+.kd-page .gkl-choice-kd{padding-block:1.5rem}
+@media(max-width:900px){.tablearc-page .tablearc-hero.perfected-hero{grid-template-columns:minmax(0,1fr)}.tablearc-page .compact-proof{grid-template-columns:repeat(2,minmax(0,1fr))}.tablearc-page .tablearc-hero h1{font-size:clamp(2.15rem,7.6vw,4.2rem)}}
+@media(max-width:560px){.tablearc-page .tablearc-hero .hero-actions .button{min-height:44px;font-size:.82rem}.tablearc-page .tablearc-hero .tablearc-badges{margin-top:.9rem;gap:.3rem}.tablearc-page .tablearc-badges span{font-size:.68rem}.kd-page .kd-hero .kd-product-logo{max-width:270px}.kd-page .kd-hero{gap:1rem}.kd-page .kd-art{padding:5px}.kd-page .kd-actions .lab-action{font-size:.84rem}}

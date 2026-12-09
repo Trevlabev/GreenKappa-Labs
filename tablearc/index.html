@@ -187,7 +187,8 @@
   <script defer src="/assets/motion/v03/manifest.js"></script>
   <script defer src="/assets/motion/motion-player.js?v=20261209-editorial-2"></script>
   <script defer src="/assets/motion/d20-viewer.js?v=20261209-01"></script>
-<link rel="stylesheet" href="/assets/motion/arrival/arrival.css?v=1"><link rel="preload" as="script" href="/assets/motion/arrival/arrival.js?v=1"></head>
+<link rel="stylesheet" href="/assets/motion/arrival/arrival.css?v=1"><link rel="preload" as="script" href="/assets/motion/arrival/arrival.js?v=1"><link rel="stylesheet" href="/assets/brand/product-editorial.css?v=20261209-02">
+</head>
 
 <body class="tablearc-page"><script src="/assets/motion/arrival/arrival.js?v=1" data-arrival="tablearc" data-title="TableArc" data-clip="tablearc"></script>
   <a class="skip-link dark-skip" href="#main">Skip to content</a>
@@ -211,15 +212,17 @@
   <main id="main"><div class="gkl-studio-context"><nav aria-label="Breadcrumb"><ol><li><a href="/">Studio</a></li><li><a href="/interactive/">Interactive</a></li><li aria-current="page">TableArc</li></ol></nav><nav class="gkl-section-nav" aria-label="Page sections"><a href="#overview">Overview</a><a href="#showcase">Watch</a><a href="#product">Product</a><a href="#architecture">Architecture</a><a href="#status">Status</a></nav><div class="gkl-context-launch"><a href="/tablearc/lite/">Explore TableArc Lite ↗</a></div></div>
     <section class="section tablearc-hero perfected-hero">
       <div class="tablearc-hero-copy reveal">
-        <p class="eyebrow gold">GreenKappa Labs flagship project</p>
-        <h1>Let the AI improvise. Keep the game state in the engine.</h1>
+        <p class="eyebrow gold">TABLEARC / AI TABLETOP ENGINE</p>
+        <h1>The AI improvises.<br><span class="ta-hero-emphasis">The engine remembers.</span></h1>
         <p class="lede">
           TableArc connects natural-language play to canonical campaign state, rules-aware procedure,
           characters, maps, combat, consequences, persistence, and debug proof.
         </p>
         <div class="hero-actions">
-          <a class="button primary gold-button" href="#ask-arcana">Ask Arcana</a>
-          <a class="button secondary dark-secondary" href="#showcase">Watch the overview</a>
+          <a class="button primary gold-button" href="#product">Explore the desktop prototype ↓</a>
+          <a class="button secondary dark-secondary" href="/tablearc/lite/">Explore TableArc Lite ↗</a>
+          <a class="button text-link-button" href="#ask-arcana">Ask Arcana</a>
+          <a class="button text-link-button" href="#showcase">Watch the overview</a>
           <a class="button text-link-button" href="#status">What works today ↓</a>
         </div>
         <p style="margin:.9rem 0 0;color:#e3d7c3;line-height:1.6;font-size:.94rem">Looking for Cyberpunk RED? <a href="../tablearc-red/" style="color:#f1d188;text-decoration:underline;text-underline-offset:3px">Explore TableArc RED</a>, a separate standalone desktop project built for the Time of the Red.</p>
@@ -269,42 +272,6 @@
       </blockquote>
     </section>
 
-    <section id="showcase" class="section video-showcase-section" aria-labelledby="showcase-title">
-      <div class="section-heading dark-heading video-showcase-heading reveal">
-        <div>
-          <p class="eyebrow gold">Product overview</p>
-          <h2 id="showcase-title">See how TableArc turns AI narration into a persistent tabletop engine.</h2>
-        </div>
-        <p>
-          This two-and-a-half-minute showcase explains the product vision, core workflows,
-          local and cloud model support, structured state, maps, combat, continuity, and roadmap.
-        </p>
-      </div>
-
-      <figure class="video-player-card reveal" aria-describedby="showcase-caption">
-        <div class="video-player">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="./media/tablearc-product-overview-poster.jpg"
-            aria-label="TableArc product overview video">
-            <source src="./media/tablearc-product-overview.mp4" type="video/mp4">
-            Your browser cannot play this embedded video.
-            <a href="https://www.youtube.com/watch?v=bqvEgWpAGv0">Watch the TableArc product overview on YouTube.</a>
-          </video>
-        </div>
-        <figcaption id="showcase-caption">
-          <span class="video-caption-copy">
-            <strong>TableArc Product Overview</strong>
-            <span>Self-hosted responsive playback with full-screen support on desktop, tablet, and mobile.</span>
-          </span>
-          <a class="video-external-link" href="https://www.youtube.com/watch?v=bqvEgWpAGv0" target="_blank" rel="noreferrer">Watch on YouTube ↗</a>
-        </figcaption>
-      </figure>
-<details class="gm-exhibit" id="tablearc-d20"><summary>Explore the D20 concept model</summary><div class="gm-d20-layout"><svg class="gm-d20-stage" viewBox="0 0 320 240" role="img" aria-label="Rotatable 20-face TableArc concept model"><title>TableArc concept D20</title></svg><div><p>Inspect the original 20-face geometry used in the identity animation. Face numbers and lighting in this viewer are illustrative, not a tested dice design.</p><div class="gm-d20-controls" aria-label="Rotate concept model"><button type="button" data-d20-x="-1" aria-label="Rotate up">↑</button><button type="button" data-d20-x="1" aria-label="Rotate down">↓</button><button type="button" data-d20-y="-1" aria-label="Rotate left">←</button><button type="button" data-d20-y="1" aria-label="Rotate right">→</button><button type="button" data-d20-reset>Reset</button></div><p class="gm-d20-status" role="status"></p><a href="/assets/motion/TA_D20_Concept.glb" download>Download GLB · 1.2 KB</a></div></div></details>
-    </section>
-
     <section id="product" class="section product-gallery-section">
       <div class="section-heading dark-heading reveal">
         <div>
@@ -351,6 +318,44 @@
         </figure>
       </div>
     </section>
+
+<section id="showcase" class="section video-showcase-section" aria-labelledby="showcase-title">
+      <div class="section-heading dark-heading video-showcase-heading reveal">
+        <div>
+          <p class="eyebrow gold">Product overview</p>
+          <h2 id="showcase-title">See how TableArc turns AI narration into a persistent tabletop engine.</h2>
+        </div>
+        <p>
+          This two-and-a-half-minute showcase explains the product vision, core workflows,
+          local and cloud model support, structured state, maps, combat, continuity, and roadmap.
+        </p>
+      </div>
+
+      <figure class="video-player-card reveal" aria-describedby="showcase-caption">
+        <div class="video-player">
+          <video
+            controls
+            playsinline
+            preload="none"
+            poster="./media/tablearc-product-overview-poster.jpg"
+            aria-label="TableArc product overview video">
+            <source src="./media/tablearc-product-overview.mp4" type="video/mp4">
+            Your browser cannot play this embedded video.
+            <a href="https://www.youtube.com/watch?v=bqvEgWpAGv0">Watch the TableArc product overview on YouTube.</a>
+          </video>
+        </div>
+        <figcaption id="showcase-caption">
+          <span class="video-caption-copy">
+            <strong>TableArc Product Overview</strong>
+            <span>Self-hosted responsive playback with full-screen support on desktop, tablet, and mobile.</span>
+          </span>
+          <a class="video-external-link" href="https://www.youtube.com/watch?v=bqvEgWpAGv0" target="_blank" rel="noreferrer">Watch on YouTube ↗</a>
+        </figcaption>
+      </figure>
+<details class="gm-exhibit" id="tablearc-d20"><summary>Explore the D20 concept model</summary><div class="gm-d20-layout"><svg class="gm-d20-stage" viewBox="0 0 320 240" role="img" aria-label="Rotatable 20-face TableArc concept model"><title>TableArc concept D20</title></svg><div><p>Inspect the original 20-face geometry used in the identity animation. Face numbers and lighting in this viewer are illustrative, not a tested dice design.</p><div class="gm-d20-controls" aria-label="Rotate concept model"><button type="button" data-d20-x="-1" aria-label="Rotate up">↑</button><button type="button" data-d20-x="1" aria-label="Rotate down">↓</button><button type="button" data-d20-y="-1" aria-label="Rotate left">←</button><button type="button" data-d20-y="1" aria-label="Rotate right">→</button><button type="button" data-d20-reset>Reset</button></div><p class="gm-d20-status" role="status"></p><a href="/assets/motion/TA_D20_Concept.glb" download>Download GLB · 1.2 KB</a></div></div></details>
+    </section>
+
+    
 
     <div id="ask-arcana" class="arcana-widget-anchor" aria-hidden="true"></div>
 
