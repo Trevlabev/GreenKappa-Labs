@@ -287,3 +287,16 @@
  .gkl-directory-intents button{padding:.4rem .65rem;font-size:.8rem}
  .gkl-experience-paths{gap:.15rem .7rem}
 }
+
+/* Mobile launcher stays in the masthead, not over project actions. Desktop widget unchanged. */
+.gkl-header-arcana{display:none}
+@media(max-width:760px){
+ .gkl-studio-home:has(#arcanaAssistant) .gkl-header-arcana{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin-left:auto;border:1px solid #527768;border-radius:8px;background:#173c2e;color:#edf1e9}
+ .gkl-header-arcana img{display:block;width:30px;height:30px;object-fit:contain}
+ .gkl-studio-home:has(#arcanaAssistant) .arcana-assistant-launcher{display:none}
+ .gkl-studio-home .site-header .brand{gap:.55rem;flex:1 1 auto;min-width:0}
+ .gkl-studio-home .site-header .brand-text{min-width:0}
+ .gkl-studio-home .site-header .brand-text strong{font-size:clamp(.88rem,3.9vw,1rem);line-height:1.08}
+ .gkl-studio-home .site-header .menu-button{flex:0 0 44px}
+ .gkl-studio-masthead .gkl-agent-art-slide .gkl-art-mobile-caption>strong{color:#15152b;background:#e5f91b}
+}

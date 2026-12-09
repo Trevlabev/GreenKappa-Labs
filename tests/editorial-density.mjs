@@ -9,6 +9,18 @@ try{
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',isMobile:width<=390,hasTouch:width<=390});
   const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
   assert.ok(await page.locator('.gkl-experience').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('.gkl-studio-film'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  if(width<=760){
+   const launch=page.locator('.gkl-header-arcana');
+   await launch.waitFor({state:'visible'});
+   assert.equal(await page.locator('#arcanaAssistantLauncher').isVisible(),false);
+   await launch.click();
+   await page.locator('#arcanaAssistantPanel').waitFor({state:'visible'});
+   assert.equal(await page.locator('#arcanaAssistantPanel').getAttribute('aria-hidden'),'false');
+   await page.locator('#arcanaWidgetClose').click();
+   assert.equal(await page.locator('#arcanaAssistantPanel').getAttribute('aria-hidden'),'true');
+   assert.ok(await launch.evaluate(n=>document.activeElement===n));
+   await page.evaluate(()=>history.replaceState(null,'',location.pathname+location.search));
+  }
   const next=page.locator('[data-showcase-next]');
   for(let i=0;i<10;i++){
    const active=page.locator('[data-showcase-slide].is-active');assert.equal(await active.count(),1);
