@@ -63,7 +63,55 @@ async function run(v){
  }catch(e){failure=true;report.tests.push({name,status:'fail',error:e.stack,errors,modelErrors});await page.screenshot({path:resolve(out,name+'-FAIL.png'),fullPage:true,timeout:30000}).catch(()=>{})}
  finally{await ctx.close()}
 }
+// Complete real UI matches: no direct game-state writes, no mocked rule functions.
+// Every normal round must be observed. The low-range startup fixture excludes OG08,
+// so these cases exercise the scheduled Final Reckoning rather than instant victory.
+async function fullMatch(n,deity,mobile){
+ const name='full-match-'+n+'-'+deity,ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'}),p=await ctx.newPage();
+ const errors=[],modelErrors=[],rounds=new Set(),dialogTitles=[],moves=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/SGLD spatial model unavailable/.test(m.text()))modelErrors.push(m.text())});
+ try{
+  await p.goto(url,{waitUntil:'domcontentloaded'});await p.locator('#party-size').selectOption(String(n));await p.locator('#deity').selectOption(deity);await startFrom(p.locator('#start'));
+  if(mobile)await p.locator('#tabletop-toggle').click();
+  await p.locator('#tabletop-host canvas').waitFor({timeout:60000});
+  const deadline=Date.now()+480000;
+  let final='',copy='',lastAction=Date.now();
+  while(Date.now()<deadline){
+   const state=await p.evaluate(()=>({round:document.querySelector('#round')?.textContent||'',dialog:document.querySelector('#modal')?.classList.contains('open'),title:document.querySelector('#dialog-title')?.textContent||'',copy:document.querySelector('#dialog-copy')?.textContent||'',options:[...document.querySelectorAll('#dialog-choices button')].map(b=>b.textContent),actions:[...document.querySelectorAll('#controls button')].filter(b=>!b.disabled).map(b=>b.textContent),cards:[...document.querySelectorAll('#hand .miracle')].map((c,i)=>({i,disabled:c.disabled,funding:c.querySelector('.funding')?.textContent||''})),balances:[...document.querySelectorAll('#spatial-scores .spatial-score')].map(e=>e.textContent),ready:document.querySelector('#tabletop-host')?.dataset.webgl}));
+   const round=state.round.match(/Round (\d+) \/ (\d+)/);if(round)rounds.add(Number(round[1]));
+   if(state.dialog){
+    if(/^(The Final Reckoning|The Unfinished Constant)$/.test(state.title)){final=state.title;copy=state.copy;break}
+    dialogTitles.push(state.title);let index=state.options.findIndex(x=>/^Pay \d+ Devotion$/.test(x));
+    if(index<0)index=state.options.findIndex(x=>x==='Accept');if(index<0)index=state.options.findIndex(x=>!/^Cancel$/.test(x));assert.ok(index>=0,'No legal modal option');
+    await p.locator('#dialog-choices button').nth(index).click({timeout:10000});lastAction=Date.now();continue
+   }
+   if(state.actions.includes('End turn')){await p.locator('#controls').getByRole('button',{name:'End turn',exact:true}).click();lastAction=Date.now();continue}
+   if(state.actions.includes('Gather · +2 Dev')){
+    // Alternate a legal self-funded Miracle with Petition; gather when necessary.
+    const c=state.cards.find(x=>!x.disabled&&x.funding.startsWith('Self-funded'));
+    if(c&&moves.length%2===0){await p.locator('#hand .miracle').nth(c.i).click();await p.locator('#controls').getByRole('button',{name:'Perform selected Miracle',exact:true}).click();moves.push('Miracle')}
+    else if(state.actions.includes('Petition · 4 Dev → 1 Glory')){await p.locator('#controls').getByRole('button',{name:'Petition · 4 Dev → 1 Glory',exact:true}).click();moves.push('Petition')}
+    else{await p.locator('#controls').getByRole('button',{name:'Gather · +2 Dev',exact:true}).click();moves.push('Gather')}
+    lastAction=Date.now();continue
+   }
+   assert.ok(Date.now()-lastAction<150000,'No legal UI progress for 150 seconds');await p.waitForTimeout(150)
+  }
+  assert.equal(final,'The Final Reckoning',copy||'Match did not complete normally');assert.match(copy,/All equal turns and simultaneous settlements are complete/);
+  assert.deepEqual([...rounds].sort((a,b)=>a-b),Array.from({length:n<=4?5:4},(_,i)=>i+1));
+  assert.equal(moves.length,n<=4?5:4,'Human must make one move per round');
+  assert.match(await p.locator('#ledger').textContent(),/No active Covenants/);
+  const score=await p.locator('#spatial-scores .spatial-score').evaluateAll(es=>es.map(e=>{const m=e.querySelector('span').textContent.match(/(-?\d+) D · (-?\d+) G/);return{name:e.querySelector('strong').textContent.replace(' · YOU',''),dev:Number(m[1]),glory:Number(m[2])}}));assert.equal(score.length,n);assert.ok(score.every(x=>x.dev>=0&&x.dev<=10));
+  const sorted=[...score].sort((a,b)=>b.glory-a.glory||b.dev-a.dev),winners=sorted.filter(x=>x.glory===sorted[0].glory&&x.dev===sorted[0].dev).map(x=>x.name);
+  const actual=copy.split(' wins!')[0].split(' & ');assert.deepEqual(actual.sort(),winners.sort());
+  assert.equal(errors.length,0,errors.join('\n'));assert.equal(modelErrors.length,0,modelErrors.join('\n'));
+  await p.screenshot({path:resolve(out,name+'-final.png'),fullPage:true,timeout:60000});
+  report.tests.push({name,status:'pass',rounds:[...rounds],moves,dialogTitles,score,winners});
+ }catch(e){failure=true;report.tests.push({name,status:'fail',error:e.stack,errors,modelErrors,rounds:[...rounds],moves,dialogTitles});await p.screenshot({path:resolve(out,name+'-FAIL.png'),fullPage:true,timeout:30000}).catch(()=>{})}
+ finally{await ctx.close()}
+}
 try{for(const v of variants)await run(v);
+ await Promise.all([fullMatch(3,'Veshka',false),fullMatch(4,'Gilt',false)]);
+ await Promise.all([fullMatch(5,'Keth',false),fullMatch(6,'Noid',true)]);
+
  const motion=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});const m=await motion.newPage();const me=[];m.on('pageerror',e=>me.push(e.message));
  try{await m.goto(url);await m.locator('#party-size').selectOption('3');await m.locator('#deity').selectOption('Veshka');await startFrom(m.locator('#start'));await m.locator('#tabletop-toggle').click();const h=m.locator('#tabletop-host');await h.locator('canvas').waitFor({timeout:60000});await m.waitForFunction(()=>{const d=document.querySelector('#tabletop-host')?.dataset;return Number(d?.modelsPending)===0&&Number(d?.modelsLoaded)>0},null,{timeout:120000});await h.locator('#spatial-actions').getByRole('button',{name:'Awaken · Sealed Titan 1',exact:true}).click();assert.equal(await m.locator('#stat-dev').textContent(),'2 / 10');await m.waitForFunction(()=>document.querySelector('#spatial-event-kind')?.textContent==='TITAN AWAKENED');await m.waitForFunction(()=>Number(document.querySelector('#tabletop-host')?.dataset.modelsPending)===0);await m.waitForTimeout(1100);await h.screenshot({path:resolve(out,'motion-awakened.png')});await h.locator('[data-table-view="die"]').click();await h.locator('#spatial-actions').getByRole('button',{name:/^Invoke · /}).first().evaluate(el=>{const native=Math.random;Math.random=()=>0.9;try{el.click()}finally{Math.random=native}});assert.match(await m.locator('#die').textContent(),/D8 · 8/);await m.waitForTimeout(1400);await m.locator('#liveStage').screenshot({path:resolve(out,'motion-natural-eight.png')});assert.equal(me.length,0,me.join('\n'));report.tests.push({name:'mobile-normal-motion-awaken-invoke',status:'pass'})}catch(e){failure=true;report.tests.push({name:'mobile-normal-motion-awaken-invoke',status:'fail',error:e.stack,errors:me});await m.screenshot({path:resolve(out,'motion-FAIL.png'),fullPage:true}).catch(()=>{})}finally{await motion.close()}
 
