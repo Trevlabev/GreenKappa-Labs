@@ -5,10 +5,11 @@ import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} f
 import {receiveMotionHandoff} from "./motion-handoff.mjs";
 import {videoFormat,recordMotionVideo} from "./motion-video.mjs";
 import {retimeMotion} from "./motion-presets.mjs";
+import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null;
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
-const controls=["save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -19,6 +20,7 @@ function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
  $("save-package").disabled=busy||!sourcePackage;
+ $("compose-stagger").disabled=busy||!session||$("composer-target").value!=="layers";
  $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
  $("undo-motion").disabled=busy||!history?.canUndo;$("redo-motion").disabled=busy||!history?.canRedo;
  $("delete-key").disabled=busy||!currentKey();
@@ -77,7 +79,7 @@ function refresh(){
  const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
  const duration=$("clip-duration");for(const o of [...duration.options])if(o.dataset.custom)o.remove();if(![...duration.options].some(o=>Number(o.value)===scene.durationMs)){const o=new Option((scene.durationMs/1000)+" s (imported)",String(scene.durationMs));o.dataset.custom="1";duration.append(o);}duration.value=String(scene.durationMs);
  $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
- renderTracks();draw(true);
+ renderTracks();syncCompositionDraft();draw(true);
 }
 function install(next,initial,name){
  const probe=document.createElement("canvas");probe.width=probe.height=128;
@@ -105,6 +107,17 @@ $("save-scene").onclick=()=>{
 function command(c){stop();try{scene=history.execute(c);refresh();notice("Motion scene updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}}
 function commitScene(next,message,autoplay=false){stop();scene=history.replace(session.validate(next));newClock();position=clock.position;refresh();notice(message);if(autoplay){seek(0);$("play").click();}}
 function targetID(){const id=$("preset-target").value;return id==="whole"?"artwork-motion-root":id;}
+for(const [id,opts,initial] of [["compose-in",ENTRANCES,"fade"],["compose-mid",MOVEMENTS,"living"],["compose-out",EXITS,"fade"]]){$(id).replaceChildren(...opts.map(([key,label])=>new Option(label,key)));$(id).value=initial;}
+function composerOptions(){const target=$("composer-target").value;return {target:target==="selected"?($("preset-target").value||"whole"):target,entrance:$("compose-in").value,movement:$("compose-mid").value,exit:$("compose-out").value,pacing:$("compose-pace").value,repeats:Number($("compose-repeat").value),direction:$("compose-direction").value,strength:Number($("preset-strength").value),stagger:$("compose-stagger").checked};}
+function syncCompositionDraft(){
+ const o=composerOptions(),[a,z]=PACING[o.pacing],i=o.entrance==="none"?0:a,e=o.exit==="none"?0:z,m=1-i-e;
+ for(const [id,f,label] of [["phase-in",i,"In"],["phase-mid",m,"Move"],["phase-out",e,"Out"]]){const el=$(id);el.hidden=f===0;el.style.flexBasis=(f*100)+"%";el.textContent=label;}
+ $("compose-summary").textContent=(scene?"Draft · "+(scene.durationMs/1000).toFixed(1)+" s · ":"Draft · ")+Math.round(i*100)+"% entrance / "+Math.round(m*100)+"% main / "+Math.round(e*100)+"% exit. "+(o.target==="layers"&&o.stagger?"Layer cascade enabled.":"Apply to preview.");
+ $("compose-stagger").disabled=busy||!session||$("composer-target").value!=="layers";
+}
+for(const id of ["composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger"])$(id).addEventListener("change",syncCompositionDraft);
+$("compose-apply").onclick=()=>{if(!scene||busy)return;try{const options=composerOptions(),plan=compositionPlan(scene,options);if(plan.conflicts&&!confirm("Replace existing movement on "+plan.targets.length+" target(s)? Other objects will be kept."))return;const result=composeMotion(scene,{...options,replace:!!plan.conflicts});activeObject=result.targets[0];commitScene(result.scene,"Sequence applied to "+result.targets.length+" target(s). Play or scrub to review. Undo restores previous motion.",true);}catch(e){notice(e.message,true);}};
+syncCompositionDraft();
 for(const p of PRESETS){
  const b=document.createElement("button"),symbol=document.createElement("span"),name=document.createElement("strong"),hint=document.createElement("small");b.dataset.preset=p.id;symbol.className="preset-symbol";symbol.textContent=p.symbol;symbol.setAttribute("aria-hidden","true");name.textContent=p.label;hint.textContent=p.hint;b.append(symbol,name,hint);
  b.onclick=()=>{try{const target=$("preset-target").value,conflicts=scene.tracks.some(t=>t.objectId===targetID()&&presetChannels(p.id).includes(t.channel));if(conflicts&&!confirm("Replace the overlapping motion on this target? Other movements will be kept."))return;
