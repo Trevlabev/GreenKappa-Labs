@@ -16,7 +16,7 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900},acceptDownloads:true}),errors=[];
  page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.route("**/api/**",r=>r.fulfill({status:503,contentType:"application/json",body:'{"error":"Offline fixture"}'}));
- await page.goto("http://127.0.0.1:8765/");
+ await page.goto("http://127.0.0.1:8765/?experience=0");
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await page.locator('.workspaces button[data-workspace="library"]').click();
  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="vf-motion-a" data-vf-label="First" x="10" y="20" width="30" height="40" fill="#ff0000"/><rect id="vf-motion-b" data-vf-label="Second" x="30" y="40" width="40" height="40" fill="#0000ff"/></svg>';

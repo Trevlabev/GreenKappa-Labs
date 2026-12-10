@@ -6,7 +6,7 @@ try{
  const context=await browser.newContext({viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true});
  const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/api/**",r=>r.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Offline fixture"})}));
- await page.goto("http://127.0.0.1:8765/",{waitUntil:"networkidle"});
+ await page.goto("http://127.0.0.1:8765/?experience=0",{waitUntil:"networkidle"});
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached",timeout:30000});
  await page.locator('.workspaces button[data-workspace="body"]').click();
  await page.locator("#native-save-state").filter({hasText:/Composition autosave ready|Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});

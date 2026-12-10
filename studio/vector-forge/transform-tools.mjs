@@ -32,3 +32,12 @@ export function viewGesture(start,current,{rotate=true,zoom=true}={}){if(start.d
 
 // Reflect an entire registered raster (including its local-coordinate mask) about its artboard bounds.
 export function flipMatrix(b,axis){if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0||!["x","y"].includes(axis))throw Error("Invalid flip bounds or axis");return about(axis==="x"?[-1,0,0,1,0,0]:[1,0,0,-1,0,0],{x:b.x+b.width/2,y:b.y+b.height/2});}
+
+// Touch intent is classified only after all contacts have lifted. Distances use CSS pixels.
+export const TOUCH_TAP_TRAVEL=10,TOUCH_TAP_MS=350,TOUCH_HOLD_MS=650;
+export function touchGestureAction({peak,travel,elapsed,cancelled=false,quickHold=false}){
+ if(cancelled||!Number.isFinite(travel)||travel<0||travel>TOUCH_TAP_TRAVEL||!Number.isFinite(elapsed)||elapsed<0)return null;
+ if(elapsed<=TOUCH_TAP_MS)return peak===2?"undo":peak===3?"redo":null;
+ if(peak===3&&quickHold&&elapsed>=TOUCH_HOLD_MS&&elapsed<=2500)return "quick";
+ return null;
+}

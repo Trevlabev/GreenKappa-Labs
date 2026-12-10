@@ -1,0 +1,47 @@
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({headless:true});
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+ const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/api/**",r=>r.fulfill({status:200,contentType:"application/json",body:'{}'}));
+ await page.goto("http://127.0.0.1:8765/index.html?experience=1");
+ await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
+ await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ const count=()=>page.locator("#object-list .object-row").count();
+ const initial=await count();
+ await page.evaluate(()=>document.getElementById("add-shape").click());
+ assert.equal(await count(),initial+1);
+ await page.keyboard.press("d");assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
+ const cdp=await context.newCDPSession(page);
+ const pts=async offsets=>{
+  const b=await page.locator("#viewport").boundingBox();
+  return offsets.map(([x,y],i)=>({x:Math.round(b.x+b.width/2+x),y:Math.round(b.y+b.height/2+y),id:i+1}));
+ };
+ const touch=async(type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+ const tap=async offsets=>{await touch("touchStart",await pts(offsets));await touch("touchEnd",[]);};
+ await tap([[-24,0],[24,0]]);assert.equal(await count(),initial,"two-finger undo");
+ await tap([[-30,0],[0,0],[30,0]]);assert.equal(await count(),initial+1,"three-finger redo");
+ await touch("touchStart",await pts([[-35,0],[35,0]]));
+ await touch("touchMove",await pts([[-50,-25],[50,25]]));
+ await touch("touchEnd",[]);
+ assert.ok(Number(await page.locator("#zoom").inputValue())>100,"pinch zoom in drawing mode");
+ assert.notEqual((await page.locator("#rotation-value").textContent()).trim(),"0°","rotation in drawing mode");
+ assert.equal(await count(),initial+1,"navigation must not create artwork");
+ await page.evaluate(()=>document.getElementById("fit").click());
+ await page.locator("#experience-view summary").click();
+ await page.locator('[aria-label="Finger input"]').selectOption("navigate");
+ await page.locator('[aria-label="QuickMenu gesture"]').selectOption("hold");
+ await page.keyboard.press("Escape");
+ const single=await pts([[0,-30]]);
+ await touch("touchStart",single);
+ await touch("touchMove",[{...single[0],x:single[0].x+40,y:single[0].y+25}]);
+ await touch("touchEnd",[]);
+ assert.equal(await count(),initial+1,"Pencil-first finger movement must not paint");
+ await touch("touchStart",await pts([[-30,0],[0,0],[30,0]]));await page.waitForTimeout(750);await touch("touchEnd",[]);
+ await page.locator("#experience-shortcuts[open]").waitFor();
+ assert.equal(await count(),initial+1,"QuickMenu hold must not redo or paint");
+ await page.keyboard.press("Escape");
+ assert.deepEqual(errors,[]);
+ console.log("Experience multi-touch, history, pencil-first finger navigation and QuickMenu hold passed (Chromium CDP)");
+}finally{await browser.close();}

@@ -7,7 +7,7 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900},acceptDownloads:true});const errors=[];
  page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.route("**/api/**",r=>r.fulfill({status:503,contentType:"application/json",body:'{"error":"Offline fixture"}'}));
- await page.goto("http://127.0.0.1:8765/");
+ await page.goto("http://127.0.0.1:8765/?experience=0");
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await page.locator('.workspaces button[data-workspace="library"]').click();
  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+["#356a96","#8a559b","#ea8644","#55af88"].map((fill,i)=>'<rect id="vf-batch-'+i+'" data-vf-label="Batch '+(i+1)+'" width="100" height="100" fill="'+fill+'" opacity=".5"/>').join("")+'</svg>';

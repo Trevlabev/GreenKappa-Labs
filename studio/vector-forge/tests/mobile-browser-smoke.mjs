@@ -33,7 +33,7 @@ try{
    page.on("pageerror",e=>errors.push(e.message));
    const sheet=state=>page.locator('[data-sheet="'+state+'"]');
    const state=expected=>page.locator('body[data-phone-sheet="'+expected+'"]').waitFor({state:"attached"});
-   await page.goto(origin,{waitUntil:"domcontentloaded"});
+   await page.goto(origin+"/?experience=0",{waitUntil:"domcontentloaded"});
    await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
    await page.locator("#stage svg").waitFor({state:"visible"});
    await state("canvas");

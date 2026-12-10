@@ -6,7 +6,7 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900}}),errors=[];page.on("pageerror",err=>errors.push(err.message));page.on("dialog",d=>d.accept());
  // No credentials or real paid calls; static preview API requests are intercepted.
  await page.route("**/api/**",route=>route.fulfill({status:503,contentType:"application/json",body:'{"error":"Offline smoke test"}'}));
- await page.goto("http://127.0.0.1:8765/index.html");
+ await page.goto("http://127.0.0.1:8765/index.html?experience=0");
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await page.locator("#raster-paint-mode").click();await page.locator("#raster-layer-add").click();
  const layer=page.locator('#stage svg > image[data-vf-raster="paint"]');await layer.waitFor({state:"attached"});

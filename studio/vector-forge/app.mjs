@@ -5,7 +5,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -367,7 +367,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -384,12 +384,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=$("stage").querySelector("svg");if(!svg)return;svg.querySelectorAll("[data-vf-transform-overlay]").forEach(el=>el.remove());if(mode!=="move"||!svg.getScreenCTM())return;
   let items,b;try{items=preview&&transformDrag?.items?transformDrag.items:transformItems(svg);b=preview||transformBounds(items);}catch(e){$("transform-status").textContent=e.message;return;}
   $("transform-status").textContent=rasterTransformActive?(items.length?"Raster layer · drag inside the box or use handles":"Select a visible raster layer"):items.length?items.length+" selected · drag artwork or handles":"Select artwork or drag a selection rectangle";if(!b)return;
-  const m=svg.getScreenCTM(),r=5/Math.max(.00001,Math.hypot(m.a,m.b)),g=node("g",{"data-vf-transform-overlay":"1"});
+  const m=svg.getScreenCTM(),scale=Math.max(.00001,Math.hypot(m.a,m.b)),touchHandles=document.body.classList.contains("experience")&&matchMedia("(any-pointer:coarse)").matches,r=(touchHandles?7:5)/scale,hit=touchHandles?Math.max(r*2.5,22/scale):r*2.5,g=node("g",{"data-vf-transform-overlay":"1"});
   const x=b.x,y=b.y,w=Math.max(b.width,r),h=Math.max(b.height,r),cx=x+w/2,cy=y+h/2,orange="#f26c48",vb=parseViewBox(svg.getAttribute("viewBox")),rotationY=y-r*6>=vb[1]?y-r*5:y+r*5;
   if(rasterTransformActive)g.append(node("rect",{"data-vf-transform-handle":"move",x,y,width:w,height:h,fill:"transparent","pointer-events":"all"}));
   g.append(node("rect",{x,y,width:w,height:h,fill:"none",stroke:orange,"stroke-width":r*.24,"pointer-events":"none"}),node("path",{d:"M"+cx+" "+y+" V"+rotationY,stroke:orange,"stroke-width":r*.24,"pointer-events":"none"}));
   for(const [kind,hx,hy] of [["nw",x,y],["n",cx,y],["ne",x+w,y],["e",x+w,cy],["se",x+w,y+h],["s",cx,y+h],["sw",x,y+h],["w",x,cy],["rotate",cx,rotationY]]){
-   const handle=node("g",{"data-vf-transform-handle":kind});handle.append(node("circle",{cx:hx,cy:hy,r:r*2.5,fill:"transparent"}));if(kind==="rotate")handle.append(node("circle",{cx:hx,cy:hy,r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));else handle.append(node("rect",{x:hx-r,y:hy-r,width:2*r,height:2*r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));g.append(handle);
+   const handle=node("g",{"data-vf-transform-handle":kind});handle.append(node("circle",{cx:hx,cy:hy,r:hit,fill:"transparent"}));if(kind==="rotate")handle.append(node("circle",{cx:hx,cy:hy,r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));else handle.append(node("rect",{x:hx-r,y:hy-r,width:2*r,height:2*r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));g.append(handle);
   }svg.append(g);
  }
  function transformSelect(id,add=false){if(!add)layerSet.clear();if(id){if(add&&layerSet.has(id))layerSet.delete(id);else layerSet.add(id);}select(id&&layerSet.has(id)?id:[...layerSet].at(-1)||null);}
@@ -707,7 +707,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function openReview(){
   reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;syncAuditExports();
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
-  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
+  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);if(document.body.classList.contains("experience")&&activeWorkspace==="ai"&&!mobileMedia.matches&&!document.body.classList.contains("inspector-collapsed"))$("inspector-toggle").click();}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
  for(const b of document.querySelectorAll("[data-review]"))b.onclick=()=>setReviewView(b.dataset.review);
  $("review-open").onclick=openReview;$("review-close").onclick=closeReview;
@@ -1760,11 +1760,101 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const p=[...navPoints.values()];if(!p.length){navStart=null;return;}
   const v=p.length===1?{...p[0],d:0,angle:0}:viewPair(p[0],p[1]);navStart={...v,zoom:Number($("zoom").value),rotation:viewRotation,left:vp.scrollLeft,top:vp.scrollTop,anchor:viewAnchor(v.x,v.y)};
  }
- vp.addEventListener("pointerdown",e=>{const touchSelect=isPhone()&&mode==="select"&&e.pointerType==="touch";if((mode!=="pan"&&!touchSelect)||navPoints.size>=2||e.button>0)return;if(!touchSelect||navPoints.size){e.preventDefault();}vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
- vp.addEventListener("pointermove",e=>{if((mode!=="pan"&&!(isPhone()&&mode==="select"&&e.pointerType==="touch"))||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){if(mode!=="pan")return;vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const v=viewPair(p[0],p[1]);if(navStart.d<4)return;const next=viewGesture(navStart,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});$("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(navStart.anchor,v.x,v.y);drawNodes();});
+ vp.addEventListener("pointerdown",e=>{if(document.body.classList.contains("experience")&&e.pointerType==="touch")return;const touchSelect=isPhone()&&mode==="select"&&e.pointerType==="touch";if((mode!=="pan"&&!touchSelect)||navPoints.size>=2||e.button>0)return;if(!touchSelect||navPoints.size){e.preventDefault();}vp.setPointerCapture(e.pointerId);navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});navSnapshot();});
+ vp.addEventListener("pointermove",e=>{if(document.body.classList.contains("experience")&&e.pointerType==="touch")return;if((mode!=="pan"&&!(isPhone()&&mode==="select"&&e.pointerType==="touch"))||!navPoints.has(e.pointerId)||!navStart)return;e.preventDefault();navPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...navPoints.values()];if(p.length===1){if(mode!=="pan")return;vp.scrollLeft=navStart.left+navStart.x-p[0].x;vp.scrollTop=navStart.top+navStart.y-p[0].y;return;}const v=viewPair(p[0],p[1]);if(navStart.d<4)return;const next=viewGesture(navStart,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});$("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(navStart.anchor,v.x,v.y);drawNodes();});
  function endNav(e){if(navPoints.delete(e.pointerId))navSnapshot();}
  vp.addEventListener("pointerup",endNav);vp.addEventListener("pointercancel",endNav);vp.addEventListener("lostpointercapture",endNav);
  $("pan-mode").onclick=()=>{navPoints.clear();navStart=null;setMode("pan");};
+
+ // Experience touch ownership: use the existing viewport transform, never mutate artwork for navigation.
+ // A first finger can edit; a second finger cancels its uncommitted preview before navigation.
+ // Pen strokes take precedence over touch. Palm contacts never produce history commands.
+ const experienceTouches=new Map(),experiencePens=new Set(),ignoredTouches=new Set();
+ let touchSession=null;
+ const experienceActive=()=>document.body.classList.contains("experience");
+ const touchNavigationOnly=()=>document.body.dataset.experienceFingerInput==="navigate"||mode==="pan";
+ const swallow=e=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();};
+ function touchPoint(e){return {x:e.clientX,y:e.clientY};}
+ function touchSnapshot(){
+  const points=[...experienceTouches.values()].map(p=>p.current);
+  if(!points.length||!touchSession)return;
+  const v=points.length===1?{...points[0],d:0,angle:0}:viewPair(points[0],points[1]);
+  touchSession.base={...v,zoom:Number($("zoom").value),rotation:viewRotation,left:vp.scrollLeft,top:vp.scrollTop,anchor:viewAnchor(v.x,v.y)};
+ }
+ function cancelTouchEdit(restoreSelection=true){
+  if(!touchSession?.editing)return;
+  const prior=touchSession;prior.editing=false;
+  cancelRasterStroke();cancelBrush();
+  if(sculptDrag)finishSculptDrag({pointerId:sculptDrag.id},true);
+  if(draw){draw.path.remove();draw=null;}
+  drag=null;transformDrag=null;
+  if(restoreSelection){selected=prior.selected;layerSet=new Set(prior.layers);}render();
+ }
+ function updateTouch(e){
+  const p=experienceTouches.get(e.pointerId);if(!p||!touchSession)return;
+  p.current=touchPoint(e);touchSession.travel=Math.max(touchSession.travel,Math.hypot(p.current.x-p.start.x,p.current.y-p.start.y));
+ }
+ vp.addEventListener("pointerdown",e=>{
+  if(!experienceActive()||e.button>0)return;
+  if(e.pointerType==="pen"){
+   if(touchSession){cancelTouchEdit();touchSession.cancelled=true;}
+   experiencePens.add(e.pointerId);return;
+  }
+  if(e.pointerType!=="touch")return;
+  if(experiencePens.size){ignoredTouches.add(e.pointerId);swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}return;}
+  if(!touchSession)touchSession={started:performance.now(),peak:0,travel:0,cancelled:false,released:false,editing:!touchNavigationOnly(),selected,layers:[...layerSet],mode,base:null};
+  const s=touchSession;
+  if(s.released||s.mode!==mode)s.cancelled=true;
+  const point=touchPoint(e);experienceTouches.set(e.pointerId,{start:point,current:point});s.peak=Math.max(s.peak,experienceTouches.size);
+  if(s.peak>=2)cancelTouchEdit();
+  if(s.peak>3)s.cancelled=true;
+  if(s.peak>1||!s.editing||s.cancelled){
+   swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}
+  }
+  if(!s.cancelled&&s.peak<=2)touchSnapshot();
+ },{capture:true});
+ vp.addEventListener("pointermove",e=>{
+  if(!experienceActive()||e.pointerType!=="touch")return;
+  if(experiencePens.size||ignoredTouches.has(e.pointerId)){swallow(e);return;}
+  if(!experienceTouches.has(e.pointerId)||!touchSession)return;
+  const s=touchSession;updateTouch(e);
+  if(s.editing&&s.peak===1&&!s.cancelled&&s.mode===mode)return;
+  swallow(e);
+  if(s.cancelled||s.released||s.mode!==mode||s.peak>2||s.travel<=TOUCH_TAP_TRAVEL||!s.base)return;
+  const points=[...experienceTouches.values()].map(p=>p.current),a=s.base;
+  if(points.length===1){vp.scrollLeft=a.left+a.x-points[0].x;vp.scrollTop=a.top+a.y-points[0].y;return;}
+  if(points.length!==2||a.d<4)return;
+  const v=viewPair(points[0],points[1]),next=viewGesture(a,v,{rotate:$("gesture-rotate").checked,zoom:$("gesture-zoom").checked});
+  $("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(a.anchor,v.x,v.y);drawNodes();
+ },{capture:true});
+ function finishExperienceTouch(e,cancel=false){
+  if(e.pointerType!=="touch"||!experienceActive())return;
+  if(ignoredTouches.delete(e.pointerId)){swallow(e);return;}
+  if(!experienceTouches.has(e.pointerId)){if(experiencePens.size)swallow(e);return;}
+  const s=touchSession;if(!s)return;updateTouch(e);if(cancel||s.mode!==mode)s.cancelled=true;
+  const forward=s.editing&&s.peak===1&&!s.cancelled;
+  if(!forward){if(s.editing)cancelTouchEdit();swallow(e);}
+  experienceTouches.delete(e.pointerId);s.released=true;
+  if(experienceTouches.size)return;
+  touchSession=null;
+  const action=touchGestureAction({peak:s.peak,travel:s.travel,elapsed:performance.now()-s.started,cancelled:s.cancelled||experiencePens.size>0,quickHold:document.body.dataset.experienceQuickGesture==="hold"});
+  if(action==="undo"||action==="redo"){const btn=$(action);if(!btn.disabled)btn.click();}
+  else if(action==="quick")document.dispatchEvent(new Event("inklith-experience-quick"));
+ }
+ vp.addEventListener("pointerup",e=>finishExperienceTouch(e),{capture:true});
+ vp.addEventListener("pointercancel",e=>finishExperienceTouch(e,true),{capture:true});
+ vp.addEventListener("lostpointercapture",e=>{if(experienceTouches.has(e.pointerId)||ignoredTouches.has(e.pointerId))finishExperienceTouch(e,true);},{capture:true});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>{if(e.pointerType==="pen")experiencePens.delete(e.pointerId);});
+ window.addEventListener("blur",()=>{if(touchSession){cancelTouchEdit();touchSession=null;}experienceTouches.clear();experiencePens.clear();ignoredTouches.clear();});
+ // Reset transient contacts on workspace/mode changes and on classic fallback.
+ let experienceRoute="";
+ const touchRouteObserver=new MutationObserver(()=>{
+  const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput].join("/");
+  if(key===experienceRoute)return;experienceRoute=key;
+  if(touchSession){cancelTouchEdit(false);touchSession.cancelled=true;}
+  if(!experienceActive()){experienceTouches.clear();ignoredTouches.clear();touchSession=null;experiencePens.clear();}
+ });
+ touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input"]});
 
 
 
@@ -2717,12 +2807,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const drag=$("phone-sheet-handle");if(drag)drag.setAttribute("aria-label","Change control sheet; swipe up to expand or down to collapse");
   updatePhoneDirector();syncPhoneActions();
  }
- function restorePhonePrompt(){const marker=$("phone-prompt-origin"),prompt=$("ai-prompt")?.closest("label");if(marker&&prompt&&marker.nextElementSibling!==prompt)marker.after(prompt);}
+ function restorePhonePrompt(){if(document.body.classList.contains("experience")&&document.body.dataset.activePanel==="ai")return;const marker=$("phone-prompt-origin"),prompt=$("ai-prompt")?.closest("label");if(marker&&prompt&&marker.nextElementSibling!==prompt)marker.after(prompt);}
  function updatePhoneDirector(){const b=document.body,button=$("phone-director-settings");if(!button)return;
   const advanced=$("ai-workflow").value==="advanced",quick=isPhone()&&!advanced&&button.dataset.expanded!=="true";
   b.classList.toggle("phone-quick-director",quick);button.setAttribute("aria-expanded",String(!quick));button.textContent=quick?"All artistic settings":"Compact brief";
   button.disabled=advanced;
   const prompt=$("ai-prompt").closest("label"),task=$("ai-mode").closest("label");
+  if(b.classList.contains("experience")&&b.dataset.activePanel==="ai")return;
   if(isPhone()&&task.nextElementSibling!==prompt)task.after(prompt);else if(!isPhone())restorePhonePrompt();
  }
  function syncPhoneActions(){const row=$("phone-context-actions");if(!phoneShellReady||!row||!isPhone())return;

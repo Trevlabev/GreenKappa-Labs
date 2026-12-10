@@ -18,7 +18,7 @@ async function run(engine,device,name){
  const select=async id=>{await tab("geometry");await page.locator("#regions").selectOption(id);};
  const assertStatus=async text=>assert.match(await page.locator("#status").innerText(),text);
  try{
-  await page.goto(url);await page.locator("#stage svg").waitFor();
+  await page.goto(url+"/?experience=0");await page.locator("#stage svg").waitFor();
   assert.equal(await page.locator("#stage #vf-body").count(),1);
   await select("vf-red-iris");await tab("color");await page.locator("#fill-value").fill("#ff3355");await page.locator("#apply-color").click();
   assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
