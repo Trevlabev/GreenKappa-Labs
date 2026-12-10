@@ -2,6 +2,8 @@
 // Never execute embedded SVG, fetch remote assets or alter the source artwork.
 import {crc32,MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {sceneFromManifest,sourceDigest,validateMotionScene,assertSource,compileMotion,LIMITS} from "./motion-scene.mjs";
+import {cameraFrameRect,cameraTransform} from "./motion-camera.mjs";
+import {multiply} from "./transform-tools.mjs";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const decoder=new TextDecoder("utf-8",{fatal:true});
 const safeName=s=>s.length<=240&&/^[-a-zA-Z0-9_./]+$/.test(s)&&s.split("/").every(x=>x&&x!=="."&&x!=="..");
@@ -55,13 +57,13 @@ export async function openMotionPackage(input){
   return s;
  }
  function renderer(raw){
-  const s=checkScene(raw),compiled=compileMotion(s);
+  const s=checkScene(raw),compiled=compileMotion(s),depth=new Map((s.camera?.depth||[]).map(d=>[d.id,d.value]));
   return Object.freeze({durationMs:s.durationMs,fps:s.fps,render(canvas,ms){
    require(!disposed,"Preview disposed");require(canvas&&canvas.width>0&&canvas.height>0&&canvas.width*canvas.height<=16000000,"Invalid preview canvas");
    const ctx=canvas.getContext("2d");require(ctx,"Canvas 2D unavailable");
-   const scale=Math.min(canvas.width/W,canvas.height/H),x=(canvas.width-W*scale)/2,y=(canvas.height-H*scale)/2;
-   ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.rect(x,y,W*scale,H*scale);ctx.clip();
-   for(const f of compiled.evaluate(ms)){if(f.kind!=="layer"||!f.visible||!f.opacity)continue;const [a,b,c,d,e,g]=f.matrix;ctx.setTransform(a*scale,b*scale,c*scale,d*scale,e*scale+x,g*scale+y);ctx.globalAlpha=f.opacity;ctx.drawImage(images.get(f.id),0,0);}}finally{ctx.restore();}
+   const frame=cameraFrameRect(s,canvas.width,canvas.height),camera=cameraTransform(s,frame,ms),depthTransforms=new Map([[0,camera]]);
+   ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.rect(frame.x,frame.y,frame.width,frame.height);ctx.clip();
+   for(const f of compiled.evaluate(ms)){if(f.kind!=="layer"||!f.visible||!f.opacity)continue;const z=depth.get(f.id)||0;if(!depthTransforms.has(z))depthTransforms.set(z,cameraTransform(s,frame,ms,z));const [a,b,c,d,e,g]=multiply(depthTransforms.get(z),f.matrix);ctx.setTransform(a,b,c,d,e,g);ctx.globalAlpha=f.opacity;ctx.drawImage(images.get(f.id),0,0);}}finally{ctx.restore();}
   }});
  }
  try{

@@ -47,7 +47,7 @@ export function artPolicyAllows(policy,channels){return policy==="free"||policy=
 export function setArtworkAnnotation(raw,annotation){
  const scene=structuredClone(raw),old=scene.artwork?.layers||[];
  scene.artwork=validateArtworkAnalysis({version:1,layers:old.filter(a=>a.id!==annotation.id).concat(annotation)},scene.objects);
- scene.version=3;return scene;
+ scene.version=scene.camera?4:3;return scene;
 }
 export function setLayerPivot(raw,target,anchor){
  const s=structuredClone(raw),o=s.objects.find(o=>o.id===target),p=ART_PIVOTS.find(a=>a[0]===anchor);

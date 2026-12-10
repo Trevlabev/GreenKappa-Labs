@@ -99,4 +99,4 @@ export function candidateFromDirector(base,input,proposal){
  const replacedBlocks=(s.program?.blocks||[]).filter(b=>targets.has(b.target)).length;
  return {scene:programEdit(s,keep.concat(next),{replace:true}),summary:p.summary,roles:p.roles,blocks:next,targets:[...targets],manualReplacements,replacedBlocks};
 }
-export function neutralDirectorScene(raw){const s=detachProgram(validateMotionScene(raw));s.tracks=[];return validateMotionScene(s);}
+export function neutralDirectorScene(raw){const s=detachProgram(validateMotionScene(raw));s.tracks=[];delete s.camera;s.version=s.artwork?3:1;return validateMotionScene(s);}
