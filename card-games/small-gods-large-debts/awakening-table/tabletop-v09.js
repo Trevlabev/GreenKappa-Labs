@@ -246,11 +246,11 @@ function advanceEvent(now){
  removeLabel('event-copy');let title='';
  if(kind==='played'){
   const [actor,card,hidden,cost,glory]=data;title=actor+' · '+(hidden?'Concealed Miracle':card.name)+' · '+cost+'D / +'+glory+'G';
-  const exact=!hidden&&MODELS.has(card.id),key='event-card';ensure(key,hidden?M('M01'):exact?M(card.id):null,1.25,V(0,.28,2.15),hidden?back:front,{mode:hidden?'hidden':exact?'front':'proxy',from:V(byName(actor).x,.45,byName(actor).z),initialQ:hidden?back:front,ms:650,lift:.6});
+  const exact=!hidden&&MODELS.has(card.id),key='event-card';ensure(key,hidden?M('M01'):exact?M(card.id):null,1.25,V(0,.28,2.15),hidden?back:front,{mode:hidden?'hidden':exact?'front':'proxy',proxyTitle:hidden?'':card.name,proxyCaption:hidden?'':cost+' D · +'+glory+' G',from:V(byName(actor).x,.45,byName(actor).z),initialQ:hidden?back:front,ms:650,lift:.6});
   if(!hidden&&!exact)title+=' · PROXY';
  }else if(kind==='boon'){
   const [actor,name,good]=data;title=actor+' · '+(good?'GOOD':'BAD')+' BOON · '+name+' · PROXY';
-  ensure('event-boon',null,1.2,V(0,.25,2.15),front,{mode:'proxy',tint:good?0x64502a:0x49233f,ms:450,lift:.25});
+  ensure('event-boon',null,1.2,V(0,.25,2.15),front,{mode:'proxy',proxyTitle:name,proxyCaption:good?'GOOD BOON':'BAD BOON',tint:good?0x64502a:0x49233f,ms:450,lift:.25});
  }else if(kind==='covenant'){
   const [borrower,lender]=data;title=lender+' sponsors '+borrower+' · 2D toward Miracle · 3D owed';tokenFlight(byName(lender),RITUAL,2);
  }else if(kind==='settlement'){
