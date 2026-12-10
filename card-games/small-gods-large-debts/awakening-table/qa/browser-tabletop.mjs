@@ -108,7 +108,10 @@ async function fullMatch(n,deity,mobile){
  }catch(e){failure=true;report.tests.push({name,status:'fail',error:e.stack,errors,modelErrors,rounds:[...rounds],moves,dialogTitles});await p.screenshot({path:resolve(out,name+'-FAIL.png'),fullPage:true,timeout:30000}).catch(()=>{})}
  finally{await ctx.close()}
 }
-try{for(const v of variants)await run(v);
+try{
+ const proof=await browser.newContext({viewport:{width:390,height:844}}),proofPage=await proof.newPage();
+ try{await proofPage.goto(url.replace('play.html','reference-cards.html'));await proofPage.locator('[data-card-id]').last().waitFor();const ids=await proofPage.locator('[data-card-id]').evaluateAll(es=>es.map(e=>e.dataset.cardId));assert.equal(ids.length,43);assert.equal(new Set(ids).size,43);assert.ok(ids.includes('M06')&&ids.includes('M18')&&ids.includes('C01')&&ids.includes('C18')&&ids.includes('GB08')&&ids.includes('BB08'));assert.ok(await proofPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await proofPage.screenshot({path:resolve(out,'reference-deck-mobile.png'),fullPage:true,timeout:60000});report.tests.push({name:'reference-deck-43-faces',status:'pass',count:ids.length})}catch(e){failure=true;report.tests.push({name:'reference-deck-43-faces',status:'fail',error:e.stack})}finally{await proof.close()}
+ for(const v of variants)await run(v);
  await Promise.all([fullMatch(3,'Veshka',false),fullMatch(4,'Gilt',false)]);
  await Promise.all([fullMatch(5,'Keth',false),fullMatch(6,'Noid',true)]);
 
