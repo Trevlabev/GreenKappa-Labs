@@ -16,6 +16,7 @@ import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
 import {mountMotionWorkspace} from "./motion-workspace.mjs";
+import {auditRenderedMotion} from "./motion-visibility.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null;
@@ -45,7 +46,8 @@ function availability(){
  for(const b of $("link-list").querySelectorAll("button"))b.disabled=busy||!session;
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
- for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles"])$(id).disabled=busy||!aiPending;
+ if(aiPending)for(const id of ["save-scene","save-frame","export-video"])$(id).disabled=true;
+ for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles","motion-ai-play","motion-ai-restart"])$(id).disabled=busy||!aiPending;
  $("save-recipe").disabled=busy||!session||!scene?.program?.blocks.some(b=>b.target===recipeTargetId());
  for(const id of ["block-update","block-delete","block-deselect","block-duplicate"])$(id).disabled=busy||!session||!scene?.program?.blocks.some(b=>b.id===selectedBlock);
  for(const b of $("block-lanes").querySelectorAll("button"))b.disabled=busy||!session;
@@ -63,13 +65,17 @@ function currentKey(){return currentTrack()?.keys.find(k=>k.ms===Math.round(posi
 function stop(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(clock?.playing){position=clock.pause(performance.now());}
- $("play").textContent="Play";
+ $("play").textContent="Play";$("motion-ai-play").textContent="Play preview";
 }
 function seek(ms){if(!clock)return;stop();position=clock.seek(Math.max(0,Math.min(scene.durationMs,ms)),performance.now());draw(true);}
 function newClock(){clock=createPlaybackClock(scene.durationMs,{loop:$("loop").checked});clock.seek(Math.min(position,scene.durationMs),performance.now());}
 function draw(updateInputs=false){
  if(!renderer)return;
- try{renderer.render(canvas,position);}catch(e){stop();notice("Preview unavailable: "+e.message,true);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
+ try{const reviewing=aiPending?.baseScene===scene&&aiPending.session===session,view=$("motion-ai-view").value;
+  (reviewing?(view==="original"?aiPending.originalRenderer:aiPending.candidateRenderer):renderer).render(canvas,position);
+  $("proposal-stage-label").hidden=!reviewing;
+  if(reviewing){$("proposal-stage-label").textContent=view==="original"?"CURRENT ANIMATION · comparison":"PROPOSAL PREVIEW · not applied";const c=$("motion-ai-preview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(canvas,0,0,c.width,c.height);$("motion-ai-scrub").value=Math.round(position);$("motion-ai-time").textContent=(position/1000).toFixed(2)+" s";$("motion-ai-play").textContent=clock?.playing?"Pause preview":"Play preview";}
+ }catch(e){stop();notice("Preview unavailable: "+e.message,true);if(aiPending)motionAIStatus("Proposal preview failed: "+e.message);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
  for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";
  if(updateInputs){
   for(const el of document.querySelectorAll("[data-key-ms]"))el.setAttribute("aria-current",String(Number(el.dataset.keyMs)===Math.round(position)));
@@ -277,17 +283,20 @@ canvas.addEventListener("lostpointercapture",e=>{if(performanceCapture?.pointer=
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&performanceCapture)performEnd(true,"Recording interrupted because the tab was hidden.");});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&performanceCapture)performEnd(true);});
 function motionAIStatus(message){$("motion-ai-status").textContent=message;}
-function clearMotionProposal(message){aiPending=null;$("motion-ai-review").hidden=true;if(message)motionAIStatus(message);}
+function clearMotionProposal(message){const p=aiPending;aiPending=null;$("motion-ai-review").hidden=true;$("proposal-stage-label").hidden=true;if(p){stop();if(p.baseScene===scene&&p.session===session&&clock){position=clock.seek(Math.min(p.originalPosition,scene.durationMs),performance.now());draw(false);}}if(message)motionAIStatus(message);}
 function directorPreviewImage(){
  const c=document.createElement("canvas");c.width=c.height=480;
  try{session.renderer(neutralDirectorScene(scene)).render(c,0);const g=c.getContext("2d");g.save();g.globalCompositeOperation="destination-over";g.fillStyle="#e7e5e1";g.fillRect(0,0,c.width,c.height);g.restore();const image=c.toDataURL("image/jpeg",.72);if(image.length>DIRECTOR_LIMITS.image)throw Error("Preview exceeds the image budget. Turn off image sharing.");return image;}finally{c.width=c.height=1;}
 }
-function drawMotionProposal(){
- if(!aiPending)return;const ms=Number($("motion-ai-scrub").value),r=$("motion-ai-view").value==="original"?aiPending.originalRenderer:aiPending.candidateRenderer;
- try{r.render($("motion-ai-preview"),ms);$("motion-ai-time").textContent=(ms/1000).toFixed(2)+" s";}catch(e){motionAIStatus("Preview failed: "+e.message);}
-}
+function drawMotionProposal(){if(aiPending)seek(Number($("motion-ai-scrub").value));}
 function showMotionProposal(data,candidate,before,requestSession){
- aiPending={...candidate,before,session:requestSession,candidateRenderer:session.renderer(candidate.scene),originalRenderer:session.renderer(scene)};
+ const candidateRenderer=session.renderer(candidate.scene),originalRenderer=renderer,probe=document.createElement("canvas");
+ let visual;try{visual=auditRenderedMotion(candidate.scene,candidateRenderer,originalRenderer,probe);}finally{probe.width=probe.height=1;}
+ aiPending={...candidate,before,baseScene:scene,originalPosition:position,session:requestSession,candidateRenderer,originalRenderer,visual};
+ const diagnostic=$("motion-ai-diagnostic");
+ diagnostic.textContent=!visual.visible?"No visible artwork detected in sampled proposal frames. Check layer visibility or a covering field.":!visual.motion?"No visible motion detected across sampled frames. The proposal may be too subtle, obscured, or static.":!visual.different?"Visible motion exists, but sampled frames do not differ meaningfully from the current animation.":"Visible motion detected across "+visual.samples+" sampled frames. Preview the complete clip to judge the result.";
+ diagnostic.dataset.warning=String(!visual.visible||!visual.motion||!visual.different);
+ if(session.whiteFields.length)diagnostic.textContent+=" A possible solid-white field exists; inspect layer visibility if movement is obscured.";
  $("motion-ai-adopt-roles").checked=false;
  $("motion-ai-summary").textContent=candidate.summary;
  $("motion-ai-impact").textContent=candidate.blocks.length+" blocks · "+candidate.targets.length+" targets · replaces "+candidate.replacedBlocks+" previous motion blocks and "+candidate.manualReplacements+" overlapping manual tracks · "+candidate.links.length+" new relationships · "+candidate.paths.length+" routes · "+(candidate.camera?"camera changes entire view":"camera unchanged")+".";
@@ -301,10 +310,12 @@ function showMotionProposal(data,candidate,before,requestSession){
  for(const r of candidate.paths)detail(names.get(r.target)+" · "+r.points.length+" route points · "+(r.closed?"return to start":"open path")+" · full clip");
  if(candidate.camera){const c=candidate.camera;detail("Camera · "+CAMERA_MOVES.find(([id])=>id===c.move)[1]+" · "+CAMERA_FRAMES.find(([id])=>id===c.frame)[1]+" · strength "+c.strength+"% · focus "+(names.get(c.focus)||"artboard center")+" · "+c.depth.length+" depth changes");}
  $("motion-ai-usage").textContent="Model: "+String(data.model||"configured model").slice(0,120)+(Number.isInteger(data.usage?.input_tokens)&&Number.isInteger(data.usage?.output_tokens)?" · "+data.usage.input_tokens+" input / "+data.usage.output_tokens+" output tokens.":" · Token usage unavailable.");
- $("motion-ai-scrub").max=scene.durationMs;$("motion-ai-scrub").value=Math.round(scene.durationMs/2);$("motion-ai-view").value="candidate";$("motion-ai-review").hidden=false;drawMotionProposal();
+ $("motion-ai-scrub").max=scene.durationMs;$("motion-ai-view").value="candidate";$("motion-ai-review").hidden=false;seek(0);
 }
 $("motion-ai-brief").addEventListener("input",availability);
-$("motion-ai-scrub").addEventListener("input",drawMotionProposal);$("motion-ai-view").addEventListener("change",drawMotionProposal);
+$("motion-ai-scrub").addEventListener("input",drawMotionProposal);$("motion-ai-view").addEventListener("change",()=>draw(false));
+$("motion-ai-play").onclick=()=>{if(aiPending&&!busy)$("play").click();};$("motion-ai-restart").onclick=()=>{if(aiPending&&!busy){seek(0);$("play").click();}};
+for(const button of document.querySelectorAll("#motion-workspaces button"))button.addEventListener("click",()=>{if(!busy&&aiPending&&workspace.current!=="direct"){clearMotionProposal("Unapplied proposal discarded when leaving Direct.");availability();}});
 $("motion-ai-cancel").onclick=()=>aiAbort?.abort();
 $("motion-ai-generate").onclick=async()=>{
  if(!session||busy||!$("motion-ai-brief").value.trim())return;
@@ -312,17 +323,17 @@ $("motion-ai-generate").onclick=async()=>{
  const timer=setTimeout(()=>aiAbort?.abort(),DIRECTOR_LIMITS.timeoutMs+15000);
  try{
   const permissions={links:$("motion-ai-links").checked,paths:$("motion-ai-paths").checked,camera:$("motion-ai-camera").checked};
-  const prepared=prepareDirectorScene(scene,$("motion-ai-scope").value,$("block-target").value,session.whiteFields,Object.values(permissions).some(Boolean)?permissions:null),includePreview=$("motion-ai-image").checked;
+  const prepared=prepareDirectorScene(scene,$("motion-ai-scope").value,$("preset-target").value,session.whiteFields,Object.values(permissions).some(Boolean)?permissions:null),includePreview=$("motion-ai-image").checked;
   const input=validateDirectorInput({...prepared.metadata,prompt:$("motion-ai-brief").value.trim(),style:$("motion-ai-style").value,includePreview,image:includePreview?directorPreviewImage():null});
   motionAIStatus("Requesting one choreography proposal. Original animation unchanged.");
   sent=true;const response=await fetch("/api/ai/motion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:aiAbort.signal});
   const data=await response.json();if(!response.ok)throw Error(String(data.error||"Motion Director request failed.").slice(0,300));
   if(session!==requestSession||serialize()!==before)throw Error("Animation changed while the request was running.");
-  const candidate=candidateFromDirector(prepared.base,input,data.proposal);session.validate(candidate.scene);showMotionProposal(data,candidate,before,requestSession);motionAIStatus("Proposal ready. Compare and scrub before applying.");
+  const candidate=candidateFromDirector(prepared.base,input,data.proposal);session.validate(candidate.scene);showMotionProposal(data,candidate,before,requestSession);motionAIStatus(aiPending.visual.motion&&aiPending.visual.different?"Proposal ready. Playing in the main preview; apply to keep it.":"Proposal ready with a visual-motion warning. Review before applying.");
  }catch(e){clearMotionProposal((e.name==="AbortError"?"Stopped waiting for the proposal.":e.message)+(sent?" The provider may have billed the attempt. No automatic retry.":" Original animation unchanged."));}
- finally{clearTimeout(timer);aiAbort=null;busy=false;$("motion-ai-cancel").hidden=true;availability();}
+ finally{clearTimeout(timer);aiAbort=null;busy=false;$("motion-ai-cancel").hidden=true;availability();if(aiPending)$("play").click();}
 };
-$("motion-ai-accept").onclick=()=>{if(!aiPending||busy)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
+$("motion-ai-accept").onclick=()=>{if(!aiPending||busy)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;if((!p.visual.visible||!p.visual.motion||!p.visual.different)&&!confirm("The sampled preview shows no visible new animation. Apply this proposal anyway?"))return;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
 $("motion-ai-discard").onclick=()=>{clearMotionProposal("Proposal discarded. Original animation unchanged.");availability();};
 for(const [id,opts,initial] of [["compose-in",ENTRANCES,"fade"],["compose-mid",MOVEMENTS,"living"],["compose-out",EXITS,"fade"]]){$(id).replaceChildren(...opts.map(([key,label])=>new Option(label,key)));$(id).value=initial;}
 function composerOptions(){const target=$("composer-target").value;return {target:target==="selected"?($("preset-target").value||"whole"):target,entrance:$("compose-in").value,movement:$("compose-mid").value,exit:$("compose-out").value,pacing:$("compose-pace").value,repeats:Number($("compose-repeat").value),direction:$("compose-direction").value,strength:Number($("preset-strength").value),stagger:$("compose-stagger").checked};}
@@ -434,7 +445,7 @@ function animate(){
  if(!clock?.playing){raf=0;draw(true);$("play").textContent="Play";return;}
  try{position=clock.tick(performance.now());draw();if(clock.playing)raf=requestAnimationFrame(animate);else{raf=0;draw(true);$("play").textContent="Play";}}catch(e){stop();notice(e.message,true);}
 }
-$("play").onclick=()=>{if(!clock)return;if(clock.playing){stop();draw(true);return;}clock.play(performance.now());$("play").textContent="Pause";raf=requestAnimationFrame(animate);};
+$("play").onclick=()=>{if(!clock)return;if(clock.playing){stop();draw(true);return;}clock.play(performance.now());$("play").textContent="Pause";$("motion-ai-play").textContent="Pause preview";raf=requestAnimationFrame(animate);};
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&clock?.playing){stop();draw(true);}});
 document.addEventListener("keydown",e=>{if(!session||busy||e.defaultPrevented||e.target.closest?.("input,select,button,a,textarea,[contenteditable]"))return;if(e.code==="Space"){e.preventDefault();$("play").click();}else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(position+(e.key==="ArrowLeft"?-1:1)*1000/scene.fps);}});
 window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.returnValue="";}});

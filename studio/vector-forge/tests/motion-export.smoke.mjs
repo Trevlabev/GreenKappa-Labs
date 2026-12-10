@@ -106,7 +106,13 @@ try{
  await direct.locator('[data-workspace="direct"]').click();await direct.locator("#motion-ai-scope").selectOption("layers");await direct.locator("#motion-ai-brief").fill("Make one accent sway");
  const beforeAI=await direct.locator("[data-block-id]").count();await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});
  assert.equal(aiRequests.length,1);assert.equal(aiRequests[0].image,null);assert.equal(aiRequests[0].includePreview,false);assert.equal(aiRequests[0].objects.length,2);assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
- await direct.locator("#motion-ai-view").selectOption("original");await direct.locator("#motion-ai-discard").click();assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
+ // Verify rendered animation, not just the number of returned motion instructions.
+ let previewAdvanced=false;for(let i=0;i<100;i++){if(Number(await direct.locator("#motion-ai-scrub").inputValue())>40){previewAdvanced=true;break;}await new Promise(resolve=>setTimeout(resolve,25));}assert.ok(previewAdvanced,"Unapplied proposal must autoplay");assert.match(await direct.locator("#proposal-stage-label").textContent(),/PROPOSAL PREVIEW/);
+ const scrubDraft=async ms=>direct.locator("#motion-ai-scrub").evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event("input",{bubbles:true}));},String(ms));
+ const mainPixels=()=>direct.locator("#motion-canvas").evaluate(c=>c.toDataURL());
+ await scrubDraft(0);const draft0=await mainPixels();await scrubDraft(250);assert.notEqual(await mainPixels(),draft0,"AI proposal must change rendered main-canvas pixels over time");
+ assert.match(await direct.locator("#motion-ai-diagnostic").textContent(),/Visible motion detected/);
+ await direct.locator("#motion-ai-view").selectOption("original");assert.match(await direct.locator("#proposal-stage-label").textContent(),/CURRENT ANIMATION/);await direct.locator("#motion-ai-discard").click();assert.equal(await direct.locator("#proposal-stage-label").isVisible(),false);assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
  await direct.locator("#motion-ai-image").check();await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});assert.equal(aiRequests.length,2);assert.match(aiRequests[1].image,/^data:image\/jpeg;base64,/);
  await direct.locator("#motion-ai-accept").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();await direct.locator("#play").click();assert.equal(await direct.locator("[data-block-id]").count(),3);await direct.locator("#undo-motion").click();assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
  await direct.setViewportSize({width:390,height:844});assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
