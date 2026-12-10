@@ -1,5 +1,5 @@
 // Artist-facing three-phase choreography, compiled into the existing motion scene.
-import {validateMotionScene,CHANNELS} from "./motion-scene.mjs";
+import {validateMotionScene,CHANNELS,detachProgram} from "./motion-scene.mjs";
 import {wholeArtwork} from "./motion-presets.mjs";
 export const ENTRANCES=Object.freeze([["none","Already visible"],["fade","Soft fade"],["slide","Slide in"],["rise","Rise into view"],["pop","Pop into place"],["unfold","Turn into place"]]);
 export const MOVEMENTS=Object.freeze([["none","Hold still"],["float","Float"],["pulse","Breathe"],["sway","Sway"],["orbit","Orbit"],["spin","Spin"],["living","Float + breathe"]]);
@@ -9,7 +9,7 @@ const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const has=(opts,id)=>opts.some(([k])=>k===id);
 const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
 export function compositionPlan(raw,options){
- const s=validateMotionScene(raw);
+ const s=detachProgram(validateMotionScene(raw));
  const {entrance="fade",movement="living",exit="fade",pacing="balanced",repeats=1,direction="right",strength=50,target="whole",stagger=false}=options||{};
  assert(has(ENTRANCES,entrance)&&has(MOVEMENTS,movement)&&has(EXITS,exit)&&Object.hasOwn(PACING,pacing)&&[1,2,3,4].includes(repeats)&&["left","right"].includes(direction)&&Number.isFinite(strength)&&strength>=10&&strength<=100&&typeof stagger==="boolean","Invalid composition choices.");
  assert(s.durationMs>=1000,"Composition requires at least one second.");

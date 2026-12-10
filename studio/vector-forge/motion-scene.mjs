@@ -1,5 +1,6 @@
 // Independent, local-only 2D motion contract. No DOM, network, or artwork mutations.
 import {IDENTITY,multiply,translation,about,apply} from "./transform-tools.mjs";
+import {validateProgram,verifyProgramTracks} from "./motion-language.mjs";
 export const MOTION_FORMAT="inklith.motion-scene",MOTION_VERSION=1;
 export const LIMITS=Object.freeze({objects:256,tracks:1536,keys:12000,durationMs:600000,history:24,bytes:2000000});
 export const CHANNELS=Object.freeze({x:[-100000,100000,0],y:[-100000,100000,0],rotation:[-36000,36000,0],scaleX:[.01,100,1],scaleY:[.01,100,1],opacity:[0,1,1]});
@@ -26,8 +27,8 @@ export async function sourceDigest(bytes){
 }
 // Source hashes bind the exact artwork.json bytes AND manifest.json bytes, not a display name.
 export function validateMotionScene(raw){
- fields(raw,["format","version","source","durationMs","fps","objects","tracks"]);
- check(raw.format===MOTION_FORMAT&&raw.version===MOTION_VERSION,"Unsupported motion scene version");
+ fields(raw,["format","version","source","durationMs","fps","objects","tracks","program"]);
+ check(raw.format===MOTION_FORMAT&&(raw.version===MOTION_VERSION&&!Object.hasOwn(raw,"program")||raw.version===2&&!!raw.program),"Unsupported motion scene version");
  fields(raw.source,["artworkSHA256","manifestSHA256","width","height"]);
  const source=raw.source;
  check(digest(source.artworkSHA256)&&digest(source.manifestSHA256)&&integer(source.width,1,16384)&&integer(source.height,1,16384)&&source.width*source.height<=16000000,"Invalid source snapshot identity or dimensions");
@@ -62,7 +63,8 @@ export function validateMotionScene(raw){
   const keys=t.keys.map(k=>{fields(k,["ms","value","ease"]);check(integer(k.ms,0,raw.durationMs)&&k.ms>prev&&finite(k.value,lo,hi)&&EASINGS.includes(k.ease),"Invalid or unsorted keyframe");prev=k.ms;return {...k};});
   return {objectId:t.objectId,channel:t.channel,keys};
  });
- const scene={format:MOTION_FORMAT,version:MOTION_VERSION,source:{...source},durationMs:raw.durationMs,fps:raw.fps,objects,tracks};
+ const scene={format:MOTION_FORMAT,version:raw.version,source:{...source},durationMs:raw.durationMs,fps:raw.fps,objects,tracks};
+ if(raw.version===2){scene.program=validateProgram(raw.program,scene);verifyProgramTracks(scene,CHANNELS);}
  check(new TextEncoder().encode(JSON.stringify(scene)).length<=LIMITS.bytes,"Motion document byte budget exceeded");return scene;
 }
 // Validates registration metadata only. ZIP integrity and pixel recomposition must be verified by the importer.
@@ -128,8 +130,11 @@ export function reparentPreservingBase(scene,objectId,parentId){
  check(parent.parentId===null&&parent.visible&&parent.pose.opacity===1&&parent.origin.every(x=>x===0)&&localMatrix(parent).every((x,i)=>Math.abs(x-IDENTITY[i])<1e-10)&&!s.tracks.some(t=>t.objectId===parentId),"Destination must be an unanimated identity group");
  o.parentId=parentId;return validateMotionScene(s);
 }
+// Preserve baked tracks when intentionally switching from a declarative program to manual edits.
+export function detachProgram(scene){const next=structuredClone(scene);delete next.program;next.version=MOTION_VERSION;return next;}
 export function editMotion(raw,command){
- const s=validateMotionScene(raw);check(object(command),"Invalid motion command");
+ let s=validateMotionScene(raw);check(object(command),"Invalid motion command");
+ if(s.program&&command.type!=="set-visible")s=detachProgram(s);
  switch(command.type){
  case"set-key":{
   fields(command,["type","objectId","channel","key"]);let t=s.tracks.find(t=>t.objectId===command.objectId&&t.channel===command.channel);

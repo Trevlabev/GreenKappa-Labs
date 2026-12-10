@@ -1,6 +1,6 @@
 // Friendly, deterministic 2D motions. Generate ordinary editable scene tracks.
 // No AI, external runtime, raster mutation or executable expressions.
-import {validateMotionScene,CHANNELS,LIMITS} from "./motion-scene.mjs";
+import {validateMotionScene,CHANNELS,LIMITS,detachProgram} from "./motion-scene.mjs";
 export const PRESETS=Object.freeze([
  {id:"float",label:"Float",hint:"Gentle up and down",symbol:"↕"},
  {id:"pulse",label:"Pulse",hint:"Breathe in and out",symbol:"◉"},
@@ -19,7 +19,7 @@ export function presetChannels(id){
  switch(id){case"float":case"bounce":return ["y"];case"pulse":return ["scaleX","scaleY"];case"sway":case"spin":return ["rotation"];case"reveal":return ["opacity"];case"slide":return ["x","opacity"];case"orbit":return ["x","y"];case"logo-reveal":return ["opacity","scaleX","scaleY"];case"living-art":return ["y","scaleX","scaleY"];case"showcase":return ["opacity","rotation"];default:throw Error("Choose a motion.");}
 }
 export function applyPreset(raw,{id,target,strength=50,replace=false}){
- const s=validateMotionScene(raw),channels=presetChannels(id),object=s.objects.find(o=>o.id===target);
+ const s=detachProgram(validateMotionScene(raw)),channels=presetChannels(id),object=s.objects.find(o=>o.id===target);
  if(!object||!Number.isFinite(strength)||strength<10||strength>100||s.durationMs<4)throw Error("Invalid motion target or strength.");
  const conflicts=s.tracks.filter(t=>t.objectId===target&&channels.includes(t.channel));
  if(conflicts.length&&!replace)throw Error("This motion overlaps existing properties. Choose Replace to continue.");
@@ -59,4 +59,4 @@ export function presetScene(raw,{id,target,strength,replace}){
 }
 
 // Retime all tracks together; reject collisions rather than silently dropping keys.
-export function retimeMotion(raw,durationMs){const s=validateMotionScene(raw);if(!Number.isInteger(durationMs)||durationMs<1000||durationMs>30000)throw Error("Choose a clip duration from 1–30 seconds.");const ratio=durationMs/s.durationMs;for(const t of s.tracks)for(const k of t.keys)k.ms=Math.round(k.ms*ratio);s.durationMs=durationMs;return validateMotionScene(s);}
+export function retimeMotion(raw,durationMs){const s=detachProgram(validateMotionScene(raw));if(!Number.isInteger(durationMs)||durationMs<1000||durationMs>30000)throw Error("Choose a clip duration from 1–30 seconds.");const ratio=durationMs/s.durationMs;for(const t of s.tracks)for(const k of t.keys)k.ms=Math.round(k.ms*ratio);s.durationMs=durationMs;return validateMotionScene(s);}
