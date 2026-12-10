@@ -85,7 +85,7 @@ try{
  if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
- const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;
+ const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;direct.on("dialog",d=>d.accept());
  await direct.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:45000});
  assert.equal(await direct.locator("#object option").count(),2);assert.equal(await direct.locator("#save-package").isEnabled(),true);
  await direct.locator("#composer-target").selectOption("layers");await direct.locator("#compose-stagger").check();await direct.locator("#compose-mid").selectOption("sway");await direct.locator("#compose-repeat").selectOption("2");await direct.locator("#compose-apply").click();await direct.locator("#motion-notice").filter({hasText:"Sequence applied to 2 target(s)"}).waitFor();assert.equal(await direct.locator("#play").textContent(),"Pause");await direct.locator("#play").click();
@@ -95,6 +95,10 @@ try{
  const blockSave=direct.waitForEvent("download");await direct.locator("#save-scene").click();const blockBytes=await readFile(await (await blockSave).path());const program=JSON.parse(blockBytes.toString());assert.equal(program.version,2);assert.equal(program.program.blocks.length,2);
  await direct.locator("#scene-file").setInputFiles({name:"blocks.motion.json",mimeType:"application/json",buffer:blockBytes});await direct.locator("#motion-notice").filter({hasText:"Motion scene restored"}).waitFor();assert.equal(await direct.locator("[data-block-id]").count(),2);
  await direct.locator("[data-block-id]").first().click();await direct.locator("#block-delete").click();assert.equal(await direct.locator("[data-block-id]").count(),1);await direct.locator("#undo-motion").click();assert.equal(await direct.locator("[data-block-id]").count(),2);
+ await direct.locator("#motion-recipe").selectOption("living-illustration");await direct.locator("#apply-recipe").click();await direct.locator("#motion-notice").filter({hasText:"applied as editable blocks"}).waitFor();await direct.locator("#play").click();assert.equal(await direct.locator("[data-block-id]").count(),2);
+ const recipeDownload=direct.waitForEvent("download");await direct.locator("#save-recipe").click();const recipeBytes=await readFile(await (await recipeDownload).path());const recipe=JSON.parse(recipeBytes.toString());assert.equal(recipe.format,"inklith.motion-recipe");assert.equal(recipe.blocks.length,2);assert.ok(recipe.blocks.every(b=>!Object.hasOwn(b,"target")));
+ await direct.locator("#load-recipe").setInputFiles({name:"recipe.json",mimeType:"application/json",buffer:recipeBytes});await direct.locator("#recipe-status").filter({hasText:"loaded, not applied"}).waitFor();
+ await direct.locator("#block-target").selectOption("layer-00001");await direct.locator("#apply-recipe").click();await direct.locator("#motion-notice").filter({hasText:"applied as editable blocks"}).waitFor();await direct.locator("#play").click();assert.equal(await direct.locator("[data-block-id]").count(),4);
  const directSource=direct.waitForEvent("download");await direct.locator("#save-package").click();const directZip=unzip(await readFile(await (await directSource).path()));assert.equal(JSON.parse(directZip.get("manifest.json").toString()).layers.length,2);
  await direct.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");

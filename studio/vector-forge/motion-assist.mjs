@@ -5,15 +5,16 @@ import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} f
 import {receiveMotionHandoff} from "./motion-handoff.mjs";
 import {videoFormat,recordMotionVideo} from "./motion-video.mjs";
 import {retimeMotion} from "./motion-presets.mjs";
-import {BLOCK_EFFECTS,blockEffect,ownedTrackIds} from "./motion-language.mjs";
+import {BLOCK_EFFECTS,blockEffect,ownedTrackIds,PERSONALITIES,effectCategory} from "./motion-language.mjs";
+import {RECIPES,RECIPE_MAX_BYTES,validateRecipe,builtinRecipe,captureRecipe,applyRecipe} from "./motion-recipes.mjs";
 import {programEdit,programTarget,retimeProgram} from "./motion-program.mjs";
 import {detachProgram} from "./motion-scene.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null;
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
-let selectedBlock=null;
-const controls=["block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+let selectedBlock=null,loadedRecipe=null;
+const controls=["motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -24,7 +25,8 @@ function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
  $("save-package").disabled=busy||!sourcePackage;
- for(const id of ["block-update","block-delete","block-deselect"])$(id).disabled=busy||!session||!scene?.program?.blocks.some(b=>b.id===selectedBlock);
+ $("save-recipe").disabled=busy||!session||!scene?.program?.blocks.some(b=>b.target===recipeTargetId());
+ for(const id of ["block-update","block-delete","block-deselect","block-duplicate"])$(id).disabled=busy||!session||!scene?.program?.blocks.some(b=>b.id===selectedBlock);
  for(const b of $("block-lanes").querySelectorAll("button"))b.disabled=busy||!session;
  $("compose-stagger").disabled=busy||!session||$("composer-target").value!=="layers";
  $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
@@ -125,7 +127,26 @@ function syncCompositionDraft(){
 for(const id of ["composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger"])$(id).addEventListener("change",syncCompositionDraft);
 $("compose-apply").onclick=()=>{if(!scene||busy||!canBake())return;try{const options=composerOptions(),plan=compositionPlan(scene,options);if(plan.conflicts&&!confirm("Replace existing movement on "+plan.targets.length+" target(s)? Other objects will be kept."))return;const result=composeMotion(scene,{...options,replace:!!plan.conflicts});activeObject=result.targets[0];commitScene(result.scene,"Sequence applied to "+result.targets.length+" target(s). Play or scrub to review. Undo restores previous motion.",true);}catch(e){notice(e.message,true);}};
 syncCompositionDraft();
-$("block-effect").replaceChildren(...BLOCK_EFFECTS.map(p=>new Option(p.label,p.id)));
+for(const category of ["Entrance","Continuous motion","Expression","Exit"]){const group=document.createElement("optgroup");group.label=category;for(const e of BLOCK_EFFECTS.filter(e=>effectCategory(e.id)===category))group.append(new Option(e.label,e.id));$("block-effect").append(group);}
+$("block-effect").value="float";
+$("block-personality").replaceChildren(...PERSONALITIES.map(([id,label])=>new Option(label,id)));
+$("motion-recipe").replaceChildren(...RECIPES.map(r=>new Option(r.name,r.id)));
+function recipeTargetId(){return $("block-target").value==="whole"?"artwork-motion-root":$("block-target").value;}
+$("block-target").addEventListener("change",availability);
+$("motion-recipe").addEventListener("change",()=>{$("recipe-status").textContent=$("motion-recipe").value==="imported"?loadedRecipe.name+" · loaded recipe.":"Ready to apply to the chosen object.";});
+$("apply-recipe").onclick=()=>{
+ if(!scene||busy)return;
+ try{const target=$("block-target").value,recipe=$("motion-recipe").value==="imported"?loadedRecipe:builtinRecipe($("motion-recipe").value);
+ const hasBlocks=scene.program?.blocks.some(b=>b.target===recipeTargetId());
+ if(hasBlocks&&!confirm("Replace the existing motion blocks on this object? Other objects will be kept."))return;
+ let result;try{result=applyRecipe(scene,recipe,target,{replaceBlocks:!!hasBlocks});}catch(e){if(!e.message.includes("Confirm replacement")||!confirm("Replace existing manual keyframes on the affected properties?"))throw e;result=applyRecipe(scene,recipe,target,{replaceBlocks:!!hasBlocks,replaceManual:true});}
+ selectedBlock=null;activeObject=result.target;commitScene(result.scene,recipe.name+" applied as editable blocks.",true);$("recipe-status").textContent=recipe.name+" · applied. Edit individual blocks below.";
+ }catch(e){notice(e.message,true);}
+};
+$("save-recipe").onclick=()=>{try{const o=scene.objects.find(o=>o.id===recipeTargetId()),recipe=captureRecipe(scene,recipeTargetId(),(o?.name||"Custom motion").slice(0,100));saveBlob(new Blob([JSON.stringify(recipe,null,2)],{type:"application/json"}),"inklith-motion-recipe.json");$("recipe-status").textContent="Recipe download requested. It can be applied to other artwork.";}catch(e){notice(e.message,true);}};
+$("load-recipe").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||busy)return;try{if(f.size>RECIPE_MAX_BYTES)throw Error("Recipe file exceeds 100 KB.");const r=validateRecipe(JSON.parse(await f.text()));loadedRecipe=r;let opt=[...$("motion-recipe").options].find(o=>o.value==="imported");if(!opt){opt=new Option("","imported");$("motion-recipe").append(opt);}opt.textContent=r.name+" (loaded)";$("motion-recipe").value="imported";$("recipe-status").textContent=r.name+" · loaded, not applied.";}catch(e){notice(e.message,true);}};
+$("block-preview").onclick=()=>{if(!scene||busy)return;seek(0);$("play").click();};
+
 function renderBlocks(){
  if(!scene)return;
  const target=$("block-target"),old=target.value||"whole";
@@ -138,7 +159,7 @@ function renderBlocks(){
   const row=document.createElement("div"),name=document.createElement("div"),lane=document.createElement("div");row.className="block-row";name.className="block-label";name.textContent=scene.objects.find(o=>o.id===targetId).name;lane.className="block-lane";
   // A separate lane for each block preserves selection even when compatible movements overlap.
   for(const b of blocks.filter(b=>b.target===targetId)){
-   const strip=document.createElement("div"),button=document.createElement("button");strip.className="block-strip";button.className="motion-block";button.dataset.blockId=b.id;button.style.left=(100*b.startMs/scene.durationMs)+"%";button.style.width=(100*b.durationMs/scene.durationMs)+"%";button.textContent=blockEffect(b.effect).label;button.title=button.textContent+" · "+b.startMs/1000+"–"+(b.startMs+b.durationMs)/1000+" s";button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed",String(b.id===selectedBlock));button.onclick=()=>selectBlock(b.id);strip.append(button);lane.append(strip);
+   const strip=document.createElement("div"),button=document.createElement("button");strip.className="block-strip";button.className="motion-block";button.dataset.blockId=b.id;button.style.left=(100*b.startMs/scene.durationMs)+"%";button.style.width=(100*b.durationMs/scene.durationMs)+"%";button.textContent=blockEffect(b.effect).label;button.dataset.category=effectCategory(b.effect);button.title=button.textContent+" · "+b.startMs/1000+"–"+(b.startMs+b.durationMs)/1000+" s"+(b.personality?" · "+b.personality:"");button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed",String(b.id===selectedBlock));button.onclick=()=>selectBlock(b.id);strip.append(button);lane.append(strip);
   }
   row.append(name,lane);host.append(row);
  }
@@ -146,10 +167,10 @@ function renderBlocks(){
 }
 function selectBlock(id){
  const b=scene?.program?.blocks.find(b=>b.id===id);if(!b)return;selectedBlock=id;
- $("block-target").value=b.target==="artwork-motion-root"?"whole":b.target;$("block-effect").value=b.effect;$("block-start").value=b.startMs/1000;$("block-length").value=b.durationMs/1000;$("block-strength").value=b.strength;$("block-direction").value=b.direction;$("block-repeat").value=b.repeats;
+ $("block-target").value=b.target==="artwork-motion-root"?"whole":b.target;$("block-effect").value=b.effect;$("block-start").value=b.startMs/1000;$("block-length").value=b.durationMs/1000;$("block-strength").value=b.strength;$("block-direction").value=b.direction;$("block-repeat").value=b.repeats;$("block-personality").value=b.personality||"original";
  renderBlocks();seek(b.startMs);
 }
-function blockInput(id,target){return {id,target,effect:$("block-effect").value,startMs:Math.round($("block-start").valueAsNumber*1000),durationMs:Math.round($("block-length").valueAsNumber*1000),strength:Number($("block-strength").value),direction:$("block-direction").value,repeats:Number($("block-repeat").value)};}
+function blockInput(id,target){return {id,target,effect:$("block-effect").value,startMs:Math.round($("block-start").valueAsNumber*1000),durationMs:Math.round($("block-length").valueAsNumber*1000),strength:Number($("block-strength").value),direction:$("block-direction").value,repeats:Number($("block-repeat").value),...($("block-personality").value==="original"?{}:{personality:$("block-personality").value})};}
 function changeBlock(mode){
  if(!scene||busy)return;
  try{
@@ -167,6 +188,7 @@ function changeBlock(mode){
   else{renderBlocks();availability();}
  }catch(e){notice(e.message,true);}
 }
+$("block-duplicate").onclick=()=>{if(!scene||busy)return;try{const b=scene.program?.blocks.find(b=>b.id===selectedBlock);if(!b)return;const copy={...b,id:"block-"+crypto.randomUUID(),startMs:b.startMs+b.durationMs};const next=programEdit(scene,scene.program.blocks.concat(copy));selectedBlock=copy.id;commitScene(next,"Motion block duplicated.");selectBlock(copy.id);}catch(e){notice(e.message,true);}};
 $("block-add").onclick=()=>changeBlock("add");$("block-update").onclick=()=>changeBlock("update");$("block-delete").onclick=()=>changeBlock("delete");$("block-deselect").onclick=()=>{selectedBlock=null;renderBlocks();availability();};
 for(const p of PRESETS){
  const b=document.createElement("button"),symbol=document.createElement("span"),name=document.createElement("strong"),hint=document.createElement("small");b.dataset.preset=p.id;symbol.className="preset-symbol";symbol.textContent=p.symbol;symbol.setAttribute("aria-hidden","true");name.textContent=p.label;hint.textContent=p.hint;b.append(symbol,name,hint);
