@@ -1,0 +1,32 @@
+name: SG,LD tabletop browser QA
+on:
+  push:
+    branches: ['sgld/production-v0.10-p']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tabletop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run native engine and integration regressions
+        run: node --test card-games/small-gods-large-debts/awakening-table/qa/*.test.cjs
+      - name: Install pinned browser QA dependencies
+        run: |
+          npm install --no-save --ignore-scripts --package-lock=false playwright@1.51.1 three@0.170.0
+          npx playwright install --with-deps chromium
+      - name: Run real Chromium tabletop and asset checks
+        run: node card-games/small-gods-large-debts/awakening-table/qa/browser-tabletop.mjs
+      - name: Archive QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sgld-tabletop-browser-evidence
+          path: sgld-browser-evidence/
+          if-no-files-found: warn
+          retention-days: 14
