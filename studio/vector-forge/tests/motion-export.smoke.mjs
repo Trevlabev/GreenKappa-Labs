@@ -51,8 +51,40 @@ try{
  assert.deepEqual(verification.before,[255,0,0,255]);assert.deepEqual(verification.after,[0,0,0,0]);assert.deepEqual(verification.moved,[255,0,0,255]);assert.equal(verification.sourceTracks,0);assert.equal(verification.rejected,true);assert.ok(verification.comparison.badFraction<=.005);
  console.log("Motion Assist preview PASS: actual exported ZIP, independent master recomposition, animated pixels, sidecar roundtrip and source mismatch refusal.");
  await page.locator("#motion-start").fill("2");await page.locator("#motion-end").fill("1");await page.locator("#export-motion").click();await page.locator("#motion-status").filter({hasText:"Motion package failed"}).waitFor();assert.equal(await page.locator("#export-motion").isEnabled(),true);
- const editor=await context.newPage();const editorErrors=[];editor.on("pageerror",e=>editorErrors.push(e.message));editor.on("dialog",d=>d.accept());
+ const editor=await context.newPage();const editorErrors=[],exportDiagnostics=[];editor.on("pageerror",e=>editorErrors.push(e.message));editor.on("console",m=>{if(m.type()==="error")exportDiagnostics.push(m.text());});editor.on("dialog",d=>d.accept());
  await editor.goto("http://127.0.0.1:8765/motion-assist.html");
+ const csp=await editor.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+ assert.match(csp,/media-src 'self' blob:/,"Encoded local video previews must be permitted by CSP");
+ assert.match(csp,/connect-src 'self' blob:/,"Local blob reads must be permitted, without remote network permissions");
+ // Await an explicit terminal state for THIS render attempt, not a visibility
+ // guess or a status left over from the preceding export. Poll in Node so browser
+ // animation scheduling cannot prematurely resolve the readiness check.
+ async function renderAndWait(format,timeout=90000){
+  const status=editor.locator("#export-status");
+  const previous=Number(await status.getAttribute("data-attempt"));
+  await editor.locator("#export-format").selectOption(format);
+  await editor.locator("#export-video").click();
+  const deadline=Date.now()+timeout;
+  let state="idle",attempt=previous;
+  while(Date.now()<deadline){
+   attempt=Number(await status.getAttribute("data-attempt"));
+   state=await status.getAttribute("data-state");
+   if(attempt>previous&&(state==="ready"||state==="failed")&&await editor.locator("#export-video").isEnabled())break;
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  const detail=await status.textContent();
+  if(attempt!==previous+1||state!=="ready")throw Error(format+" attempt "+attempt+" state "+state+": "+detail+" | notice: "+await editor.locator("#motion-notice").textContent()+" | console: "+exportDiagnostics.slice(-6).join(" | "));
+  await editor.locator("#export-result").waitFor({state:"visible",timeout:5000});
+  assert.ok((await editor.locator("#export-download").getAttribute("href"))?.startsWith("blob:"),"Completed export must provide a local file");
+ }
+ const exportFailures=[];
+ async function qualifyExport(name,fn){
+  try{const result=await fn();console.log(name+(result==="skipped"?" qualification SKIPPED":" qualification PASS"));}
+  catch(e){const message=name+": "+e.message;exportFailures.push(message);console.error(message);
+   // Do not begin another test while a prior render is active.
+   if(await editor.locator("#cancel-video").isVisible()){await editor.locator("#cancel-video").click();await editor.locator("#cancel-video").waitFor({state:"hidden",timeout:20000});}
+  }
+ }
  await editor.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});
  await editor.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:30000});
  assert.equal(await editor.locator("#object option").count(),2);
@@ -86,7 +118,16 @@ try{
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#scrub").getAttribute("max"),"4000");
  await editor.locator("#clip-duration").selectOption("2000");
  await editor.locator('[data-workspace="export"]').click();
- const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-video").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
+ await qualifyExport("Animated GIF",async()=>{
+ // Frame-by-frame GIF must contain independently decoded time-varying frames.
+ await renderAndWait("gif",90000);
+ const gifDownload=editor.waitForEvent("download");await editor.locator("#export-download").click();const gifFile=await gifDownload,gifBytes=await readFile(await gifFile.path());assert.equal(gifBytes.subarray(0,6).toString(),"GIF89a");assert.equal(gifBytes.readUInt16LE(6),480);assert.ok(gifFile.suggestedFilename().endsWith(".gif"));
+ const gifCheck=await editor.evaluate(async()=>{const blob=await (await fetch(document.querySelector("#export-gif-preview").src)).blob();if(typeof ImageDecoder==="undefined"||!await ImageDecoder.isTypeSupported("image/gif"))return {supported:false};const d=new ImageDecoder({data:await blob.arrayBuffer(),type:"image/gif"});try{await d.tracks.ready;const n=d.tracks.selectedTrack.frameCount,c=document.createElement("canvas");c.width=c.height=128;const ctx=c.getContext("2d");const pixels=[];for(const i of [0,Math.floor(n*.55)]){const r=await d.decode({frameIndex:i});ctx.drawImage(r.image,0,0,128,128);r.image.close();pixels.push(ctx.getImageData(0,0,128,128).data);}return {supported:true,n,changed:pixels[0].some((v,i)=>Math.abs(v-pixels[1][i])>16)};}finally{d.close();}});
+ assert.equal(gifCheck.supported,true,"Qualification browser must expose independent animated GIF decoding");assert.equal(gifCheck.n,24,"Two seconds at 12 fps must contain exactly 24 frames");assert.ok(gifCheck.changed,"GIF must visibly animate, not merely contain multiple identical frames");
+
+ });
+ await qualifyExport("Compatibility video",async()=>{
+ await renderAndWait("native",90000);const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-download").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
  if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
  const testVideoMime=videoFile.suggestedFilename().endsWith(".webm")?"video/webm":"video/mp4";
  const testVideoUrl="http://127.0.0.1:8765/qualification-video."+testVideoMime.split("/")[1];
@@ -103,6 +144,15 @@ try{
  }finally{v.pause();v.removeAttribute("src");v.load();}
  },testVideoUrl);await editor.unroute(testVideoUrl);
  assert.ok(decoded.changed>50,"Exported video must decode and contain visible frame differences");assert.equal(decoded.width,1000);assert.equal(decoded.height,1000);
+
+ });
+ await qualifyExport("Conditional AVC MP4",async()=>{
+ // Browser support is checked independently; if available exercise the actual MP4 path.
+ const avc=await editor.evaluate(async()=>{const {avcConfig}=await import("./motion-frame-export.mjs");return !!await avcConfig(480,480,30);});
+ if(avc){await editor.locator("#export-size").selectOption("480");await renderAndWait("mp4",150000);assert.match(await editor.locator("#export-verification").textContent(),/visible frame differences/);const mp4Download=editor.waitForEvent("download");await editor.locator("#export-download").click();const mp4Bytes=await readFile(await (await mp4Download).path());assert.equal(mp4Bytes.subarray(4,8).toString(),"ftyp");console.log("Frame-by-frame AVC MP4 qualified.");}else {console.log("AVC VideoEncoder unavailable in this test browser.");return "skipped";}
+
+ });
+ assert.deepEqual(exportFailures,[],"Each available export format must qualify");
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
  const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;direct.on("dialog",d=>d.accept());
