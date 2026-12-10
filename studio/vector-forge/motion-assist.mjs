@@ -1,9 +1,10 @@
 import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-preview.mjs";
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
+import {PRESETS,presetChannels,presetScene} from "./motion-presets.mjs";
 import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} from "./motion-scene.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
-const controls=["scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -14,7 +15,11 @@ function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
  $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
  $("undo-motion").disabled=busy||!history?.canUndo;$("redo-motion").disabled=busy||!history?.canRedo;
- $("delete-key").disabled=busy||!currentKey();$("dirty-state").textContent=dirty()?"Unsaved motion edits":session?"Local motion scene":"Local session";
+ $("delete-key").disabled=busy||!currentKey();
+ for(const b of $("preset-grid").querySelectorAll("button"))b.disabled=busy||!session;
+ $("hide-white-fields").disabled=busy||!session||!scene?.objects.some(o=>session.whiteFields.includes(o.id)&&o.visible);
+ $("white-field-notice").hidden=!session?.whiteFields.length;
+ const selected=scene?.objects.find(o=>o.id===activeObject);$("toggle-layer").disabled=busy||!selected||selected.kind!=="layer";$("toggle-layer").textContent=selected?.visible?"Hide selected layer":"Show selected layer";$("dirty-state").textContent=dirty()?"Unsaved motion edits":session?"Local motion scene":"Local session";
 }
 function currentTrack(){return scene?.tracks.find(t=>t.objectId===activeObject&&t.channel===activeChannel);}
 function currentKey(){return currentTrack()?.keys.find(k=>k.ms===Math.round(position));}
@@ -62,6 +67,7 @@ function refresh(){
  renderer=session.renderer(scene);compiled=compileMotion(scene);
  if(!scene.objects.some(o=>o.id===activeObject))activeObject=scene.objects[0].id;
  $("object").replaceChildren(...scene.objects.map(o=>new Option(o.name+(o.kind==="group"?" (group)":""),o.id)));$("object").value=activeObject;
+ const target=$("preset-target").value||"whole";$("preset-target").replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(o.name,o.id)));$("preset-target").value=[...$("preset-target").options].some(o=>o.value===target)?target:"whole";
  const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
  $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
  renderTracks();draw(true);
@@ -89,6 +95,22 @@ $("save-scene").onclick=()=>{
  try{const blob=writeMotionSidecar(scene,session),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+".motion.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);saved=serialize();availability();notice("Motion scene download requested. Keep it with the original ZIP.");}catch(e){notice(e.message,true);}
 };
 function command(c){stop();try{scene=history.execute(c);refresh();notice("Motion scene updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}}
+function commitScene(next,message,autoplay=false){stop();scene=history.replace(session.validate(next));refresh();notice(message);if(autoplay){seek(0);$("play").click();}}
+function targetID(){const id=$("preset-target").value;return id==="whole"?"artwork-motion-root":id;}
+for(const p of PRESETS){
+ const b=document.createElement("button"),symbol=document.createElement("span"),name=document.createElement("strong"),hint=document.createElement("small");b.dataset.preset=p.id;symbol.className="preset-symbol";symbol.textContent=p.symbol;symbol.setAttribute("aria-hidden","true");name.textContent=p.label;hint.textContent=p.hint;b.append(symbol,name,hint);
+ b.onclick=()=>{try{const target=$("preset-target").value,conflicts=scene.tracks.some(t=>t.objectId===targetID()&&presetChannels(p.id).includes(t.channel));if(conflicts&&!confirm("Replace the overlapping motion on this target? Other movements will be kept."))return;
+ const next=presetScene(scene,{id:p.id,target,strength:Number($("preset-strength").value),replace:conflicts});activeObject=targetID();commitScene(next,p.label+" added. Press Play to replay; combine a different motion to build on it.",true);
+ }catch(e){notice(e.message,true);}};$("preset-grid").append(b);
+}
+$("preset-strength").oninput=()=>{$("strength-label").textContent=Number($("preset-strength").value)<40?"Subtle":Number($("preset-strength").value)>70?"Strong":"Medium";};
+$("preset-strength").title="Strength applies to the next motion you choose.";
+$("preset-target").onchange=()=>{if(!session)return;stop();const id=targetID();if(scene.objects.some(o=>o.id===id)){activeObject=id;refresh();}};
+$("clear-motion").onclick=()=>{try{const id=targetID(),next=structuredClone(scene);next.tracks=next.tracks.filter(t=>t.objectId!==id);commitScene(next,"Motion removed from selected target.");}catch(e){notice(e.message,true);}};
+$("toggle-layer").onclick=()=>{const o=scene.objects.find(o=>o.id===activeObject);if(o?.kind==="layer")command({type:"set-visible",objectId:o.id,visible:!o.visible});};
+$("hide-white-fields").onclick=()=>{try{const next=structuredClone(scene);for(const o of next.objects)if(session.whiteFields.includes(o.id))o.visible=false;commitScene(next,"Possible white background hidden in this animation. Undo or Show selected layer restores it.");}catch(e){notice(e.message,true);}};
+$("advanced-motion").addEventListener("toggle",()=>{$("advanced-timeline").hidden=!$("advanced-motion").open;});
+$("save-frame").onclick=()=>{try{stop();const out=document.createElement("canvas");out.width=scene.source.width;out.height=scene.source.height;renderer.render(out,position);out.toBlob(blob=>{out.width=out.height=1;if(!blob){notice("PNG encoding failed.",true);return;}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+"-"+Math.round(position)+"ms.png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice("Transparent-capable PNG frame download requested.");},"image/png");}catch(e){notice(e.message,true);}};
 $("set-key").onclick=()=>{const ms=$("key-time").valueAsNumber,value=$("key-value").valueAsNumber;if(!Number.isInteger(ms)||!Number.isFinite(value)){notice("Enter a valid time and value.",true);return;}command({type:"set-key",objectId:activeObject,channel:activeChannel,key:{ms,value,ease:$("ease").value}});if(scene.tracks.some(t=>t.objectId===activeObject&&t.channel===activeChannel&&t.keys.some(k=>k.ms===ms)))seek(ms);};
 $("delete-key").onclick=()=>{const key=currentKey();if(key)command({type:"delete-key",objectId:activeObject,channel:activeChannel,ms:key.ms});};
 $("undo-motion").onclick=()=>{stop();scene=history.undo();refresh();notice("Motion edit undone.");};

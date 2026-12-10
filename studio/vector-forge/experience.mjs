@@ -273,7 +273,16 @@ export function installExperience(doc=document){
  const refPanel=make("div","experience-director-reference");refPanel.id="experience-director-reference";
  const refHeader=make("h3","","References & inputs"),refBody=make("div","experience-reference-body"),refImage=make("img","experience-reference-image");refImage.alt="Local reference preview";refImage.hidden=true;
  const refStatus=make("p","hint"),refControls=make("div","experience-reference-controls"),inputSummary=make("p","experience-input-summary");inputSummary.setAttribute("role","status");
- refBody.append(refImage,refStatus);refPanel.append(refHeader,refBody,refControls,inputSummary);brief.after(refPanel);
+ const uploadGroup=make("div","experience-reference-group"),canvasGroup=make("div","experience-reference-group"),portfolioGroup=make("div","experience-reference-group");
+ uploadGroup.id="experience-uploaded-reference";canvasGroup.id="experience-canvas-reference";portfolioGroup.id="experience-portfolio-reference";
+ const uploadControls=make("div","experience-reference-controls"),canvasControls=make("div","experience-reference-controls"),portfolioControls=make("div","experience-reference-controls");
+ const canvasHint=make("p","hint");
+ refBody.append(refImage,refStatus);
+ uploadGroup.append(make("h4","","1. Uploaded reference image"),refBody,uploadControls);
+ canvasGroup.append(make("h4","","2. Current illustration canvas"),canvasHint,canvasControls);
+ portfolioGroup.append(make("h4","","3. Approved portfolio"),portfolioControls);
+ refControls.append(uploadGroup,canvasGroup,portfolioGroup);
+ refPanel.append(refHeader,refControls,inputSummary);brief.after(refPanel);
  const artistic=make("details","experience-director-artistic");artistic.id="experience-director-artistic";
  artistic.append(make("summary","","Art direction & finish"));const artHost=make("div","experience-director-art-host");artistic.append(artHost);refPanel.after(artistic);
  const workflowBox=make("div","experience-director-workflow");workflowBox.id="experience-director-workflow";workflowBox.append(make("h3","","Workflow & generation"));artistic.after(workflowBox);
@@ -289,8 +298,9 @@ export function installExperience(doc=document){
   const next=node.nextElementSibling;if(node.id!=="phone-director-settings"&&node!==prompt)slot(node,artHost);node=next;
  }
  slot($("ai-workflow").closest("label"),workflowBox);slot($("ai-workflow-hint"),workflowBox);
- for(const id of ["ai-create-context","ai-portfolio"]){const el=$(id);slot(id==="ai-portfolio"?el.closest("label"):el,refControls);}
- slot($("import-reference").closest("label"),refControls);slot($("clear-reference"),refControls);slot($("ai-reference").closest("label"),refControls);
+ slot($("ai-reference").closest("label"),uploadControls);
+ slot($("import-reference").closest("label"),uploadControls);slot($("clear-reference"),uploadControls);
+ slot($("ai-create-context"),canvasControls);slot($("ai-portfolio").closest("label"),portfolioControls);
  slot($("ai-engine-controls"),workflowBox);slot($("ai-plan-panel"),workflowBox);
  // Privacy and consent remain original controls; no request is triggered by a UI action here.
  const directorBrief=button("Brief",()=>showDirectorBrief(),"experience-direct");directorBrief.id="experience-director-brief-button";
@@ -319,10 +329,12 @@ export function installExperience(doc=document){
   const reference=$("reference"),loaded=!reference.hidden&&!!reference.getAttribute("src");
   refImage.hidden=!loaded;
   if(loaded){const src=reference.getAttribute("src");if(refImage.getAttribute("src")!==src)refImage.setAttribute("src",src);}else if(refImage.hasAttribute("src"))refImage.removeAttribute("src");
-  refStatus.textContent=loaded?"Reference loaded locally. It is excluded from artwork exports.":"No reference image loaded. Optional: PNG, JPEG or WebP up to 20 MB.";
+  refStatus.textContent=loaded?($("ai-reference").checked?"Loaded image enabled for the next request. It is excluded from artwork exports.":"Loaded image is local only — not included in the next request."):"No image loaded. Optional: PNG, JPEG or WebP up to 20 MB.";
+ canvasHint.textContent=task==="create"?"Optional: use the drawing already on your INKLITH canvas, not the uploaded image. Leave off for an independent design.":"This task automatically includes the current drawing and canvas preview.";
+
   const imageNative=task==="create"&&$("ai-workflow").value==="advanced"&&$("ai-engine").value==="image";
   const inputs=directorInputs({task,canvas:$("ai-include-canvas").checked,reference:$("ai-reference").checked,referenceLoaded:loaded,portfolio:$("ai-portfolio").checked,imageNative});
-  const included=[inputs.canvas?"current artwork":null,inputs.reference?"loaded reference preview":null,inputs.portfolio?"approved portfolio references":null].filter(Boolean);
+  const included=[inputs.reference?"loaded reference preview":null,inputs.canvas?"current artwork (canvas)":null,inputs.portfolio?"approved portfolio references":null].filter(Boolean);
   inputSummary.textContent="Paid request: brief and settings"+(included.length?"; also "+included.join(", "):"; no artwork/reference inputs enabled")+". "+(imageNative&&$("ai-portfolio").checked?"Disable private portfolio for the image engine before generating.":imageNative&&(inputs.canvas||inputs.reference)&&!$("ai-image-allow-inputs").checked?"Image-input permission required before generation.":"Review enabled inputs before submitting.");
   const ready=!$("review-open").hidden,busy=$("ai-submit").disabled;
   proposalNotice.hidden=!active||!ready;

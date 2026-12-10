@@ -139,6 +139,9 @@ export function editMotion(raw,command){
  case"delete-key":{
   fields(command,["type","objectId","channel","ms"]);const t=s.tracks.find(t=>t.objectId===command.objectId&&t.channel===command.channel);check(t&&t.keys.some(k=>k.ms===command.ms),"Unknown keyframe");t.keys=t.keys.filter(k=>k.ms!==command.ms);s.tracks=s.tracks.filter(t=>t.keys.length);break;
  }
+ case"set-visible":{
+  fields(command,["type","objectId","visible"]);const o=s.objects.find(o=>o.id===command.objectId);check(o&&typeof command.visible==="boolean","Invalid visibility change");o.visible=command.visible;break;
+ }
  case"set-pose":{
   fields(command,["type","objectId","pose"]);const o=s.objects.find(o=>o.id===command.objectId);check(o,"Unknown object");fields(command.pose,Object.keys(CHANNELS));o.pose={...o.pose,...command.pose};break;
  }
@@ -152,8 +155,10 @@ export function editMotion(raw,command){
 }
 export function createMotionHistory(initial){
  let current=validateMotionScene(initial),past=[],future=[];
+ function commit(next){if(JSON.stringify(next)===JSON.stringify(current))return clone(current);past.push(current);if(past.length>LIMITS.history)past.shift();current=next;future=[];return clone(current);}
  return Object.freeze({snapshot:()=>clone(current),get canUndo(){return !!past.length;},get canRedo(){return !!future.length;},
-  execute(command){const next=editMotion(current,command);if(JSON.stringify(next)===JSON.stringify(current))return clone(current);past.push(current);if(past.length>LIMITS.history)past.shift();current=next;future=[];return clone(current);},
+  execute(command){return commit(editMotion(current,command));},
+  replace(next){return commit(validateMotionScene(next));},
   undo(){if(past.length){future.push(current);current=past.pop();}return clone(current);},
   redo(){if(future.length){past.push(current);current=future.pop();}return clone(current);}
  });

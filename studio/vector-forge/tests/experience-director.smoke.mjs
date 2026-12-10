@@ -4,9 +4,9 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const [width,height] of [[1366,900],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,deviceScaleFactor:1});
-  const page=await context.newPage(),errors=[],paid=[];page.on("pageerror",e=>errors.push(e.message));
+  const page=await context.newPage(),errors=[],paid=[];let responseSvg=null;page.on("pageerror",e=>errors.push(e.message));
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect id="candidate-one" x="40" y="40" width="320" height="320" fill="#32b9af"/></svg>';
-  await page.route("**/api/**",async r=>{const path=new URL(r.request().url()).pathname;let result={};if(path==="/api/ai/propose"){paid.push(r.request().postDataJSON());result={proposal:{summary:"Mock design",svg,operations:[]},model:"mock-model",remaining:19};}else if(path==="/api/ai/status")result={configured:true,model:"mock-model"};else if(path==="/api/assets")result={revision:0,pack:null};await r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(result)});});
+  await page.route("**/api/**",async r=>{const path=new URL(r.request().url()).pathname;let result={};if(path==="/api/ai/propose"){paid.push(r.request().postDataJSON());result={proposal:{summary:"Mock design",svg:responseSvg??svg,operations:[]},model:"mock-model",remaining:19};}else if(path==="/api/ai/status")result={configured:true,model:"mock-model"};else if(path==="/api/assets")result={revision:0,pack:null};await r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(result)});});
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="director"]').click();
@@ -26,13 +26,20 @@ try{
   await page.locator("#experience-director-reference #import-reference").setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
   await page.locator(".experience-reference-image").waitFor({state:"visible"});
   assert.match(await page.locator(".experience-input-summary").textContent(),/loaded reference preview/);
-  await page.locator("#experience-director-reference #clear-reference").click();
-  assert.equal(await page.locator(".experience-reference-image").isVisible(),false);
+  assert.equal(await page.locator("#experience-uploaded-reference #ai-reference").count(),1);
+  assert.equal(await page.locator("#experience-canvas-reference #ai-include-canvas").count(),1);
+  await page.locator("#ai-reference").uncheck();await page.locator("#ai-include-canvas").check();
+  assert.match(await page.locator(".experience-reference-body").textContent(),/not included in the next request/);
+  assert.match(await page.locator(".experience-input-summary").textContent(),/current artwork/);
+  assert.doesNotMatch(await page.locator(".experience-input-summary").textContent(),/loaded reference preview/);
+  await page.locator("#ai-include-canvas").uncheck();await page.locator("#ai-reference").check();
+  assert.match(await page.locator(".experience-input-summary").textContent(),/loaded reference preview/);
+  assert.doesNotMatch(await page.locator(".experience-input-summary").textContent(),/current artwork/);
   assert.equal(paid.length,0);
   await page.locator("#ai-prompt").fill("Create a geometric design.");
   await page.locator("#ai-submit").click();
   await page.locator("#review-board").waitFor({state:"visible"});
-  assert.equal(paid.length,1,"explicit generation only");
+  assert.equal(paid.length,1,"explicit generation only");assert.equal(paid[0].images.length,1);assert.match(paid[0].images[0],/^data:image\/jpeg;base64,/);assert.doesNotMatch(paid[0].svg,/<(?:path|rect|circle)\b/);
   assert.equal(await page.locator("#studio-inspector").isVisible(),false,"large review");
   await page.locator('[data-review="original"]').click();assert.ok(await page.locator("#review-original").isVisible());
   await page.locator('[data-review="candidate"]').click();assert.ok(await page.locator("#review-candidate").isVisible());
@@ -40,13 +47,29 @@ try{
   assert.equal(await page.locator("#review-board").isVisible(),false);
   await page.locator("#experience-director-brief-button").click();
   assert.ok(await page.locator("#ai-prompt").isVisible());
+  // Failed provider fixtures: no usable shapes, then real geometry rendering transparent.
+  const original=await page.locator("#stage svg").evaluate(el=>el.outerHTML);
+  responseSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><path id="only-definition" d="M0 0 L10 0 L10 10 Z"/></defs></svg>';
+  await page.locator("#ai-submit").click();
+  await page.locator("#ai-message").filter({hasText:"AI returned an empty design"}).waitFor({state:"attached"});
+  assert.equal(await page.locator("#ai-apply").isDisabled(),true);
+  assert.equal(await page.locator("#review-board").isVisible(),false);
+  assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);
+  responseSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect x="10" y="10" width="100" height="100" fill="#123456" opacity="0"/></svg>';
+  await page.locator("#ai-submit").click();
+  await page.locator("#ai-message").filter({hasText:"AI returned an invisible design"}).waitFor({state:"attached"});
+  assert.equal(await page.locator("#ai-apply").isDisabled(),true);
+  assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);
+  assert.equal(paid.length,3,"no implicit retry after rejected candidates");
+  await page.locator("#experience-director-reference #clear-reference").click();
+  assert.equal(await page.locator(".experience-reference-image").isVisible(),false);
   await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="gallery"]').click();
   await page.locator('[data-panel="project"] #import-reference').waitFor({state:"attached"});
   await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="director"]').click();
   await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
   assert.equal(await page.locator("#experience-director-brief").isVisible(),false);
   assert.ok(await page.locator('[data-panel="ai"] #ai-prompt').count()===1);
-  assert.equal(paid.length,1);assert.deepEqual(errors,[]);
+  assert.equal(paid.length,3);assert.deepEqual(errors,[]);
   console.log("Director experience "+width+"x"+height+" passed");await context.close();
  }
 }finally{await browser.close();}

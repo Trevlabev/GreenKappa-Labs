@@ -43,7 +43,7 @@ export async function openMotionPackage(input){
  const scene=sceneFromManifest(manifest,source),{width:W,height:H}=scene.source;
  const pixels=scene.objects.reduce((n,o)=>n+o.asset.width*o.asset.height,0);
  require(pixels+2*W*H<=MAX_DECODE_PIXELS,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
- const images=new Map();let master=null,a=null,b=null,disposed=false;
+ const images=new Map(),whiteFields=[];let master=null,a=null,b=null,disposed=false;
  const decode=async (name,w,h)=>{const bitmap=await createImageBitmap(new Blob([imageBytes(zip,name,w,h)],{type:"image/png"}));if(bitmap.width!==w||bitmap.height!==h){bitmap.close();throw Error("Decoded image dimensions differ");}return bitmap;};
  function dispose(){if(disposed)return;disposed=true;for(const im of images.values())im.close();images.clear();}
  function checkScene(raw){
@@ -67,13 +67,17 @@ export async function openMotionPackage(input){
  try{
   for(const o of scene.objects)images.set(o.id,await decode(o.asset.png,o.asset.width,o.asset.height));
   master=await decode("master.png",W,H);
+  // Exact full-artboard solid-white assets only. Never infer background from a name,
+  // automatically discard a layer or alter the verified source composite.
+  const sample=document.createElement("canvas");sample.width=sample.height=32;
+  try{const ctx=sample.getContext("2d",{willReadFrequently:true});for(const o of scene.objects){if(o.origin[0]!==0||o.origin[1]!==0||o.asset.width!==W||o.asset.height!==H)continue;ctx.clearRect(0,0,32,32);ctx.drawImage(images.get(o.id),0,0,32,32);const data=ctx.getImageData(0,0,32,32).data;if(data.every(v=>v===255))whiteFields.push(o.id);}}finally{sample.width=sample.height=1;}
   a=document.createElement("canvas");b=document.createElement("canvas");a.width=b.width=W;a.height=b.height=H;
   renderer(scene).render(a,0);const actual=a.getContext("2d"),expected=b.getContext("2d");expected.drawImage(master,0,0);
   let bad=0,maxError=0;
   for(let y=0;y<H;y+=64){const h=Math.min(64,H-y),p=actual.getImageData(0,y,W,h).data,q=expected.getImageData(0,y,W,h).data;
    for(let i=0;i<p.length;i+=4){let error=Math.abs(p[i+3]-q[i+3]);for(let k=0;k<3;k++)error=Math.max(error,Math.abs(p[i+k]*p[i+3]-q[i+k]*q[i+3])/255);maxError=Math.max(maxError,error);if(error>6)bad++;}}
   const comparison={maxError,badFraction:bad/(W*H)};require(comparison.badFraction<=.005,"Registered layers do not reproduce the original artwork within tolerance");
-  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),dispose});
+  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

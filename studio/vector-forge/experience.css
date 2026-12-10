@@ -286,3 +286,5 @@ body.experience .experience-rename-row{grid-template-columns:minmax(0,1fr)}
 @media screen and (max-width:600px) and (max-height:520px){
 body.experience.phone-shell[data-phone-sheet=controls] .inspector .tabs{display:none}
 }
+
+body.experience .experience-reference-group{display:grid;gap:7px;padding:9px;border:1px solid var(--edge);border-radius:8px;min-width:0}body.experience .experience-reference-group h4{margin:0;font-size:13px;color:var(--ink)}body.experience .experience-reference-group .hint{margin:0}body.experience #experience-uploaded-reference .experience-reference-controls>label:first-child{border:1px solid var(--edge);border-radius:6px;padding:8px;min-height:44px}body.experience .experience-reference-group .portfolio-switch{margin:0}

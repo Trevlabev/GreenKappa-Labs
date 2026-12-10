@@ -56,6 +56,11 @@ try{
  await editor.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});
  await editor.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:30000});
  assert.equal(await editor.locator("#object option").count(),2);
+ assert.equal(await editor.locator("#advanced-motion").getAttribute("open"),null);
+ await editor.locator("[data-preset=float]").click();await editor.locator("#play").click();
+ assert.equal(await editor.locator("#object").inputValue(),"artwork-motion-root");
+ await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#object option").count(),2);
+ await editor.locator("#advanced-motion summary").click();
  await editor.locator("#key-time").fill("0");await editor.locator("#key-value").fill("0");await editor.locator("#set-key").click();
  await editor.locator("#key-time").fill("1000");await editor.locator("#key-value").fill("200");await editor.locator("#set-key").click();
  assert.equal(await editor.locator("#key-list button").count(),2);

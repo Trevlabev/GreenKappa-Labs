@@ -157,3 +157,5 @@ test("semantic scope is bounded and enforced at provider boundary",()=>{
 });
 
 test("detailed artwork has a higher bounded budget, while planning and critique stay unchanged",()=>{for(const [mode,tokens,ms] of [["create",32000,600000],["reconstruct",32000,600000],["edit",16000,420000],["plan",2500,150000],["critique",2500,150000]]){assert.equal(proposalOutputTokens(mode),tokens);assert.equal(proposalTimeoutMs(mode),ms);assert.equal(buildRequest({...base,mode},{}).max_output_tokens,tokens);}assert.throws(()=>readProposal({status:"incomplete",incomplete_details:{reason:"max_output_tokens"}},{mode:"create"}),/output limit.*no automatic paid retry/);});
+
+ test("new artwork contract forbids placeholder-only SVG and distinguishes empty response text",()=>{for(const mode of ["create","reconstruct"])assert.match(buildRequest({...base,mode},{}).input[0].content,/REQUIRED NONEMPTY ARTWORK/);assert.doesNotMatch(buildRequest(base,{}).input[0].content,/REQUIRED NONEMPTY ARTWORK/);assert.throws(()=>readProposal({status:"completed",output:[]},base),/no proposal text/);});

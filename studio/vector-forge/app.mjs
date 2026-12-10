@@ -1089,10 +1089,22 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!count)throw Error("No visible SVG stroke geometry. Use a sampled extraction mode for filled artwork.");
   return {next:{...base,name:treatmentName(base,"Native stroke isolation"),svg:serial(parse(serial(svg))),effects:{}},message:count+" native stroke components · original transforms, masks and stroke widths retained"};
  }
+ // A schema-valid SVG may still render completely transparent. Check only
+ // new vector constructions, not revisions or imported/local artwork.
+ async function assertVisibleVectorCandidate(candidate,task){
+  if(!candidate||!["create","reconstruct"].includes(task))return;
+  const svg=parse(candidate.svg),vb=parseViewBox(svg.getAttribute("viewBox")),[w,h]=exportSize(vb,384);
+  let canvas;try{
+   canvas=await rasterCanvas(svg,w,h);
+   const rgba=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+   for(let i=3;i<rgba.length;i+=4)if(rgba[i]>0)return;
+   throw Error("AI returned an invisible design: the validated SVG renders fully transparent at preview resolution.");
+  }finally{if(canvas)canvas.width=canvas.height=1;}
+ }
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
-  if(task==="create"||task==="reconstruct"){if(task==="reconstruct"&&only)throw Error("Whole-art reconstruction cannot change protected regions.");if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true,true);if(!regions(svg).length)throw Error("AI returned an empty design.");return {...base,svg:serial(svg),effects:{}};}
+  if(task==="create"||task==="reconstruct"){if(task==="reconstruct"&&only)throw Error("Whole-art reconstruction cannot change protected regions.");if(typeof proposal.svg!=="string"||!proposal.svg||proposal.operations.length)throw Error("Invalid new-design proposal.");const svg=parse(proposal.svg,true,true);if(!regions(svg).length)throw Error("AI returned an empty design: no editable drawing shapes outside SVG definitions, masks, clips or patterns.");return {...base,svg:serial(svg),effects:{}};}
   if(proposal.svg)throw Error("A revision may not replace the entire SVG.");
   if(!proposal.operations.length)return null;
   const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
@@ -1431,7 +1443,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    aiMessage(["create","reconstruct"].includes(task)?"Constructing editable SVG artwork · complex designs may take several minutes. Paid request submitted. Keep this page open.":"Developing "+(task==="edit"?"artwork revision":"critique")+" · paid request submitted. Keep this page open.");control=aiSignal(["create","reconstruct"].includes(task)?630000:task==="edit"?450000:175000);sent=true;
    const requestedAt=performance.now();const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed while AI was working. Request a fresh proposal.");
-   const proposed=candidateFromProposal(data.proposal,base,task,only);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
+   const proposed=candidateFromProposal(data.proposal,base,task,only);await assertVisibleVectorCandidate(proposed,task);const master=proposed||(task==="edit"&&(finishRequest.finishRenderer==="procedural"||finishRequest.localColor)?base:null);
    const rendered=await renderAIFinish(master,finishRequest,localAssets);if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed during local rendering. Request a fresh proposal.");
    aiAudit=master?{engine:"vector",mode:task,model:data.model||null,brief:directedPrompt,plan:submittedPlan,inputs:{canvas:includeCanvas,reference:images.length>Number(includeCanvas),portfolio:portfolioApproved},elapsedMs:Math.round(performance.now()-requestedAt),successfulRequests:1,usage:data.usage||null}:null;aiMaster=master;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiFinishRequest=finishRequest;aiLocalAssets=localAssets;aiBase=baseKey;aiScope=only;aiOriginalPrompt=brief;aiPortfolio=portfolioApproved;aiConstructionStages=constructionProgress([],stage,!!master);syncConstructionReview();
    $("ai-summary").textContent=data.proposal.summary;
@@ -1441,7 +1453,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("ai-usage").textContent=String(data.model||"AI")+" · "+(usage.input_tokens??"unknown")+" input / "+(usage.output_tokens??"unknown")+" output tokens."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    if(keepAlternatives&&aiMaster){directorGallery.push(captureDirectorCandidate());directorGalleryIndex=directorGallery.length-1;syncCandidateGallery();}
    aiMessage(aiCandidate?(aiFinishNote&&!aiFinished?aiFinishNote:"Proposal ready. Inspect the preview before applying."):"Review complete; no artwork changes proposed.");
-  }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent&&/Invalid SVG path|Invalid (?:new|replacement) path/i.test(e.message)?" · The model returned malformed vector geometry. Your artwork is unchanged. No automatic paid retry; Generate proposal starts a new request.":sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
+  }catch(e){clearAI(keepAlternatives);if(keepAlternatives&&previousIndex>=0&&directorGallery[previousIndex]?.base===JSON.stringify(state))restoreDirectorCandidate(previousIndex);aiMessage("AI proposal failed: "+e.message+(sent&&/AI returned an (?:empty|invisible) design|Model returned no proposal text/i.test(e.message)?" · No usable artwork was produced. Your original artwork is unchanged; the provider may have billed this attempt. No automatic retry. Check enabled references or request the main silhouette first. Generate proposal sends a new request.":sent&&/Invalid SVG path|Invalid (?:new|replacement) path/i.test(e.message)?" · The model returned malformed vector geometry. Your artwork is unchanged. No automatic paid retry; Generate proposal starts a new request.":sent?"":" · No paid request sent.")+(aiCandidate?" · Previous candidate retained.":""));}finally{control?.dispose();setBusy(false);}
  };
  $("ai-apply").onclick=()=>{try{if(!aiCandidate||JSON.stringify(state)!==aiBase)throw Error("Proposal is stale. Request a fresh revision.");const next=aiCandidate,finished=!!aiFinished&&aiCandidate===aiFinished;clearAI();if(finished||hasEmbeddedRaster(next.svg))next.id=uid();if(Object.keys(next.effects).length){$("show-effects").checked=true;setMode("select");}commit(next,null);aiMessage(finished?"Finished design applied as a separate local draft; original saved master unchanged.":"Proposal applied as one undoable revision.");}catch(e){clearAI();aiMessage(e.message);}};
 
@@ -1872,7 +1884,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const guide=aiFinishRequest?.artDirection||"";const prompt=composeBrief("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nRefinement direction: "+direction,guide);
    control=aiSignal(task==="reconstruct"?630000:450000);const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");
-   const next=candidateFromProposal(data.proposal,base,task,scope);
+   const next=candidateFromProposal(data.proposal,base,task,scope);await assertVisibleVectorCandidate(next,task);
    if(next){const rendered=await renderAIFinish(next,aiFinishRequest,aiLocalAssets);if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed during local rendering.");const changed=next.svg!==base.svg||JSON.stringify(next.effects)!==JSON.stringify(base.effects);aiAudit=null;aiMaster=next;aiFinished=rendered.finished;aiFinishNote=rendered.note;aiConstructionStages=task==="reconstruct"?[]:constructionProgress(aiConstructionStages,stage,changed);syncConstructionReview();showAICandidateView(true);}
    $("ai-summary").textContent=data.proposal.summary;const u=data.usage||{};$("ai-usage").textContent=(data.model||"AI")+" · "+(u.input_tokens??"unknown")+" input / "+(u.output_tokens??"unknown")+" output tokens (latest request)."+(data.referenceIds?.length?" · References: "+data.referenceIds.map(r=>r.name).join(", "):"");
    if(next&&directorGalleryIndex>=0&&directorGallery[directorGalleryIndex]?.base===aiBase){directorGallery[directorGalleryIndex]=captureDirectorCandidate();syncCandidateGallery();}
