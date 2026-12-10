@@ -33,3 +33,5 @@
 
 @media(max-width:760px){html{scroll-padding-top:55px}aside :is(button,input,select,textarea,summary){scroll-margin-top:calc(30dvh + 180px)}.preview{max-height:calc(100dvh - 55px);overflow:auto}}
 @media(max-height:480px) and (max-width:900px){aside :is(button,input,select,textarea,summary){scroll-margin-top:65px}}
+
+.behavior-options{border:1px solid #665085;border-radius:7px;padding:8px;margin:8px 0;background:#262031}.behavior-options summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.behavior-options label{margin:6px 0}.motion-director #motion-ai-behaviors{max-height:180px;overflow:auto}.motion-director #motion-ai-behaviors p{font-size:12px;margin:4px 0;padding:6px;background:#263b3b;border-radius:5px;overflow-wrap:anywhere}

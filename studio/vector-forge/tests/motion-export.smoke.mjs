@@ -143,6 +143,16 @@ try{
  const routeSave=direct.waitForEvent("download");await direct.locator("#save-scene").click();const routeBytes=await readFile(await (await routeSave).path());const routeDoc=JSON.parse(routeBytes.toString());for(const ch of ["x","y"]){const t=routeDoc.tracks.find(t=>t.objectId==="layer-00001"&&t.channel===ch);assert.equal(t.keys[0].value,t.keys.at(-1).value);assert.equal(t.keys.at(-1).ms,routeDoc.durationMs);}
  await direct.locator("#route-load").click();await direct.locator("#route-draft").waitFor({state:"visible"});assert.equal(await direct.locator("#route-closed").isChecked(),true);await direct.locator("#route-discard").click();
  await direct.setViewportSize({width:390,height:844});assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ // Behavioral proposal with explicit permissions, existing links preserved; camera and route are atomic.
+ await direct.locator('[data-workspace="direct"]').click();
+ await direct.locator(".behavior-options summary").click();await direct.locator("#motion-ai-camera").check();await direct.locator("#motion-ai-paths").check();
+ await direct.unroute("**/api/ai/motion");await direct.route("**/api/ai/motion",async route=>{const input=route.request().postDataJSON();assert.equal(input.behavior.camera,true);assert.equal(input.behavior.paths,true);assert.equal(input.behavior.links,false);await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({model:"mock-behavior",proposal:{summary:"Cinematic camera adjustment",roles:[],blocks:[],links:[],paths:[],camera:{frame:"square",move:"drift",strength:35,direction:"right",focus:"center",depth:[]}}})});});
+ // The protected leader and dependent scope can be restricted; use the whole artwork
+ // only after explicitly restoring the artist's policy in the relationship workspace.
+ await direct.locator('[data-workspace="relationships"]').click();await direct.locator("#art-target").selectOption("layer-00001");await direct.locator("#art-policy").selectOption("free");await direct.locator("#art-save").click();
+ await direct.locator('[data-workspace="direct"]').click();await direct.locator("#motion-ai-scope").selectOption("layers");await direct.locator("#motion-ai-brief").fill("Make the camera drift");await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await direct.locator("#motion-ai-behaviors").textContent(),/Looping cinematic drift/);
+ await direct.locator("#motion-ai-accept").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();await direct.locator("#play").click();await direct.locator('[data-workspace="camera"]').click();assert.equal(await direct.locator("#camera-frame").inputValue(),"square");
+ await direct.locator("#undo-motion").click();assert.equal(await direct.locator("#camera-frame").inputValue(),"wide");
  const directSource=direct.waitForEvent("download");await direct.locator("#save-package").click();const directZip=unzip(await readFile(await (await directSource).path()));assert.equal(JSON.parse(directZip.get("manifest.json").toString()).layers.length,2);
  await direct.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
