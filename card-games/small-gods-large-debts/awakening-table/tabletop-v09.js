@@ -43,7 +43,7 @@ async function ensure(key,url,width,pos,q,options={}){
  const group=new THREE.Group();group.position.copy(options.from||pos);group.quaternion.copy(options.initialQ||q);group.userData.click=options.click;scene.add(group);
  e={group,url,signature,loaded:false,target:{pos:pos.clone(),q:q.clone(),options},positioned:false,owned:[]};entities.set(key,e);
  try{
-  if(url&&failed.has(url))throw Error('Previously unavailable model');
+  if(url&&failed.has(signature))throw Error('Previously unavailable model');
   let model,size,center;
   if(!url){
    const geo=new THREE.BoxGeometry(1,1.4,.055),mat=new THREE.MeshStandardMaterial({color:options.tint||0x322239,roughness:.72,metalness:.2});
@@ -59,7 +59,7 @@ async function ensure(key,url,width,pos,q,options={}){
   const inner=new THREE.Group();inner.add(model);model.position.sub(center);const k=width/Math.max(size.x,.0001);inner.scale.setScalar(k);group.add(inner);e.model=model;e.scale=k;e.loaded=true;
   const dest=e.target;e.dest=dest.pos.clone();e.destQ=dest.q.clone();move(group,dest.pos,dest.q,dest.options.ms??600,dest.options.lift??.3);e.positioned=true;return e;
  }catch(err){
-  if(entities.get(key)===e){if(url)failed.add(url);console.warn('SGLD spatial model unavailable',url,err);clean(key);setStatus('An original model is unavailable; the accessible card controls remain authoritative.')}
+  if(entities.get(key)===e){if(url)failed.add(signature);console.warn('SGLD spatial model unavailable',url,err);const geo=new THREE.BoxGeometry(width,width*1.25,.06),mat=new THREE.MeshStandardMaterial({color:0x382b43,roughness:.8});e.owned.push(geo,mat);group.add(new THREE.Mesh(geo,mat));e.loaded=true;const dest=e.target;e.dest=dest.pos.clone();e.destQ=dest.q.clone();move(group,dest.pos,dest.q,200,0);e.positioned=true;const label=labels.get(key);if(label)textLabel(key,label.text+' · MODEL UNAVAILABLE',label.sprite.position.clone(),'#ffb5c5',.26);setStatus('An original model is unavailable; the neutral placeholder and accessible text controls preserve gameplay.')}
   return null
  }
 }
@@ -114,8 +114,8 @@ function showRoll(result){
  const normal=V(...faceNormals[result-1]).normalize();
  const target=new THREE.Quaternion().setFromUnitVectors(normal,V(0,1,0));
  const origin=V(6.8,.53,1.0);
- tween('die-spin',1050,t=>{die.position.copy(origin);die.position.y+=Math.sin(Math.PI*t)*1.25;if(t<.72){die.quaternion.setFromEuler(new THREE.Euler(t*19,t*24,t*16))}else{const pivot=new THREE.Quaternion().setFromEuler(new THREE.Euler(.72*19,.72*24,.72*16));die.quaternion.slerpQuaternions(pivot,target,ease((t-.72)/.28))}},()=>{if(seq!==rollSeq)return;die.quaternion.copy(target);die.position.copy(origin);textLabel('roll-result','NATURAL '+result,V(6.8,.8,2.0),'#f7cb88',.39);setStatus('The Die of Unmaking lands on '+result+'.');if(rollQueue.length)showRoll(rollQueue.shift())});
- if(reduced){die.quaternion.copy(target);textLabel('roll-result','NATURAL '+result,V(6.8,.8,2.0),'#f7cb88',.39)}
+ tween('die-spin',1050,t=>{die.position.copy(origin);die.position.y+=Math.sin(Math.PI*t)*1.25;if(t<.72){die.quaternion.setFromEuler(new THREE.Euler(t*19,t*24,t*16))}else{const pivot=new THREE.Quaternion().setFromEuler(new THREE.Euler(.72*19,.72*24,.72*16));die.quaternion.slerpQuaternions(pivot,target,ease((t-.72)/.28))}},()=>{if(seq!==rollSeq)return;die.quaternion.copy(target);die.position.copy(origin);if(latest?.roll===result)textLabel('roll-result','NATURAL '+result+(latest.resolvedRoll&&latest.resolvedRoll!==result?' / KETH '+latest.resolvedRoll:''),V(6.8,.8,2.0),'#f7cb88',.39);setStatus('The Die of Unmaking lands on '+result+'.');if(rollQueue.length)showRoll(rollQueue.shift())});
+ if(reduced){die.quaternion.copy(target);if(latest?.roll===result)textLabel('roll-result','NATURAL '+result+(latest.resolvedRoll&&latest.resolvedRoll!==result?' / KETH '+latest.resolvedRoll:''),V(6.8,.8,2.0),'#f7cb88',.39)}
 }
 function newSession(){
  runId++;for(const key of [...entities.keys()])clean(key);for(const key of [...labels.keys()])removeLabel(key);
@@ -130,9 +130,11 @@ function activate(selector,index,prefix){
 }
 function renderDock(){
  const host=$('spatial-actions');if(!host)return;
- const originals=[...document.querySelectorAll('#controls button'),...document.querySelectorAll('#actions button')].filter(b=>!b.textContent.startsWith('View my deity'));
- const buttons=originals.map(b=>{const copy=document.createElement('button');copy.textContent=b.textContent;copy.disabled=b.disabled;copy.className=b.className;copy.onclick=()=>{if(!b.disabled&&!$('modal')?.classList.contains('open'))b.click()};return copy});
- host.replaceChildren(...buttons);
+ const originals=[...document.querySelectorAll('#controls button'),...document.querySelectorAll('#actions button')].filter(b=>!b.textContent.startsWith('View my deity')).map(b=>({b,label:b.textContent}));
+ document.querySelectorAll('#titans .titan').forEach((t,i)=>{const b=[...t.querySelectorAll('button')].find(x=>/^(Awaken|Invoke)/.test(x.textContent));if(b)originals.push({b,label:(latest.titans[i].awake?'Invoke · '+latest.titans[i].name:'Awaken · Sealed Titan '+(i+1))})});
+ const oldFocus=[...host.children].indexOf(document.activeElement);
+ const buttons=originals.map(({b,label})=>{const copy=document.createElement('button');copy.textContent=label;copy.disabled=b.disabled;copy.className=b.className;copy.onclick=()=>{if(!b.disabled&&!$('modal')?.classList.contains('open'))b.click()};return copy});
+ host.replaceChildren(...buttons);if(oldFocus>=0&&buttons[oldFocus]&&!buttons[oldFocus].disabled)buttons[oldFocus].focus({preventScroll:true});
 }
 function syncState(next){
  if(!init||!renderer||!visible||!next)return;
@@ -170,9 +172,9 @@ function syncState(next){
  }
  next.loans.forEach((l,i)=>{
   const key='debt-'+l.borrower+'-'+l.lender;currentKeys.add(key);const borrower=next.players[l.borrower],lender=next.players[l.lender];
-  const x=-7.5+(i%3)*.65,z=.55+Math.floor(i/3)*.72;
+  const x=-7.6+(i%3)*.82,z=.48+Math.floor(i/3)*.92;
   ensure(key,S(borrower.name),.5,V(x,.36,z),front,{from:V(seat(l.borrower).x,.6,seat(l.borrower).z),ms:550,lift:.38});
-  textLabel(key+'-label',borrower.name+' → '+lender.name+' · 3D',V(x,.75,z+.28),'#efcba6',.19);
+  textLabel(key+'-label',borrower.name+' · 3D',V(x,.75,z+.28),'#efcba6',.13);
  });
  for(const key of [...entities.keys()])if(!currentKeys.has(key)&&!key.startsWith('event-'))clean(key);
  for(const key of [...labels.keys()])if(key.startsWith('debt-')&&key.endsWith('-label')&&!currentKeys.has(key.slice(0,-6)))removeLabel(key);
@@ -181,12 +183,12 @@ function syncState(next){
  renderDock();
 }
 function queueEvent(kind,data){
- if(!visible||!renderer||contextLost)return;eventQueue.push({kind,data});
+ if(!visible||!renderer||contextLost||!latest)return;eventQueue.push({kind,data});
  if(!activeEvent)advanceEvent(performance.now())
 }
 function advanceEvent(now){
  if(!eventQueue.length){activeEvent=null;return}
- const {kind,data}=eventQueue.shift();activeEvent={until:now+(reduced?350:1200)};
+ const {kind,data}=eventQueue.shift();activeEvent={until:now+(reduced?350:eventQueue.length>4?480:1200)};
  for(const k of [...entities.keys()])if(k.startsWith('event-'))clean(k);
  removeLabel('event-copy');let title='';
  if(kind==='played'){
@@ -233,7 +235,8 @@ function initTable(){
  resizeObserver=new ResizeObserver(()=>layout());resizeObserver.observe(stage);$('tableReset').onclick=resetCamera;
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
- renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8||!isActionAllowed())return;down=null;const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return;pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects([...entities.values()].filter(x=>x.group.userData.click).map(x=>x.group),true);for(const h of hits){let n=h.object;while(n&&!n.userData.click)n=n.parent;if(n?.userData?.click){n.userData.click();break}}});
+ renderer.domElement.addEventListener('pointercancel',()=>{down=null});
+ renderer.domElement.addEventListener('pointerup',e=>{const start=down;down=null;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>8||!isActionAllowed())return;const r=renderer.domElement.getBoundingClientRect();if(!r.width||!r.height)return;pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects([...entities.values()].filter(x=>x.group.userData.click).map(x=>x.group),true);for(const h of hits){let n=h.object;while(n&&!n.userData.click)n=n.parent;if(n?.userData?.click){n.userData.click();break}}});
  function animate(time){raf=requestAnimationFrame(animate);if(!visible||contextLost||document.hidden||!root.isConnected||stage.clientWidth===0||time-lastFrame<33)return;lastFrame=time;
   for(const [key,t] of [...tasks]){const p=Math.min(1,(time-t.begin)/t.ms);if(p<0)continue;t.fn(p);if(p>=1&&tasks.get(key)===t){tasks.delete(key);t.done?.()}}
   if(activeEvent&&time>=activeEvent.until){if(eventQueue.length)advanceEvent(time);else{activeEvent=null;for(const k of [...entities.keys()])if(k.startsWith('event-'))clean(k);removeLabel('event-copy')}}
@@ -251,7 +254,7 @@ export function reset(){if(renderer)newSession();else latest=null}
 export function roll(actor,name,value){
  if(!visible||!renderer||contextLost)return;
  setStatus(actor+' invokes '+name+' · natural D8 '+value);
- if(tasks.has('die-spin'))rollQueue.push(value);else showRoll(value)
+ if(tasks.has('die-spin')||pendingRoll!==null)rollQueue.push(value);else showRoll(value)
 }
 export function played(actor,card,hidden,cost,glory){queueEvent('played',[actor,hidden?null:card,hidden,cost,glory])}
 export function boon(...a){queueEvent('boon',a)}
