@@ -58,12 +58,12 @@ export async function openMotionPackage(input){
  }
  function renderer(raw){
   const s=checkScene(raw),compiled=compileMotion(s),depth=new Map((s.camera?.depth||[]).map(d=>[d.id,d.value]));
-  return Object.freeze({durationMs:s.durationMs,fps:s.fps,render(canvas,ms){
+  return Object.freeze({durationMs:s.durationMs,fps:s.fps,render(canvas,ms,previewShift=null){
    require(!disposed,"Preview disposed");require(canvas&&canvas.width>0&&canvas.height>0&&canvas.width*canvas.height<=16000000,"Invalid preview canvas");
    const ctx=canvas.getContext("2d");require(ctx,"Canvas 2D unavailable");
    const frame=cameraFrameRect(s,canvas.width,canvas.height),camera=cameraTransform(s,frame,ms),depthTransforms=new Map([[0,camera]]);
    ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.rect(frame.x,frame.y,frame.width,frame.height);ctx.clip();
-   for(const f of compiled.evaluate(ms)){if(f.kind!=="layer"||!f.visible||!f.opacity)continue;const z=depth.get(f.id)||0;if(!depthTransforms.has(z))depthTransforms.set(z,cameraTransform(s,frame,ms,z));const [a,b,c,d,e,g]=multiply(depthTransforms.get(z),f.matrix);ctx.setTransform(a,b,c,d,e,g);ctx.globalAlpha=f.opacity;ctx.drawImage(images.get(f.id),0,0);}}finally{ctx.restore();}
+   for(const f of compiled.evaluate(ms)){if(f.kind!=="layer"||!f.visible||!f.opacity)continue;const z=depth.get(f.id)||0;if(!depthTransforms.has(z))depthTransforms.set(z,cameraTransform(s,frame,ms,z));const world=previewShift?.id===f.id?[...f.matrix.slice(0,4),f.matrix[4]+previewShift.x,f.matrix[5]+previewShift.y]:f.matrix;const [a,b,c,d,e,g]=multiply(depthTransforms.get(z),world);ctx.setTransform(a,b,c,d,e,g);ctx.globalAlpha=f.opacity;ctx.drawImage(images.get(f.id),0,0);}}finally{ctx.restore();}
   }});
  }
  try{
