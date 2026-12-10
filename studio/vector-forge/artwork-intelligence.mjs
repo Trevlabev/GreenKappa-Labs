@@ -1,0 +1,57 @@
+// Source-bound, artist-approved annotations and deterministic registration analysis.
+// Bounds describe original cropped assets, not semantic silhouettes or deformed geometry.
+export const ART_ROLES=Object.freeze(["unknown","focal","accent","structural","typography","background"]);
+export const ART_POLICIES=Object.freeze(["free","translate","static"]);
+export const ART_PIVOTS=Object.freeze([["center",.5,.5],["top",.5,0],["bottom",.5,1],["left",0,.5],["right",1,.5]].map(Object.freeze));
+const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const str=(s,n)=>typeof s==="string"&&s.length<=n;
+export function validateArtworkAnalysis(raw,objects){
+ check(exact(raw,["version","layers"])&&raw.version===1&&Array.isArray(raw.layers)&&raw.layers.length<=256,"Invalid artwork analysis.");
+ const ids=new Set(objects.filter(o=>o.kind==="layer").map(o=>o.id)),seen=new Set();
+ const layers=raw.layers.map(a=>{check(exact(a,["id","role","policy","family"])&&ids.has(a.id)&&!seen.has(a.id)&&ART_ROLES.includes(a.role)&&ART_POLICIES.includes(a.policy)&&str(a.family,60),"Invalid artwork annotation.");seen.add(a.id);return {id:a.id,role:a.role,policy:a.policy,family:a.family.trim()};});
+ return {version:1,layers:layers.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)};
+}
+export function artworkAnnotation(scene,id){return scene.artwork?.layers.find(a=>a.id===id)||{id,role:"unknown",policy:"free",family:""};}
+function suggestedRole(o,white){
+ if(white)return ["background","Possible solid-white field; review before hiding."];
+ const n=o.name.toLowerCase();
+ if(/\b(text|type|typography|lettering|wordmark|caption|title)\b/.test(n))return ["typography","Layer name suggests lettering."];
+ if(/\b(background|backdrop|reference field)\b/.test(n))return ["background","Layer name suggests background."];
+ if(/\b(highlight|spark|accent|ornament|detail)\b/.test(n))return ["accent","Layer name suggests a secondary detail."];
+ if(/\b(emblem|logo|subject|character|focal)\b/.test(n))return ["focal","Layer name suggests a primary subject."];
+ if(/\b(border|frame|base|outline)\b/.test(n))return ["structural","Layer name suggests a supporting structure."];
+ return ["unknown","No reliable semantic inference from the layer name."];
+}
+function intersection(a,b){
+ const w=Math.max(0,Math.min(a.origin[0]+a.asset.width,b.origin[0]+b.asset.width)-Math.max(a.origin[0],b.origin[0])),h=Math.max(0,Math.min(a.origin[1]+a.asset.height,b.origin[1]+b.asset.height)-Math.max(a.origin[1],b.origin[1]));
+ return w*h/Math.min(a.asset.width*a.asset.height,b.asset.width*b.asset.height);
+}
+export function analyzeArtwork(scene,whiteFields=[]){
+ const layers=scene.objects.filter(o=>o.kind==="layer"),area=scene.source.width*scene.source.height;
+ return layers.map((o,index)=>{
+  const a=artworkAnnotation(scene,o.id),[suggestion,evidence]=suggestedRole(o,whiteFields.includes(o.id)),x=o.origin[0]+o.asset.width/2,y=o.origin[1]+o.asset.height/2;
+  const overlap=layers.filter(b=>b.id!==o.id).map(b=>({id:b.id,fraction:intersection(o,b)})).filter(b=>b.fraction>0).sort((a,b)=>b.fraction-a.fraction).slice(0,5).map(b=>({id:b.id,percent:Math.round(b.fraction*100)}));
+  return {id:o.id,name:o.name,...a,suggestion,evidence,coverage:Math.round(100*o.asset.width*o.asset.height/area),position:(y<scene.source.height/3?"upper":y>scene.source.height*2/3?"lower":"middle")+" "+(x<scene.source.width/3?"left":x>scene.source.width*2/3?"right":"center"),stackIndex:index+1,stackCount:layers.length,overlap,suggestedPivot:o.asset.height>o.asset.width*1.8?"bottom":"center",suggestedFamily:o.name.includes("/")?o.name.split("/")[0].trim().slice(0,60):""};
+ });
+}
+// A protected child cannot be moved indirectly by an AI-generated ancestor transform.
+export function effectiveArtPolicy(scene,target){
+ const byId=new Map(scene.objects.map(o=>[o.id,o])),o=byId.get(target);
+ if(!o)return "static";
+ const descends=(layer)=>{let n=layer;while(n){if(n.id===target)return true;n=byId.get(n.parentId);}return false;};
+ const related=scene.objects.filter(n=>n.kind==="layer"&&descends(n)).map(n=>artworkAnnotation(scene,n.id).policy);
+ return related.includes("static")?"static":related.includes("translate")?"translate":"free";
+}
+export function artPolicyAllows(policy,channels){return policy==="free"||policy==="translate"&&channels.every(ch=>["x","y","opacity"].includes(ch));}
+export function setArtworkAnnotation(raw,annotation){
+ const scene=structuredClone(raw),old=scene.artwork?.layers||[];
+ scene.artwork=validateArtworkAnalysis({version:1,layers:old.filter(a=>a.id!==annotation.id).concat(annotation)},scene.objects);
+ scene.version=3;return scene;
+}
+export function setLayerPivot(raw,target,anchor){
+ const s=structuredClone(raw),o=s.objects.find(o=>o.id===target),p=ART_PIVOTS.find(a=>a[0]===anchor);
+ check(o?.kind==="layer"&&p,"Choose an artwork layer and a valid pivot.");
+ check(o.pose.rotation===0&&o.pose.scaleX===1&&o.pose.scaleY===1&&!s.tracks.some(t=>t.objectId===target&&["rotation","scaleX","scaleY"].includes(t.channel)),"Remove this layer's rotation or scale animation before changing its pivot, to preserve its existing motion.");
+ o.pivot=[o.asset.width*p[1],o.asset.height*p[2]];return s;
+}
