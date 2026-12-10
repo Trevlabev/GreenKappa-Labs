@@ -41,14 +41,15 @@ async function run(v){
   if(v.mobile){assert.equal(await host.isVisible(),false);await page.locator('#tabletop-toggle').click()}
   await host.locator('canvas').waitFor({timeout:60000});await page.waitForFunction(n=>{const d=document.querySelector('#tabletop-host')?.dataset;return Number(d?.seats)===n&&Number(d.modelsPending)===0&&Number(d.modelsLoaded)>0},v.n,{timeout:120000});
   const metrics=await host.evaluate(e=>({...e.dataset,canvasWidth:e.querySelector('canvas').width,canvasHeight:e.querySelector('canvas').height}));
-  assert.equal(metrics.webgl,'ready');assert.equal(Number(metrics.modelsFailed),0,'Original model fallback');assert.equal(modelErrors.length,0,modelErrors.join('\n'));
+  assert.equal(metrics.webgl,'ready');assert.equal(metrics.view,v.mobile?'ritual':'table');assert.equal(Number(metrics.modelsFailed),0,'Original model fallback');assert.equal(modelErrors.length,0,modelErrors.join('\n'));
   assert.equal(await page.locator('#spatial-scores .spatial-score').count(),v.n);
   assert.equal(await page.locator('#spatial-hand button').count(),3);
   assert.equal(await page.locator('#stat-dev').textContent(),'6 / 10');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
-  await host.scrollIntoViewIfNeeded();await host.screenshot({path:resolve(out,name+'-table.png'),timeout:60000});
+  await host.scrollIntoViewIfNeeded();await host.screenshot({path:resolve(out,name+'-initial.png'),timeout:60000});await host.locator('#tableReset').click();await host.screenshot({path:resolve(out,name+'-table.png'),timeout:60000});
   await host.locator('[data-table-view="overhead"]').click();assert.equal(await host.locator('[data-table-view="overhead"]').getAttribute('aria-pressed'),'true');
   await page.locator('#liveStage').screenshot({path:resolve(out,name+'-overhead.png')});
+  for(const mode of ['ritual','ledger','die']){await host.locator('[data-table-view="'+mode+'"]').click();assert.equal(await host.getAttribute('data-view'),mode);assert.equal(await host.locator('[data-table-view="'+mode+'"]').getAttribute('aria-pressed'),'true');await page.locator('#liveStage').screenshot({path:resolve(out,name+'-'+mode+'.png')})}
   await host.locator('[data-table-view="hand"]').click();await host.locator('#spatial-hand button').first().click();assert.equal(await host.locator('#spatial-hand button').first().getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#hand .miracle').first().getAttribute('aria-pressed'),'true');
   await page.locator('#liveStage').screenshot({path:resolve(out,name+'-hand.png')});
