@@ -14,10 +14,10 @@ export function validateCamera(raw,objects){
  const depth=raw.depth.map(d=>{check(exact(d,["id","value"])&&ids.has(d.id)&&!seen.has(d.id)&&[-1,0,1].includes(d.value),"Invalid or duplicate depth layer.");seen.add(d.id);return {id:d.id,value:d.value};}).filter(d=>d.value!==0).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  return {version:1,frame:raw.frame,move:raw.move,strength:raw.strength,direction:raw.direction,focus:[...raw.focus],depth};
 }
-export function sceneVersion(scene){return scene.camera?4:scene.artwork?3:scene.program?2:1;}
+export function sceneVersion(scene){return scene.links?5:scene.camera?4:scene.artwork?3:scene.program?2:1;}
 export function editCamera(raw,changes){
  const s=structuredClone(raw),c=validateCamera({...defaultCamera(),...s.camera,...changes},s.objects);
- s.camera=c;s.version=4;return s;
+ s.camera=c;s.version=sceneVersion(s);return s;
 }
 export function clearCamera(raw){const s=structuredClone(raw);delete s.camera;s.version=sceneVersion(s);return s;}
 export function setCameraDepth(raw,id,value){

@@ -39,15 +39,18 @@ export function analyzeArtwork(scene,whiteFields=[]){
 export function effectiveArtPolicy(scene,target){
  const byId=new Map(scene.objects.map(o=>[o.id,o])),o=byId.get(target);
  if(!o)return "static";
- const descends=(layer)=>{let n=layer;while(n){if(n.id===target)return true;n=byId.get(n.parentId);}return false;};
- const related=scene.objects.filter(n=>n.kind==="layer"&&descends(n)).map(n=>artworkAnnotation(scene,n.id).policy);
+ // Follow all dependent hierarchy and relationship edges. A protected
+ // follower also protects its leader and any ancestor capable of moving it.
+ const reachable=new Set([target]),queue=[target];
+ for(let i=0;i<queue.length;i++){const next=queue[i];for(const id of [...scene.objects.filter(n=>n.parentId===next).map(n=>n.id),...(scene.links?.items||[]).filter(l=>l.leader===next).map(l=>l.follower)])if(!reachable.has(id)){reachable.add(id);queue.push(id);}}
+ const related=scene.objects.filter(n=>n.kind==="layer"&&reachable.has(n.id)).map(n=>artworkAnnotation(scene,n.id).policy);
  return related.includes("static")?"static":related.includes("translate")?"translate":"free";
 }
 export function artPolicyAllows(policy,channels){return policy==="free"||policy==="translate"&&channels.every(ch=>["x","y","opacity"].includes(ch));}
 export function setArtworkAnnotation(raw,annotation){
  const scene=structuredClone(raw),old=scene.artwork?.layers||[];
  scene.artwork=validateArtworkAnalysis({version:1,layers:old.filter(a=>a.id!==annotation.id).concat(annotation)},scene.objects);
- scene.version=scene.camera?4:3;return scene;
+ scene.version=scene.links?5:scene.camera?4:3;return scene;
 }
 export function setLayerPivot(raw,target,anchor){
  const s=structuredClone(raw),o=s.objects.find(o=>o.id===target),p=ART_PIVOTS.find(a=>a[0]===anchor);

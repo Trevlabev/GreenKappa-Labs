@@ -9,7 +9,7 @@ export function programEdit(raw,blocks,{replace=false}={}){
  if(conflicts.length&&!replace)throw Error("These blocks replace existing keyframes on the same properties. Confirm replacement.");
  s.tracks=s.tracks.filter(t=>!old.has(id(t))&&!newIds.has(id(t)));
  s=detachProgram(s);
- if(normalized){s.version=s.camera?4:s.artwork?3:2;s.program=normalized;s.tracks.push(...compileProgramTracks(normalized,s,CHANNELS));}
+ if(normalized){s.version=s.links?5:s.camera?4:s.artwork?3:2;s.program=normalized;s.tracks.push(...compileProgramTracks(normalized,s,CHANNELS));}
  return validateMotionScene(s);
 }
 export function programTarget(raw,target){

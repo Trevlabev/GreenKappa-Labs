@@ -12,12 +12,13 @@ import {detachProgram} from "./motion-scene.mjs";
 import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene} from "./motion-director.mjs";
 import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
+import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null;
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
-const controls=["camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -28,6 +29,10 @@ function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
  $("save-package").disabled=busy||!sourcePackage;
+ $("link-apply").disabled=busy||!session||!$("link-leader").value;
+ $("link-remove").disabled=busy||!session||!scene?.links?.items.some(l=>l.follower===$("link-follower").value);
+ $("link-family").disabled=busy||!session||!$("link-leader").value||!scene?.artwork?.layers.some(a=>a.id===$("link-leader").value&&a.family);
+ for(const b of $("link-list").querySelectorAll("button"))b.disabled=busy||!session;
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
  for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles"])$(id).disabled=busy||!aiPending;
@@ -93,7 +98,7 @@ function refresh(){
  const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
  const duration=$("clip-duration");for(const o of [...duration.options])if(o.dataset.custom)o.remove();if(![...duration.options].some(o=>Number(o.value)===scene.durationMs)){const o=new Option((scene.durationMs/1000)+" s (imported)",String(scene.durationMs));o.dataset.custom="1";duration.append(o);}duration.value=String(scene.durationMs);
  $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
- renderTracks();syncCompositionDraft();renderBlocks();renderArtworkIntelligence();renderCamera();draw(true);
+ renderTracks();syncCompositionDraft();renderBlocks();renderArtworkIntelligence();renderCamera();renderLinks();draw(true);
 }
 function install(next,initial,name){
  const probe=document.createElement("canvas");probe.width=probe.height=128;
@@ -168,6 +173,29 @@ $("camera-frame").onchange=cameraGuide;$("camera-depth-target").onchange=syncDep
 $("camera-apply").onclick=()=>{if(!scene||busy)return;try{const o=scene.objects.find(o=>o.id===$("camera-focus").value),focus=o?.asset?[(o.origin[0]+o.asset.width/2)/scene.source.width,(o.origin[1]+o.asset.height/2)/scene.source.height]:$("camera-focus").value==="saved"?scene.camera.focus:[.5,.5];commitScene(editCamera(scene,{frame:$("camera-frame").value,move:$("camera-move").value,strength:Number($("camera-strength").value),direction:$("camera-direction").value,focus}),"Camera applied. Object choreography unchanged.",true);}catch(e){notice(e.message,true);}};
 $("camera-reset").onclick=()=>{if(!scene||busy)return;try{commitScene(clearCamera(scene),"Original framing restored. Object choreography unchanged.");}catch(e){notice(e.message,true);}};
 $("camera-depth-apply").onclick=()=>{if(!scene||busy)return;try{commitScene(setCameraDepth(scene,$("camera-depth-target").value,Number($("camera-depth").value)),"Layer depth updated. Original artwork and stacking unchanged.");}catch(e){notice(e.message,true);}};
+$("link-mode").replaceChildren(...LINK_MODES.map(([id,label])=>new Option(label,id)));
+const linkDescriptions={attach:"Inherit the leader's translation, rotation and scaling relative to its base pose.",follow:"Inherit the leader's pivot displacement without inheriting its rotation or scale.",lag:"Follow the leader's position at an earlier time, creating follow-through.",mirror:"Reverse horizontal leader displacement while matching vertical displacement.",orbit:"Travel once around the leader's registered pivot, retaining independent local movement."};
+function linkModeChanged(){const mode=$("link-mode").value;$("link-description").textContent=linkDescriptions[mode];$("link-delay-label").hidden=mode!=="lag";$("link-direction-label").hidden=mode!=="orbit";$("link-delay-value").textContent=$("link-delay").value+" ms";}
+function linkFollowerChanged(){
+ if(!scene)return;const f=scene.objects.find(o=>o.id===$("link-follower").value),l=scene.links?.items.find(l=>l.follower===f?.id),old=$("link-leader").value;
+ const leaders=scene.objects.filter(o=>o.kind==="layer"&&o.id!==f?.id&&o.parentId===f?.parentId);
+ $("link-leader").replaceChildren(...leaders.map(o=>new Option(o.name,o.id)));
+ if(l)$("link-leader").value=l.leader;else if(leaders.some(o=>o.id===old))$("link-leader").value=old;
+ $("link-mode").value=l?.mode||"follow";$("link-delay").value=l?.mode==="lag"?l.delayMs:250;$("link-direction").value=l?.direction||"right";linkModeChanged();
+}
+function renderLinks(){
+ if(!scene)return;const layers=scene.objects.filter(o=>o.kind==="layer"),old=$("link-follower").value,items=scene.links?.items||[];
+ $("link-follower").replaceChildren(...layers.map(o=>new Option(o.name,o.id)));if(layers.some(o=>o.id===old))$("link-follower").value=old;else if(layers.length>1)$("link-follower").value=layers[1].id;
+ linkFollowerChanged();$("link-count").textContent=items.length?items.length+" relationship(s)":"No relationships";
+ const host=$("link-list"),names=new Map(layers.map(o=>[o.id,o.name]));host.replaceChildren();
+ for(const l of items){const b=document.createElement("button");b.type="button";b.textContent=names.get(l.leader)+" → "+names.get(l.follower)+" · "+LINK_MODES.find(([id])=>id===l.mode)[1];b.onclick=()=>{$("link-follower").value=l.follower;linkFollowerChanged();availability();};host.append(b);}
+}
+$("link-follower").onchange=()=>{linkFollowerChanged();availability();};$("link-leader").onchange=availability;$("link-mode").onchange=linkModeChanged;$("link-delay").oninput=linkModeChanged;
+function linkSettings(){return {mode:$("link-mode").value,delayMs:Number($("link-delay").value),direction:$("link-direction").value};}
+$("link-apply").onclick=()=>{if(!scene||busy)return;try{commitScene(setLink(scene,{leader:$("link-leader").value,follower:$("link-follower").value,...linkSettings()}),"Linked motion applied. Original artwork and local tracks unchanged.",true);}catch(e){notice(e.message,true);}};
+$("link-remove").onclick=()=>{if(!scene||busy)return;try{commitScene(removeLink(scene,$("link-follower").value),"Relationship removed. Local motion retained.");}catch(e){notice(e.message,true);}};
+$("link-family").onclick=()=>{if(!scene||busy)return;const leader=$("link-leader").value,family=scene.artwork?.layers.find(a=>a.id===leader)?.family;if(!family||!confirm("Link the other members of "+family+" to this leader, replacing their existing relationships?"))return;try{commitScene(linkFamily(scene,leader,family,linkSettings()),"Semantic family linked. Undo restores previous relationships.",true);}catch(e){notice(e.message,true);}};
+linkModeChanged();
 function motionAIStatus(message){$("motion-ai-status").textContent=message;}
 function clearMotionProposal(message){aiPending=null;$("motion-ai-review").hidden=true;if(message)motionAIStatus(message);}
 function directorPreviewImage(){

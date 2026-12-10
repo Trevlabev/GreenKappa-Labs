@@ -3,6 +3,7 @@ import {IDENTITY,multiply,translation,about,apply} from "./transform-tools.mjs";
 import {validateProgram,verifyProgramTracks} from "./motion-language.mjs";
 import {validateArtworkAnalysis} from "./artwork-intelligence.mjs";
 import {validateCamera,sceneVersion} from "./motion-camera.mjs";
+import {validateLinks,linkedMatrix} from "./motion-links.mjs";
 export const MOTION_FORMAT="inklith.motion-scene",MOTION_VERSION=1;
 export const LIMITS=Object.freeze({objects:256,tracks:1536,keys:12000,durationMs:600000,history:24,bytes:2000000});
 export const CHANNELS=Object.freeze({x:[-100000,100000,0],y:[-100000,100000,0],rotation:[-36000,36000,0],scaleX:[.01,100,1],scaleY:[.01,100,1],opacity:[0,1,1]});
@@ -29,8 +30,8 @@ export async function sourceDigest(bytes){
 }
 // Source hashes bind the exact artwork.json bytes AND manifest.json bytes, not a display name.
 export function validateMotionScene(raw){
- fields(raw,["format","version","source","durationMs","fps","objects","tracks","program","artwork","camera"]);
- check(raw.format===MOTION_FORMAT&&raw.version===sceneVersion(raw)&&["program","artwork","camera"].every(k=>!Object.hasOwn(raw,k)||!!raw[k]),"Unsupported motion scene version");
+ fields(raw,["format","version","source","durationMs","fps","objects","tracks","program","artwork","camera","links"]);
+ check(raw.format===MOTION_FORMAT&&raw.version===sceneVersion(raw)&&["program","artwork","camera","links"].every(k=>!Object.hasOwn(raw,k)||!!raw[k]),"Unsupported motion scene version");
  fields(raw.source,["artworkSHA256","manifestSHA256","width","height"]);
  const source=raw.source;
  check(digest(source.artworkSHA256)&&digest(source.manifestSHA256)&&integer(source.width,1,16384)&&integer(source.height,1,16384)&&source.width*source.height<=16000000,"Invalid source snapshot identity or dimensions");
@@ -68,6 +69,7 @@ export function validateMotionScene(raw){
  const scene={format:MOTION_FORMAT,version:raw.version,source:{...source},durationMs:raw.durationMs,fps:raw.fps,objects,tracks};
  if(raw.artwork)scene.artwork=validateArtworkAnalysis(raw.artwork,objects);
  if(raw.camera)scene.camera=validateCamera(raw.camera,objects);
+ if(raw.links)scene.links=validateLinks(raw.links,objects);
  if(raw.program){scene.program=validateProgram(raw.program,scene);verifyProgramTracks(scene,CHANNELS);}
  check(new TextEncoder().encode(JSON.stringify(scene)).length<=LIMITS.bytes,"Motion document byte budget exceeded");return scene;
 }
@@ -111,11 +113,20 @@ export function localMatrix(o,p=o.pose){
 export function compileMotion(raw){
  const scene=validateMotionScene(raw),objects=new Map(scene.objects.map(o=>[o.id,o])),tracks=new Map();
  for(const t of scene.tracks){if(!tracks.has(t.objectId))tracks.set(t.objectId,[]);tracks.get(t.objectId).push(t);}
+ const incoming=new Map((scene.links?.items||[]).map(l=>[l.follower,l])),base=new Map(scene.objects.map(o=>[o.id,localMatrix(o)]));
  return Object.freeze({durationMs:scene.durationMs,fps:scene.fps,evaluate(ms){
-  check(finite(ms,0,scene.durationMs),"Invalid playback time");const frames=new Map();
+  check(finite(ms,0,scene.durationMs),"Invalid playback time");const frames=new Map(),locals=new Map();
+  function localAt(o,time){
+   const key=o.id+":"+time;if(locals.has(key))return locals.get(key);
+   const p={...o.pose};for(const t of tracks.get(o.id)||[])p[t.channel]=sample(t.keys,time,p[t.channel]);
+   let matrix=localMatrix(o,p);const l=incoming.get(o.id);
+   if(l){const leader=objects.get(l.leader),sampleTime=l.mode==="lag"?Math.max(0,time-l.delayMs):time;
+    matrix=linkedMatrix(l,leader,o,base.get(leader.id),base.get(o.id),localAt(leader,sampleTime).matrix,matrix,time,scene.durationMs);}
+   check(matrix.every(Number.isFinite),"Nonfinite linked transform");const result={matrix,pose:p};locals.set(key,result);return result;
+  }
   function visit(o){if(frames.has(o.id))return frames.get(o.id);
-   const p={...o.pose};for(const t of tracks.get(o.id)||[])p[t.channel]=sample(t.keys,ms,p[t.channel]);
-   const parent=o.parentId===null?null:visit(objects.get(o.parentId)),local=localMatrix(o,p),world=multiply(parent?.matrix||IDENTITY,local);
+   const {matrix:local,pose:p}=localAt(o,ms);
+   const parent=o.parentId===null?null:visit(objects.get(o.parentId)),world=multiply(parent?.matrix||IDENTITY,local);
    check(world.every(Number.isFinite),"Nonfinite composed transform");
    const frame={id:o.id,kind:o.kind,matrix:world,opacity:(parent?.opacity??1)*p.opacity,visible:o.visible&&(parent?.visible??true),pose:p};
    frames.set(o.id,frame);return frame;
