@@ -1,0 +1,7 @@
+# INKLITHLite 0.37.5 — Material recipes and export regression
+
+Release candidate pending unified validation and deployment.
+
+Materials → Styles → Component materials & effects → Material recipe library. Twelve built-in recipes: bone, porcelain, gold, brushed silver, glass, holographic foil, iridescence, satin and woven threads, enamel, rubber and vinyl. Load controls without changing the document, or Apply recipe for an exact normalized effect in one undoable transaction. Save the currently applied effect, not unsaved slider settings. Up to 32 named recipes per browser/device; confirmation for replacement/deletion. Import/export one versioned JSON recipe (16 KB input limit). Captured maps included; source artwork, IDs and external assets excluded. Unsupported versions or malformed map/optics rejected. Built-ins are not deletable. Recipe deletion does not alter assigned artwork effects. No cloud sync or new API calls.
+
+Regression coverage adds portable round-trips, bounded library, invalid imports and browser save/export/delete/import/application. Desktop export smoke exercises translucent holographic material in SVG, source-preserving project JSON, PNG and PSD. Actual Procreate/iOS behavior, visual fidelity and multi-component textured PSD stacks still require device and artist acceptance. Whole-art transformation settings and digital keep-out lists are not included in this component recipe format. One effect per component remains the current model.

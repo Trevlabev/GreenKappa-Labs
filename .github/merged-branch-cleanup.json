@@ -1,0 +1,52 @@
+[
+  {
+    "branch": "assets/inklith-core-001",
+    "sha": "981b6029785ac200ef1598bf6ddd52d9e26e3322",
+    "policy": "archive-recovered"
+  },
+  {
+    "branch": "feature/inklith-full",
+    "sha": "25eb025bef9279cfcb6ec50b217df89b439bc245",
+    "policy": "archive-recovered"
+  },
+  {
+    "branch": "feature/inklith-lite-identity-kit",
+    "sha": "a74720bba9bd8ae8c8e37491cceb72a269de2218",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-full-asset-core-001",
+    "sha": "403a1a6509633d535ee9dd2ada3187807527f691",
+    "policy": "archive-recovered"
+  },
+  {
+    "branch": "staging/inklith-lite-016",
+    "sha": "297b93ab375b839546a6d675a90259492d60028c",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-lite-017",
+    "sha": "fe63e449f3476d5f3b5a8616ba36515108c81ac3",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-lite-018",
+    "sha": "cdd86f9a086fade46b2f15d1cf27dc10658ba3e8",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-lite-019-assets",
+    "sha": "d3a4036d16f5843f53d3afe983b47386dd6c39d0",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-lite-020-sculpt",
+    "sha": "3b795f69e28008975eb9640321fee75b6edb9660",
+    "policy": "ancestor"
+  },
+  {
+    "branch": "staging/inklith-lite-021-anatomy",
+    "sha": "cb92fbc0bca4aae80bfdf3ce4bd91a61acc24099",
+    "policy": "ancestor"
+  }
+]

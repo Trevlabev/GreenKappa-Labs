@@ -1,0 +1,8 @@
+{
+  "name": "inklith-psd-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "ag-psd": "34.1.0"
+  }
+}

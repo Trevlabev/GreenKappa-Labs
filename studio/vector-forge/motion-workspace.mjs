@@ -1,0 +1,33 @@
+// Move original control nodes, never clone inputs or rebind existing handlers.
+// Navigation is independent of scene data and never performs an edit.
+export const WORKSPACES=Object.freeze([
+ ["direct","Direct","Start with a creative brief or a quick movement."],
+ ["choreo","Choreograph","Build sequences, reusable recipes and editable motion blocks."],
+ ["perform","Perform","Record a gesture or draw an editable route."],
+ ["relationships","Relationships","Guide artwork roles, pivots, links and spring response."],
+ ["camera","Camera","Set framing, cinematic movement and depth."],
+ ["export","Export","Render a video or save editable assets."],
+ ["advanced","Advanced","Inspect layers and numerical keyframes."]
+].map(Object.freeze));
+export function mountMotionWorkspace(root=document){
+ const nav=root.getElementById("motion-workspaces"),aside=root.querySelector("main>aside"),quick=aside.querySelector(".quick-motion"),panels=new Map();
+ const items={direct:[quick.querySelector(".motion-director"),quick.querySelector("#quick-presets")],choreo:[quick.querySelector(".composer"),quick.querySelector(".block-editor")],perform:[root.querySelector(".perform-controls")],relationships:[quick.querySelector(".artwork-intelligence"),quick.querySelector(".linked-motion")],camera:[quick.querySelector(".cinematic-camera")],export:[aside.querySelector(".motion-output")],advanced:[aside.querySelector(".artwork-layers"),aside.querySelector("#advanced-motion")]};
+ if(!nav||Object.values(items).flat().some(x=>!x))throw Error("Motion workspace controls missing.");
+ const shared=root.createElement("div");shared.className="motion-shared";for(const id of ["preset-target","clip-duration","preset-strength"])shared.append(root.getElementById(id).closest("label"));
+ quick.replaceChildren();quick.append(shared);
+ for(const [id,name,description] of WORKSPACES){
+  const panel=root.createElement("div"),heading=root.createElement("h2"),hint=root.createElement("p");panel.id="workspace-"+id;panel.className="workspace-panel";heading.textContent=name;hint.className="hint workspace-description";hint.textContent=description;panel.append(heading,hint,...items[id]);quick.append(panel);panels.set(id,panel);
+ }
+ const buttons=[...nav.querySelectorAll("button[data-workspace]")],timeline=root.getElementById("advanced-timeline"),advanced=root.getElementById("advanced-motion");
+ let current="direct";
+ function updateTimeline(){timeline.hidden=current!=="advanced"||!advanced.open;}
+ function activate(id,focus=false){if(!panels.has(id))return;current=id;
+  for(const [key,p] of panels)p.hidden=key!==id;
+  for(const b of buttons){b.setAttribute("aria-pressed",String(b.dataset.workspace===id));if(b.dataset.workspace===id&&focus)b.focus();}
+  aside.dataset.workspace=id;updateTimeline();
+ }
+ for(const b of buttons)b.addEventListener("click",()=>{if(!b.disabled)activate(b.dataset.workspace);});
+ advanced.addEventListener("toggle",updateTimeline);
+ activate(current);
+ return {activate,get current(){return current;}};
+}

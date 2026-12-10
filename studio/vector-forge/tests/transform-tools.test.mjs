@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {IDENTITY,multiply,inverse,apply,translation,about,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects} from "../transform-tools.mjs";
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+const pointNear=(a,b)=>{near(a.x,b.x);near(a.y,b.y);};
+test("inverse and composition preserve coordinates across rotated and scaled parent",()=>{const p=[0,2,-3,0,100,40],l=[1,.2,.4,1,9,-3],d=translation(12,-8),q={x:7,y:4};pointNear(apply(multiply(p,transformInParent(d,p,l)),q),apply(d,apply(multiply(p,l),q)));multiply(p,inverse(p)).forEach((v,i)=>near(v,IDENTITY[i]));assert.throws(()=>inverse([0,0,0,0,0,0]));});
+test("corner scale anchors opposite corner and supports aspect lock",()=>{const b={x:10,y:20,width:100,height:50},s={x:110,y:70},p={x:160,y:80},m=gestureMatrix("se",s,p,b);pointNear(apply(m,{x:10,y:20}),{x:10,y:20});pointNear(apply(m,s),p);const q=gestureMatrix("se",s,p,b,{lock:true});near(q[0],q[3]);});
+test("edge scale and center scaling",()=>{const b={x:0,y:0,width:100,height:50},m=gestureMatrix("e",{x:100,y:25},{x:150,y:25},b,{center:true});pointNear(apply(m,{x:50,y:25}),{x:50,y:25});near(m[0],2);near(m[3],1);});
+test("rotation uses selection pivot and snaps to 15 degrees",()=>{const b={x:0,y:0,width:100,height:100},m=gestureMatrix("rotate",{x:50,y:0},{x:100,y:50},b,{angleSnap:true});pointNear(apply(m,{x:50,y:0}),{x:100,y:50});pointNear(apply(m,{x:50,y:50}),{x:50,y:50});});
+test("translation snap and bounds",()=>{const b={x:0,y:0,width:10,height:20};assert.deepEqual(gestureMatrix("move",{x:0,y:0},{x:12,y:-8},b,{snap:5}),[1,0,0,1,10,-10]);assert.deepEqual(bounds(corners(b)),b);assert.ok(intersects(b,{x:9,y:19,width:5,height:5}));assert.ok(!intersects(b,{x:11,y:0,width:5,height:5}));});
+test("no accidental reflection; valid bounded SVG matrix",()=>{const b={x:0,y:0,width:10,height:10};near(gestureMatrix("e",{x:10,y:5},{x:-20,y:5},b)[0],.01);assert.equal(svgMatrix(IDENTITY),"matrix(1 0 0 1 0 0)");assert.throws(()=>svgMatrix([NaN,0,0,1,0,0]));});

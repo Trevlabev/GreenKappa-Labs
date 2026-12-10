@@ -1,0 +1,12 @@
+{
+  "name": "vector-forge-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test core.test.mjs trace.test.mjs advanced.test.mjs ../worker/worker.test.mjs ../worker/library.test.mjs",
+    "smoke": "node browser-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.51.1"
+  }
+}
