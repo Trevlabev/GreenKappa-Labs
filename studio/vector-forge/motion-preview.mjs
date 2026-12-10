@@ -1,0 +1,80 @@
+// Motion Assist v0: local, bounded reader of the existing INKLITH ZIP32 STORE format.
+// Never execute embedded SVG, fetch remote assets or alter the source artwork.
+import {crc32,MOTION_MAX_BYTES} from "./motion-export.mjs";
+import {sceneFromManifest,sourceDigest,validateMotionScene,assertSource,compileMotion,LIMITS} from "./motion-scene.mjs";
+const require=(ok,msg)=>{if(!ok)throw Error(msg);};
+const decoder=new TextDecoder("utf-8",{fatal:true});
+const safeName=s=>s.length<=240&&/^[-a-zA-Z0-9_./]+$/.test(s)&&s.split("/").every(x=>x&&x!=="."&&x!=="..");
+export const MAX_DECODE_PIXELS=32000000;
+export function readMotionZip(bytes){
+ require(bytes instanceof Uint8Array&&bytes.length>=22&&bytes.length<=MOTION_MAX_BYTES,"Invalid archive size");
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),end=bytes.length-22,u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
+ require(u32(end)===0x06054b50&&u16(end+4)===0&&u16(end+6)===0&&u16(end+20)===0,"Unsupported ZIP trailer");
+ const count=u16(end+10),central=u32(end+16),size=u32(end+12);
+ require(count===u16(end+8)&&count>0&&count<=530&&central+size===end,"Invalid central directory");
+ const entries=new Map(),ranges=[];let at=central;
+ for(let i=0;i<count;i++){
+  require(at+46<=end&&u32(at)===0x02014b50,"Invalid central entry");
+  const flags=u16(at+8),method=u16(at+10),crc=u32(at+16),packed=u32(at+20),length=u32(at+24),n=u16(at+28),extra=u16(at+30),comment=u16(at+32),offset=u32(at+42);
+  require(flags===0&&method===0&&packed===length&&u16(at+34)===0&&n>0&&at+46+n+extra+comment<=end,"Only original unencrypted STORE entries are supported");
+  const name=decoder.decode(bytes.subarray(at+46,at+46+n));
+  require(safeName(name)&&!entries.has(name),"Unsafe or duplicate archive path");
+  require(offset+30<=central&&u32(offset)===0x04034b50&&u16(offset+6)===0&&u16(offset+8)===0&&u32(offset+14)===crc&&u32(offset+18)===length&&u32(offset+22)===length,"Local ZIP header mismatch");
+  const ln=u16(offset+26),le=u16(offset+28),start=offset+30+ln+le,finish=start+length;
+  require(ln===n&&start<=central&&finish<=central&&decoder.decode(bytes.subarray(offset+30,offset+30+ln))===name,"Invalid local entry registration");
+  const data=bytes.subarray(start,finish);require(crc32(data)===crc,"Archive CRC mismatch");
+  entries.set(name,data);ranges.push([offset,finish]);at+=46+n+extra+comment;
+ }
+ require(at===end,"Central directory length mismatch");ranges.sort((a,b)=>a[0]-b[0]);
+ let cursor=0;for(const [start,finish] of ranges){require(start===cursor,"Overlapping or unregistered archive bytes");cursor=finish;}require(cursor===central,"Invalid local archive boundary");
+ return Object.freeze({names:Object.freeze([...entries.keys()]),read(name){const b=entries.get(name);require(b,"Missing archive entry: "+name);return b.slice();}});
+}
+export function pngDimensions(bytes){
+ require(bytes instanceof Uint8Array&&bytes.length>=33&&[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n),"Invalid PNG signature");
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);require(v.getUint32(8)===13&&v.getUint32(12)===0x49484452,"Invalid PNG header");
+ return [v.getUint32(16),v.getUint32(20)];
+}
+function json(bytes,max){require(bytes.length<=max,"JSON exceeds import budget");return JSON.parse(decoder.decode(bytes));}
+function imageBytes(zip,name,w,h){const b=zip.read(name),[width,height]=pngDimensions(b);require(width===w&&height===h,"PNG dimensions differ from manifest: "+name);return b;}
+export async function openMotionPackage(input){
+ require(typeof document!=="undefined"&&typeof createImageBitmap==="function","Motion preview requires browser Canvas and ImageBitmap");
+ const zip=readMotionZip(input),manifestBytes=zip.read("manifest.json"),artworkBytes=zip.read("artwork.json"),manifest=json(manifestBytes,1000000);
+ const source={artworkSHA256:await sourceDigest(artworkBytes),manifestSHA256:await sourceDigest(manifestBytes)};
+ const scene=sceneFromManifest(manifest,source),{width:W,height:H}=scene.source;
+ const pixels=scene.objects.reduce((n,o)=>n+o.asset.width*o.asset.height,0);
+ require(pixels+2*W*H<=MAX_DECODE_PIXELS,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
+ const images=new Map();let master=null,a=null,b=null,disposed=false;
+ const decode=async (name,w,h)=>{const bitmap=await createImageBitmap(new Blob([imageBytes(zip,name,w,h)],{type:"image/png"}));if(bitmap.width!==w||bitmap.height!==h){bitmap.close();throw Error("Decoded image dimensions differ");}return bitmap;};
+ function dispose(){if(disposed)return;disposed=true;for(const im of images.values())im.close();images.clear();}
+ function checkScene(raw){
+  require(!disposed,"Preview disposed");const s=validateMotionScene(raw);assertSource(s,source);
+  require(s.source.width===W&&s.source.height===H,"Scene artboard mismatch");
+  const layers=s.objects.filter(o=>o.kind==="layer");
+  require(layers.length===scene.objects.length,"Registered layer set changed");
+  for(let i=0;i<layers.length;i++){const o=layers[i],original=scene.objects[i];require(o.id===original.id&&JSON.stringify(o.asset)===JSON.stringify(original.asset)&&JSON.stringify(o.origin)===JSON.stringify(original.origin),"Layer registration or order changed");}
+  return s;
+ }
+ function renderer(raw){
+  const s=checkScene(raw),compiled=compileMotion(s);
+  return Object.freeze({durationMs:s.durationMs,fps:s.fps,render(canvas,ms){
+   require(!disposed,"Preview disposed");require(canvas&&canvas.width>0&&canvas.height>0&&canvas.width*canvas.height<=16000000,"Invalid preview canvas");
+   const ctx=canvas.getContext("2d");require(ctx,"Canvas 2D unavailable");
+   const scale=Math.min(canvas.width/W,canvas.height/H),x=(canvas.width-W*scale)/2,y=(canvas.height-H*scale)/2;
+   ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.rect(x,y,W*scale,H*scale);ctx.clip();
+   for(const f of compiled.evaluate(ms)){if(f.kind!=="layer"||!f.visible||!f.opacity)continue;const [a,b,c,d,e,g]=f.matrix;ctx.setTransform(a*scale,b*scale,c*scale,d*scale,e*scale+x,g*scale+y);ctx.globalAlpha=f.opacity;ctx.drawImage(images.get(f.id),0,0);}}finally{ctx.restore();}
+  }});
+ }
+ try{
+  for(const o of scene.objects)images.set(o.id,await decode(o.asset.png,o.asset.width,o.asset.height));
+  master=await decode("master.png",W,H);
+  a=document.createElement("canvas");b=document.createElement("canvas");a.width=b.width=W;a.height=b.height=H;
+  renderer(scene).render(a,0);const actual=a.getContext("2d"),expected=b.getContext("2d");expected.drawImage(master,0,0);
+  let bad=0,maxError=0;
+  for(let y=0;y<H;y+=64){const h=Math.min(64,H-y),p=actual.getImageData(0,y,W,h).data,q=expected.getImageData(0,y,W,h).data;
+   for(let i=0;i<p.length;i+=4){let error=Math.abs(p[i+3]-q[i+3]);for(let k=0;k<3;k++)error=Math.max(error,Math.abs(p[i+k]*p[i+3]-q[i+k]*q[i+3])/255);maxError=Math.max(maxError,error);if(error>6)bad++;}}
+  const comparison={maxError,badFraction:bad/(W*H)};require(comparison.badFraction<=.005,"Registered layers do not reproduce the original artwork within tolerance");
+  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),dispose});
+ }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
+}
+export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}
+export function writeMotionSidecar(scene,packageSession){return new Blob([JSON.stringify(packageSession.validate(scene))],{type:"application/json"});}

@@ -1,0 +1,110 @@
+import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-preview.mjs";
+import {MOTION_MAX_BYTES} from "./motion-export.mjs";
+import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} from "./motion-scene.mjs";
+const $=id=>document.getElementById(id),canvas=$("motion-canvas");
+let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
+const controls=["scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
+const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
+const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
+const serialize=()=>JSON.stringify(scene);
+const dirty=()=>!!scene&&serialize()!==saved;
+const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
+function availability(){
+ for(const id of controls)$(id).disabled=busy||!session;
+ $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
+ $("undo-motion").disabled=busy||!history?.canUndo;$("redo-motion").disabled=busy||!history?.canRedo;
+ $("delete-key").disabled=busy||!currentKey();$("dirty-state").textContent=dirty()?"Unsaved motion edits":session?"Local motion scene":"Local session";
+}
+function currentTrack(){return scene?.tracks.find(t=>t.objectId===activeObject&&t.channel===activeChannel);}
+function currentKey(){return currentTrack()?.keys.find(k=>k.ms===Math.round(position));}
+function stop(){
+ if(raf)cancelAnimationFrame(raf);raf=0;
+ if(clock?.playing){position=clock.pause(performance.now());}
+ $("play").textContent="Play";
+}
+function seek(ms){if(!clock)return;stop();position=clock.seek(Math.max(0,Math.min(scene.durationMs,ms)),performance.now());draw(true);}
+function newClock(){clock=createPlaybackClock(scene.durationMs,{loop:$("loop").checked});clock.seek(Math.min(position,scene.durationMs),performance.now());}
+function draw(updateInputs=false){
+ if(!renderer)return;
+ try{renderer.render(canvas,position);}catch(e){stop();notice("Preview unavailable: "+e.message,true);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
+ for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";
+ if(updateInputs){
+  for(const el of document.querySelectorAll("[data-key-ms]"))el.setAttribute("aria-current",String(Number(el.dataset.keyMs)===Math.round(position)));
+  $("key-time").value=Math.round(position);
+  const key=currentKey(),frame=compiled.evaluate(position).find(f=>f.id===activeObject);
+  if(frame){$("key-value").value=Number(frame.pose[activeChannel].toFixed(6));$("ease").value=key?.ease||"linear";}
+  availability();
+ }
+}
+function renderTracks(){
+ const host=$("tracks");host.replaceChildren();
+ for(const channel of Object.keys(CHANNELS)){
+  const row=document.createElement("div"),label=document.createElement("button"),lane=document.createElement("div"),head=document.createElement("div");
+  row.className="track-row";label.className="track-label";label.textContent=labels[channel];label.setAttribute("aria-pressed",String(channel===activeChannel));label.onclick=()=>{activeChannel=channel;keyPage=0;$("channel").value=channel;renderTracks();draw(true);};
+  lane.className="track-lane";head.className="playhead";lane.append(head);
+  const track=scene.tracks.find(t=>t.objectId===activeObject&&t.channel===channel);
+  const keys=track?.keys||[],stride=Math.max(1,Math.ceil(keys.length/MARKER_LIMIT));
+  for(const key of keys.filter((k,i)=>i%stride===0||i===keys.length-1)){const b=document.createElement("button");b.className="key-marker";b.textContent="◆";b.style.left=(100*key.ms/scene.durationMs)+"%";b.dataset.keyMs=key.ms;b.title=labels[channel]+" at "+key.ms+" ms: "+key.value;b.setAttribute("aria-label",b.title);b.onclick=()=>{activeChannel=channel;keyPage=Math.floor(keys.indexOf(key)/KEY_PAGE_SIZE);$("channel").value=channel;renderTracks();seek(key.ms);};lane.append(b);}
+  row.append(label,lane);host.append(row);
+ }
+ renderKeyList();
+ const [min,max]=CHANNELS[activeChannel];$("key-value").min=min;$("key-value").max=max;
+}
+function renderKeyList(){
+ const list=$("key-list");list.replaceChildren();const keys=currentTrack()?.keys||[],pages=Math.max(1,Math.ceil(keys.length/KEY_PAGE_SIZE));keyPage=Math.max(0,Math.min(pages-1,keyPage));
+ if(pages>1){const nav=document.createElement("div");nav.className="key-pages";const prev=document.createElement("button"),next=document.createElement("button"),label=document.createElement("span");prev.textContent="Previous";next.textContent="Next";label.textContent=(keyPage+1)+" / "+pages;prev.disabled=keyPage===0;next.disabled=keyPage===pages-1;prev.onclick=()=>{keyPage--;renderKeyList();draw(true);};next.onclick=()=>{keyPage++;renderKeyList();draw(true);};nav.append(prev,label,next);list.append(nav);}
+ for(const key of keys.slice(keyPage*KEY_PAGE_SIZE,(keyPage+1)*KEY_PAGE_SIZE)){const b=document.createElement("button");b.dataset.keyMs=key.ms;b.textContent=(key.ms/1000).toFixed(3)+" s · "+key.value+" · "+key.ease;b.onclick=()=>seek(key.ms);list.append(b);}
+ if(!list.children.length){const p=document.createElement("p");p.className="hint";p.textContent="No keys on this property.";list.append(p);}
+ if(keys.length>MARKER_LIMIT){const p=document.createElement("p");p.className="hint";p.textContent="Dense timeline: some diamonds are omitted. All keys remain accessible in the paginated list or by exact time.";list.append(p);}
+}
+function refresh(){
+ renderer=session.renderer(scene);compiled=compileMotion(scene);
+ if(!scene.objects.some(o=>o.id===activeObject))activeObject=scene.objects[0].id;
+ $("object").replaceChildren(...scene.objects.map(o=>new Option(o.name+(o.kind==="group"?" (group)":""),o.id)));$("object").value=activeObject;
+ const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
+ $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
+ renderTracks();draw(true);
+}
+function install(next,initial,name){
+ const probe=document.createElement("canvas");probe.width=probe.height=128;
+ try{next.renderer(initial).render(probe,0);}finally{probe.width=probe.height=1;}
+ stop();const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
+ $("source-name").textContent=filename;$("empty").hidden=true;canvas.hidden=false;
+ refresh();if(old&&old!==next)old.dispose();
+}
+async function loadFile(file,kind){
+ if(!file||busy||!askReplace())return;
+ if(file.size>(kind==="package"?MOTION_MAX_BYTES:LIMITS.bytes)){notice("File exceeds the local import budget.",true);return;}
+ stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
+ try{
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
+  else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
+ }catch(e){candidate?.dispose();notice(e.message,true);}finally{busy=false;availability();}
+}
+$("package-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"package");});
+$("scene-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"scene");});
+$("save-scene").onclick=()=>{
+ try{const blob=writeMotionSidecar(scene,session),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+".motion.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);saved=serialize();availability();notice("Motion scene download requested. Keep it with the original ZIP.");}catch(e){notice(e.message,true);}
+};
+function command(c){stop();try{scene=history.execute(c);refresh();notice("Motion scene updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}}
+$("set-key").onclick=()=>{const ms=$("key-time").valueAsNumber,value=$("key-value").valueAsNumber;if(!Number.isInteger(ms)||!Number.isFinite(value)){notice("Enter a valid time and value.",true);return;}command({type:"set-key",objectId:activeObject,channel:activeChannel,key:{ms,value,ease:$("ease").value}});if(scene.tracks.some(t=>t.objectId===activeObject&&t.channel===activeChannel&&t.keys.some(k=>k.ms===ms)))seek(ms);};
+$("delete-key").onclick=()=>{const key=currentKey();if(key)command({type:"delete-key",objectId:activeObject,channel:activeChannel,ms:key.ms});};
+$("undo-motion").onclick=()=>{stop();scene=history.undo();refresh();notice("Motion edit undone.");};
+$("redo-motion").onclick=()=>{stop();scene=history.redo();refresh();notice("Motion edit restored.");};
+$("object").onchange=()=>{stop();activeObject=$("object").value;keyPage=0;refresh();};
+$("channel").onchange=()=>{stop();activeChannel=$("channel").value;keyPage=0;renderTracks();draw(true);};
+$("scrub").oninput=()=>seek(Number($("scrub").value));
+$("start").onclick=()=>seek(0);$("end").onclick=()=>seek(scene.durationMs);
+$("loop").onchange=()=>{stop();newClock();draw(true);};
+function animate(){
+ if(!clock?.playing){raf=0;draw(true);$("play").textContent="Play";return;}
+ try{position=clock.tick(performance.now());draw();if(clock.playing)raf=requestAnimationFrame(animate);else{raf=0;draw(true);$("play").textContent="Play";}}catch(e){stop();notice(e.message,true);}
+}
+$("play").onclick=()=>{if(!clock)return;if(clock.playing){stop();draw(true);return;}clock.play(performance.now());$("play").textContent="Pause";raf=requestAnimationFrame(animate);};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&clock?.playing){stop();draw(true);}});
+document.addEventListener("keydown",e=>{if(!session||busy||e.defaultPrevented||e.target.closest?.("input,select,button,a,textarea,[contenteditable]"))return;if(e.code==="Space"){e.preventDefault();$("play").click();}else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(position+(e.key==="ArrowLeft"?-1:1)*1000/scene.fps);}});
+window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.returnValue="";}});
+window.addEventListener("pagehide",e=>{stop();if(!e.persisted)session?.dispose();});
+availability();

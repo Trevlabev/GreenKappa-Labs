@@ -1,0 +1,5 @@
+# INKLITH Lite 0.42.0 — Motion Assist preview
+
+Experimental local animation editor, linked from Production → Animate elsewhere → Animation production package. Open the full exported ZIP, select a layer/property, set keyframes, play and scrub, save matching motion JSON. Retain ZIP and sidecar together. No live artwork mutation, video export, automatic direct handoff, or native animation runtime. Main-first sequential release explicitly requested; previous 0.41.0 interface and fallback retained. All existing canonical and production qualification gates required. Physical Safari/iPad acceptance outstanding.
+
+Release qualification correction: run 48443015193 passed all preceding browser suites, real archive/preview, editor keyframe creation/rendered movement/history assertions, then failed Playwright waitForFunction because the editor intentionally forbids unsafe-eval. Poll the actual scrub control with bounded Node-side retries instead; retain strict CSP and playback assertion. Fresh full quality required.
