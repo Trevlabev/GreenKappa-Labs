@@ -14,12 +14,15 @@ import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotati
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
 import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
+import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
+import {mountMotionWorkspace} from "./motion-workspace.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
-let sourcePackage=null,videoAbort=null,performanceCapture=null;
+let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null;
+const workspace=mountMotionWorkspace();
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
-const controls=["perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -27,11 +30,15 @@ const serialize=()=>JSON.stringify(scene);
 const dirty=()=>!!scene&&serialize()!==saved;
 const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
 function availability(){
+ for(const b of document.querySelectorAll("#motion-workspaces button"))b.disabled=busy;
  for(const id of controls)$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
  $("save-package").disabled=busy||!sourcePackage;
  $("perform-arm").disabled=busy||!session||!$("perform-target").value||scene.durationMs<1000||scene.durationMs>30000;
  $("perform-cancel").hidden=!performanceCapture;
+ $("route-draw").disabled=$("perform-arm").disabled;$("route-load").disabled=$("perform-arm").disabled;
+ for(const id of ["route-point","route-x","route-y","route-update","route-remove","route-closed","route-apply","route-discard"])$(id).disabled=busy||!routeDraft;
+ if(routeDraft&&(routeDraft.session!==session||routeDraft.before!==serialize()||routeDraft.target!==$("perform-target").value))discardRoute("Route draft discarded because the animation or target changed.");
  $("link-apply").disabled=busy||!session||!$("link-leader").value;
  $("link-remove").disabled=busy||!session||!scene?.links?.items.some(l=>l.follower===$("link-follower").value);
  $("link-family").disabled=busy||!session||!$("link-leader").value||!scene?.artwork?.layers.some(a=>a.id===$("link-leader").value&&a.family);
@@ -106,7 +113,7 @@ function refresh(){
 function install(next,initial,name){
  const probe=document.createElement("canvas");probe.width=probe.height=128;
  try{next.renderer(initial).render(probe,0);}finally{probe.width=probe.height=1;}
- stop();selectedBlock=null;artTarget="";clearMotionProposal("Ready for a new creative brief.");$("motion-ai-image").checked=false;const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
+ stop();selectedBlock=null;artTarget="";discardRoute();clearMotionProposal("Ready for a new creative brief.");$("motion-ai-image").checked=false;const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
  $("source-name").textContent=filename;$("empty").hidden=true;canvas.hidden=false;
  refresh();if(old&&old!==next)old.dispose();
 }
@@ -204,12 +211,33 @@ function renderPerformTargets(){
  $("perform-target").replaceChildren(...targets.map(o=>new Option(o.name,o.id)));if(targets.some(o=>o.id===old))$("perform-target").value=old;
 }
 function captureStatus(s){$("perform-status").textContent=s;}
+function discardRoute(message=""){routeDraft=null;$("route-draft").hidden=true;if(message)captureStatus(message);}
+function showRoute(points,closed,target){
+ routeDraft={points,closed,target,before:serialize(),session};$("route-draft").hidden=false;$("route-closed").checked=closed;renderRoute(0);availability();
+}
+function renderRoute(selected=Number($("route-point").value)||0){
+ if(!routeDraft)return;const points=routeDraft.points,idx=Math.min(selected,points.length-1);
+ $("route-point").replaceChildren(...points.map((p,i)=>new Option("Point "+(i+1),String(i))));$("route-point").value=String(idx);$("route-x").value=Number(points[idx].x.toFixed(3));$("route-y").value=Number(points[idx].y.toFixed(3));
+ const loX=Math.min(...points.map(p=>p.x)),hiX=Math.max(...points.map(p=>p.x)),loY=Math.min(...points.map(p=>p.y)),hiY=Math.max(...points.map(p=>p.y)),scale=Math.min(230/Math.max(1,hiX-loX),110/Math.max(1,hiY-loY)),cx=(loX+hiX)/2,cy=(loY+hiY)/2;
+ const mapped=points.map(p=>[130+(p.x-cx)*scale,70+(p.y-cy)*scale]),svg=$("route-plot"),ns="http://www.w3.org/2000/svg";svg.replaceChildren();
+ const path=document.createElementNS(ns,"polyline");path.setAttribute("points",(routeDraft.closed?mapped.concat([mapped[0]]):mapped).map(p=>p.join(",")).join(" "));path.setAttribute("fill","none");path.setAttribute("stroke","#32b9af");path.setAttribute("stroke-width","2");svg.append(path);
+ mapped.forEach(([x,y],i)=>{const dot=document.createElementNS(ns,"circle");dot.setAttribute("cx",x);dot.setAttribute("cy",y);dot.setAttribute("r",i===idx?6:4);dot.setAttribute("fill",i===idx?"#f26c48":"#b49ae8");dot.addEventListener("click",()=>renderRoute(i));svg.append(dot);});
+ $("route-status").textContent=points.length+" editable waypoints · "+(routeDraft.closed?"closed position route":"open route")+" · apply to preview.";
+}
+$("route-point").onchange=()=>renderRoute();$("route-closed").onchange=()=>{if(routeDraft){routeDraft.closed=$("route-closed").checked;renderRoute();}};
+$("route-update").onclick=()=>{if(!routeDraft)return;const x=$("route-x").valueAsNumber,y=$("route-y").valueAsNumber;if(![x,y].every(v=>Number.isFinite(v)&&Math.abs(v)<=100000)){notice("Enter valid waypoint positions.",true);return;}routeDraft.points[Number($("route-point").value)]={x,y};renderRoute();};
+$("route-remove").onclick=()=>{if(!routeDraft||routeDraft.points.length<=2){notice("A route needs at least two points.",true);return;}routeDraft.points.splice(Number($("route-point").value),1);renderRoute();};
+$("route-load").onclick=()=>{if(!scene||busy)return;try{const target=$("perform-target").value,r=readRoute(scene,target);showRoute(r.points,r.closed,target);captureStatus("Existing position tracks loaded as a route draft. Applying redistributes timing across the clip.");}catch(e){captureStatus(e.message);notice(e.message,true);}};
+$("route-apply").onclick=()=>{if(!routeDraft||busy)return;try{const d=routeDraft,info=performanceTarget(scene,d.target);if(info.replaces&&!confirm("Replace this layer's position animation with the edited route?"))return;const next=applyRoute(scene,d.target,d.points,{closed:d.closed,replace:info.replaces});discardRoute();position=0;commitScene(next,"Motion route applied. Other animation retained.",true);captureStatus("Route applied. Reopen its position tracks to edit again.");}catch(e){notice(e.message,true);}};
+$("route-discard").onclick=()=>{discardRoute("Route draft discarded.");availability();};
+
 function performEnd(cancel=false,message="Recording cancelled."){
  const cap=performanceCapture;if(!cap)return;
  performanceCapture=null;cancelAnimationFrame(cap.raf||0);canvas.classList.remove("performing");
  if(cap.pointer!==undefined&&canvas.hasPointerCapture(cap.pointer))canvas.releasePointerCapture(cap.pointer);
  busy=false;
  if(cancel){position=cap.before;newClock();draw(true);captureStatus(message);return;}
+ if(cap.route){try{const points=routeWaypoints(cap.samples);position=cap.before;newClock();draw(true);showRoute(points,false,cap.target);captureStatus("Route captured. Edit waypoints or apply it.");}catch(e){position=cap.before;newClock();draw(true);captureStatus(e.message);notice(e.message,true);}return;}
  try{const next=recordPerformance(scene,cap.target,cap.samples,{smooth:cap.smooth,replace:cap.replace});position=0;commitScene(next,"Recorded movement applied. Other motion retained.",true);captureStatus("Movement recorded. Undo to restore the previous take.");}
  catch(e){position=cap.before;newClock();draw(true);captureStatus(e.message);notice(e.message,true);}
  availability();
@@ -219,22 +247,24 @@ function performTick(now,force=false){
  const cap=performanceCapture;if(!cap||cap.pointer===undefined)return;
  const ms=Math.min(scene.durationMs,Math.max(0,Math.round(now-cap.started)));
  try{
-  const frames=compiled.evaluate(ms),v=gesturePosition(scene,frames,cap.target,canvas.width,canvas.height,ms,cap.point,cap.offset);
-  renderer.render(canvas,ms,{id:cap.target,...v.shift});$("scrub").value=ms;$("time").textContent=(ms/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
+  const projectionTime=cap.route?0:ms,frames=compiled.evaluate(projectionTime),v=gesturePosition(scene,frames,cap.target,canvas.width,canvas.height,projectionTime,cap.point,cap.offset);
+  renderer.render(canvas,projectionTime,{id:cap.target,...v.shift});$("scrub").value=ms;$("time").textContent=(ms/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
   const last=cap.samples.at(-1);if(ms>last.ms&&(force||ms-last.ms>=34||ms===scene.durationMs))cap.samples.push({ms,x:v.x,y:v.y});
   if(ms>=scene.durationMs||force){performEnd();return;}
   cap.raf=requestAnimationFrame(performTick);
  }catch(e){performEnd(true,e.message);}
 }
 $("perform-target").onchange=availability;
-$("perform-arm").onclick=()=>{
+function armPerformance(route=false){
  if(!scene||busy)return;
  try{const target=$("perform-target").value,info=performanceTarget(scene,target);
-  if(info.replaces&&!confirm("Replace this layer's existing position animation? Other properties and layers will remain."))return;
+  if(!route&&info.replaces&&!confirm("Replace this layer's existing position animation? Other properties and layers will remain."))return;
+  discardRoute();
   stop();const before=position;seek(0);const frame=compiled.evaluate(0).find(f=>f.id===target);if(!frame?.visible||frame.opacity===0)throw Error("The selected layer must be visible at clip start. Adjust its entrance before recording.");
-  performanceCapture={target,before,smooth:$("perform-smooth").value,replace:info.replaces,samples:[]};busy=true;canvas.classList.add("performing");captureStatus("Ready. Drag anywhere on the artwork preview to move the chosen layer.");availability();
+  performanceCapture={target,before,smooth:$("perform-smooth").value,replace:info.replaces,samples:[],route};busy=true;canvas.classList.add("performing");captureStatus("Ready. Drag anywhere on the artwork preview to move the chosen layer.");availability();
  }catch(e){captureStatus(e.message);notice(e.message,true);}
-};
+}
+$("perform-arm").onclick=()=>armPerformance(false);$("route-draw").onclick=()=>armPerformance(true);
 $("perform-cancel").onclick=()=>performEnd(true);
 canvas.addEventListener("pointerdown",e=>{
  const cap=performanceCapture;if(!cap||cap.pointer!==undefined||e.button!==0)return;e.preventDefault();
@@ -374,7 +404,7 @@ $("preset-target").onchange=()=>{if(!session)return;stop();const id=targetID();i
 $("clear-motion").onclick=()=>{if(!canBake())return;try{const id=targetID(),next=detachProgram(scene);next.tracks=next.tracks.filter(t=>t.objectId!==id);commitScene(next,"Motion removed from selected target.");}catch(e){notice(e.message,true);}};
 $("toggle-layer").onclick=()=>{const o=scene.objects.find(o=>o.id===activeObject);if(o?.kind==="layer")command({type:"set-visible",objectId:o.id,visible:!o.visible});};
 $("hide-white-fields").onclick=()=>{try{const next=structuredClone(scene);for(const o of next.objects)if(session.whiteFields.includes(o.id))o.visible=false;commitScene(next,"Possible white background hidden in this animation. Undo or Show selected layer restores it.");}catch(e){notice(e.message,true);}};
-$("advanced-motion").addEventListener("toggle",()=>{$("advanced-timeline").hidden=!$("advanced-motion").open;});
+// Advanced timeline visibility is managed by the Motion Studio workspace controller.
 $("save-frame").onclick=()=>{try{stop();const out=document.createElement("canvas");[out.width,out.height]=cameraFrameDimensions(scene);renderer.render(out,position);out.toBlob(blob=>{out.width=out.height=1;if(!blob){notice("PNG encoding failed.",true);return;}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+"-"+Math.round(position)+"ms.png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice("Transparent-capable PNG frame download requested.");},"image/png");}catch(e){notice(e.message,true);}};
 function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  $("save-package").onclick=()=>{if(sourcePackage)saveBlob(sourcePackage,filename);};
