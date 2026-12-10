@@ -68,6 +68,11 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  assert.equal(await authorize(get("/",cookie+"; "+cookie),env),null);
  assert.equal((await worker.fetch(get("/app.mjs",cookie),env)).headers.get("cache-control"),"no-store, private");
  assert.deepEqual(await (await worker.fetch(get("/api/session",cookie),env)).json(),{role:"artist"});
+ const motionPost=(origin=site,sessionCookie=cookie,body={})=>new Request(site+"/api/ai/motion",{method:"POST",headers:{origin,cookie:sessionCookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ assert.equal((await worker.fetch(motionPost(site,""),env)).status,401);
+ assert.equal((await worker.fetch(motionPost("https://other.example.test"),env)).status,403);
+ assert.equal((await worker.fetch(motionPost(),env)).status,503);
+ assert.equal((await worker.fetch(motionPost(),{...env,OPENAI_API_KEY:"test-only-not-a-real-key"})).status,400);
  assert.equal(await authorize(get("/",cookie),{...env,STUDIO_OWNER_PASSWORD:"test-only-rotated-owner-password"}),null);
  assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);

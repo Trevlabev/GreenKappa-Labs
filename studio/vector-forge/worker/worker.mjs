@@ -1,4 +1,5 @@
 import {validateComponentScope,assertComponentOperations} from "../artistic-scene.mjs";
+import {DIRECTOR_LIMITS,validateDirectorInput,buildDirectorRequest,readDirectorResponse} from "../motion-director.mjs";
 import {validateFinish,finishDirection,finishPreset} from "../finish-presets.mjs";
 import {constructionStage,CONSTRUCTION_STAGES} from "../finish-presets.mjs";
 import {isValidPathData,normalizePathData} from "../svg-path.mjs";
@@ -146,9 +147,24 @@ export default {
    }catch{return fail("Shared library request failed.",400);}
   }
   if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,dailyLimit:null,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
-  if(!["/api/ai/propose","/api/ai/image"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
+  if(!["/api/ai/propose","/api/ai/image","/api/ai/motion"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
+  if(url.pathname==="/api/ai/motion"){
+   let b;try{b=validateDirectorInput(await readBody(request,DIRECTOR_LIMITS.bodyBytes));}catch(e){return fail(e.message);}
+   // One explicit provider call; no portfolio retrieval, image generation or automatic retry.
+   try{
+    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildDirectorRequest(b,env)),signal:AbortSignal.timeout(DIRECTOR_LIMITS.timeoutMs)});
+    if(!upstream.ok){let code="";try{code=(await readBody(upstream,64000))?.error?.code||"";}catch{}
+     if(code==="insufficient_quota")return fail("AI provider billing or API quota is exhausted.",502);
+     if(code==="model_not_found"||upstream.status===401||upstream.status===403)return fail("Configured model access or API credentials are unavailable.",502);
+     if(upstream.status===429)return fail("AI provider rate limit reached.",502);
+     return fail("Motion provider rejected the request (HTTP "+upstream.status+").",502);
+    }
+    const data=await readBody(upstream,240000),proposal=readDirectorResponse(data,b);
+    return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null}});
+   }catch(e){const safe=["Motion proposal reached its output limit.","Motion proposal did not complete.","Motion Director declined the request."];return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Motion Director timed out.":safe.includes(e.message)?e.message:"No valid complete motion proposal returned. Try a smaller scope or simpler brief.",502);}
+  }
   const imageRequest=url.pathname==="/api/ai/image";
   let b;try{b=imageRequest?validateImageInput(await readBody(request,2300000)):validateInput(await readBody(request));}catch(e){return fail(e.message);}
   let refs={guidance:[],images:[]};if(b.portfolio){if(!env.LIBRARY)return fail("Private reference library is unavailable.",503);try{const res=await env.LIBRARY.get(env.LIBRARY.idFromName("private-studio")).fetch("https://library.internal/",{method:"POST",body:JSON.stringify({action:"retrieve",prompt:(b.prompt+" "+(finishPreset(b.finish)?.label||"")).slice(0,8000)})});if(!res.ok)throw Error();refs=await res.json();}catch{return fail("Private reference retrieval failed.",503);}}
