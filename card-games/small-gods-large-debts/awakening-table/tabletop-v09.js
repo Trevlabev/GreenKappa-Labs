@@ -107,15 +107,14 @@ function counterStack(p,i){
 function showRoll(result){
  const seq=++rollSeq;const dieEntity=entities.get('die');
  if(!result||!dieEntity?.loaded){if(result)pendingRoll=result;return}pendingRoll=null;
- const die=dieEntity.group;tasks.delete(die.uuid);const face=dieEntity.model.getObjectByName('FACE_'+String(result).padStart(2,'0')+'_TEXTURED');
- if(!face){setStatus('D8 '+result+' (face geometry unavailable)');return;}
+ const die=dieEntity.group;tasks.delete(die.uuid);const face=dieEntity.model?.getObjectByName('FACE_'+String(result).padStart(2,'0')+'_TEXTURED');
+ if(!face){setStatus('D8 '+result+' (face geometry unavailable)');textLabel('roll-result','NATURAL '+result,V(6.8,.8,2.0),'#f7cb88',.39);if(rollQueue.length)showRoll(rollQueue.shift());return;}
  // Verified from all eight actual named triangular face meshes in the source GLB.
  const faceNormals=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
  const normal=V(...faceNormals[result-1]).normalize();
  const target=new THREE.Quaternion().setFromUnitVectors(normal,V(0,1,0));
  const origin=V(6.8,.53,1.0);
  tween('die-spin',1050,t=>{die.position.copy(origin);die.position.y+=Math.sin(Math.PI*t)*1.25;if(t<.72){die.quaternion.setFromEuler(new THREE.Euler(t*19,t*24,t*16))}else{const pivot=new THREE.Quaternion().setFromEuler(new THREE.Euler(.72*19,.72*24,.72*16));die.quaternion.slerpQuaternions(pivot,target,ease((t-.72)/.28))}},()=>{if(seq!==rollSeq)return;die.quaternion.copy(target);die.position.copy(origin);if(latest?.roll===result)textLabel('roll-result','NATURAL '+result+(latest.resolvedRoll&&latest.resolvedRoll!==result?' / KETH '+latest.resolvedRoll:''),V(6.8,.8,2.0),'#f7cb88',.39);setStatus('The Die of Unmaking lands on '+result+'.');if(rollQueue.length)showRoll(rollQueue.shift())});
- if(reduced){die.quaternion.copy(target);if(latest?.roll===result)textLabel('roll-result','NATURAL '+result+(latest.resolvedRoll&&latest.resolvedRoll!==result?' / KETH '+latest.resolvedRoll:''),V(6.8,.8,2.0),'#f7cb88',.39)}
 }
 function newSession(){
  runId++;for(const key of [...entities.keys()])clean(key);for(const key of [...labels.keys()])removeLabel(key);
@@ -142,8 +141,8 @@ function syncState(next){
  const currentKeys=new Set(['ledger','die']);
  ensure('ledger',LEDGER,3.0,V(-6.8,.13,1.0),front,{ms:550});
  if(!entities.has('die'))ensure('die',DIE,1.15,V(6.8,.53,1),new THREE.Quaternion(),{ms:250,lift:0}).then(e=>{if(e&&pendingRoll)showRoll(pendingRoll);else if(e&&latest?.roll)showRoll(latest.roll)});
- if(next.roll&&next.resolvedRoll&&next.resolvedRoll!==next.roll)textLabel('roll-result','NATURAL '+next.roll+' / KETH '+next.resolvedRoll,V(6.8,.8,2.0),'#f7cb88',.4);
- else if(!next.roll&&!tasks.has('die-spin'))removeLabel('roll-result');
+ if(next.roll)textLabel('roll-result','NATURAL '+next.roll+(next.resolvedRoll&&next.resolvedRoll!==next.roll?' / KETH '+next.resolvedRoll:''),V(6.8,.8,2.0),'#f7cb88',.4);
+ else if(!tasks.has('die-spin'))removeLabel('roll-result');
  next.players.forEach((p,i)=>{
   const a=seat(i),key='deity-'+i;currentKeys.add(key);
   ensure(key,D(p.name),1.16,V(a.x,.12,a.z),front,{from:V(0,.4,-.1),lift:.35});
