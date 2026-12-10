@@ -1,4 +1,4 @@
-/* SGLD — Spatial tabletop v0.9-P. Presentation only; receives a filtered game-state projection and explicit resolution events. Original GLB bytes and candidate rules unchanged. */
+/* SGLD — Spatial tabletop v0.9.1-P. Presentation only; receives a filtered game-state projection and explicit resolution events. Original GLB bytes and candidate rules unchanged. */
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import {GLTFLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
@@ -18,11 +18,21 @@ const back=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,Math.
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cache=new Map(), entities=new Map(), tasks=new Map(), labels=new Map();
 const loader=new GLTFLoader(), clock=new THREE.Clock();
-let root,stage,info,renderer,scene,camera,orbit,resizeObserver,last,runId=0,raf=0,init=false,rollSeq=0,latest=null,pendingRoll=null,rollQueue=[],visible=false,contextLost=false,activeEvent=null,eventQueue=[],lastFrame=0;const flights=new Set(),counters=new Map(),failed=new Set();
+let root,stage,info,renderer,scene,camera,orbit,resizeObserver,last,viewMode='table',runId=0,raf=0,init=false,rollSeq=0,latest=null,pendingRoll=null,rollQueue=[],visible=false,contextLost=false,activeEvent=null,eventQueue=[],lastFrame=0;const flights=new Set(),counters=new Map(),failed=new Set();
 const ease=t=>1-Math.pow(1-t,3);
 const colors={Veshka:0xe954a7,Ravel:0xe76c55,Gilt:0xe4ba64,Riff:0xc964e6,Nulve:0x56c9f5,Tally:0xbade65,Keth:0x838aff,Noid:0xb3b3c9};
 function fetchModel(url){if(!cache.has(url)){let p=loader.loadAsync(url).catch(e=>{cache.delete(url);throw e});cache.set(url,p)}return cache.get(url)}
 function setStatus(x){if(info)info.textContent=x}
+function diagnostics(){
+ if(!root)return;
+ const items=[...entities.values()],models=items.filter(e=>e.url);
+ root.dataset.modelsPending=String(models.filter(e=>!e.loaded).length);
+ root.dataset.modelsLoaded=String(models.filter(e=>e.loaded&&!e.fallback).length);
+ root.dataset.modelsFailed=String(models.filter(e=>e.fallback).length);
+ root.dataset.seats=String(latest?.players.length||0);
+ root.dataset.webgl=contextLost?'lost':renderer?'ready':'unavailable';
+ const state=$('spatial-model-status');if(state){const msg=Number(root.dataset.modelsFailed)?'Original model unavailable · neutral fallback':Number(root.dataset.modelsPending)?'Loading original artifacts…':'Original artifacts ready';if(state.textContent!==msg)state.textContent=msg}
+}
 function tween(key,ms,fn,done){if(reduced||!ms){fn(1);done?.();return}tasks.set(key,{begin:performance.now(),ms,fn,done})}
 function move(e,pos,q,ms=500,lift=0){const start=e.position.clone(),initial=e.quaternion.clone();tween(e.uuid,ms,t=>{e.position.lerpVectors(start,pos,ease(t));e.position.y+=Math.sin(Math.PI*t)*lift;e.quaternion.slerpQuaternions(initial,q,ease(t))})}
 function textLabel(id,txt,pos,color='#eee1cb',size=.34){let item=labels.get(id);if(item?.text===txt){item.sprite.position.copy(pos);return}if(item){scene.remove(item.sprite);item.sprite.material.map.dispose();item.sprite.material.dispose()}const c=document.createElement('canvas');c.width=768;c.height=128;let ctx=c.getContext('2d');ctx.font='bold 46px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#0b0817e8';ctx.beginPath();ctx.roundRect(8,8,752,112,19);ctx.fill();ctx.strokeStyle='#bd946b';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=color;ctx.fillText(txt,384,64,720);const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,transparent:true}));sprite.position.copy(pos);sprite.scale.set(size*6,size,1);sprite.renderOrder=20;scene.add(sprite);labels.set(id,{sprite,text:txt})}
@@ -59,16 +69,21 @@ async function ensure(key,url,width,pos,q,options={}){
   const inner=new THREE.Group();inner.add(model);model.position.sub(center);const k=width/Math.max(size.x,.0001);inner.scale.setScalar(k);group.add(inner);e.model=model;e.scale=k;e.loaded=true;
   const dest=e.target;e.dest=dest.pos.clone();e.destQ=dest.q.clone();move(group,dest.pos,dest.q,dest.options.ms??600,dest.options.lift??.3);e.positioned=true;return e;
  }catch(err){
-  if(entities.get(key)===e){if(url)failed.add(signature);console.warn('SGLD spatial model unavailable',url,err);const geo=new THREE.BoxGeometry(width,width*1.25,.06),mat=new THREE.MeshStandardMaterial({color:0x382b43,roughness:.8});e.owned.push(geo,mat);group.add(new THREE.Mesh(geo,mat));e.loaded=true;const dest=e.target;e.dest=dest.pos.clone();e.destQ=dest.q.clone();move(group,dest.pos,dest.q,200,0);e.positioned=true;const label=labels.get(key);if(label)textLabel(key,label.text+' · MODEL UNAVAILABLE',label.sprite.position.clone(),'#ffb5c5',.26);setStatus('An original model is unavailable; the neutral placeholder and accessible text controls preserve gameplay.')}
+  if(entities.get(key)===e){if(url)failed.add(signature);console.warn('SGLD spatial model unavailable',url,err);const geo=new THREE.BoxGeometry(width,width*1.25,.06),mat=new THREE.MeshStandardMaterial({color:0x382b43,roughness:.8});e.owned.push(geo,mat);group.add(new THREE.Mesh(geo,mat));e.loaded=true;e.fallback=true;const dest=e.target;e.dest=dest.pos.clone();e.destQ=dest.q.clone();move(group,dest.pos,dest.q,200,0);e.positioned=true;const label=labels.get(key);if(label)textLabel(key,label.text+' · MODEL UNAVAILABLE',label.sprite.position.clone(),'#ffb5c5',.26);setStatus('An original model is unavailable; the neutral placeholder and accessible text controls preserve gameplay.')}
   return null
  }
 }
 
 function layout(){
  const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
- renderer.setSize(w,h,false);const aspect=w/h,halfX=10.8,halfY=Math.max(7.1,halfX/aspect);camera.left=-halfY*aspect;camera.right=halfY*aspect;camera.top=halfY;camera.bottom=-halfY;camera.updateProjectionMatrix()
+ renderer.setSize(w,h,false);const aspect=w/h,halfX=viewMode==='hand'?5.25:10.8,halfY=Math.max(viewMode==='hand'?3.2:7.1,halfX/aspect);camera.left=-halfY*aspect;camera.right=halfY*aspect;camera.top=halfY;camera.bottom=-halfY;camera.updateProjectionMatrix()
 }
-function resetCamera(){camera.position.set(0,17.8,12.4);orbit.target.set(0,0,0);camera.zoom=1;camera.updateProjectionMatrix();orbit.update()}
+function setCamera(mode='table'){
+ viewMode=mode;const near=mode==='hand',top=mode==='overhead';
+ orbit.target.set(0,0,near?4.65:0);camera.position.set(0,top?23:17.8,near?13.0:top?2.5:12.4);camera.zoom=1;layout();orbit.update();
+ for(const b of root.querySelectorAll('[data-table-view]'))b.setAttribute('aria-pressed',String(b.dataset.tableView===mode));
+}
+function resetCamera(){setCamera('table')}
 // Player 0 remains at the near edge; every other seat is unique.
 export function seatPlan(count){
  const rivals={
@@ -131,6 +146,13 @@ function renderDock(){
  const host=$('spatial-actions');if(!host)return;
  const originals=[...document.querySelectorAll('#controls button'),...document.querySelectorAll('#actions button')].filter(b=>!b.textContent.startsWith('View my deity')).map(b=>({b,label:b.textContent}));
  document.querySelectorAll('#titans .titan').forEach((t,i)=>{const b=[...t.querySelectorAll('button')].find(x=>/^(Awaken|Invoke)/.test(x.textContent));if(b)originals.push({b,label:(latest.titans[i].awake?'Invoke · '+latest.titans[i].name:'Awaken · Sealed Titan '+(i+1))})});
+ // Local hand controls provide an equivalent keyboard/touch target even when the board is zoomed out.
+ const hand=$('spatial-hand');if(hand){const was=document.activeElement?.dataset?.handId;
+ hand.replaceChildren(...latest.hand.map((c,i)=>{const b=document.createElement('button');b.className='spatial-hand-card';b.dataset.handId=c.id;b.setAttribute('aria-pressed',String(latest.selected===i));b.disabled=!latest.ready;
+ const title=document.createElement('strong');title.textContent=c.name;const price=document.createElement('span');price.textContent=c.cost+' DEVOTION';b.append(title,price);b.onclick=()=>activate('#hand .miracle',i);return b}));
+ if(was){const b=[...hand.children].find(x=>x.dataset.handId===was);if(b&&!b.disabled)b.focus({preventScroll:true})}}
+ const score=$('spatial-scores');if(score){
+ score.replaceChildren(...latest.players.map((p,i)=>{const d=document.createElement('div');d.className='spatial-score'+(latest.turn===i?' active':'');if(latest.turn===i)d.setAttribute('aria-current','true');const n=document.createElement('strong');n.textContent=p.name+(i===0?' · YOU':'');const a=document.createElement('span');a.textContent=p.dev+' D · '+p.glory+' G';d.append(n,a);return d}))}
  const oldFocus=[...host.children].indexOf(document.activeElement);
  const buttons=originals.map(({b,label})=>{const copy=document.createElement('button');copy.textContent=label;copy.disabled=b.disabled;copy.className=b.className;copy.onclick=()=>{if(!b.disabled&&!$('modal')?.classList.contains('open'))b.click()};return copy});
  host.replaceChildren(...buttons);if(oldFocus>=0&&buttons[oldFocus]&&!buttons[oldFocus].disabled)buttons[oldFocus].focus({preventScroll:true});
@@ -179,7 +201,7 @@ function syncState(next){
  for(const key of [...labels.keys()])if(key.startsWith('debt-')&&key.endsWith('-label')&&!currentKeys.has(key.slice(0,-6)))removeLabel(key);
  textLabel('ledger-title','DIVINE LEDGER · '+next.loans.length+' ACTIVE',V(-6.8,.65,2.7),'#f3d5a7',.37);
  if(next.over)textLabel('final','THE FINAL RECKONING',V(0,.75,-2.75),'#ffda99',.58);else removeLabel('final');
- renderDock();
+ renderDock();diagnostics();
 }
 function queueEvent(kind,data){
  if(!visible||!renderer||contextLost||!latest)return;eventQueue.push({kind,data});
@@ -221,17 +243,17 @@ function advanceEvent(now){
 function initTable(){
  if(init)return !!renderer&&!contextLost;
  root=$('tabletop-host');if(!root)return false;
- root.innerHTML='<div class="live-head"><div><div class="eyebrow">SPATIAL TABLETOP · v0.9-P</div><strong>THE AWAKENING TABLE</strong></div><button id="tableReset" class="ghost">Reset camera</button></div><div id="liveStage" aria-label="Live 3D tabletop. Accessible controls follow."></div><div id="liveStatus" role="status" aria-live="polite">Preparing original models…</div><div id="spatial-actions" aria-label="Game actions"></div><p class="live-tip">Drag to orbit · scroll or pinch to zoom · select your Miracle or a Titan. The same text controls remain below.</p>';
- const css='#tabletop-host{padding:.7rem;border:1px solid #ac855d;border-radius:15px;background:#0c0915;box-shadow:0 15px 35px #0008}.live-head{display:flex;justify-content:space-between;align-items:center;padding:.35rem .5rem .75rem}.live-head strong{font:1.2rem Georgia,serif;color:#f2cea3}#liveStage{height:clamp(420px,53vw,720px);position:relative;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse,#41283d,#080710 76%)}#liveStage canvas{display:block;width:100%;height:100%;touch-action:none}#liveStatus{font-size:.85rem;min-height:2.8rem;padding:.65rem .5rem;color:#e6caa4}#spatial-actions{display:flex;flex-wrap:wrap;gap:.45rem;padding:.4rem .25rem}#spatial-actions button{min-height:44px}.live-tip{margin:.15rem .5rem;font-size:.72rem;color:#b9a5c4}@media(max-width:550px){#liveStage{height:390px}.live-head strong{font-size:1rem}#spatial-actions button{flex:1 1 43%;font-size:.78rem}}';
+ root.innerHTML='<div class="live-head"><div><div class="eyebrow">SPATIAL TABLETOP · v0.9.1-P</div><strong>THE AWAKENING TABLE</strong></div><div class="spatial-views" role="group" aria-label="Camera views"><button id="tableReset" data-table-view="table" aria-pressed="true" class="ghost">Table</button><button data-table-view="overhead" aria-pressed="false" class="ghost">Overhead</button><button data-table-view="hand" aria-pressed="false" class="ghost">My hand</button></div></div><div id="spatial-scores" aria-label="Public scores"></div><div id="liveStage" aria-label="Live 3D tabletop. Accessible controls follow."><span class="spatial-stage-note" id="spatial-model-status" role="status">Preparing original models…</span></div><div id="liveStatus" role="status" aria-live="polite">Preparing original models…</div><div class="spatial-hand-head">YOUR PRIVATE MIRACLES <span>· select a card</span></div><div id="spatial-hand" role="group" aria-label="Select a private Miracle"></div><div id="spatial-actions" aria-label="Game actions"></div><p class="live-tip">Drag to orbit · scroll or pinch to zoom · Table resets the camera. All original controls remain below.</p>';
+ const css='#tabletop-host{padding:.7rem;border:1px solid #ac855d;border-radius:15px;background:#0c0915;box-shadow:0 15px 35px #0008}.live-head{display:flex;justify-content:space-between;align-items:center;padding:.35rem .5rem .75rem}.live-head strong{font:1.2rem Georgia,serif;color:#f2cea3}#liveStage{height:clamp(420px,53vw,700px);position:relative;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse,#41283d,#080710 76%)}#liveStage canvas{display:block;width:100%;height:100%;touch-action:none}#liveStatus{font-size:.85rem;min-height:2.8rem;padding:.65rem .5rem;color:#e6caa4}#spatial-actions{display:flex;flex-wrap:wrap;gap:.45rem;padding:.4rem .25rem}#spatial-actions button{min-height:44px}.live-tip{margin:.15rem .5rem;font-size:.72rem;color:#b9a5c4}@media(max-width:550px){#liveStage{height:350px}.live-head strong{font-size:1rem}#spatial-actions button{flex:1 1 43%;font-size:.78rem}}.live-head{flex-wrap:wrap;gap:.6rem}.spatial-views{display:flex;gap:.3rem;flex-wrap:wrap}.spatial-views button{font-size:.72rem;min-height:44px;padding:.45rem .65rem}.spatial-views button[aria-pressed=true]{border-color:#e7c08b;background:#473144;color:#fff2cf}#spatial-scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:.35rem;margin-bottom:.55rem}.spatial-score{min-width:0;background:#1b1426;border:1px solid #6b526c;border-radius:6px;padding:.4rem .55rem;display:flex;flex-direction:column;gap:.15rem;font-size:.72rem}.spatial-score strong{color:#ead5bd;overflow-wrap:anywhere}.spatial-score span{color:#b4e7e9;font-variant-numeric:tabular-nums}.spatial-score.active{border-color:#f6cf91;box-shadow:inset 0 -2px #cf9e61}.spatial-stage-note{position:absolute;left:.55rem;bottom:.55rem;z-index:1;background:#100d18e8;color:#e6caa4;padding:.3rem .5rem;font-size:.7rem;border-radius:4px;pointer-events:none}.spatial-hand-head{font-size:.7rem;letter-spacing:.12em;color:#edcda3;margin:.3rem .25rem}.spatial-hand-head span{color:#aa9ab3;letter-spacing:0}#spatial-hand{display:flex;flex-wrap:wrap;gap:.45rem;padding:.25rem}#spatial-hand button{flex:1 1 120px;min-width:0;min-height:48px;text-align:left;display:flex;flex-direction:column;gap:.3rem;background:#251c32;border:1px solid #92758f}#spatial-hand button[aria-pressed=true]{border:2px solid #f5ca95;background:#46304b}#spatial-hand button strong{font:1rem Georgia,serif;color:#ffe5bd}#spatial-hand button span{font-size:.65rem;letter-spacing:.07em;color:#99e7e7}@media(max-width:550px){.spatial-views{width:100%}.spatial-views button{flex:1}.spatial-score{padding:.3rem .45rem}#spatial-hand button{flex-basis:42%}#spatial-scores{grid-template-columns:repeat(3,minmax(0,1fr))}.spatial-score strong{font-size:.68rem}}';
  document.head.append(Object.assign(document.createElement('style'),{textContent:css}));stage=$('liveStage');info=$('liveStatus');
- try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;stage.append(renderer.domElement)}catch(e){setStatus('WebGL unavailable. Use the illustrated controls below.');renderer=null;return false}
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;eventQueue=[];activeEvent=null;setStatus('3D context interrupted; text controls remain available.')});
- renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;setStatus('3D context restored.');if(latest)syncState(latest)});
- scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-10.8,10.8,7.1,-7.1,.01,100);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.enablePan=false;orbit.minZoom=.7;orbit.maxZoom=2.4;orbit.minPolarAngle=.1;orbit.maxPolarAngle=Math.PI*.38;resetCamera();
+ try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;stage.append(renderer.domElement)}catch(e){setStatus('WebGL unavailable. Use the illustrated controls below.');renderer=null;diagnostics();return false}
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;eventQueue=[];activeEvent=null;diagnostics();setStatus('3D context interrupted; text controls remain available.')});
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;diagnostics();setStatus('3D context restored.');if(latest)syncState(latest)});
+ scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-10.8,10.8,7.1,-7.1,.01,100);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.enablePan=false;orbit.minZoom=.7;orbit.maxZoom=2.4;orbit.minPolarAngle=.07;orbit.maxPolarAngle=Math.PI*.38;resetCamera();
  scene.add(new THREE.HemisphereLight(0xece1ff,0x57334d,2.6));const key=new THREE.DirectionalLight(0xffe0b6,3);key.position.set(-4,9,5);scene.add(key);const rim=new THREE.DirectionalLight(0xab9cff,1.8);rim.position.set(5,4,-7);scene.add(rim);
  const floor=new THREE.Mesh(new THREE.BoxGeometry(20.3,.28,14.3),new THREE.MeshStandardMaterial({color:0x201328,roughness:.85,metalness:.1}));floor.position.y=-.19;scene.add(floor);
  const ringMat=new THREE.MeshBasicMaterial({color:0xa17b5d,transparent:true,opacity:.28,side:THREE.DoubleSide});for(const r of [2.75,2.9,5.4]){const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+.025,96),ringMat);ring.rotation.x=-Math.PI/2;ring.position.y=-.04;scene.add(ring)}
- resizeObserver=new ResizeObserver(()=>layout());resizeObserver.observe(stage);$('tableReset').onclick=resetCamera;
+ resizeObserver=new ResizeObserver(()=>layout());resizeObserver.observe(stage);for(const b of root.querySelectorAll('[data-table-view]'))b.onclick=()=>setCamera(b.dataset.tableView);
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
  renderer.domElement.addEventListener('pointercancel',()=>{down=null});
@@ -239,9 +261,9 @@ function initTable(){
  function animate(time){raf=requestAnimationFrame(animate);if(!visible||contextLost||document.hidden||!root.isConnected||stage.clientWidth===0||time-lastFrame<33)return;lastFrame=time;
   for(const [key,t] of [...tasks]){const p=Math.min(1,(time-t.begin)/t.ms);if(p<0)continue;t.fn(p);if(p>=1&&tasks.get(key)===t){tasks.delete(key);t.done?.()}}
   if(activeEvent&&time>=activeEvent.until){if(eventQueue.length)advanceEvent(time);else{activeEvent=null;for(const k of [...entities.keys()])if(k.startsWith('event-'))clean(k);removeLabel('event-copy')}}
-  orbit.update();renderer.render(scene,camera)
+  orbit.update();renderer.render(scene,camera);diagnostics()
  }
- init=true;layout();raf=requestAnimationFrame(animate);setStatus('Live spatial scene ready. Original models load progressively.');return true
+ init=true;layout();diagnostics();raf=requestAnimationFrame(animate);setStatus('Live spatial scene ready. Original models load progressively.');return true
 }
 
 export function setup(){return initTable()}
