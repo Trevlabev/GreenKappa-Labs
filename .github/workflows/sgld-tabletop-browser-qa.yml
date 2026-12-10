@@ -1,7 +1,7 @@
 name: SG,LD tabletop browser QA
 on:
   push:
-    branches: ['sgld/tabletop-v0.9.3-p']
+    branches: ['sgld/production-v0.10-p']
   workflow_dispatch:
 permissions:
   contents: read
