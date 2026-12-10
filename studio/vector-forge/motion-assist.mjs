@@ -2,9 +2,13 @@ import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-p
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {PRESETS,presetChannels,presetScene} from "./motion-presets.mjs";
 import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} from "./motion-scene.mjs";
+import {receiveMotionHandoff} from "./motion-handoff.mjs";
+import {videoFormat,recordMotionVideo} from "./motion-video.mjs";
+import {retimeMotion} from "./motion-presets.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
+let sourcePackage=null,videoAbort=null;
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
-const controls=["preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -13,6 +17,8 @@ const dirty=()=>!!scene&&serialize()!==saved;
 const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
 function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
+ $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
+ $("save-package").disabled=busy||!sourcePackage;
  $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
  $("undo-motion").disabled=busy||!history?.canUndo;$("redo-motion").disabled=busy||!history?.canRedo;
  $("delete-key").disabled=busy||!currentKey();
@@ -69,6 +75,7 @@ function refresh(){
  $("object").replaceChildren(...scene.objects.map(o=>new Option(o.name+(o.kind==="group"?" (group)":""),o.id)));$("object").value=activeObject;
  const target=$("preset-target").value||"whole";$("preset-target").replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(o.name,o.id)));$("preset-target").value=[...$("preset-target").options].some(o=>o.value===target)?target:"whole";
  const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
+ const duration=$("clip-duration");for(const o of [...duration.options])if(o.dataset.custom)o.remove();if(![...duration.options].some(o=>Number(o.value)===scene.durationMs)){const o=new Option((scene.durationMs/1000)+" s (imported)",String(scene.durationMs));o.dataset.custom="1";duration.append(o);}duration.value=String(scene.durationMs);
  $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
  renderTracks();draw(true);
 }
@@ -85,9 +92,10 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
- }catch(e){candidate?.dispose();notice(e.message,true);}finally{busy=false;availability();}
+ return true;
+ }catch(e){candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}
 }
 $("package-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"package");});
 $("scene-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"scene");});
@@ -95,7 +103,7 @@ $("save-scene").onclick=()=>{
  try{const blob=writeMotionSidecar(scene,session),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+".motion.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);saved=serialize();availability();notice("Motion scene download requested. Keep it with the original ZIP.");}catch(e){notice(e.message,true);}
 };
 function command(c){stop();try{scene=history.execute(c);refresh();notice("Motion scene updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}}
-function commitScene(next,message,autoplay=false){stop();scene=history.replace(session.validate(next));refresh();notice(message);if(autoplay){seek(0);$("play").click();}}
+function commitScene(next,message,autoplay=false){stop();scene=history.replace(session.validate(next));newClock();position=clock.position;refresh();notice(message);if(autoplay){seek(0);$("play").click();}}
 function targetID(){const id=$("preset-target").value;return id==="whole"?"artwork-motion-root":id;}
 for(const p of PRESETS){
  const b=document.createElement("button"),symbol=document.createElement("span"),name=document.createElement("strong"),hint=document.createElement("small");b.dataset.preset=p.id;symbol.className="preset-symbol";symbol.textContent=p.symbol;symbol.setAttribute("aria-hidden","true");name.textContent=p.label;hint.textContent=p.hint;b.append(symbol,name,hint);
@@ -111,10 +119,19 @@ $("toggle-layer").onclick=()=>{const o=scene.objects.find(o=>o.id===activeObject
 $("hide-white-fields").onclick=()=>{try{const next=structuredClone(scene);for(const o of next.objects)if(session.whiteFields.includes(o.id))o.visible=false;commitScene(next,"Possible white background hidden in this animation. Undo or Show selected layer restores it.");}catch(e){notice(e.message,true);}};
 $("advanced-motion").addEventListener("toggle",()=>{$("advanced-timeline").hidden=!$("advanced-motion").open;});
 $("save-frame").onclick=()=>{try{stop();const out=document.createElement("canvas");out.width=scene.source.width;out.height=scene.source.height;renderer.render(out,position);out.toBlob(blob=>{out.width=out.height=1;if(!blob){notice("PNG encoding failed.",true);return;}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+"-"+Math.round(position)+"ms.png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice("Transparent-capable PNG frame download requested.");},"image/png");}catch(e){notice(e.message,true);}};
-$("set-key").onclick=()=>{const ms=$("key-time").valueAsNumber,value=$("key-value").valueAsNumber;if(!Number.isInteger(ms)||!Number.isFinite(value)){notice("Enter a valid time and value.",true);return;}command({type:"set-key",objectId:activeObject,channel:activeChannel,key:{ms,value,ease:$("ease").value}});if(scene.tracks.some(t=>t.objectId===activeObject&&t.channel===activeChannel&&t.keys.some(k=>k.ms===ms)))seek(ms);};
+function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ $("save-package").onclick=()=>{if(sourcePackage)saveBlob(sourcePackage,filename);};
+ $("clip-duration").onchange=()=>{try{commitScene(retimeMotion(scene,Number($("clip-duration").value)),"Clip duration updated. All movements retimed together.");}catch(e){notice(e.message,true);refresh();}};
+ $("export-video").onclick=async()=>{
+  if(!session||busy)return;stop();busy=true;videoAbort=new AbortController();availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Recording animation locally. Keep this tab visible.");
+  try{const result=await recordMotionVideo(renderer,{width:scene.source.width,height:scene.source.height,durationMs:scene.durationMs,background:$("video-background").value,signal:videoAbort.signal,onProgress:v=>{$("video-progress").value=v;}});saveBlob(result.blob,filename.replace(/\.zip$/i,"")+"."+result.extension);notice(result.extension.toUpperCase()+" video download requested · "+result.width+" × "+result.height+" · "+(scene.durationMs/1000)+" seconds. Video has an opaque background.");}
+  catch(e){notice(e.message,true);}finally{videoAbort=null;busy=false;$("cancel-video").hidden=true;$("video-progress").hidden=true;availability();}
+ };
+ $("cancel-video").onclick=()=>videoAbort?.abort();
+ $("set-key").onclick=()=>{const ms=$("key-time").valueAsNumber,value=$("key-value").valueAsNumber;if(!Number.isInteger(ms)||!Number.isFinite(value)){notice("Enter a valid time and value.",true);return;}command({type:"set-key",objectId:activeObject,channel:activeChannel,key:{ms,value,ease:$("ease").value}});if(scene.tracks.some(t=>t.objectId===activeObject&&t.channel===activeChannel&&t.keys.some(k=>k.ms===ms)))seek(ms);};
 $("delete-key").onclick=()=>{const key=currentKey();if(key)command({type:"delete-key",objectId:activeObject,channel:activeChannel,ms:key.ms});};
-$("undo-motion").onclick=()=>{stop();scene=history.undo();refresh();notice("Motion edit undone.");};
-$("redo-motion").onclick=()=>{stop();scene=history.redo();refresh();notice("Motion edit restored.");};
+$("undo-motion").onclick=()=>{stop();scene=history.undo();newClock();position=clock.position;refresh();notice("Motion edit undone.");};
+$("redo-motion").onclick=()=>{stop();scene=history.redo();newClock();position=clock.position;refresh();notice("Motion edit restored.");};
 $("object").onchange=()=>{stop();activeObject=$("object").value;keyPage=0;refresh();};
 $("channel").onchange=()=>{stop();activeChannel=$("channel").value;keyPage=0;renderTracks();draw(true);};
 $("scrub").oninput=()=>seek(Number($("scrub").value));
@@ -128,5 +145,7 @@ $("play").onclick=()=>{if(!clock)return;if(clock.playing){stop();draw(true);retu
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&clock?.playing){stop();draw(true);}});
 document.addEventListener("keydown",e=>{if(!session||busy||e.defaultPrevented||e.target.closest?.("input,select,button,a,textarea,[contenteditable]"))return;if(e.code==="Space"){e.preventDefault();$("play").click();}else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(position+(e.key==="ArrowLeft"?-1:1)*1000/scene.fps);}});
 window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.returnValue="";}});
-window.addEventListener("pagehide",e=>{stop();if(!e.persisted)session?.dispose();});
+window.addEventListener("pagehide",e=>{videoAbort?.abort();stop();if(!e.persisted)session?.dispose();});
 availability();
+if(!videoFormat())$("video-hint").textContent="Video recording is unavailable in this browser. Save a transparent PNG frame or motion scene instead.";
+if(receiveMotionHandoff(file=>loadFile(file,"package"),message=>notice(message,true)))notice("Receiving artwork from INKLITH…");

@@ -1,3 +1,4 @@
+import {beginMotionHandoff} from "./motion-handoff.mjs";
 import {FORM_DETAILS} from "./contour-material.mjs";
 import {createSurfaceRenderer,CONTOUR_LIMIT} from "./surface-render.mjs";
 import {generateProceduralSurface,PROCEDURAL_SURFACES} from "./procedural-surface.mjs";
@@ -1946,16 +1947,20 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }finally{composite.width=composite.height=1;}
  }
  // Registered animation package: same artboard origin, cropped texture plus offsets, optional editable SVG.
- $("export-motion").onclick=async()=>{
-  const btn=$("export-motion"),notice=$("motion-status");btn.disabled=true;
+ async function exportMotionPackage(direct=false){
+  const btn=$("export-motion"),notice=$("motion-status"),launch=$("open-motion-assist");
+  if(btn.disabled)return;btn.disabled=launch.disabled=true;
+  let handoff=null;
+  if(direct){try{handoff=beginMotionHandoff();}catch(e){notice.textContent=e.message;btn.disabled=launch.disabled=false;return;}}
+
   const say=m=>{notice.textContent=m;status(m);};
   let composite=null,full=null,layer=null,crop=null;
   try{
    const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
    const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
-   const [w,h]=componentExportSize(vb,Number($("motion-edge").value));
-   const start=Number($("motion-start").value||1),end=Number($("motion-end").value||atoms.length);
-   const range=motionRange(atoms.length,start,end,w,h),includeSVG=$("motion-svg").checked,zip=createMotionZip();
+   const [w,h]=componentExportSize(vb,Number($("motion-edge").value),direct?1000:1500);
+   const start=direct?1:Number($("motion-start").value||1),end=direct?atoms.length:Number($("motion-end").value||atoms.length);
+   const range=motionRange(atoms.length,start,end,w,h),includeSVG=!direct&&$("motion-svg").checked,zip=createMotionZip();
    const prefix=(source.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"inklith")+"-motion";
    const encode=async c=>{const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!b)throw Error("PNG encoding failed.");return new Uint8Array(await b.arrayBuffer());};
    const clear=c=>{if(c)c.width=c.height=1;};
@@ -1983,11 +1988,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    zip.add("selected-reference.png",await encode(full));zip.add("reassembled.png",await encode(composite));
    zip.add("manifest.json",JSON.stringify({format:"inklith.motion-package",version:1,sourceName:source.name,artboard:{width:w,height:h,viewBox:vb,origin:"top-left",units:"pixels"},layerOrder:"back-to-front",mode,totalComponents:atoms.length,range:{start,end},comparison,provenance:{method:"INKLITH materialized document layer isolation",sourceImageOrigin:"not inferred",occludedGeometry:"not reconstructed by export",aiDetector:"not evaluated"},layers:records},null,2));
    zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
-   const blob=zip.finish();download(blob,prefix+"-"+start+"-"+end+".zip");
+   const blob=zip.finish(),packageName=prefix+"-"+start+"-"+end+".zip";
+   if(handoff){say("Sending registered artwork locally to Motion Assist…");try{await handoff.deliver(blob,packageName);say("Artwork opened in Motion Assist. Original artwork unchanged.");return;}catch(e){download(blob,packageName);say(e.message+" A ZIP download was requested instead.");return;}}
+   download(blob,packageName);
    say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
   }catch(e){say("Motion package failed: "+e.message);}
-  finally{for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=false;}
- };
+  finally{handoff?.close();for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=launch.disabled=false;}
+ }
+ $("export-motion").onclick=()=>exportMotionPackage(false);
+ $("open-motion-assist").onclick=()=>exportMotionPackage(true);
  let preparedPSDReference=null,preparedPSDLayers=null;
  function selectedPSDLayerCanvas(){
   if(!preparedPSDLayers)return null;

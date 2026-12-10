@@ -78,7 +78,18 @@ try{
  assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.setViewportSize({width:390,height:844});
  assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Phone editor must not overflow horizontally");
+ await editor.locator("#clip-duration").selectOption("2000");assert.equal(await editor.locator("#scrub").getAttribute("max"),"2000");
+ await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#scrub").getAttribute("max"),"4000");
+ await editor.locator("#clip-duration").selectOption("2000");
+ const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-video").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
+ if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
  assert.deepEqual(editorErrors,[]);await editor.close();
+ // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
+ const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;
+ await direct.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:45000});
+ assert.equal(await direct.locator("#object option").count(),2);assert.equal(await direct.locator("#save-package").isEnabled(),true);
+ const directSource=direct.waitForEvent("download");await direct.locator("#save-package").click();const directZip=unzip(await readFile(await (await directSource).path()));assert.equal(JSON.parse(directZip.get("manifest.json").toString()).layers.length,2);
+ await direct.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}

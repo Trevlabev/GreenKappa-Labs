@@ -9,11 +9,14 @@ export const PRESETS=Object.freeze([
  {id:"bounce",label:"Bounce",hint:"Playful lift and land",symbol:"⤒"},
  {id:"reveal",label:"Reveal",hint:"Fade into view",symbol:"◐"},
  {id:"slide",label:"Slide in",hint:"Arrive from the left",symbol:"→"},
- {id:"orbit",label:"Orbit",hint:"Small circular movement",symbol:"◎"}
+ {id:"orbit",label:"Orbit",hint:"Small circular movement",symbol:"◎"},
+ {id:"logo-reveal",label:"Logo reveal",hint:"Arrive, hold, fade out",symbol:"✦"},
+ {id:"living-art",label:"Living artwork",hint:"Float and breathe",symbol:"◇"},
+ {id:"showcase",label:"Showcase",hint:"Reveal, gently sway, exit",symbol:"◈"}
 ]);
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export function presetChannels(id){
- switch(id){case"float":case"bounce":return ["y"];case"pulse":return ["scaleX","scaleY"];case"sway":case"spin":return ["rotation"];case"reveal":return ["opacity"];case"slide":return ["x","opacity"];case"orbit":return ["x","y"];default:throw Error("Choose a motion.");}
+ switch(id){case"float":case"bounce":return ["y"];case"pulse":return ["scaleX","scaleY"];case"sway":case"spin":return ["rotation"];case"reveal":return ["opacity"];case"slide":return ["x","opacity"];case"orbit":return ["x","y"];case"logo-reveal":return ["opacity","scaleX","scaleY"];case"living-art":return ["y","scaleX","scaleY"];case"showcase":return ["opacity","rotation"];default:throw Error("Choose a motion.");}
 }
 export function applyPreset(raw,{id,target,strength=50,replace=false}){
  const s=validateMotionScene(raw),channels=presetChannels(id),object=s.objects.find(o=>o.id===target);
@@ -34,6 +37,9 @@ export function applyPreset(raw,{id,target,strength=50,replace=false}){
  case"bounce":track("y",[[0,p.y,"ease-out"],[.23,p.y-amp*1.7,"ease-in"],[.48,p.y,"ease-out"],[.61,p.y-amp*.55,"ease-in"],[.78,p.y],[1,p.y]]);break;
  case"reveal":track("opacity",[[0,0],[.65,p.opacity],[1,p.opacity]]);break;
  case"slide":track("x",[[0,p.x-edge*.22*k,"ease-out"],[.65,p.x],[1,p.x]]);track("opacity",[[0,0],[.5,p.opacity],[1,p.opacity]]);break;
+ case"logo-reveal":track("opacity",[[0,0],[.2,p.opacity],[.8,p.opacity],[1,0]]);for(const ch of ["scaleX","scaleY"])track(ch,[[0,p[ch]*.85],[.2,p[ch]],[.8,p[ch]],[1,p[ch]*.96]]);break;
+ case"living-art":track("y",[[0,p.y],[.5,p.y-amp],[1,p.y]]);for(const ch of ["scaleX","scaleY"])track(ch,[[0,p[ch]],[.5,p[ch]*scale],[1,p[ch]]]);break;
+ case"showcase":track("opacity",[[0,0],[.2,p.opacity],[.8,p.opacity],[1,0]]);track("rotation",[[0,p.rotation-rotation],[.35,p.rotation+rotation*.5],[.7,p.rotation-rotation*.5],[1,p.rotation]]);break;
  case"orbit":track("x",[[0,p.x],[.25,p.x+amp],[.5,p.x],[.75,p.x-amp],[1,p.x]]);track("y",[[0,p.y],[.25,p.y-amp],[.5,p.y-amp*2],[.75,p.y-amp],[1,p.y]]);break;
  }
  s.tracks=s.tracks.filter(t=>t.objectId!==target||!channels.includes(t.channel)).concat(tracks);return validateMotionScene(s);
@@ -51,3 +57,6 @@ export function presetScene(raw,{id,target,strength,replace}){
  const base=target==="whole"?wholeArtwork(raw):{scene:raw,target};
  return applyPreset(base.scene,{id,target:base.target,strength,replace});
 }
+
+// Retime all tracks together; reject collisions rather than silently dropping keys.
+export function retimeMotion(raw,durationMs){const s=validateMotionScene(raw);if(!Number.isInteger(durationMs)||durationMs<1000||durationMs>30000)throw Error("Choose a clip duration from 1–30 seconds.");const ratio=durationMs/s.durationMs;for(const t of s.tracks)for(const k of t.keys)k.ms=Math.round(k.ms*ratio);s.durationMs=durationMs;return validateMotionScene(s);}

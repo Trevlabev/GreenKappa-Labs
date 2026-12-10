@@ -81,7 +81,7 @@ export const PRODUCTION_INTENTS=Object.freeze([
  {id:"tattoo",label:"Prepare a tattoo",description:"Physical size, linework, print PDF and sampled preflight.",formats:[]},
  {id:"present",label:"Present placement",description:"Anatomical previews or private photo mockups.",formats:[]},
  {id:"archive",label:"Archive project",description:"Portable artwork, anatomy and settings backup.",formats:["export-complete"]},
- {id:"animate",label:"Animate elsewhere",description:"Registered components and pivots in a local motion ZIP.",formats:["export-motion"]}
+ {id:"animate",label:"Animate artwork",description:"Make artwork move in Motion Assist, or export a registered motion package.",formats:["export-motion"]}
 ]);
 const pref="inklith.experience.preview.v1";
 export function installExperience(doc=document){
@@ -441,7 +441,7 @@ export function installExperience(doc=document){
  productionSlot($("export-complete"),archive);
  archive.append(make("p","hint","Contains artwork, anatomy and project settings. Temporary reference photos and external asset files are not embedded."));
  productionSlot(motionDetails,animate);
- animate.append(make("p","hint","For external animation workflows, including compatible KappaMotion package import. This is not a timeline, keyframe editor or video export."));
+ animate.append(make("p","hint","Animate directly in Motion Assist, or export a registered package for compatible external animation tools. Original illustration stays unchanged."));
  const productionShare=make("div","experience-production-share");productionHub.append(productionShare);for(const id of ["share-last","share-hint"])productionSlot($(id),productionShare);
  const productionBack=button("Export hub",()=>route("export",true,true),"experience-direct");productionBack.id="experience-production-back";bar.append(productionBack);
  const productionPrint=button("Print",()=>route("print",true,true),"experience-direct");productionPrint.id="experience-production-print";bar.append(productionPrint);
