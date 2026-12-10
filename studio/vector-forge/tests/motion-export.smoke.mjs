@@ -57,6 +57,10 @@ try{
  await editor.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:30000});
  assert.equal(await editor.locator("#object option").count(),2);
  assert.equal(await editor.locator("#advanced-motion").getAttribute("open"),null);
+ const localStart=await editor.locator("#dirty-state").textContent();
+ await editor.locator("#motion-test-local").click();await editor.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await editor.locator("#proposal-stage-label").textContent(),/LOCAL PLAYBACK TEST/);
+ assert.match(await editor.locator("#motion-ai-status").textContent(),/detected visible movement/);assert.equal(await editor.locator("#proposal-apply-main").isVisible(),false);
+ assert.equal(await editor.locator("#save-scene").isEnabled(),false);await editor.locator("#proposal-discard-main").click();assert.equal(await editor.locator("#dirty-state").textContent(),localStart);assert.equal(await editor.locator("#save-scene").isEnabled(),true);
  await editor.locator("[data-preset=float]").click();await editor.locator("#play").click();
  assert.equal(await editor.locator("#object").inputValue(),"artwork-motion-root");
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#object option").count(),2);
@@ -84,6 +88,21 @@ try{
  await editor.locator('[data-workspace="export"]').click();
  const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-video").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
  if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
+ const testVideoMime=videoFile.suggestedFilename().endsWith(".webm")?"video/webm":"video/mp4";
+ const testVideoUrl="http://127.0.0.1:8765/qualification-video."+testVideoMime.split("/")[1];
+ await editor.route(testVideoUrl,route=>route.fulfill({status:200,contentType:testVideoMime,body:videoBytes}));
+ const decoded=await editor.evaluate(async url=>{
+ const v=document.createElement("video"),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});v.muted=true;v.playsInline=true;
+ try{
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Video did not decode")),8000);v.onloadeddata=()=>{clearTimeout(timer);resolve();};v.onerror=()=>{clearTimeout(timer);reject(Error("Video decode failed"));};v.src=url;});
+  const frame=()=>{g.drawImage(v,0,0,128,128);return g.getImageData(0,0,128,128).data;};
+  const first=frame();await v.play();
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Video playback did not advance")),6000);const check=()=>{if(v.currentTime>=1.1){clearTimeout(timer);resolve();}else requestAnimationFrame(check);};check();});
+  const last=frame();let changed=0;for(let i=0;i<first.length;i+=4)if(Math.max(Math.abs(first[i]-last[i]),Math.abs(first[i+1]-last[i+1]),Math.abs(first[i+2]-last[i+2]))>20)changed++;
+  return {changed,width:v.videoWidth,height:v.videoHeight};
+ }finally{v.pause();v.removeAttribute("src");v.load();}
+ },testVideoUrl);await editor.unroute(testVideoUrl);
+ assert.ok(decoded.changed>50,"Exported video must decode and contain visible frame differences");assert.equal(decoded.width,1000);assert.equal(decoded.height,1000);
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
  const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;direct.on("dialog",d=>d.accept());
@@ -114,7 +133,13 @@ try{
  assert.match(await direct.locator("#motion-ai-diagnostic").textContent(),/Visible motion detected/);
  await direct.locator("#motion-ai-view").selectOption("original");assert.match(await direct.locator("#proposal-stage-label").textContent(),/CURRENT ANIMATION/);await direct.locator("#motion-ai-discard").click();assert.equal(await direct.locator("#proposal-stage-label").isVisible(),false);assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
  await direct.locator("#motion-ai-image").check();await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});assert.equal(aiRequests.length,2);assert.match(aiRequests[1].image,/^data:image\/jpeg;base64,/);
- await direct.locator("#motion-ai-accept").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();await direct.locator("#play").click();assert.equal(await direct.locator("[data-block-id]").count(),3);await direct.locator("#undo-motion").click();assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
+ await scrubDraft(250);const acceptedDraft=await mainPixels();
+ await direct.setViewportSize({width:390,height:844});assert.equal(await direct.locator("#proposal-apply-main").isVisible(),true);assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await direct.locator("#proposal-apply-main").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();
+ await direct.locator("#scrub").evaluate((el)=>{el.value="250";el.dispatchEvent(new Event("input",{bubbles:true}));});assert.equal(await mainPixels(),acceptedDraft,"Accepted scene must render exactly the reviewed frame");
+ const aiFrame=direct.waitForEvent("download");await direct.locator("#save-frame").click();const aiPng=await readFile(await (await aiFrame).path());
+ const pngComparison=await direct.evaluate(async bytes=>{const image=await createImageBitmap(new Blob([Uint8Array.from(bytes)],{type:"image/png"})),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0,128,128);const a=g.getImageData(0,0,128,128).data;g.clearRect(0,0,128,128);g.drawImage(document.getElementById("motion-canvas"),0,0,128,128);const b=g.getImageData(0,0,128,128).data;let bad=0;for(let i=0;i<a.length;i+=4){const x=a[i+3],y=b[i+3];if(Math.abs(x-y)>32||[0,1,2].some(ch=>Math.abs(a[i+ch]*x-b[i+ch]*y)>32*255))bad++;}image.close();return bad/(128*128);},[...aiPng]);
+ assert.ok(pngComparison<.02,"PNG and accepted preview should match within raster resampling tolerance");assert.equal(await direct.locator("[data-block-id]").count(),3);await direct.locator("#undo-motion").click();assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
  await direct.setViewportSize({width:390,height:844});assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  // Local guidance is persistent and excludes protected targets from subsequent AI requests.
  await direct.locator('[data-workspace="relationships"]').click();await direct.locator("#art-intelligence summary").click();await direct.locator("#art-target").selectOption("layer-00001");await direct.locator("#art-role").selectOption("typography");await direct.locator("#art-family").fill("Brand");await direct.locator("#art-policy").selectOption("static");await direct.locator("#art-save").click();
@@ -161,6 +186,10 @@ try{
  await direct.locator("#undo-motion").click();assert.equal(await direct.locator("#camera-frame").inputValue(),"wide");
  const directSource=direct.waitForEvent("download");await direct.locator("#save-package").click();const directZip=unzip(await readFile(await (await directSource).path()));assert.equal(JSON.parse(directZip.get("manifest.json").toString()).layers.length,2);
  await direct.close();
+ const stationary=await context.newPage();stationary.on("dialog",d=>d.dismiss());const stationErrors=[];stationary.on("pageerror",e=>stationErrors.push(e.message));await stationary.goto("http://127.0.0.1:8765/motion-assist.html");
+ await stationary.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});await stationary.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor();
+ await stationary.route("**/api/ai/motion",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({model:"mock-still",proposal:{summary:"Still camera",roles:[],blocks:[],links:[],paths:[],camera:{frame:"source",move:"still",strength:0,direction:"right",focus:"center",depth:[]}}})}));
+ await stationary.locator(".behavior-options summary").click();await stationary.locator("#motion-ai-camera").check();await stationary.locator("#motion-ai-brief").fill("Animate this");await stationary.locator("#motion-ai-generate").click();await stationary.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await stationary.locator("#motion-ai-diagnostic").textContent(),/No visible motion detected/);await stationary.locator("#proposal-apply-main").click();assert.equal(await stationary.locator("#motion-ai-review").isVisible(),true);await stationary.locator("#proposal-discard-main").click();assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");assert.deepEqual(stationErrors,[]);await stationary.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}

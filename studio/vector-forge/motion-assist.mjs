@@ -23,7 +23,7 @@ let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null;
 const workspace=mountMotionWorkspace();
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
-const controls=["motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -47,7 +47,11 @@ function availability(){
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
  if(aiPending)for(const id of ["save-scene","save-frame","export-video"])$(id).disabled=true;
- for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles","motion-ai-play","motion-ai-restart"])$(id).disabled=busy||!aiPending;
+ for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles","motion-ai-play","motion-ai-restart","proposal-apply-main","proposal-discard-main"])$(id).disabled=busy||!aiPending;
+ $("proposal-actions").hidden=!aiPending;$("proposal-apply-main").hidden=!!aiPending?.localTest;
+ $("motion-ai-accept").disabled=busy||!aiPending||!!aiPending.localTest;$("proposal-apply-main").disabled=$("motion-ai-accept").disabled;
+ $("motion-ai-adopt-roles").disabled=busy||!aiPending||!!aiPending.localTest;
+ $("motion-test-local").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  $("save-recipe").disabled=busy||!session||!scene?.program?.blocks.some(b=>b.target===recipeTargetId());
  for(const id of ["block-update","block-delete","block-deselect","block-duplicate"])$(id).disabled=busy||!session||!scene?.program?.blocks.some(b=>b.id===selectedBlock);
  for(const b of $("block-lanes").querySelectorAll("button"))b.disabled=busy||!session;
@@ -74,7 +78,7 @@ function draw(updateInputs=false){
  try{const reviewing=aiPending?.baseScene===scene&&aiPending.session===session,view=$("motion-ai-view").value;
   (reviewing?(view==="original"?aiPending.originalRenderer:aiPending.candidateRenderer):renderer).render(canvas,position);
   $("proposal-stage-label").hidden=!reviewing;
-  if(reviewing){$("proposal-stage-label").textContent=view==="original"?"CURRENT ANIMATION · comparison":"PROPOSAL PREVIEW · not applied";const c=$("motion-ai-preview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(canvas,0,0,c.width,c.height);$("motion-ai-scrub").value=Math.round(position);$("motion-ai-time").textContent=(position/1000).toFixed(2)+" s";$("motion-ai-play").textContent=clock?.playing?"Pause preview":"Play preview";}
+  if(reviewing){$("proposal-stage-label").textContent=view==="original"?"CURRENT ANIMATION · comparison":aiPending.localTest?"LOCAL PLAYBACK TEST · not applied":"PROPOSAL PREVIEW · not applied";const c=$("motion-ai-preview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(canvas,0,0,c.width,c.height);$("motion-ai-scrub").value=Math.round(position);$("motion-ai-time").textContent=(position/1000).toFixed(2)+" s";$("motion-ai-play").textContent=clock?.playing?"Pause preview":"Play preview";}
  }catch(e){stop();notice("Preview unavailable: "+e.message,true);if(aiPending)motionAIStatus("Proposal preview failed: "+e.message);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
  for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";
  if(updateInputs){
@@ -283,7 +287,7 @@ canvas.addEventListener("lostpointercapture",e=>{if(performanceCapture?.pointer=
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&performanceCapture)performEnd(true,"Recording interrupted because the tab was hidden.");});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&performanceCapture)performEnd(true);});
 function motionAIStatus(message){$("motion-ai-status").textContent=message;}
-function clearMotionProposal(message){const p=aiPending;aiPending=null;$("motion-ai-review").hidden=true;$("proposal-stage-label").hidden=true;if(p){stop();if(p.baseScene===scene&&p.session===session&&clock){position=clock.seek(Math.min(p.originalPosition,scene.durationMs),performance.now());draw(false);}}if(message)motionAIStatus(message);}
+function clearMotionProposal(message){const p=aiPending;aiPending=null;$("motion-ai-review").hidden=true;$("proposal-stage-label").hidden=true;$("proposal-actions").hidden=true;if(p){stop();if(p.baseScene===scene&&p.session===session&&clock){position=clock.seek(Math.min(p.originalPosition,scene.durationMs),performance.now());draw(false);}}if(message)motionAIStatus(message);}
 function directorPreviewImage(){
  const c=document.createElement("canvas");c.width=c.height=480;
  try{session.renderer(neutralDirectorScene(scene)).render(c,0);const g=c.getContext("2d");g.save();g.globalCompositeOperation="destination-over";g.fillStyle="#e7e5e1";g.fillRect(0,0,c.width,c.height);g.restore();const image=c.toDataURL("image/jpeg",.72);if(image.length>DIRECTOR_LIMITS.image)throw Error("Preview exceeds the image budget. Turn off image sharing.");return image;}finally{c.width=c.height=1;}
@@ -299,7 +303,8 @@ function showMotionProposal(data,candidate,before,requestSession){
  if(session.whiteFields.length)diagnostic.textContent+=" A possible solid-white field exists; inspect layer visibility if movement is obscured.";
  $("motion-ai-adopt-roles").checked=false;
  $("motion-ai-summary").textContent=candidate.summary;
- $("motion-ai-impact").textContent=candidate.blocks.length+" blocks · "+candidate.targets.length+" targets · replaces "+candidate.replacedBlocks+" previous motion blocks and "+candidate.manualReplacements+" overlapping manual tracks · "+candidate.links.length+" new relationships · "+candidate.paths.length+" routes · "+(candidate.camera?"camera changes entire view":"camera unchanged")+".";
+ $("motion-ai-accept").hidden=!!candidate.localTest;
+ $("motion-ai-impact").textContent=candidate.localTest?"Temporary renderer check. No changes can be applied.":candidate.blocks.length+" blocks · "+candidate.targets.length+" targets · replaces "+candidate.replacedBlocks+" previous motion blocks and "+candidate.manualReplacements+" overlapping manual tracks · "+candidate.links.length+" new relationships · "+candidate.paths.length+" routes · "+(candidate.camera?"camera changes entire view":"camera unchanged")+".";
  const names=new Map(candidate.scene.objects.map(o=>[o.id,o.name]));
  const roles=$("motion-ai-roles"),blocks=$("motion-ai-blocks");roles.replaceChildren();blocks.replaceChildren();
  for(const r of candidate.roles){const p=document.createElement("p");p.className="hint";p.textContent=names.get(r.target)+" · suggested "+r.role+" — "+r.note;roles.append(p);}
@@ -309,13 +314,29 @@ function showMotionProposal(data,candidate,before,requestSession){
  for(const l of candidate.links)detail(names.get(l.leader)+" → "+names.get(l.follower)+" · "+LINK_MODES.find(([id])=>id===l.mode)[1]+(l.mode==="spring"?" · weight "+l.weight+" / damping "+l.damping:l.mode==="lag"?" · "+l.delayMs+" ms":""));
  for(const r of candidate.paths)detail(names.get(r.target)+" · "+r.points.length+" route points · "+(r.closed?"return to start":"open path")+" · full clip");
  if(candidate.camera){const c=candidate.camera;detail("Camera · "+CAMERA_MOVES.find(([id])=>id===c.move)[1]+" · "+CAMERA_FRAMES.find(([id])=>id===c.frame)[1]+" · strength "+c.strength+"% · focus "+(names.get(c.focus)||"artboard center")+" · "+c.depth.length+" depth changes");}
- $("motion-ai-usage").textContent="Model: "+String(data.model||"configured model").slice(0,120)+(Number.isInteger(data.usage?.input_tokens)&&Number.isInteger(data.usage?.output_tokens)?" · "+data.usage.input_tokens+" input / "+data.usage.output_tokens+" output tokens.":" · Token usage unavailable.");
+ $("motion-ai-usage").textContent=candidate.localTest?"Local test · no API request":"Model: "+String(data.model||"configured model").slice(0,120)+(Number.isInteger(data.usage?.input_tokens)&&Number.isInteger(data.usage?.output_tokens)?" · "+data.usage.input_tokens+" input / "+data.usage.output_tokens+" output tokens.":" · Token usage unavailable.");
  $("motion-ai-scrub").max=scene.durationMs;$("motion-ai-view").value="candidate";$("motion-ai-review").hidden=false;seek(0);
 }
 $("motion-ai-brief").addEventListener("input",availability);
 $("motion-ai-scrub").addEventListener("input",drawMotionProposal);$("motion-ai-view").addEventListener("change",()=>draw(false));
 $("motion-ai-play").onclick=()=>{if(aiPending&&!busy)$("play").click();};$("motion-ai-restart").onclick=()=>{if(aiPending&&!busy){seek(0);$("play").click();}};
 for(const button of document.querySelectorAll("#motion-workspaces button"))button.addEventListener("click",()=>{if(!busy&&aiPending&&workspace.current!=="direct"){clearMotionProposal("Unapplied proposal discarded when leaving Direct.");availability();}});
+$("proposal-apply-main").onclick=()=>$("motion-ai-accept").click();
+$("proposal-discard-main").onclick=()=>$("motion-ai-discard").click();
+$("motion-test-local").onclick=()=>{
+ if(!session||busy)return;
+ stop();clearMotionProposal();
+ try{
+  // Deliberately isolate the renderer from all AI, camera, motion and relationship settings.
+  // Original scene, visibility and history are not mutated.
+  const base=neutralDirectorScene(scene),test=presetScene(base,{id:"float",target:"whole",strength:100,replace:true}),before=serialize();
+  const testScene=test;
+  session.validate(testScene);
+  showMotionProposal({model:"local"},{scene:testScene,summary:"Temporary whole-artwork float: tests local rendering and playback, not AI quality.",roles:[],blocks:[],targets:["artwork-motion-root"],links:[],paths:[],camera:null,replacedBlocks:0,manualReplacements:0,localTest:true},before,session);
+  motionAIStatus(aiPending.visual.motion?"Local playback test detected visible movement. AI generation is not involved.":"Local playback test did not detect visible movement. Check artwork visibility and covering layers before paying for another proposal.");
+  availability();$("play").click();
+ }catch(e){clearMotionProposal("Local playback test failed: "+e.message);availability();}
+};
 $("motion-ai-cancel").onclick=()=>aiAbort?.abort();
 $("motion-ai-generate").onclick=async()=>{
  if(!session||busy||!$("motion-ai-brief").value.trim())return;
@@ -333,7 +354,7 @@ $("motion-ai-generate").onclick=async()=>{
  }catch(e){clearMotionProposal((e.name==="AbortError"?"Stopped waiting for the proposal.":e.message)+(sent?" The provider may have billed the attempt. No automatic retry.":" Original animation unchanged."));}
  finally{clearTimeout(timer);aiAbort=null;busy=false;$("motion-ai-cancel").hidden=true;availability();if(aiPending)$("play").click();}
 };
-$("motion-ai-accept").onclick=()=>{if(!aiPending||busy)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;if((!p.visual.visible||!p.visual.motion||!p.visual.different)&&!confirm("The sampled preview shows no visible new animation. Apply this proposal anyway?"))return;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
+$("motion-ai-accept").onclick=()=>{if(!aiPending||busy||aiPending.localTest)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;if((!p.visual.visible||!p.visual.motion||!p.visual.different)&&!confirm("The sampled preview shows no visible new animation. Apply this proposal anyway?"))return;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
 $("motion-ai-discard").onclick=()=>{clearMotionProposal("Proposal discarded. Original animation unchanged.");availability();};
 for(const [id,opts,initial] of [["compose-in",ENTRANCES,"fade"],["compose-mid",MOVEMENTS,"living"],["compose-out",EXITS,"fade"]]){$(id).replaceChildren(...opts.map(([key,label])=>new Option(label,key)));$(id).value=initial;}
 function composerOptions(){const target=$("composer-target").value;return {target:target==="selected"?($("preset-target").value||"whole"):target,entrance:$("compose-in").value,movement:$("compose-mid").value,exit:$("compose-out").value,pacing:$("compose-pace").value,repeats:Number($("compose-repeat").value),direction:$("compose-direction").value,strength:Number($("preset-strength").value),stagger:$("compose-stagger").checked};}
