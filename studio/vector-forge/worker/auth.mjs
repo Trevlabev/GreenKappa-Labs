@@ -35,9 +35,9 @@ export function sameOrigin(request){
  const origin=request.headers.get("origin");
  return new URL(request.url).protocol==="https:"&&origin===new URL(request.url).origin;
 }
-export function securityHeaders(response,{html=false}={}){
+export function securityHeaders(response,{html=false,motionMedia=false}={}){
  const headers=new Headers(response.headers);headers.set("Cache-Control","no-store, private");headers.set("X-Content-Type-Options","nosniff");headers.set("Referrer-Policy","same-origin");headers.set("X-Frame-Options","DENY");headers.set("X-Robots-Tag","noindex,nofollow,noarchive");
- headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+ headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "+(motionMedia?"media-src 'self' blob:; connect-src 'self' blob:; ":"connect-src 'self'; ")+"worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
  if(html)headers.set("Content-Type","text/html; charset=utf-8");
  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }

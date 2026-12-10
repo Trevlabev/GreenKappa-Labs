@@ -4,7 +4,7 @@ import {PRESETS,presetChannels,presetScene} from "./motion-presets.mjs";
 import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} from "./motion-scene.mjs";
 import {receiveMotionHandoff} from "./motion-handoff.mjs";
 import {videoFormat} from "./motion-video.mjs";
-import {exportMotionAnimation,verifyExport} from "./motion-frame-export.mjs";
+import {exportMotionAnimation,verifyExport,inspectExportMotion} from "./motion-frame-export.mjs";
 import {retimeMotion} from "./motion-presets.mjs";
 import {BLOCK_EFFECTS,blockEffect,ownedTrackIds,PERSONALITIES,effectCategory} from "./motion-language.mjs";
 import {RECIPES,RECIPE_MAX_BYTES,validateRecipe,builtinRecipe,captureRecipe,applyRecipe} from "./motion-recipes.mjs";
@@ -50,6 +50,11 @@ function availability(){
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
  if(aiPending)for(const id of ["save-scene","save-frame","export-video"])$(id).disabled=true;
+ $("export-pending").hidden=!aiPending;
+ $("export-apply-proposal").hidden=!!aiPending?.localTest;
+ $("export-apply-proposal").disabled=busy||!aiPending||!!aiPending.localTest;
+ $("export-discard-proposal").disabled=busy||!aiPending;
+ $("export-source-state").textContent=!scene?"Open artwork first.":aiPending?aiPending.localTest?"Temporary playback test — not exportable.":"Unapplied proposal — apply to export this animation.":scene.tracks.length+" committed tracks · "+(scene.links?.items.length||0)+" relationships · "+(scene.camera?.move||"still")+" camera. The current committed scene is used for export.";
  for(const id of ["motion-ai-accept","motion-ai-discard","motion-ai-view","motion-ai-scrub","motion-ai-adopt-roles","motion-ai-play","motion-ai-restart","proposal-apply-main","proposal-discard-main"])$(id).disabled=busy||!aiPending;
  $("proposal-actions").hidden=!aiPending;$("proposal-apply-main").hidden=!!aiPending?.localTest;
  $("motion-ai-accept").disabled=busy||!aiPending||!!aiPending.localTest;$("proposal-apply-main").disabled=$("motion-ai-accept").disabled;
@@ -323,7 +328,9 @@ function showMotionProposal(data,candidate,before,requestSession){
 $("motion-ai-brief").addEventListener("input",availability);
 $("motion-ai-scrub").addEventListener("input",drawMotionProposal);$("motion-ai-view").addEventListener("change",()=>draw(false));
 $("motion-ai-play").onclick=()=>{if(aiPending&&!busy)$("play").click();};$("motion-ai-restart").onclick=()=>{if(aiPending&&!busy){seek(0);$("play").click();}};
-for(const button of document.querySelectorAll("#motion-workspaces button"))button.addEventListener("click",()=>{if(!busy&&aiPending&&workspace.current!=="direct"){clearMotionProposal("Unapplied proposal discarded when leaving Direct.");availability();}});
+for(const button of document.querySelectorAll("#motion-workspaces button"))button.addEventListener("click",()=>{if(!busy&&aiPending&&workspace.current!=="direct"){notice(aiPending.localTest?"Local playback test is temporary. Discard it before export.":"Animation proposal retained. Apply it to export, or discard it explicitly.");availability();}});
+$("export-apply-proposal").onclick=()=>{$("motion-ai-accept").click();};
+$("export-discard-proposal").onclick=()=>{$("motion-ai-discard").click();};
 $("proposal-apply-main").onclick=()=>$("motion-ai-accept").click();
 $("proposal-discard-main").onclick=()=>$("motion-ai-discard").click();
 $("motion-test-local").onclick=()=>{
@@ -475,12 +482,19 @@ $("export-share").onclick=async()=>{
 };
 $("export-format").onchange=()=>{$("export-fps").disabled=busy||!session||$("export-format").value==="gif";$("video-hint").textContent=$("export-format").value==="gif"?"GIF · 12 fps, maximum 480 px, 256 colors, opaque background.":"Automatic prefers frame-by-frame MP4 when available; compatibility capture needs a visible tab.";};
 $("export-video").onclick=async()=>{
- if(!session||busy||aiPending)return;stop();clearExportResult();busy=true;videoAbort=new AbortController();const status=$("export-status");status.dataset.attempt=String(Number(status.dataset.attempt)+1);exportStatus("rendering","Rendering animation locally…");availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Rendering animation locally. Keep this tab open.");
+ if(!session||busy||aiPending)return;stop();
+ let motion;
+ try{motion=inspectExportMotion(scene,renderer,$("video-background").value);}
+ catch(e){exportStatus("failed","Source-motion check failed: "+e.message);notice(e.message,true);return;}
+ if(!motion.motion&&!confirm("No visible movement was detected in the committed scene ("+motion.samples+" sampled frames). Export a possibly static animation anyway? Cancel to return to Direct and apply or create movement.")){
+  exportStatus("idle","No visible source motion detected. Apply animation in Direct or add movement before exporting.");notice("Export not started: no visible movement detected in committed scene.",true);return;
+ }
+ clearExportResult();busy=true;videoAbort=new AbortController();const status=$("export-status");status.dataset.attempt=String(Number(status.dataset.attempt)+1);exportStatus("rendering","Rendering animation locally…");availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Rendering animation locally. Keep this tab open.");
  try{
   const [width,height]=cameraFrameDimensions(scene),background=$("video-background").value;
   const result=await exportMotionAnimation(renderer,{width,height,durationMs:scene.durationMs,background,format:$("export-format").value,edge:Number($("export-size").value),fps:Number($("export-fps").value),signal:videoAbort.signal,onProgress:v=>{$("video-progress").value=v;}});
   exportStatus("verifying","Checking encoded animation…");notice("Checking encoded animation…");
-  const verification=await verifyExport(result,renderer,scene.durationMs,background,videoAbort.signal);
+  const verification=await verifyExport(result,renderer,scene.durationMs,background,videoAbort.signal,motion);
   $("video-progress").value=1;setExportResult(result,verification);
   exportStatus("ready","Animation ready. Preview, then download or share.");notice("Animation ready. Play the exported file below, then select Download or Share.");
  }catch(e){exportStatus("failed",e.message);notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}

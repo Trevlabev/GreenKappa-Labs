@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {crc32} from "../motion-export.mjs";
+import {securityHeaders} from "../worker/auth.mjs";
 function unzip(bytes){
  const entries=new Map();let at=0;
  while(bytes.readUInt32LE(at)===0x04034b50){
@@ -52,7 +53,10 @@ try{
  console.log("Motion Assist preview PASS: actual exported ZIP, independent master recomposition, animated pixels, sidecar roundtrip and source mismatch refusal.");
  await page.locator("#motion-start").fill("2");await page.locator("#motion-end").fill("1");await page.locator("#export-motion").click();await page.locator("#motion-status").filter({hasText:"Motion package failed"}).waitFor();assert.equal(await page.locator("#export-motion").isEnabled(),true);
  const editor=await context.newPage();const editorErrors=[],exportDiagnostics=[];editor.on("pageerror",e=>editorErrors.push(e.message));editor.on("console",m=>{if(m.type()==="error")exportDiagnostics.push(m.text());});editor.on("dialog",d=>d.accept());
- await editor.goto("http://127.0.0.1:8765/motion-assist.html");
+ // Apply the production response header as well as the page's own meta CSP.
+ await editor.route("**/motion-assist.html",async route=>{const upstream=await route.fetch();const policy=securityHeaders(new Response(null),{motionMedia:true}).headers;await route.fulfill({response:upstream,headers:{...upstream.headers(),"content-security-policy":policy.get("content-security-policy")}});});
+ const motionResponse=await editor.goto("http://127.0.0.1:8765/motion-assist.html");
+ assert.match(motionResponse.headers()["content-security-policy"],/media-src 'self' blob:/);
  const csp=await editor.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
  assert.match(csp,/media-src 'self' blob:/,"Encoded local video previews must be permitted by CSP");
  assert.match(csp,/connect-src 'self' blob:/,"Local blob reads must be permitted, without remote network permissions");
@@ -185,7 +189,13 @@ try{
  await direct.locator("#motion-ai-image").check();await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});assert.equal(aiRequests.length,2);assert.match(aiRequests[1].image,/^data:image\/jpeg;base64,/);
  await scrubDraft(250);const acceptedDraft=await mainPixels();
  await direct.setViewportSize({width:390,height:844});assert.equal(await direct.locator("#proposal-apply-main").isVisible(),true);assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await direct.locator("#proposal-apply-main").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();
+ await direct.locator('[data-workspace="export"]').click();
+ assert.equal(await direct.locator("#proposal-stage-label").isVisible(),true,"Switching to Export must not discard the pending animation");
+ assert.equal(await direct.locator("#export-video").isEnabled(),false);
+ assert.equal(await direct.locator("#export-apply-proposal").isVisible(),true);
+ await direct.locator("#export-apply-proposal").click();await direct.locator("#motion-notice").filter({hasText:"AI choreography applied"}).waitFor();
+ assert.equal(await direct.locator("#export-video").isEnabled(),true);
+ await direct.locator('[data-workspace="direct"]').click();
  await direct.locator("#scrub").evaluate((el)=>{el.value="250";el.dispatchEvent(new Event("input",{bubbles:true}));});assert.equal(await mainPixels(),acceptedDraft,"Accepted scene must render exactly the reviewed frame");
  const aiFrame=direct.waitForEvent("download");await direct.locator("#save-frame").click();const aiPng=await readFile(await (await aiFrame).path());
  const pngComparison=await direct.evaluate(async bytes=>{const image=await createImageBitmap(new Blob([Uint8Array.from(bytes)],{type:"image/png"})),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0,128,128);const a=g.getImageData(0,0,128,128).data;g.clearRect(0,0,128,128);g.drawImage(document.getElementById("motion-canvas"),0,0,128,128);const b=g.getImageData(0,0,128,128).data;let bad=0;for(let i=0;i<a.length;i+=4){const x=a[i+3],y=b[i+3];if(Math.abs(x-y)>32||[0,1,2].some(ch=>Math.abs(a[i+ch]*x-b[i+ch]*y)>32*255))bad++;}image.close();return bad/(128*128);},[...aiPng]);

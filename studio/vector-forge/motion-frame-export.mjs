@@ -1,7 +1,8 @@
 // Offline frame schedules and native-codec export. All artwork stays in this browser.
 import {muxAvc} from "./motion-mp4.mjs";
 import {createGif} from "./motion-gif.mjs";
-import {changedPixels} from "./motion-visibility.mjs";
+import {changedPixels,auditTimes} from "./motion-visibility.mjs";
+import {cameraFrameDimensions} from "./motion-camera.mjs";
 import {videoDimensions,videoFormat,recordMotionVideo} from "./motion-video.mjs";
 export function frameSchedule(durationMs,fps){
  if(!Number.isInteger(durationMs)||durationMs<1000||durationMs>30000||![12,15,24,30].includes(fps))throw Error("Invalid export duration or frame rate.");
@@ -76,9 +77,19 @@ export async function exportMotionAnimation(renderer,{width,height,durationMs,fo
   return {blob,extension:gif?"gif":"mp4",width:w,height:h,method:gif?"Frame-by-frame GIF":"Frame-by-frame MP4",fps:rate,frameCount:schedule.length};
  }finally{canvas.width=canvas.height=1;}
 }
-export async function verifyExport(result,renderer,durationMs,background,signal){
+export function inspectExportMotion(scene,renderer,background){
+ const [width,height]=cameraFrameDimensions(scene),scale=128/Math.max(width,height),canvas=document.createElement("canvas");
+ canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));
+ try{
+  const ctx=canvas.getContext("2d",{willReadFrequently:true}),times=auditTimes(scene);
+  let first=null,changed=0,peak=0;
+  for(const ms of times){paint(renderer,canvas,ms,background);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;if(first){const n=changedPixels(first,data,8);if(n>changed){changed=n;peak=ms;}}else first=data;}
+  return {motion:changed>=2,changed,samples:times.length,peak};
+ }finally{canvas.width=canvas.height=1;}
+}
+export async function verifyExport(result,renderer,durationMs,background,signal,sourceMotion=null){
  const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
- const ctx=canvas.getContext("2d",{willReadFrequently:true}),times=[0,.25,.5,.75,.97].map(t=>t*durationMs);
+ const ctx=canvas.getContext("2d",{willReadFrequently:true}),times=[...new Set([0,.25,.5,.75,.97].map(t=>t*durationMs).concat(sourceMotion?.peak===undefined?[]:[Math.min(durationMs*.999,sourceMotion.peak)]))].sort((a,b)=>a-b);
  const snapshot=()=>ctx.getImageData(0,0,128,128).data;let first=null,expected=0;
  try{
   for(const t of times){paint(renderer,canvas,t,background);const p=snapshot();if(first)expected=Math.max(expected,changedPixels(first,p,16));else first=p;}
@@ -89,11 +100,11 @@ export async function verifyExport(result,renderer,durationMs,background,signal)
      decoder=new ImageDecoder({data:await result.blob.arrayBuffer(),type:"image/gif"});await bounded(decoder.tracks.ready,8000,"GIF decode timed out",signal);
      const track=decoder.tracks.selectedTrack;if(!track||track.frameCount!==result.frameCount)throw Error("GIF frame count differs from rendered schedule.");
      let decoded=0,firstGif=null;
-     for(const i of [...new Set([0,Math.floor(track.frameCount/4),Math.floor(track.frameCount/2),Math.floor(track.frameCount*3/4),track.frameCount-1])]){
+     for(const i of [...new Set([0,Math.floor(track.frameCount/4),Math.floor(track.frameCount/2),Math.floor(track.frameCount*3/4),track.frameCount-1,...(sourceMotion?.peak===undefined?[]:[Math.min(track.frameCount-1,Math.round(sourceMotion.peak*result.fps/1000))])])]){
       const f=await bounded(decoder.decode({frameIndex:i}),8000,"GIF frame decode timed out",signal);try{if(f.image.displayWidth!==result.width||f.image.displayHeight!==result.height)throw Error("GIF dimensions differ.");ctx.clearRect(0,0,128,128);ctx.drawImage(f.image,0,0,128,128);const pixels=snapshot();if(firstGif)decoded=Math.max(decoded,changedPixels(firstGif,pixels,16));else firstGif=pixels;}finally{f.image.close();}
      }
      if(expected>=8&&decoded<2)throw Error("Export decoded as static despite visible source motion.");
-     return {status:expected>=8?"verified":"static",message:expected>=8?"GIF frame count and visible motion verified.":"GIF decoded; sampled source appears static."};
+     return {status:expected>=8&&decoded>=2?"verified":sourceMotion?.motion?"warning":"static",message:expected>=8&&decoded>=2?"GIF frame count and visible motion verified.":sourceMotion?.motion?"GIF decoded; source motion detected, but sampled output motion is inconclusive. Inspect the file.":"GIF decoded; sampled source appears static."};
     }
     img=new Image();img.src=url;await bounded(img.decode(),8000,"GIF could not be decoded",signal);
     if(img.naturalWidth!==result.width||img.naturalHeight!==result.height)throw Error("GIF dimensions differ.");
@@ -110,7 +121,7 @@ export async function verifyExport(result,renderer,durationMs,background,signal)
     ctx.clearRect(0,0,128,128);ctx.drawImage(video,0,0,128,128);const pixels=snapshot();if(firstVideo)decoded=Math.max(decoded,changedPixels(firstVideo,pixels,16));else firstVideo=pixels;
    }
    if(expected>=8&&decoded<2)throw Error("Export decoded as static despite visible source motion.");
-   return {status:expected>=8?"verified":"static",message:expected>=8?"Video decoded with expected dimensions, duration and visible frame differences.":"Video decoded; sampled source appears static."};
+   return {status:expected>=8&&decoded>=2?"verified":sourceMotion?.motion?"warning":"static",message:expected>=8&&decoded>=2?"Video decoded with expected dimensions, duration and visible frame differences.":sourceMotion?.motion?"Video decoded; source motion detected, but sampled output motion is inconclusive. Inspect the file.":"Video decoded; sampled source appears static."};
   }finally{if(video){video.pause();video.removeAttribute("src");video.load();}if(img)img.src="";decoder?.close();URL.revokeObjectURL(url);}
  }finally{canvas.width=canvas.height=1;}
 }

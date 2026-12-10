@@ -67,6 +67,15 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  assert.equal(await authorize(get("/","__Host-vf_session="+"0".repeat(64)),env),null);
  assert.equal(await authorize(get("/",cookie+"; "+cookie),env),null);
  assert.equal((await worker.fetch(get("/app.mjs",cookie),env)).headers.get("cache-control"),"no-store, private");
+ // Authenticated production response policy: the HTML meta CSP cannot loosen this header.
+ for(const path of ["/motion-assist","/motion-assist.html"]){
+  const r=await worker.fetch(get(path,cookie),env),csp=r.headers.get("content-security-policy");
+  assert.equal(r.status,200);assert.match(csp,/media-src 'self' blob:;/);assert.match(csp,/connect-src 'self' blob:;/);
+  assert.match(csp,/script-src 'self';/);assert.match(csp,/frame-ancestors 'none';/);
+  assert.equal((await worker.fetch(get(path),env)).headers.get("location"),"/login");
+ }
+ for(const path of ["/","/app.mjs","/login"]){const csp=(await worker.fetch(get(path,cookie),env)).headers.get("content-security-policy");assert.ok(csp);assert.doesNotMatch(csp,/media-src[^;]*blob:|connect-src[^;]*blob:/);}
+
  assert.deepEqual(await (await worker.fetch(get("/api/session",cookie),env)).json(),{role:"artist"});
  const motionPost=(origin=site,sessionCookie=cookie,body={})=>new Request(site+"/api/ai/motion",{method:"POST",headers:{origin,cookie:sessionCookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
  assert.equal((await worker.fetch(motionPost(site,""),env)).status,401);

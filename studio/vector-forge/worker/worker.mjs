@@ -124,7 +124,7 @@ export default {
   const auth=await authRoute(request,env);if(auth)return auth;
   const identity=await authorize(request,env);if(!identity)return lockedResponse(request);
   if(url.pathname==="/api/session"&&request.method==="GET")return json({role:identity.role});
-  if(!url.pathname.startsWith("/api/")){if(!env.ASSETS)return fail("Studio assets unavailable.",503);return securityHeaders(await env.ASSETS.fetch(request));}
+  if(!url.pathname.startsWith("/api/")){if(!env.ASSETS)return fail("Studio assets unavailable.",503);return securityHeaders(await env.ASSETS.fetch(request),{motionMedia:["/motion-assist","/motion-assist.html"].includes(url.pathname)});}
   if(url.pathname==="/api/assets"&&["GET","POST"].includes(request.method)){
    if(!env.LIBRARY)return fail("Shared library is not configured.",503);
    try{
