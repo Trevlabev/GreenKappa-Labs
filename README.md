@@ -27,7 +27,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/tools/inklith/` | INKLITH product family | Lite private alpha; flagship development |
 | `/tools/kappadex/` | KappaDex Live streaming companion | Local prototype and public preview |
 | `/media/` | Studio introduction, two published essays and Lab Notes | Public publishing hub |
-| `/live/` | Live entertainment, community programming and KappaDex creator technology | Programming in development; no announced broadcast dates |
+| `/live/` | Live entertainment, community programming and KappaDex creator technology | Hark’s December 12, 2026 Rejuvenation stream announced; Winds & Waves date TBA |
 | `/work/` | Portfolio and case studies | Public-facing site |
 | `/journal/` | Development notes | First entry implemented |
 
