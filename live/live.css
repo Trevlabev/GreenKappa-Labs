@@ -58,3 +58,28 @@
 @media(max-width:900px){.gkl-live .live-hero,.gkl-live .live-feature,.gkl-live .live-community{grid-template-columns:1fr}.gkl-live .live-visual{max-width:640px;width:100%}.gkl-live .live-community .live-actions{justify-content:flex-start}.gkl-live .live-series-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gkl-live .live-section-head{grid-template-columns:1fr;gap:.8rem}}
 @media(max-width:560px){.gkl-live .live-series-grid{grid-template-columns:1fr}.gkl-live .live-schedule{grid-template-columns:1fr;gap:1rem}.gkl-live .live-schedule .live-button{justify-self:start}.gkl-live .live-actions{flex-direction:column;align-items:stretch}.gkl-live .live-hero{padding-top:1.6rem}.gkl-live .live-wordmark{margin-bottom:1.3rem}.gkl-live .live-visual{border-radius:12px}.gkl-live .live-footer span{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.gkl-live *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* LIVE identity: one short entrance, then static. */
+.gkl-live .live-logo-stage{display:grid;place-items:center;min-height:clamp(220px,30vw,380px);position:relative;isolation:isolate;overflow:hidden}
+.gkl-live .live-logo-stage::before,.gkl-live .live-logo-stage::after{content:"";position:absolute;width:min(78%,330px);aspect-ratio:1;border:1px solid #80c8a255;border-radius:50%;z-index:-1;animation:live-signal 1.65s ease-out both}
+.gkl-live .live-logo-stage::after{width:min(92%,390px);border-style:dashed;animation-delay:.15s}
+.gkl-live .live-logo-lockup{display:grid;justify-items:center;gap:.85rem;text-align:center;max-width:100%;padding:1rem;animation:live-ident-in .85s cubic-bezier(.2,.8,.2,1) both}
+.gkl-live .live-logo-lockup img{width:clamp(88px,13vw,150px);height:auto;display:block;background:#edf1e9;border-radius:22%;padding:12px;animation:live-emblem-in .9s cubic-bezier(.2,.8,.2,1) both}
+.gkl-live .live-logo-lockup strong{font-size:clamp(1.5rem,3.1vw,2.8rem);font-weight:850;letter-spacing:-.055em;line-height:1;white-space:normal}
+.gkl-live .live-logo-lockup .live-logo-live{display:inline-flex;gap:.5rem;align-items:center;border:1px solid #b7f3a2;border-radius:6px;padding:.38rem .65rem;color:#b7f3a2;font-family:var(--gkl-mono,monospace);font-size:clamp(1rem,2.1vw,1.5rem);font-weight:800;letter-spacing:.14em;animation:live-ident-in .6s .35s ease-out both}
+.gkl-live .live-logo-live::before{content:"";width:.5em;height:.5em;border-radius:50%;background:currentColor}
+@keyframes live-ident-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes live-emblem-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+@keyframes live-signal{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:scale(1)}}
+.gkl-live .live-events{display:grid;gap:1rem}
+.gkl-live .live-event{display:grid;grid-template-columns:minmax(105px,145px) minmax(0,1fr) auto;gap:clamp(1rem,3vw,2rem);align-items:center;border:1px solid var(--live-line);border-radius:12px;padding:clamp(1.15rem,3vw,2rem);background:var(--live-panel)}
+.gkl-live .live-event-featured{border-color:#83b68e;background:linear-gradient(115deg,#213e2b,#142820 70%)}
+.gkl-live .live-event-date{border-right:1px solid var(--live-line);padding-right:1rem;display:grid;gap:.3rem;align-content:center;color:var(--live-accent)}
+.gkl-live .live-event-date strong{font-size:clamp(1.6rem,3vw,2.5rem);letter-spacing:-.055em;line-height:1.1}
+.gkl-live .live-event-date span{font-size:.75rem;color:var(--live-muted);letter-spacing:.08em;text-transform:uppercase}
+.gkl-live .live-event p:not(.live-kicker){margin:.5rem 0 0;color:var(--live-muted)}
+.gkl-live .live-event .live-kicker{margin-bottom:.45rem}
+.gkl-live .live-event h3{font-size:clamp(1.35rem,2.6vw,2rem)}
+.gkl-live .live-schedule-note{font-size:.85rem;color:var(--live-muted);margin:1rem 0 0}
+@media(max-width:760px){.gkl-live .live-event{grid-template-columns:1fr}.gkl-live .live-event-date{border-right:0;border-bottom:1px solid var(--live-line);padding:0 0 .85rem}.gkl-live .live-event .live-button{justify-self:start}}
+@media(prefers-reduced-motion:reduce){.gkl-live .live-logo-stage::before,.gkl-live .live-logo-stage::after,.gkl-live .live-logo-lockup,.gkl-live .live-logo-lockup img,.gkl-live .live-logo-live{animation:none!important;opacity:1;transform:none}}
