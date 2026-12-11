@@ -6,7 +6,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 
 | Route | Function | Status |
 | --- | --- | --- |
-| `/` | Filtered fourteen-slide gallery, five studio disciplines, studio introduction and product discovery | Public-facing site |
+| `/` | Filtered fourteen-slide gallery, six studio disciplines, studio introduction and product discovery | Public-facing site |
 | `/interactive/` | Interactive RPG software catalog | Public portfolio hub |
 | `/tablearc/` | Original TableArc local-first RPG engine | Active development |
 | `/tablearc-red/` | Standalone Cyberpunk RED AI-GM and operations-console project | v0.5.0 source prototype; Windows acceptance pending |
@@ -27,6 +27,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/tools/inklith/` | INKLITH product family | Lite private alpha; flagship development |
 | `/tools/kappadex/` | KappaDex Live streaming companion | Local prototype and public preview |
 | `/media/` | Studio introduction, two published essays and Lab Notes | Public publishing hub |
+| `/live/` | Live entertainment, community programming and KappaDex creator technology | Programming in development; no announced broadcast dates |
 | `/work/` | Portfolio and case studies | Public-facing site |
 | `/journal/` | Development notes | First entry implemented |
 
