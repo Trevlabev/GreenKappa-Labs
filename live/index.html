@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/studio-identity.css?v=20261209-typography">
-  <link rel="stylesheet" href="/live/live.css?v=1">
+  <link rel="stylesheet" href="/live/live.css?v=2">
 </head>
 <body class="gkl-studio-identity gkl-live">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -35,40 +35,39 @@
     <section class="live-hero live-shell" aria-labelledby="live-title">
       <div class="live-hero-copy">
         <p class="live-kicker">GreenKappa Labs / Live entertainment &amp; community</p>
-        <div class="live-wordmark" aria-hidden="true">GreenKappa <span>LIVE<i></i></span></div>
+        <div class="live-wordmark">GreenKappa <span>LIVE<i aria-hidden="true"></i></span></div>
         <h1 id="live-title">Play is better<br> <em>together.</em></h1>
         <p class="live-lede">Games, good company, unexpected moments. A home for shared adventures, live experiments and the wonderfully unpredictable things that happen when people play together.</p>
-        <div class="live-actions"><a class="live-button live-primary" href="https://www.youtube.com/@GreenkappaLabs">Follow the studio on YouTube <span aria-hidden="true">↗</span></a><a class="live-button" href="#schedule">Explore programming <span aria-hidden="true">↓</span></a></div>
-        <p class="live-note"><span class="live-indicator" aria-hidden="true"></span> Programming in development. Broadcast dates have not been announced here.</p>
+        <div class="live-actions"><a class="live-button live-primary" href="https://www.twitch.tv/xharkint">Follow Hark on Twitch <span aria-hidden="true">↗</span></a><a class="live-button" href="#schedule">Explore programming <span aria-hidden="true">↓</span></a></div>
+        <p class="live-note"><span class="live-indicator" aria-hidden="true"></span> Featuring Hark’s Pokémon adventures — see the announced stream schedule below.</p>
       </div>
-      <div class="live-visual" aria-label="Abstract broadcast identity" role="img">
-        <div class="live-visual-top"><span>GKL / LIVE</span><span>01 — SIGNAL</span></div>
-        <svg viewBox="0 0 520 390" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="signal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b7f3a2"/><stop offset="1" stop-color="#48aa85"/></linearGradient>
-            <pattern id="signal-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#426454" stroke-opacity=".4"/></pattern>
-          </defs>
-          <rect x="1" y="1" width="518" height="388" rx="24" fill="url(#signal-grid)"/>
-          <circle cx="260" cy="195" r="150" fill="none" stroke="#537764" stroke-dasharray="3 8"/>
-          <circle cx="260" cy="195" r="117" fill="#173c2e" stroke="#80c8a2" stroke-opacity=".5"/>
-          <path d="M165 111a125 125 0 0 0 0 168M355 111a125 125 0 0 1 0 168M139 82a165 165 0 0 0 0 226M381 82a165 165 0 0 1 0 226" stroke="url(#signal)" stroke-width="7" stroke-linecap="round" fill="none"/>
-          <rect x="184" y="143" width="152" height="104" rx="23" fill="#0b1713" stroke="#a6e6aa" stroke-width="3"/>
-          <path d="M239 168l50 27-50 27z" fill="url(#signal)"/>
-          <path d="M45 195h45m340 0h45M260 26v20m0 298v20" stroke="#dab87d" stroke-width="2"/>
-          <path d="M45 57h28v-28m374 0v28h28M45 333h28v28m374 0v-28h28" fill="none" stroke="#80c8a2" stroke-width="2"/>
-          <circle cx="449" cy="57" r="4" fill="#dab87d"/>
-          <circle cx="72" cy="333" r="4" fill="#dab87d"/>
-        </svg>
-        <div class="live-visual-bottom"><span>PLAY / CONNECT / CREATE</span><span>STUDIO SIGNAL</span></div>
+      <div class="live-visual" role="img" aria-label="GreenKappa LIVE animated studio identity">
+        <div class="live-visual-top" aria-hidden="true"><span>GKL / LIVE</span><span>01 — SIGNAL</span></div>
+        <div class="live-logo-stage" aria-hidden="true">
+          <div class="live-logo-lockup">
+            <img src="/assets/greenkappa-logo.png" alt="">
+            <strong>GreenKappa</strong>
+            <span class="live-logo-live">LIVE</span>
+          </div>
+        </div>
+        <div class="live-visual-bottom" aria-hidden="true"><span>PLAY / CONNECT / CREATE</span><span>STUDIO SIGNAL</span></div>
       </div>
     </section>
     <section class="live-section live-shell" id="schedule" aria-labelledby="schedule-title">
-      <div class="live-section-head"><div><p class="live-kicker">01 / On air &amp; upcoming</p><h2 id="schedule-title">The next session.</h2></div><p>The place to find announced streams, community sessions and special events.</p></div>
-      <div class="live-schedule">
-        <div class="live-schedule-symbol" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="32" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 20h36M16 6v9m16-9v9M14 28h6m8 0h6m-20 6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <div><h3>No sessions announced yet.</h3><p>Check back for confirmed programming, or follow the GreenKappa Labs channel for published updates. This page does not currently track live broadcast status.</p></div>
-        <a class="live-button" href="https://www.youtube.com/@GreenkappaLabs">Studio channel <span aria-hidden="true">↗</span></a>
+      <div class="live-section-head"><div><p class="live-kicker">01 / On air &amp; upcoming</p><h2 id="schedule-title">Hark is going live.</h2></div><p>Our featured Pokémon streams and upcoming adventures.</p></div>
+      <div class="live-events">
+        <article class="live-event live-event-featured" aria-labelledby="rejuvenation-title">
+          <div class="live-event-date"><span>Saturday</span><strong><time datetime="2026-12-12">DEC 12</time></strong><span>2026 · Time TBA</span></div>
+          <div><p class="live-kicker">Featured stream / Hark</p><h3 id="rejuvenation-title">Pokémon Rejuvenation</h3><p>Join Hark for a live adventure through Pokémon Rejuvenation, an unofficial fan-made Pokémon game. Follow the journey, discover new encounters and share the surprises as they happen.</p></div>
+          <a class="live-button live-primary" href="https://www.twitch.tv/xharkint">Hark on Twitch <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="live-event" aria-labelledby="winds-waves-title">
+          <div class="live-event-date"><span>Upcoming</span><strong>TBA</strong><span>Date to be announced</span></div>
+          <div><p class="live-kicker">Future stream / Hark</p><h3 id="winds-waves-title">Pokémon Winds &amp; Waves</h3><p>A completely blind live playthrough with Hark. No spoilers, no advance discoveries — experience the adventure alongside him. Stream dates will be announced separately.</p></div>
+          <a class="live-button" href="https://www.twitch.tv/xharkint">Follow for updates <span aria-hidden="true">↗</span></a>
+        </article>
       </div>
+      <p class="live-schedule-note">Stream timing is subject to change. Visit Hark’s Twitch channel for actual broadcast availability. Pokémon-related programming is independent and unofficial.</p>
     </section>
     <section class="live-section live-shell" id="programming" aria-labelledby="programming-title">
       <div class="live-section-head"><div><p class="live-kicker">02 / Programming in development</p><h2 id="programming-title">More than a stream.</h2></div><p>Three directions for live experiences, each built around the people sharing them.</p></div>
