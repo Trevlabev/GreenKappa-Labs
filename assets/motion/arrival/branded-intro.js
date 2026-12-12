@@ -14,7 +14,7 @@ const video=document.createElement("video");video.muted=true;video.defaultMuted=
 const controls=document.createElement("div");controls.className="gkl-intro-controls";
 const sound=document.createElement("button");sound.type="button";sound.textContent="Enable sound";sound.setAttribute("aria-pressed","false");
 const skip=document.createElement("button");skip.type="button";skip.textContent="Skip intro";skip.autofocus=true;
-const fallback=document.createElement("div");fallback.className="gkl-intro-fallback";const mark=document.createElement("img");if(tag.dataset.poster)mark.src=tag.dataset.poster;mark.alt="";const label=document.createElement("strong");label.textContent=tag.dataset.title||id;fallback.append(mark,label);controls.append(sound,skip);dialog.append(fallback,video,controls);document.body.prepend(dialog);
+const fallback=document.createElement("div");fallback.className="gkl-intro-fallback";const mark=document.createElement("img");if(tag.dataset.poster)mark.src=tag.dataset.poster;mark.alt="";const label=document.createElement("strong");label.textContent=tag.dataset.title||id;fallback.append(mark,label);if(tag.dataset.silent!=="true")controls.append(sound);controls.append(skip);dialog.append(fallback,video,controls);document.body.prepend(dialog);
 const rate=Math.min(3,Math.max(1,Number(tag.dataset.rate)||1)),maxMs=Math.min(30000,Math.max(0,Number(tag.dataset.maxMs)||0));
 let done=false, closed=false, timer=0, fade=0, hard=0;
 function cleanup(){if(closed)return;closed=true;clearTimeout(timer);clearTimeout(fade);clearTimeout(hard);reduce.removeEventListener?.("change",motion);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pagehide",leave);if(dialog.open)dialog.close();video.pause();video.removeAttribute("src");video.load();dialog.remove()}
@@ -27,5 +27,5 @@ dialog.addEventListener("cancel",e=>{e.preventDefault();finish(true)});dialog.ad
 video.addEventListener("ended",()=>finish());video.addEventListener("error",()=>{if(done)return;clearTimeout(timer);timer=setTimeout(()=>finish(),1200)});
 video.addEventListener("playing",()=>{if(done)return;dialog.classList.add("gkl-intro-playing");clearTimeout(timer);timer=setTimeout(()=>finish(true),seconds*1000/rate+2000)},{once:true});
 reduce.addEventListener?.("change",motion);document.addEventListener("visibilitychange",visibility);window.addEventListener("pagehide",leave,{once:true});
-try{dialog.showModal();if(maxMs)hard=setTimeout(()=>finish(true),maxMs);timer=setTimeout(()=>finish(),maxMs||3000);video.src=src;video.playbackRate=rate;Promise.resolve(video.play()).catch(()=>{if(done)return;clearTimeout(timer);timer=setTimeout(()=>finish(),1400)})}catch{finish(true)}
+try{dialog.showModal();if(maxMs)hard=setTimeout(()=>finish(true),maxMs);const startupMs=tag.dataset.startupMs?Math.min(maxMs||3000,Math.max(300,Number(tag.dataset.startupMs)||3000)):(maxMs||3000);timer=setTimeout(()=>finish(),startupMs);video.src=src;video.playbackRate=rate;Promise.resolve(video.play()).catch(()=>{if(done)return;clearTimeout(timer);timer=setTimeout(()=>finish(),1400)})}catch{finish(true)}
 })();
