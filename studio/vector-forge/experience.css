@@ -428,3 +428,11 @@ body.experience.experience-distraction-free main{grid-row:1!important;grid-templ
 body.experience.experience-distraction-free .workspace .viewport{padding:4px!important}
 body.experience.experience-distraction-free .experience-focus-exit:not([hidden]){display:flex;position:absolute;top:8px;right:8px;z-index:30;min-height:44px;opacity:.88}
 }
+
+/* I2 circular hue control: one canonical HSV model, square SV field, accessible sliders retained. */
+body.experience .experience-color-disc{position:relative;flex:none;width:min(184px,100%);aspect-ratio:1;margin:4px auto 8px;isolation:isolate}
+body.experience .experience-hue-wheel{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);touch-action:none;cursor:crosshair}
+body.experience .experience-hue-wheel::before{content:"";position:absolute;inset:16%;border-radius:50%;background:var(--panel);pointer-events:none}
+body.experience .experience-hue-indicator{position:absolute;inset:0;transform:rotate(var(--wheel-angle,0deg));pointer-events:none}
+body.experience .experience-hue-indicator::before{content:"";position:absolute;left:50%;top:8%;width:17px;height:17px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #000}
+body.experience .experience-color-disc .experience-sv{position:absolute;inset:27%;height:auto;z-index:1;border-radius:5px}

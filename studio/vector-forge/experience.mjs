@@ -27,6 +27,10 @@ export const PAINT_FIELDS=Object.freeze({
  "raster-paint":["brush-size","brush-opacity","brush-color"],
  "raster-erase":["brush-size","brush-opacity",null]
 });
+export function hueFromPoint(dx,dy){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<1e-6)return null;
+ return Math.min(359.99,((Math.atan2(dx,-dy)*180/Math.PI)%360+360)%360);
+}
 export function hexToHSV(hex){
  if(!/^#[0-9a-f]{6}$/i.test(hex))throw Error("Invalid ink color");
  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
@@ -176,6 +180,8 @@ export function installExperience(doc=document){
  const inkLabel=make("span","experience-ink-label","Ink");ink.s.replaceChildren(swatch,inkLabel);
  const colorPreview=make("div","experience-color-preview");
  const sv=make("div","experience-sv");sv.setAttribute("aria-hidden","true");const dot=make("span","experience-sv-dot");sv.append(dot);
+ const disc=make("div","experience-color-disc"),wheel=make("div","experience-hue-wheel"),wheelIndicator=make("span","experience-hue-indicator");
+ wheel.setAttribute("aria-hidden","true");wheel.append(wheelIndicator);disc.append(wheel,sv);
  const hue=make("input","experience-hue");hue.type="range";hue.min="0";hue.max="359.99";hue.step=".01";hue.setAttribute("aria-label","Ink hue");
  const saturation=make("input"),value=make("input");for(const [el,label] of [[saturation,"Ink saturation"],[value,"Ink brightness"]]){el.type="range";el.min="0";el.max="100";el.step=".1";el.setAttribute("aria-label",label);}
  const nativeColor=make("input");nativeColor.type="color";nativeColor.setAttribute("aria-label","Exact ink color");
@@ -208,11 +214,11 @@ export function installExperience(doc=document){
  for(const field of rgbFields)field.addEventListener("change",()=>{const values=rgbFields.map(f=>Number(f.value));if(rgbFields.some(f=>!f.value.trim())||values.some(v=>!Number.isInteger(v)||v<0||v>255)){colorError.textContent="RGB channels must be integers from 0 to 255.";return;}colorError.textContent="";applyInkChoice("#"+values.map(v=>v.toString(16).padStart(2,"0")).join(""));});
 
  const labeled=(label,el)=>{const l=make("label","experience-field",label);l.append(el);return l;};
- ink.content.append(inkHeader,sv,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
+ ink.content.append(inkHeader,disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
  const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Advanced color & palettes",()=>route("color")));renderRecent();
  let inkSource=null,inkHSV=[0,0,0],lastInk=null;
  function renderInk(){
-  const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
+  const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;wheel.style.setProperty("--wheel-angle",h+"deg");sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
  }
  function setInk(c,coordinates=null){
   const src=inkSource&&$(inkSource);if(!src)return;
@@ -224,9 +230,12 @@ export function installExperience(doc=document){
  nativeColor.addEventListener("change",()=>applyInkChoice(nativeColor.value));
  let colorPointer=null;
  function pointInk(e){const rect=sv.getBoundingClientRect();if(!rect.width||!rect.height)return;const clamp=n=>Math.max(0,Math.min(1,n)),coords=[inkHSV[0],clamp((e.clientX-rect.left)/rect.width),1-clamp((e.clientY-rect.top)/rect.height)];setInk(hsvToHex(...coords),coords);}
- sv.addEventListener("pointerdown",e=>{if(e.button!==0||colorPointer!==null)return;colorPointer=e.pointerId;sv.setPointerCapture(e.pointerId);pointInk(e);});
- sv.addEventListener("pointermove",e=>{if(e.pointerId===colorPointer)pointInk(e);});
- for(const event of ["pointerup","pointercancel","lostpointercapture"])sv.addEventListener(event,e=>{if(e.pointerId===colorPointer)colorPointer=null;});
+ function pointHue(e){const r=wheel.getBoundingClientRect();if(!r.width||!r.height)return;const h=hueFromPoint((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);if(h===null)return;const coords=[h,inkHSV[1],inkHSV[2]];setInk(hsvToHex(...coords),coords);}
+ for(const [surface,update] of [[sv,pointInk],[wheel,pointHue]]){
+  surface.addEventListener("pointerdown",e=>{if(e.button!==0||colorPointer!==null||!inkSource)return;if(surface===wheel){const r=wheel.getBoundingClientRect(),radius=Math.hypot((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);if(radius<.33||radius>.5)return;}e.preventDefault();colorPointer={id:e.pointerId,surface,source:inkSource,prior:lastInk};surface.setPointerCapture(e.pointerId);update(e);});
+  surface.addEventListener("pointermove",e=>{if(colorPointer?.id===e.pointerId&&colorPointer.surface===surface&&colorPointer.source===inkSource&&ink.d.open)update(e);});
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{const g=colorPointer;if(g?.id!==e.pointerId||g.surface!==surface)return;colorPointer=null;if(g.source===inkSource&&g.prior&&lastInk&&g.prior!==lastInk){previousInk=g.prior;rememberInk(lastInk);}});
+ }
  // The library temporarily hosts the actual tip, grain and preview nodes.
  // This preserves asset selection, canvas rendering and every existing handler.
  const library=menu("experience-brush-library","Brushes",rail),brushHost=make("div","experience-brush-host");
