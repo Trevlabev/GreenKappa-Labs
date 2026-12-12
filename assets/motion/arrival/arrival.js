@@ -10,7 +10,7 @@ const gameScene=Object.hasOwn(gameScenes,id)?gameScenes[id]:'';
 if(gameScene&&net?.effectiveType==='3g')return;
 const key=(gameScene?'gkl-game-arrival-v2:':'gkl-page-arrival-v1:')+id;
 // Cross-document section entries and refreshes always replay. Same-document hash changes do not rerun this script.
-try{if(!refresh&&!sectionEntry&&sessionStorage.getItem(key))return;}catch{}
+try{if(tag?.dataset.replay!=="true"&&!refresh&&!sectionEntry&&sessionStorage.getItem(key))return;}catch{}
 const dialog=document.createElement('dialog');if(typeof dialog.showModal!=='function')return;
 dialog.className='gkl-page-arrival';dialog.id='gkl-page-arrival';dialog.setAttribute('aria-label',title+' opening animation');
 let video=null,done=false,closed=false,deadline=0,fade=0,leaving=false;

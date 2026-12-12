@@ -5,3 +5,5 @@ Worldbuilding, narrative development and interactive storytelling. Original narr
 
 ## Opening correction
 3x Worlds playback, 3.5s absolute cap, no repeat-visit suppression, branded fallback before playback. FINITE opening retained; duplicate embedded film removed.
+
+Restored original 1.35-second catalog and dossier title intros, with replay enabled for normal page entries. Other divisions retain original behavior.
