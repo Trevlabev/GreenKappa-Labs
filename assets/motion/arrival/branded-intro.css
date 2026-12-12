@@ -1,0 +1,11 @@
+/* Responsive opening overlay. Video remains uncropped in all orientations. */
+.gkl-branded-intro:not([open]){display:none!important}
+.gkl-branded-intro[open]{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;box-sizing:border-box;display:grid;place-items:center;background:#f5f4ed;color:#132942;z-index:2147483647;opacity:1;transition:opacity .22s ease-out;overflow:hidden}
+.gkl-branded-intro[data-intro="worlds"]{background:#fbfaf3}
+.gkl-branded-intro::backdrop{background:transparent}
+.gkl-branded-intro video{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+.gkl-intro-controls{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding-left:12px}
+.gkl-intro-controls button{min-height:44px;padding:8px 16px;border:1px solid #132942;border-radius:999px;background:#fffdf8;color:#132942;font:600 14px/1.3 system-ui,sans-serif;cursor:pointer}
+.gkl-intro-controls button:focus-visible{outline:3px solid #885b27;outline-offset:3px}
+.gkl-branded-intro.gkl-intro-exit{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.gkl-branded-intro[open]{transition:none}}
