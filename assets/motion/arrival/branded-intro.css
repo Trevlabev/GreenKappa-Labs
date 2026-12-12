@@ -9,3 +9,6 @@
 .gkl-intro-controls button:focus-visible{outline:3px solid #885b27;outline-offset:3px}
 .gkl-branded-intro.gkl-intro-exit{opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.gkl-branded-intro[open]{transition:none}}
+
+/* Branded fallback visible immediately; video replaces it only after playback starts. */
+.gkl-branded-intro .gkl-intro-fallback{grid-area:1/1;display:grid;justify-items:center;align-content:center;gap:12px;width:min(76vw,420px);max-height:75dvh;animation:gkl-intro-mark .45s ease-out both;text-align:center}.gkl-intro-fallback img{width:min(65vw,310px,56dvh);height:auto;object-fit:contain;max-height:56dvh}.gkl-intro-fallback strong{font:700 clamp(1.1rem,3vw,1.7rem)/1.15 system-ui,sans-serif}.gkl-branded-intro video{grid-area:1/1;opacity:0}.gkl-branded-intro.gkl-intro-playing video{opacity:1}.gkl-branded-intro.gkl-intro-playing .gkl-intro-fallback{visibility:hidden}.gkl-intro-controls{z-index:2}@keyframes gkl-intro-mark{from{opacity:.25;transform:scale(.96)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.gkl-intro-fallback{animation:none!important}}
