@@ -5,13 +5,14 @@ export const WORKSPACES=Object.freeze([
  ["choreo","Choreograph","Build sequences, reusable recipes and editable motion blocks."],
  ["perform","Perform","Record a gesture or draw an editable route."],
  ["relationships","Relationships","Guide artwork roles, pivots, links and spring response."],
+ ["transform","Transform","Map source and destination artwork components into editable morphs."],
  ["camera","Camera","Set framing, cinematic movement and depth."],
  ["export","Export","Render a video or save editable assets."],
  ["advanced","Advanced","Inspect layers and numerical keyframes."]
 ].map(Object.freeze));
 export function mountMotionWorkspace(root=document){
  const nav=root.getElementById("motion-workspaces"),aside=root.querySelector("main>aside"),quick=aside.querySelector(".quick-motion"),panels=new Map();
- const items={direct:[quick.querySelector(".motion-director"),quick.querySelector("#quick-presets")],choreo:[quick.querySelector(".composer"),quick.querySelector(".block-editor")],perform:[root.querySelector(".perform-controls")],relationships:[quick.querySelector(".artwork-intelligence"),quick.querySelector(".linked-motion")],camera:[quick.querySelector(".cinematic-camera")],export:[aside.querySelector(".motion-output")],advanced:[aside.querySelector(".artwork-layers"),aside.querySelector("#advanced-motion")]};
+ const items={direct:[quick.querySelector(".motion-director"),quick.querySelector("#quick-presets")],choreo:[quick.querySelector(".composer"),quick.querySelector(".block-editor")],perform:[root.querySelector(".perform-controls")],relationships:[quick.querySelector(".artwork-intelligence"),quick.querySelector(".linked-motion")],transform:[quick.querySelector(".transform-controls")],camera:[quick.querySelector(".cinematic-camera")],export:[aside.querySelector(".motion-output")],advanced:[aside.querySelector(".artwork-layers"),aside.querySelector("#advanced-motion")]};
  if(!nav||Object.values(items).flat().some(x=>!x))throw Error("Motion workspace controls missing.");
  const shared=root.createElement("div");shared.className="motion-shared";for(const id of ["preset-target","clip-duration","preset-strength"])shared.append(root.getElementById(id).closest("label"));
  quick.replaceChildren();quick.append(shared);
@@ -24,7 +25,7 @@ export function mountMotionWorkspace(root=document){
  function activate(id,focus=false){if(!panels.has(id))return;current=id;
   for(const [key,p] of panels)p.hidden=key!==id;
   for(const b of buttons){b.setAttribute("aria-pressed",String(b.dataset.workspace===id));if(b.dataset.workspace===id&&focus)b.focus();}
-  aside.dataset.workspace=id;updateTimeline();
+  aside.dataset.workspace=id;shared.hidden=id==="transform";root.querySelector("main>.preview").hidden=id==="transform";root.getElementById("transform-preview").hidden=id!=="transform";updateTimeline();root.dispatchEvent(new CustomEvent("motion-workspace-change",{detail:id}));
  }
  for(const b of buttons)b.addEventListener("click",()=>{if(!b.disabled)activate(b.dataset.workspace);});
  advanced.addEventListener("toggle",updateTimeline);

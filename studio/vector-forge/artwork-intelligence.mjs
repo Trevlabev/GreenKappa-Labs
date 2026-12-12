@@ -1,3 +1,4 @@
+import {transformedBounds,boundsOverlapFraction,translation} from "./transform-tools.mjs";
 // Source-bound, artist-approved annotations and deterministic registration analysis.
 // Bounds describe original cropped assets, not semantic silhouettes or deformed geometry.
 export const ART_ROLES=Object.freeze(["unknown","focal","accent","structural","typography","background"]);
@@ -23,10 +24,8 @@ function suggestedRole(o,white){
  if(/\b(border|frame|base|outline)\b/.test(n))return ["structural","Layer name suggests a supporting structure."];
  return ["unknown","No reliable semantic inference from the layer name."];
 }
-function intersection(a,b){
- const w=Math.max(0,Math.min(a.origin[0]+a.asset.width,b.origin[0]+b.asset.width)-Math.max(a.origin[0],b.origin[0])),h=Math.max(0,Math.min(a.origin[1]+a.asset.height,b.origin[1]+b.asset.height)-Math.max(a.origin[1],b.origin[1]));
- return w*h/Math.min(a.asset.width*a.asset.height,b.asset.width*b.asset.height);
-}
+function cropBounds(o){return transformedBounds({x:0,y:0,width:o.asset.width,height:o.asset.height},translation(...o.origin));}
+function intersection(a,b){return boundsOverlapFraction(cropBounds(a),cropBounds(b));}
 export function analyzeArtwork(scene,whiteFields=[]){
  const layers=scene.objects.filter(o=>o.kind==="layer"),area=scene.source.width*scene.source.height;
  return layers.map((o,index)=>{

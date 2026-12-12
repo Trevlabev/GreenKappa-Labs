@@ -110,11 +110,37 @@ try{
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#key-list button").count(),1);
  await editor.locator("#redo-motion").click();assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.locator("#start").click();assert.equal(await editor.locator("#scrub").inputValue(),"0");
- await editor.locator("#play").click();let advanced=false;for(let attempt=0;attempt<100;attempt++){if(Number(await editor.locator("#scrub").inputValue())>40){advanced=true;break;}await new Promise(resolve=>setTimeout(resolve,25));}assert.ok(advanced,"Playback must advance within the bounded polling window");await editor.locator("#play").click();
+ // Require actual changing canvas pixels during uninterrupted playback, not merely a moving playhead.
+ const assertLivePlayback=async(label)=>{
+  await editor.locator("#start").click();
+  const canvasPixels=()=>editor.locator("#motion-canvas").evaluate(source=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.drawImage(source,0,0,128,128);return Array.from(g.getImageData(0,0,128,128).data);});
+  const first=await canvasPixels();let advanced=false,changed=0;
+  await editor.locator("#play").click();
+  try{
+   for(let attempt=0;attempt<100;attempt++){
+    const time=Number(await editor.locator("#scrub").inputValue());advanced ||= time>40;
+    const current=await canvasPixels();let count=0;
+    for(let i=0;i<first.length;i+=4)if(Math.max(Math.abs(first[i]-current[i]),Math.abs(first[i+1]-current[i+1]),Math.abs(first[i+2]-current[i+2]),Math.abs(first[i+3]-current[i+3]))>20)count++;
+    changed=Math.max(changed,count);
+    if(advanced&&changed>20)break;
+    await new Promise(resolve=>setTimeout(resolve,25));
+   }
+   assert.ok(advanced,label+": live playhead must advance");assert.ok(changed>20,label+": live canvas must visibly animate, changed pixels="+changed);
+  }finally{if(await editor.locator("#play").textContent()==="Pause")await editor.locator("#play").click();}
+ };
+ await assertLivePlayback("Committed keyframes");
  const saved=editor.waitForEvent("download");await editor.locator("#save-scene").click();const sidecar=await readFile(await (await saved).path());
  assert.equal(JSON.parse(sidecar.toString()).tracks[0].keys.length,2);
  await editor.locator("#scene-file").setInputFiles({name:"fixture.motion.json",mimeType:"application/json",buffer:sidecar});
  await editor.locator("#motion-notice").filter({hasText:"Motion scene restored"}).waitFor();
+ assert.equal(await editor.locator("#key-list button").count(),2);
+ await assertLivePlayback("Reopened motion scene");
+ const dirtyBeforeDiagnostic=await editor.locator("#dirty-state").textContent();
+ await editor.locator("#motion-diagnose-playback").click();
+ await editor.locator('#motion-playback-status[data-state="moving"]').waitFor({timeout:8000});
+ assert.match(await editor.locator("#motion-playback-status").textContent(),/displayed canvas pixels changed/);
+ if(await editor.locator("#play").textContent()==="Pause")await editor.locator("#play").click();
+ assert.equal(await editor.locator("#dirty-state").textContent(),dirtyBeforeDiagnostic,"Playback diagnostic must not modify saved animation");
  assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.setViewportSize({width:390,height:844});
  assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Phone editor must not overflow horizontally");
@@ -248,8 +274,45 @@ try{
  await direct.close();
  const stationary=await context.newPage();stationary.on("dialog",d=>d.dismiss());const stationErrors=[];stationary.on("pageerror",e=>stationErrors.push(e.message));await stationary.goto("http://127.0.0.1:8765/motion-assist.html");
  await stationary.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});await stationary.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor();
+ await stationary.locator("#motion-diagnose-playback").click();
+ await stationary.locator('#motion-playback-status[data-state="static"]').waitFor({timeout:10000});
+ assert.match(await stationary.locator("#motion-playback-status").textContent(),/No visible motion detected/);
+ if(await stationary.locator("#play").textContent()==="Pause")await stationary.locator("#play").click();
+ assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");
  await stationary.route("**/api/ai/motion",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({model:"mock-still",proposal:{summary:"Still camera",roles:[],blocks:[],links:[],paths:[],camera:{frame:"source",move:"still",strength:0,direction:"right",focus:"center",depth:[]}}})}));
  await stationary.locator(".behavior-options summary").click();await stationary.locator("#motion-ai-camera").check();await stationary.locator("#motion-ai-brief").fill("Animate this");await stationary.locator("#motion-ai-generate").click();await stationary.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await stationary.locator("#motion-ai-diagnostic").textContent(),/No visible motion detected/);await stationary.locator("#proposal-apply-main").click();assert.equal(await stationary.locator("#motion-ai-review").isVisible(),true);await stationary.locator("#proposal-discard-main").click();assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");assert.deepEqual(stationErrors,[]);await stationary.close();
+ // Dual-artwork Transform: use the existing verified fixture twice, exchange its two components.
+ const transform=await context.newPage();transform.on("dialog",d=>d.accept());const transformErrors=[];transform.on("pageerror",e=>transformErrors.push(e.message));await transform.goto("http://127.0.0.1:8765/motion-assist.html");
+ await transform.locator('[data-workspace="transform"]').click();
+ await transform.locator("#transform-source-file").setInputFiles({name:"source.zip",mimeType:"application/zip",buffer:originalBytes});
+ await transform.locator("#transform-source-layers input").first().waitFor();
+ await transform.locator("#transform-target-file").setInputFiles({name:"target.zip",mimeType:"application/zip",buffer:originalBytes});
+ await transform.locator("#transform-target-layers input").first().waitFor();
+ await transform.locator("#transform-source-layers input").first().check();await transform.locator("#transform-target-layers input").nth(1).check();
+ await transform.locator("#transform-add").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ const startTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());
+ await transform.locator("#transform-scrub").fill("1500");
+ const midTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(midTransform,startTransform);
+ await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);
+ await transform.locator("#transform-undo").click();assert.equal(await transform.locator("#transform-mappings button").count(),0);
+ await transform.locator("#transform-undo").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ assert.equal(await transform.locator("#transform-source-layers canvas").count(),2);
+ // Schedule an unmapped target reveal AFTER morph completion. Exact final artwork must remain unchanged.
+ await transform.locator("#transform-event-layers input").first().check();
+ await transform.locator("#transform-event-effect").selectOption("wipe-right");
+ await transform.locator("#transform-event-start").fill("3.1");await transform.locator("#transform-event-length").fill(".6");
+ await transform.locator("#transform-event-add").click();await transform.locator("#transform-status").filter({hasText:"1 reveal/exit event(s)"}).waitFor();
+ await transform.locator("#transform-scrub").fill("3000");const preReveal=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(preReveal,startTransform);
+ await transform.locator("#transform-scrub").fill("3400");const duringReveal=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(duringReveal,preReveal);
+ await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);
+ assert.equal(await transform.locator("#transform-timeline button").count(),2);
+ await transform.locator("#transform-duration").fill("5");await transform.locator("#transform-duration-apply").click();assert.equal(await transform.locator("#transform-scrub").getAttribute("max"),"5000");
+ const savedTransform=transform.waitForEvent("download");await transform.locator("#transform-save").click();const transformBytes=await readFile(await (await savedTransform).path());
+ assert.equal(JSON.parse(transformBytes.toString()).format,"inklith.motion-transform");assert.equal(JSON.parse(transformBytes.toString()).version,2);assert.equal(JSON.parse(transformBytes.toString()).events.length,1);
+ await transform.locator("#transform-open-plan").setInputFiles({name:"transform.json",mimeType:"application/json",buffer:transformBytes});
+ await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ await transform.locator('[data-workspace="direct"]').click();assert.equal(await transform.locator("#transform-preview").isVisible(),false);
+ assert.deepEqual(transformErrors,[]);await transform.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}

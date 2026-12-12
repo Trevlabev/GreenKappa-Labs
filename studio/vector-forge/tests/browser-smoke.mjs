@@ -46,6 +46,25 @@ async function run(engine,device,name){
   await page.waitForFunction(()=>document.getElementById("ai-message").textContent.includes("Refined candidate ready"));
   assert.equal(mockCalls,2);assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
   await page.locator("#ai-apply").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#b51145");await page.locator("#undo").click();assert.equal(await page.locator("#stage #vf-red-iris").getAttribute("fill"),"#ff3355");
+
+  // Synthetic lettering fixture: no workplace artwork or paid calls. Check exact target context,
+  // rejected invented targets, deterministic outline preview, preservation and undo/redo.
+  await page.unroute("**/api/ai/propose");
+  await tab("project");await page.locator("#import-svg").setInputFiles({name:"director-lettering.svg",mimeType:"image/svg+xml",buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect data-vf-label="Background" x="0" y="0" width="200" height="100" fill="#ffffff"/><path data-vf-label="Synthetic red logo" d="M10 10H190V55H10Z" fill="#ff0000"/><path data-vf-label="Subtitle glyph A" d="M20 70H90V90H20Z" fill="#333333"/><path data-vf-label="Subtitle glyph B" d="M100 70H180V90H100Z" fill="#333333"/></svg>')});
+  const logo=page.locator('#stage [data-vf-label="Synthetic red logo"]'),glyph=page.locator('#stage [data-vf-label="Subtitle glyph A"]'),background=page.locator('#stage [data-vf-label="Background"]');
+  await logo.waitFor();const logoD=await logo.getAttribute("d"),logoFill=await logo.getAttribute("fill"),oldD=await glyph.getAttribute("d"),backgroundId=await background.getAttribute("id");
+  let textCalls=0;await page.route("**/api/ai/propose",async route=>{
+   const b=route.request().postDataJSON(),registry=JSON.parse(b.context);assert.equal(registry.registryVersion,1);
+   const a=registry.regions.find(r=>r.label==="Subtitle glyph A"),g=registry.regions.find(r=>r.label==="Subtitle glyph B");
+   assert.ok(a?.bounds&&g?.bounds&&a.bounds[1]>=70&&g.bounds[1]>=70);
+   textCalls++;await route.fulfill({json:{proposal:{summary:"Replace subtitle",svg:"",operations:[{action:"replace_text",target:textCalls===1?"vf-invented":a.id,label:"",text:"is slow AF today.",colors:["#000000"],numbers:[]},{action:"delete",target:g.id,label:"",text:"",colors:[],numbers:[]}]},model:"mock"}});
+  });
+  await tab("ai");await page.locator("#ai-mode").selectOption("edit");await page.locator("#ai-selected").uncheck();await page.locator("#ai-prompt").fill('Replace subtitle with "is slow AF today."');await page.locator("#ai-submit").click();
+  await page.locator("#ai-message").filter({hasText:"unknown or noneditable region"}).waitFor();assert.equal(textCalls,1);assert.equal(await glyph.getAttribute("d"),oldD);
+  await page.locator("#ai-submit").click();await page.locator("#ai-apply").waitFor({state:"visible"});assert.equal(await glyph.getAttribute("d"),oldD);assert.equal(textCalls,2);
+  await page.locator("#ai-apply").click();const replacement=page.locator('#stage [data-vf-label="Replacement lettering (outlined sans-serif)"]');await replacement.waitFor();assert.ok((await replacement.getAttribute("d")).length>100);assert.equal(await replacement.getAttribute("fill"),"#000000");assert.equal(await logo.getAttribute("d"),logoD);assert.equal(await logo.getAttribute("fill"),logoFill);assert.equal(await background.getAttribute("id"),backgroundId);
+  await page.locator("#undo").click();assert.equal(await glyph.getAttribute("d"),oldD);await page.locator("#redo").click();await replacement.waitFor();await page.locator("#undo").click();await page.locator("#undo").click();await page.unroute("**/api/ai/propose");
+
   // A tiny raster fixture stays on device and becomes independent editable shapes.
   const fixture=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=24;c.height=24;const ctx=c.getContext("2d");ctx.fillStyle="#f00000";ctx.fillRect(0,0,12,24);ctx.fillStyle="#0044ee";ctx.fillRect(12,0,12,24);return c.toDataURL("image/png").split(",")[1];});
   await tab("project");await page.locator("#import-reference").setInputFiles({name:"local-fixture.png",mimeType:"image/png",buffer:Buffer.from(fixture,"base64")});await page.waitForFunction(()=>document.getElementById("reference").complete&&document.getElementById("reference").naturalWidth>0);

@@ -288,3 +288,143 @@ body.experience.phone-shell[data-phone-sheet=controls] .inspector .tabs{display:
 }
 
 body.experience .experience-reference-group{display:grid;gap:7px;padding:9px;border:1px solid var(--edge);border-radius:8px;min-width:0}body.experience .experience-reference-group h4{margin:0;font-size:13px;color:var(--ink)}body.experience .experience-reference-group .hint{margin:0}body.experience #experience-uploaded-reference .experience-reference-controls>label:first-child{border:1px solid var(--edge);border-radius:6px;padding:8px;min-height:44px}body.experience .experience-reference-group .portfolio-switch{margin:0}
+
+/* ICE-04: independent views over the same canonical controls. */
+body.experience .layer-view-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0 8px;min-width:0}body.experience .layer-view-switch button{min-width:0;min-height:44px;font-size:12px;padding:6px 3px}body.experience [data-layer-view=objects]>.ice-stack-only,body.experience [data-layer-view=objects]>.ice-selected-controls,body.experience [data-layer-view=properties]>.ice-stack-only,body.experience [data-layer-view=properties]>.experience-layer-batch,body.experience [data-layer-view=layers]>#layer-artistic-objects,body.experience [data-layer-view=properties]>#layer-artistic-objects{display:none!important}body.experience [data-layer-view=objects]>.experience-layer-batch{display:block}body.experience [data-layer-view=objects] #layer-artistic-objects{display:block}.logical-tree{display:grid;gap:4px;margin:8px 0;min-width:0}.logical-tree-entry{display:grid;gap:4px;min-width:0}.logical-tree-row{display:grid;grid-template-columns:38px minmax(0,1fr);gap:4px;align-items:center}.logical-tree-expand{width:38px;min-width:0;min-height:44px;padding:2px}.logical-tree-select{display:grid;gap:2px;justify-items:start;justify-content:stretch;text-align:left;min-width:0;padding:6px 8px;min-height:44px}.logical-tree-select strong,.logical-tree-select small{overflow-wrap:anywhere;max-width:100%}.logical-tree-select small{font-size:11px;font-weight:400}.logical-tree-children{display:grid;gap:4px;margin-left:10px;padding-left:6px;border-left:1px solid var(--edge);min-width:0}
+
+/* ICE-10: artist-first direct controls, preserving the existing workspace routes. */
+@media screen{
+body.experience .experience-art-tools:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:2px;min-width:0;align-items:center}
+body.experience .experience-art-command,body.experience .experience-art-tools summary{min-width:44px;width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:2px;padding:4px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--ink)}
+body.experience .experience-art-tools .ui-icon{width:22px;height:22px;flex:none}
+body.experience .experience-art-tools .experience-tool-text,body.experience .experience-art-tools .experience-ink-label{display:none}
+body.experience .experience-art-command[aria-pressed=true],body.experience .experience-active-tool{background:var(--raised);border-color:var(--edge);box-shadow:inset 0 -3px var(--experience-accent)}
+body.experience .experience-art-tools .experience-pop{left:auto;right:0;width:min(320px,calc(100vw - 24px));max-height:min(70dvh,620px)}
+body.experience .experience-art-tools :focus-visible,body.experience #experience-bar :focus-visible{outline:2px solid var(--experience-accent);outline-offset:2px}
+body.experience .experience-illustrate-bar #experience-layers{font-weight:750}
+}
+@media screen and (min-width:601px){
+body.experience .experience-illustrate-bar:not([hidden]){grid-template-columns:repeat(5,minmax(48px,auto)) minmax(0,1fr);gap:4px}
+body.experience .experience-illustrate-bar .experience-art-tools{justify-self:end;width:min(100%,340px)}
+}
+@media screen and (min-width:601px) and (max-width:900px){
+body.experience:has(.experience-illustrate-bar) .experience-illustrate-bar{grid-row:2;border-top:0;border-bottom:1px solid var(--edge)}
+body.experience:has(.experience-illustrate-bar) main{grid-row:3}
+body.experience:has(.experience-illustrate-bar) footer{grid-row:4}
+body.experience:has(.experience-illustrate-bar){grid-template-rows:auto auto minmax(0,1fr) auto}
+body.experience .experience-illustrate-bar .experience-menu{position:relative}
+body.experience .experience-illustrate-bar .experience-pop{position:absolute;inset:calc(100% + 6px) auto auto 0!important;width:min(300px,calc(100vw - 24px));max-height:min(65dvh,560px)}
+body.experience .experience-illustrate-bar #experience-edit .experience-pop,body.experience .experience-illustrate-bar #experience-view .experience-pop{inset:calc(100% + 6px) auto auto 0!important}
+body.experience .experience-illustrate-bar .experience-art-tools .experience-pop{position:fixed;inset:104px 8px auto auto!important;width:min(320px,calc(100vw - 24px))}
+}
+@media screen and (max-width:600px){
+body.experience .experience-illustrate-bar:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+body.experience .experience-illustrate-bar .experience-art-tools{grid-column:1/-1}
+body.experience .experience-illustrate-bar .experience-pop,body.experience .experience-illustrate-bar .experience-art-tools .experience-pop{position:fixed;inset:auto 8px calc(env(safe-area-inset-bottom) + 104px) 8px!important;width:auto;max-height:min(62dvh,520px)}
+}
+
+/* ICE-10B/C: compact layers, on-demand editing, persistent accessible history. */
+.object-more{display:none}
+@media screen{
+body.experience [data-panel=layers] .experience-layer-options:not([hidden]){display:flex;gap:6px;align-items:center;margin:4px 0}
+body.experience [data-panel=layers] .experience-layer-options button{min-height:44px}
+body.experience [data-panel=layers][data-layer-view=layers] .object-entry{grid-template-columns:minmax(0,1fr) 44px 44px;grid-template-rows:auto;gap:2px}
+body.experience [data-panel=layers][data-layer-view=layers] .object-entry .object-row{grid-column:1;grid-row:1;min-width:0;min-height:48px;padding:4px 5px;gap:6px}
+body.experience [data-panel=layers][data-layer-view=layers] .object-entry .object-row>span:last-child{overflow-wrap:anywhere;line-height:1.25}
+body.experience [data-panel=layers][data-layer-view=layers] .object-visibility{grid-column:2;grid-row:1}
+body.experience [data-panel=layers][data-layer-view=layers] .object-more{display:flex;grid-column:3;grid-row:1;align-items:center;justify-content:center;min-width:44px;min-height:44px;font-size:22px;padding:0}
+body.experience [data-panel=layers][data-layer-view=layers] .object-more[aria-expanded=true]{box-shadow:inset 0 -2px var(--experience-accent);background:var(--raised)}
+body.experience [data-panel=layers][data-layer-view=layers] .object-entry>input[type=checkbox],body.experience [data-panel=layers][data-layer-view=layers] .object-reorder,body.experience [data-panel=layers][data-layer-view=layers] .object-lock{display:none}
+body.experience [data-panel=layers][data-layer-view=layers].ice-context-open .object-entry:has(.object-row[aria-pressed=true]) .object-reorder{display:flex;grid-column:2;grid-row:2}
+body.experience [data-panel=layers][data-layer-view=layers].ice-context-open .object-entry:has(.object-row[aria-pressed=true]) .object-lock{display:flex;grid-column:3;grid-row:2}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode .object-entry{grid-template-columns:24px minmax(0,1fr) 44px 44px}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode .object-entry>input[type=checkbox]{display:block;grid-column:1;grid-row:1}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode .object-row{grid-column:2}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode .object-visibility{grid-column:3}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode .object-more{grid-column:4}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode.ice-context-open .object-entry:has(.object-row[aria-pressed=true]) .object-reorder{grid-column:3}
+body.experience [data-panel=layers][data-layer-view=layers].ice-batch-mode.ice-context-open .object-entry:has(.object-row[aria-pressed=true]) .object-lock{grid-column:4}
+body.experience [data-panel=layers][data-layer-view=layers]:not(.ice-context-open)>.ice-selected-controls{display:none!important}
+body.experience [data-panel=layers][data-layer-view=layers]:not(.ice-batch-mode)>.experience-layer-batch{display:none!important}
+body.experience .experience-rail-history{display:flex;flex-direction:column;gap:2px;align-items:center}
+body.experience .experience-history-button{width:44px;min-width:44px;height:44px;padding:6px;background:transparent;border-color:transparent}
+body.experience .experience-history-button .ui-icon{width:21px;height:21px}
+body.experience .experience-history-button:focus-visible,body.experience .object-more:focus-visible{outline:2px solid var(--experience-accent);outline-offset:-2px}
+body.experience .experience-history-button:disabled{opacity:.35}
+body.experience .experience-paint-rail:not([hidden]){top:max(6px,calc(50% - 184px));overflow:visible}
+}
+@media screen and (max-height:520px){
+body.experience .experience-paint-rail:not([hidden]){top:auto}
+body.experience .experience-rail-history{flex-direction:row}
+}
+@media screen and (max-width:360px) and (max-height:520px){
+body.experience .experience-rail-field label{font-size:10px}
+body.experience .experience-rail-history{gap:0}
+}
+
+/* The phone shortcut popover must clear both rows of the illustration dock. */
+@media screen and (max-width:600px){body.experience:has(.experience-illustrate-bar) .experience-shortcut-host .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 112px) 8px!important;max-height:min(62dvh,calc(100dvh - 178px));}}
+
+/* ICE-10D actual brush tip browser, with bounded previews and keyboard-accessible favorites. */
+body.experience #experience-brush-library .experience-pop{gap:7px}
+body.experience #experience-brush-library input[type=search],body.experience #experience-brush-library select{width:100%;min-height:44px;font-size:16px}
+body.experience .experience-brush-cards{display:grid;gap:4px;min-width:0}
+body.experience .experience-brush-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:3px;align-items:center;min-width:0}
+body.experience .experience-brush-pick{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;justify-items:start;min-width:0;width:100%;padding:5px 7px;background:var(--raised);border:1px solid var(--edge)}
+body.experience .experience-brush-pick strong{font-size:12px;overflow-wrap:anywhere;max-width:100%}
+body.experience .experience-brush-stroke{display:block;width:100%;height:40px;object-fit:contain;background:#252729;border-radius:4px}
+body.experience .experience-brush-favorite{font-size:23px;min-width:44px;min-height:44px;justify-content:center}
+body.experience .experience-brush-favorite[aria-pressed=true]{color:var(--experience-accent)}
+body.experience .experience-brush-pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px}
+body.experience .experience-brush-pager output{text-align:center;font-size:11px}
+
+/* ICE-10E: movable ink panel; small screens retain the docked sheet. */
+body.experience .experience-ink-header{display:flex;align-items:center;gap:3px;position:sticky;top:-10px;background:var(--panel);z-index:2}
+body.experience .experience-ink-header button{min-height:44px;justify-content:center}
+body.experience .experience-ink-handle{flex:1;touch-action:none;cursor:move;font-weight:750}
+body.experience .experience-ink-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body.experience .experience-ink-rgb input{width:100%;min-width:0}
+@media screen and (min-width:601px){body.experience #experience-ink .experience-ink-moved{position:fixed!important;inset:var(--ink-top) auto auto var(--ink-left)!important;width:min(320px,calc(100vw - 16px));max-height:min(70dvh,620px)}}
+@media screen and (max-width:600px){body.experience .experience-ink-handle{cursor:default;touch-action:manipulation}}
+
+/* ICE-10F: compact Actions categories, one visible group at a time. */
+body.experience #experience-view .experience-pop{gap:8px}body.experience .experience-action-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--edge);padding-bottom:6px}body.experience .experience-action-tabs button{min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:5px}body.experience .experience-action-section{display:grid;gap:5px;min-width:0}body.experience .experience-action-section>.hint{line-height:1.5;margin:4px 2px}body.experience .experience-action-section>label{min-width:0}body.experience .experience-action-section select{max-width:100%;min-height:44px}body.experience .experience-action-section button{min-height:44px}
+
+/* Illustrate 2.0 contextual canvas controls. Legacy transform controls remain unchanged in Classic. */
+.i2-selection-bar,.i2-transform-modes,.i2-transform-commands{display:none}
+@media screen{
+body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){
+ position:absolute;grid-row:auto!important;left:70px;right:8px;bottom:8px;z-index:12;width:auto;max-width:780px;margin-inline:auto;
+ display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:4px;padding:6px;
+ border:1px solid var(--edge);border-radius:12px;background:var(--panel);box-shadow:0 6px 20px var(--shadow);overflow:auto;max-height:42%;font-size:12px
+}
+body.experience.experience-rail-right[data-active-workspace=studio] .workspace>#selection-bar,body.experience.experience-rail-right[data-active-workspace=studio] .workspace>#transform-bar{left:8px;right:70px}
+body.experience .i2-selection-methods,body.experience .i2-selection-operations,body.experience .i2-transform-modes,body.experience .i2-transform-commands{display:flex;gap:3px;align-items:center;overflow-x:auto;flex:none}
+body.experience #selection-bar button,body.experience #transform-bar button{min-height:44px;white-space:nowrap;padding:6px 10px;flex:none}
+body.experience #selection-bar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+body.experience #selection-bar select{min-height:44px}
+body.experience #selection-count{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+body.experience #transform-bar>strong{display:none}
+body.experience #transform-bar>label{display:inline-flex;min-height:30px;flex:none}
+body.experience #transform-bar>label:has(#transform-lock){display:none}
+body.experience #transform-bar #transform-status{display:block}
+body.experience #transform-bar .i2-transform-modes button{flex:1}
+body.experience[data-active-workspace=studio] .workspace:has(#selection-bar:not([hidden])) .viewport,body.experience[data-active-workspace=studio] .workspace:has(#transform-bar:not([hidden])) .viewport{padding-bottom:108px}
+}
+@media screen and (max-width:600px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:4px;max-height:40%;}body.experience #selection-bar button,body.experience #transform-bar button{padding:5px 8px;font-size:11px}}
+@media screen and (max-height:520px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:58px;max-height:45%}}
+@media print{#selection-bar{display:none!important}}
+
+/* I2 overlay priority: open QuickMenu must sit above contextual canvas tools,
+   but below the permanent top-level navigation and its popovers. */
+@media screen{body.experience .experience-shortcut-host:has(details[open]){z-index:25}}
+
+/* I2 distraction-free studio: hide chrome, retain an explicit accessible exit. */
+.experience-focus-exit{display:none}
+@media screen{
+body.experience.experience-distraction-free{display:grid!important;grid-template-rows:minmax(0,1fr)!important}
+body.experience.experience-distraction-free>.top,body.experience.experience-distraction-free>#experience-bar,body.experience.experience-distraction-free>footer,body.experience.experience-distraction-free .inspector,body.experience.experience-distraction-free .experience-paint-rail,body.experience.experience-distraction-free .experience-shortcut-host,body.experience.experience-distraction-free #selection-bar,body.experience.experience-distraction-free #transform-bar{display:none!important}
+body.experience.experience-distraction-free main{grid-row:1!important;grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr)!important}
+body.experience.experience-distraction-free .workspace .viewport{padding:4px!important}
+body.experience.experience-distraction-free .experience-focus-exit:not([hidden]){display:flex;position:absolute;top:8px;right:8px;z-index:30;min-height:44px;opacity:.88}
+}

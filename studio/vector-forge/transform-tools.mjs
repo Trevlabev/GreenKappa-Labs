@@ -13,7 +13,7 @@ export function gestureMatrix(kind,start,current,b,options={}){
  const snap=options.snap||0,grid=n=>snap?Math.round(n/snap)*snap:n;
  if(kind==="move")return translation(grid(current.x-start.x),grid(current.y-start.y));
  const center={x:b.x+b.width/2,y:b.y+b.height/2};
- if(kind==="rotate"){const a=Math.atan2(start.y-center.y,start.x-center.x),c=Math.atan2(current.y-center.y,current.x-center.x);let d=c-a;if(options.angleSnap)d=Math.round(d/(Math.PI/12))*Math.PI/12;return about([Math.cos(d),Math.sin(d),-Math.sin(d),Math.cos(d),0,0],center);}
+ if(kind==="rotate"){const a=Math.atan2(start.y-center.y,start.x-center.x),c=Math.atan2(current.y-center.y,current.x-center.x);let d=c-a;if(options.angleSnap){const step=Number.isFinite(options.angleStep)&&options.angleStep>0&&options.angleStep<=90?options.angleStep:15,rad=step*Math.PI/180;d=Math.round(d/rad)*rad;}return about([Math.cos(d),Math.sin(d),-Math.sin(d),Math.cos(d),0,0],center);}
  if(!/^(n|s|e|w|ne|nw|se|sw)$/.test(kind))throw Error("Invalid handle");
  const east=kind.includes("e"),west=kind.includes("w"),north=kind.includes("n"),south=kind.includes("s"),horizontal=east||west,vertical=north||south;
  const pivot=options.center?center:{x:east?b.x:west?b.x+b.width:center.x,y:south?b.y:north?b.y+b.height:center.y};
@@ -21,7 +21,45 @@ export function gestureMatrix(kind,start,current,b,options={}){
  let sx=x,sy=y;if(options.lock&&horizontal&&vertical){const v=Math.abs(x-1)>=Math.abs(y-1)?x:y;sx=sy=v;}else if(options.lock){sx=sy=horizontal?x:y;}
  return about([sx,0,0,sy,0,0],pivot);
 }
+// Metrics describe the current gesture delta, not accumulated object transforms.
+export function transformFeedback(kind,m){
+ if(!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite))throw Error("Invalid transform feedback matrix");
+ if(kind==="move")return {kind,dx:m[4],dy:m[5]};
+ if(kind==="rotate")return {kind,degrees:normalizeViewAngle(Math.atan2(m[1],m[0])*180/Math.PI)};
+ return {kind:"scale",xPercent:Math.hypot(m[0],m[1])*100,yPercent:Math.hypot(m[2],m[3])*100};
+}
+export function transformHandleRadius(width,height,scale,coarse=false){
+ if(![width,height,scale].every(Number.isFinite)||width<0||height<0||scale<=0)throw Error("Invalid handle geometry");
+ // Cap overlapping adjacent hit areas, retaining a small usable minimum for tiny selections.
+ const spacing=Math.min(width,height)*scale/2;
+ return Math.min(coarse?22:12.5,Math.max(3,spacing*.46))/scale;
+}
 export function svgMatrix(m){if(m.length!==6||!m.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e9))throw Error("Transform outside supported range");return "matrix("+m.map(n=>Number(n.toFixed(9))).join(" ")+")";}
+// Object-area selection deliberately tests source bounding-box centers, not pixel masks.
+export function objectAreaContains(kind,points,b){
+ if(!Array.isArray(points)||points.length<2||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))||!b||![b.x,b.y,b.width,b.height].every(Number.isFinite))return false;
+ const p={x:b.x+b.width/2,y:b.y+b.height/2},r=bounds(kind==="lasso"?points:[points[0],points.at(-1)]);
+ if(kind==="rectangle")return p.x>=r.x&&p.x<=r.x+r.width&&p.y>=r.y&&p.y<=r.y+r.height;
+ if(kind==="ellipse")return r.width>0&&r.height>0&&((p.x-r.x-r.width/2)/(r.width/2))**2+((p.y-r.y-r.height/2)/(r.height/2))**2<=1;
+ if(kind!=="lasso"||points.length<3)return false;
+ let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],c=points[j];if((a.y>p.y)!==(c.y>p.y)&&p.x<(c.x-a.x)*(p.y-a.y)/(c.y-a.y)+a.x)inside=!inside;}return inside;
+}
+export function combineObjectSelection(prior,hits,op){
+ const result=new Set(op==="replace"?[]:prior);
+ for(const id of hits)if(op==="remove")result.delete(id);else result.add(id);return [...result];
+}
+export function toolbarTransformMatrix(kind,b,viewBox){
+ if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0)throw Error("Invalid selection bounds");
+ const pivot={x:b.x+b.width/2,y:b.y+b.height/2};
+ if(kind==="flip-x"||kind==="flip-y")return flipMatrix(b,kind==="flip-x"?"x":"y");
+ if(kind==="rotate45"){const a=Math.PI/4;return about([Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),0,0],pivot);}
+ if(kind==="fit"){
+  if(!Array.isArray(viewBox)||viewBox.length!==4||!viewBox.every(Number.isFinite)||viewBox[2]<=0||viewBox[3]<=0||Math.max(b.width,b.height)<=0)throw Error("Cannot fit this selection.");
+  const [x,y,w,h]=viewBox,s=Math.min(b.width?w/b.width:Infinity,b.height?h/b.height:Infinity);if(!Number.isFinite(s)||s<.0001||s>1000)throw Error("Fit scale outside supported range.");
+  return multiply(translation(x+w/2,y+h/2),multiply([s,0,0,s,0,0],translation(-pivot.x,-pivot.y)));
+ }
+ throw Error("Unknown transform command");
+}
 export function intersects(a,b){return a.x<=b.x+b.width&&a.x+a.width>=b.x&&a.y<=b.y+b.height&&a.y+a.height>=b.y;}
 
 // View-only rotation, in degrees, with shortest signed angular distance.
@@ -34,10 +72,172 @@ export function viewGesture(start,current,{rotate=true,zoom=true}={}){if(start.d
 export function flipMatrix(b,axis){if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0||!["x","y"].includes(axis))throw Error("Invalid flip bounds or axis");return about(axis==="x"?[-1,0,0,1,0,0]:[1,0,0,-1,0,0],{x:b.x+b.width/2,y:b.y+b.height/2});}
 
 // Touch intent is classified only after all contacts have lifted. Distances use CSS pixels.
-export const TOUCH_TAP_TRAVEL=10,TOUCH_TAP_MS=350,TOUCH_HOLD_MS=650;
+export const TOUCH_TAP_TRAVEL=10,TOUCH_TAP_MS=350,TOUCH_HOLD_MS=650,TOUCH_REPEAT_MS=200;
+// The QuickMenu assignment owns three-finger holds, but never three-finger taps.
+export function touchHistoryHoldAction({peak,contacts,travel,cancelled=false,released=false,enabled=true,quickHold=false}){
+ if(!enabled||cancelled||released||!Number.isFinite(travel)||travel<0||travel>TOUCH_TAP_TRAVEL||contacts!==peak)return null;
+ return peak===2?"undo":peak===3&&!quickHold?"redo":null;
+}
 export function touchGestureAction({peak,travel,elapsed,cancelled=false,quickHold=false}){
  if(cancelled||!Number.isFinite(travel)||travel<0||travel>TOUCH_TAP_TRAVEL||!Number.isFinite(elapsed)||elapsed<0)return null;
- if(elapsed<=TOUCH_TAP_MS)return peak===2?"undo":peak===3?"redo":null;
+ if(elapsed<=TOUCH_TAP_MS)return peak===2?"undo":peak===3?"redo":peak===4?"focus":null;
  if(peak===3&&quickHold&&elapsed>=TOUCH_HOLD_MS&&elapsed<=2500)return "quick";
  return null;
+}
+
+// Shared spatial contract v1: axis-aligned envelopes, not contours.
+export const SPATIAL_CONTRACT_VERSION=1;
+export function transformedBounds(b,m){
+ if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite))throw Error("Invalid spatial bounds or transform");
+ const p=corners(b).map(q=>apply(m,q)),out=bounds(p);
+ if(![out.x,out.y,out.width,out.height].every(Number.isFinite))throw Error("Nonfinite spatial bounds");
+ return out;
+}
+export function boundsOverlapFraction(a,b){
+ for(const v of [a,b])if(!v||![v.x,v.y,v.width,v.height].every(Number.isFinite)||v.width<0||v.height<0)throw Error("Invalid spatial bounds");
+ const area=Math.min(a.width*a.height,b.width*b.height);
+ if(!Number.isFinite(area))throw Error("Spatial bounds exceed numeric range");
+ if(!area)return 0;
+ const w=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)),h=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
+ const fraction=w*h/area;if(!Number.isFinite(fraction))throw Error("Spatial bounds exceed numeric range");return Math.min(1,fraction);
+}
+// Exact immutable-source targeting; operation-specific validation stays in the executor.
+export function preflightCreativeTargets(operations,sourceIds,only){
+ if(!Array.isArray(operations)||operations.length>160||!(sourceIds instanceof Set))throw Error("Invalid AI operation.");
+ const removed=new Set();
+ for(const o of operations){
+  if(!o||typeof o.target!=="string"||typeof o.action!=="string")throw Error("Invalid AI operation.");
+  if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
+  if(o.action!=="add_path"&&(!sourceIds.has(o.target)||removed.has(o.target)))throw Error("Proposal targets an unknown or noneditable region. Select the intended lettering or shape; no changes applied and no automatic paid retry.");
+  if(o.action==="delete")removed.add(o.target);
+ }
+}
+
+// SOI-03 v1: measured AABB evidence, never semantic classification or actual occlusion.
+export const SEMANTIC_SPATIAL_VERSION=1;
+const validSpatialId=id=>typeof id==="string"&&/^vf-[\w-]{1,150}$/.test(id);
+function spatialBox(b){
+ if(!b||![b.x,b.y,b.width,b.height].every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)||b.width<0||b.height<0)throw Error("Invalid semantic spatial envelope.");
+ return {x:b.x,y:b.y,width:b.width,height:b.height};
+}
+function rgb(value){
+ if(typeof value!=="string")return null;
+ if(/^#[0-9a-f]{3}$/i.test(value))value="#"+value.slice(1).split("").map(c=>c+c).join("");
+ return /^#[0-9a-f]{6}$/i.test(value)?[1,3,5].map(i=>parseInt(value.slice(i,i+2),16)):null;
+}
+function spatialRecord(r){
+ if(!r||!validSpatialId(r.id)||!Number.isSafeInteger(r.paintIndex)||r.paintIndex<0||r.paintIndex>100000||typeof r.type!=="string"||r.type.length>32||r.owner!==null&&(typeof r.owner!=="string"||!/^soi-[\w-]{1,100}$/.test(r.owner)))throw Error("Invalid semantic spatial source.");
+ return {id:r.id,paintIndex:r.paintIndex,type:r.type,owner:r.owner,bounds:spatialBox(r.bounds),fill:typeof r.fill==="string"?r.fill.slice(0,100):null,material:typeof r.material==="string"?r.material.slice(0,100):null};
+}
+export function semanticSpatialRelation(anchor,other){
+ const a=spatialRecord(anchor),b=spatialRecord(other);
+ if(a.id===b.id||a.paintIndex===b.paintIndex)throw Error("Distinct source regions required.");
+ const x=a.bounds,y=b.bounds,ar=x.width*x.height,br=y.width*y.height;
+ const iw=Math.max(0,Math.min(x.x+x.width,y.x+y.width)-Math.max(x.x,y.x)),ih=Math.max(0,Math.min(x.y+x.height,y.y+y.height)-Math.max(x.y,y.y)),intersection=iw*ih;
+ const dx=Math.max(0,x.x-y.x-y.width,y.x-x.x-x.width),dy=Math.max(0,x.y-y.y-y.height,y.y-x.y-x.height);
+ const gap=Math.hypot(dx,dy),scale=Math.max(1,Math.hypot(x.width,x.height),Math.hypot(y.width,y.height));
+ const ac=rgb(a.fill),bc=rgb(b.fill);
+ const contains=(p,q)=>p.x<=q.x&&p.y<=q.y&&p.x+p.width>=q.x+q.width&&p.y+p.height>=q.y+q.height;
+ return {id:b.id,paintIndex:b.paintIndex,owner:b.owner,relativePaintOrder:b.paintIndex>a.paintIndex?"above":"below",bounds:b.bounds,
+  envelopeOverlap:boundsOverlapFraction(x,y),anchorCoverage:ar?intersection/ar:null,otherCoverage:br?intersection/br:null,
+  envelopeContainment:contains(x,y)?contains(y,x)?"equal":"anchor-contains":contains(y,x)?"other-contains":"none",
+  gap,normalizedGap:gap/scale,centroidOffset:[y.x+y.width/2-x.x-x.width/2,y.y+y.height/2-x.y-x.height/2],
+  areaRatio:Math.max(ar,br)?Math.min(ar,br)/Math.max(ar,br):null,
+  solidColorSimilarity:ac&&bc?1-Math.hypot(...ac.map((v,i)=>v-bc[i]))/Math.hypot(255,255,255):null,
+  sameShapeType:a.type===b.type,sameMaterial:a.material&&b.material?a.material===b.material:null};
+}
+// Bounded O(n log n) anchor query. Ranking is by geometry only, not probability of same object.
+export function analyzeSemanticNeighborhood(records,anchorId,{limit=16}={}){
+ if(!Array.isArray(records)||records.length>4096||!validSpatialId(anchorId)||!Number.isInteger(limit)||limit<1||limit>64)throw Error("Semantic neighborhood budget or anchor invalid.");
+ const sources=records.map(spatialRecord),ids=new Set(sources.map(r=>r.id)),paint=new Set(sources.map(r=>r.paintIndex));
+ if(ids.size!==sources.length||paint.size!==sources.length)throw Error("Duplicate semantic source identity or paint index.");
+ const anchor=sources.find(r=>r.id===anchorId);if(!anchor)throw Error("Select a measurable source region.");
+ const relations=sources.filter(r=>r.id!==anchorId).map(r=>semanticSpatialRelation(anchor,r));
+ relations.sort((a,b)=>a.normalizedGap-b.normalizedGap||b.envelopeOverlap-a.envelopeOverlap||Math.abs(a.paintIndex-anchor.paintIndex)-Math.abs(b.paintIndex-anchor.paintIndex)||a.paintIndex-b.paintIndex);
+ return {version:SEMANTIC_SPATIAL_VERSION,method:"transformed-aabb",anchor,sourceCount:sources.length,relationshipCount:relations.length,complete:relations.length<=limit,neighbors:relations.slice(0,limit)};
+}
+// Browser adapter: inspect source SVG in a connected isolated host. No computed visual or raster claims.
+export function measureSemanticSources(svg,elements,owners=new Map(),materials={}){
+ if(!svg?.isConnected||!Array.isArray(elements)||elements.length>4096)throw Error("Connect source artwork; maximum 4096 regions.");
+ const root=svg.getScreenCTM();if(!root)throw Error("Source coordinate system unavailable.");
+ const arr=m=>[m.a,m.b,m.c,m.d,m.e,m.f],base=inverse(arr(root)),records=[],excluded=[];
+ for(const [paintIndex,el] of elements.entries()){
+  if(!svg.contains(el)||!validSpatialId(el.id))throw Error("Invalid source region.");
+  let fill=null,reason=null;
+  for(let p=el;p;p=p.parentElement){
+   if(p.hasAttribute("data-vf-owner"))reason="generated";
+   if(p.hasAttribute("mask")||p.hasAttribute("clip-path")||p.hasAttribute("filter"))reason=reason||"clipped-masked-filtered";
+   if(p.getAttribute("display")==="none"||["hidden","collapse"].includes(p.getAttribute("visibility"))||Number(p.getAttribute("opacity")??1)<=0)reason=reason||"hidden";
+   if(fill===null&&p.hasAttribute("fill"))fill=p.getAttribute("fill");
+   if(p===svg)break;
+  }
+  if(!reason)try{
+   const matrix=el.getScreenCTM();if(!matrix)throw Error("No transform");
+   const b=transformedBounds(el.getBBox(),multiply(base,arr(matrix)));
+   records.push(spatialRecord({id:el.id,paintIndex,type:el.localName,owner:owners.get(el.id)??null,bounds:b,fill:fill??"#000000",material:materials[el.id]?.type??null}));
+  }catch{reason="unmeasurable";}
+  if(reason)excluded.push({id:el.id,reason});
+ }
+ return {records,excluded};
+}
+
+// SOI-04 v1: conservative complete-link proposals. Scores are heuristic affinities, not probabilities.
+export const SEMANTIC_GROUPING_VERSION=1;
+export function semanticAffinity(a,b){
+ const p=semanticSpatialRelation(a,b);
+ const proximity=Math.max(0,1-p.normalizedGap*5);
+ const order=1/(1+Math.abs(a.paintIndex-b.paintIndex)/5);
+ const color=p.solidColorSimilarity??.5;
+ const score=Math.max(0,Math.min(1,.52*p.envelopeOverlap+.22*proximity+.16*order+.10*color-(p.areaRatio!==null&&p.areaRatio<.015?.12:0)));
+ return {score,evidence:{envelopeOverlap:p.envelopeOverlap,normalizedGap:p.normalizedGap,solidColorSimilarity:p.solidColorSimilarity,paintDistance:Math.abs(a.paintIndex-b.paintIndex),areaRatio:p.areaRatio}};
+}
+export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64,method="complete-link"}={}){
+ if(!["complete-link","multi-scale"].includes(method))throw Error("Unknown grouping method.");
+ if(!Array.isArray(records)||records.length>512||!Number.isFinite(threshold)||threshold<.55||threshold>.95||!Number.isInteger(maxGroups)||maxGroups<1||maxGroups>64)throw Error("Grouping requires at most 512 measured regions; use a smaller batch.");
+ const source=records.map(spatialRecord).sort((a,b)=>a.paintIndex-b.paintIndex);
+ if(new Set(source.map(r=>r.id)).size!==source.length||new Set(source.map(r=>r.paintIndex)).size!==source.length)throw Error("Duplicate semantic source identity or paint index.");
+ const eligible=source.filter(r=>r.owner===null&&r.bounds.width>0&&r.bounds.height>0);
+ const n=eligible.length,matrix=new Float64Array(n*n),edges=[];
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+  const {score}=semanticAffinity(eligible[i],eligible[j]);matrix[i*n+j]=matrix[j*n+i]=score;
+  if(score>=threshold)edges.push({i,j,score});
+ }
+ edges.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);
+ const clusters=Array.from({length:n},(_,i)=>[i]),owner=Array.from({length:n},(_,i)=>i);
+ for(const {i,j} of edges){
+  const x=owner[i],y=owner[j];if(x===y)continue;
+  const a=clusters[x],b=clusters[y];
+  if(a.length+b.length>32||!a.every(u=>b.every(v=>matrix[u*n+v]>=threshold)))continue;
+  const keep=Math.min(x,y),drop=Math.max(x,y);
+  clusters[keep]=[...a,...b].sort((u,v)=>u-v);clusters[drop]=[];for(const k of clusters[keep])owner[k]=keep;
+ }
+ // SOI-04B: seed complete-link groups, then bounded average-link assembly.
+ // Require distributed support across both fragments; a single bridge cannot merge them.
+ if(method==="multi-scale"){
+  const scene=bounds(eligible.flatMap(r=>corners(r.bounds))),backdrops=new Set();
+  if(scene&&scene.width>0&&scene.height>0)for(let i=0;i<n;i++){
+   const r=eligible[i],b=r.bounds;
+   if(r.type==="rect"&&i===0&&b.width*b.height>=.90*scene.width*scene.height)backdrops.add(i);
+  }
+  for(let pass=0;pass<2;pass++)for(const {i,j} of edges){
+   const x=owner[i],y=owner[j];if(x===y)continue;
+   const a=clusters[x],b=clusters[y];if(a.length+b.length>32||a.some(k=>backdrops.has(k))||b.some(k=>backdrops.has(k)))continue;
+   let sum=0,min=1,as=0,bs=0;const supported=new Set();
+   for(const u of a){let best=0;for(const v of b){const score=matrix[u*n+v];sum+=score;min=Math.min(min,score);best=Math.max(best,score);if(score>=threshold-.15)supported.add(v);}if(best>=threshold-.15)as++;}
+   bs=supported.size;
+   if(sum/(a.length*b.length)<threshold-.21||min<.18||as/a.length<.6||bs/b.length<.6)continue;
+   const keep=Math.min(x,y),drop=Math.max(x,y);
+   clusters[keep]=[...a,...b].sort((u,v)=>u-v);clusters[drop]=[];for(const k of clusters[keep])owner[k]=keep;
+  }
+ }
+ const groups=[];
+ for(const indices of clusters.filter(c=>c.length>1)){
+  let min=1,external=0;const set=new Set(indices);
+  for(const i of indices)for(let j=0;j<n;j++)if(i!==j){if(set.has(j))min=Math.min(min,matrix[i*n+j]);else external=Math.max(external,matrix[i*n+j]);}
+  const first=indices[0],members=indices.map(i=>eligible[i].id);
+  groups.push({members,minimumAffinity:min,competingAffinity:external,ambiguous:external>=threshold||min-external<.08,firstPaintIndex:eligible[first].paintIndex});
+ }
+ groups.sort((a,b)=>Number(a.ambiguous)-Number(b.ambiguous)||b.minimumAffinity-a.minimumAffinity||a.firstPaintIndex-b.firstPaintIndex);
+ const proposals=groups.slice(0,maxGroups),included=new Set(proposals.flatMap(g=>g.members));
+ return {version:SEMANTIC_GROUPING_VERSION,method:method==="multi-scale"?"multi-scale-aabb-affinity":"complete-link-aabb-affinity",threshold,sourceCount:source.length,eligibleCount:n,protectedCount:source.filter(r=>r.owner!==null).length,degenerateCount:source.filter(r=>r.owner===null&&(r.bounds.width===0||r.bounds.height===0)).length,omittedGroups:groups.length-proposals.length,proposals,unassigned:eligible.filter(r=>!included.has(r.id)).map(r=>r.id)};
 }

@@ -210,3 +210,15 @@ export function createPlaybackClock(durationMs,{loop=false}={}){
   tick: update
  });
 }
+
+
+// Read-only attachment query over the exact evaluator's world matrices.
+// Object-local pixels (crop-local for layers); camera projection is separate.
+export function evaluateMotionAnchor(compiled,ms,anchor){
+ if(!anchor||typeof anchor!=="object"||Array.isArray(anchor)||Object.keys(anchor).length!==3||!["version","objectId","point"].every(k=>Object.hasOwn(anchor,k))||anchor.version!==1||!id(anchor.objectId)||!pair(anchor.point,-100000,100000))throw Error("Invalid motion anchor");
+ const frame=compiled.evaluate(ms).find(f=>f.id===anchor.objectId);
+ if(!frame)throw Error("Unknown motion anchor object");
+ const p=apply(frame.matrix,{x:anchor.point[0],y:anchor.point[1]});
+ check(Number.isFinite(p.x)&&Number.isFinite(p.y),"Nonfinite motion anchor");
+ return {objectId:frame.id,point:[p.x,p.y],visible:frame.visible,opacity:frame.opacity};
+}

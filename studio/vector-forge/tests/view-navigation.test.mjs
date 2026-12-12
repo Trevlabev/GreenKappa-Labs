@@ -10,7 +10,10 @@ test("touch taps and optional hold distinguish navigation and cancellation",()=>
  assert.equal(touchGestureAction({...tap,peak:2}),"undo");
  assert.equal(touchGestureAction({...tap,peak:3}),"redo");
  assert.equal(touchGestureAction({...tap,peak:1}),null);
- assert.equal(touchGestureAction({...tap,peak:4}),null);
+ assert.equal(touchGestureAction({...tap,peak:4}),"focus");
+ assert.equal(touchGestureAction({...tap,peak:5}),null);
+ assert.equal(touchGestureAction({...tap,peak:4,travel:11}),null);
+ assert.equal(touchGestureAction({...tap,peak:4,cancelled:true}),null);
  assert.equal(touchGestureAction({...tap,peak:2,travel:11}),null);
  assert.equal(touchGestureAction({...tap,peak:3,cancelled:true}),null);
  assert.equal(touchGestureAction({peak:3,travel:2,elapsed:800}),null);

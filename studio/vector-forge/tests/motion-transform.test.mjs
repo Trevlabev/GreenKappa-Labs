@@ -1,0 +1,40 @@
+import test from "node:test";
+import {distanceTransform,compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent} from "../motion-transform.mjs";
+const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+function tests(){
+ const eq=(a,b,msg)=>check(JSON.stringify(a)===JSON.stringify(b),msg);
+ const mask=new Uint8Array(35);mask[1]=mask[19]=mask[33]=1;
+ const dt=distanceTransform(mask,7,5);for(let y=0;y<5;y++)for(let x=0;x<7;x++){let best=Infinity;for(let j=0;j<35;j++)if(mask[j])best=Math.min(best,(x-j%7)**2+(y-Math.floor(j/7))**2);const i=y*7+x;eq(dt.distance[i],best,"EDT oracle");check(mask[dt.indices[i]]===1,"Nearest feature");}
+ const w=16,h=16;
+ const make=(predicate,color)=>{const data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(predicate(x,y))data.set([...color,255],(y*w+x)*4);return {width:w,height:h,data};};
+ const A=make((x,y)=>(x-7)**2+(y-7)**2<25,[10,100,90]),B=make((x,y)=>x>2&&x<13&&y>3&&y<12,[230,220,190]),m=compileMorph(A,B);
+ eq([...m.render(0).data],[...A.data],"Exact start");eq([...m.render(1).data],[...B.data],"Exact end");check(m.render(.5).data.some((v,i)=>i%4===3&&v>0),"Intermediate visible");
+ const mid=m.render(.5).data;check(mid.some((v,i)=>i%4===3&&v!==A.data[i])&&mid.some((v,i)=>i%4===3&&v!==B.data[i]),"Intermediate alpha differs from both endpoints");
+ eq([...mid],[...m.render(.5).data],"Deterministic");m.render(0).data.fill(0);eq([...m.render(0).data],[...A.data],"Immutable endpoint");
+ const fail=(fn,msg)=>{let threw=false;try{fn()}catch{threw=true;}check(threw,msg)};
+ fail(()=>compileMorph(make(()=>false,[0,0,0]),B),"Reject empty");
+ fail(()=>m.render(NaN),"Reject invalid progress");fail(()=>compileMorph({...A,width:513},B),"Reject oversized");
+ const full=make(()=>true,[11,22,33]);check(compileMorph(full,B).render(.5).data.some(v=>v>0),"Full opaque supported");
+ const src={artworkSHA256:"a".repeat(64),manifestSHA256:"b".repeat(64),width:16,height:16},dst={...src,artworkSHA256:"c".repeat(64)};
+ const S={source:src,objects:[{id:"a",kind:"layer"},{id:"b",kind:"layer"}]},D={source:dst,objects:[{id:"x",kind:"layer"}]};
+ const clip={id:"c1",sourceIds:["a","b"],targetIds:["x"],startMs:100,endMs:1100,ease:"smooth",arc:[-20,10],rotation:12};
+ const p={format:"inklith.motion-transform",version:1,source:src,target:dst,durationMs:1500,fps:30,clips:[clip]};
+ eq(validateTransformPlan(p,S,D),p,"Plan roundtrip");eq(sampleTransformClip(clip,100),{progress:0,offset:[0,0],rotation:0},"Start pose");eq(sampleTransformClip(clip,600),{progress:.5,offset:[-20,10],rotation:12},"Mid pose");eq(sampleTransformClip(clip,1200),{progress:1,offset:[0,0],rotation:0},"End pose");
+ fail(()=>validateTransformPlan({...p,target:src},S,D),"Source hash mismatch");
+ fail(()=>validateTransformPlan({...p,clips:[clip,{...clip,id:"c2"}]},S,D),"Reject overlapping mappings");
+ fail(()=>validateTransformPlan({...p,clips:[{...clip,sourceIds:["missing"]}]},S,D),"Reject missing layer");
+ fail(()=>validateTransformPlan({...p,clips:[{...clip,endMs:1600}]},S,D),"Reject out-of-range timing");
+ const target={...D,objects:[...D.objects,{id:"y",kind:"layer"}]};
+ const event={id:"e1",side:"target",layerId:"y",startMs:1200,endMs:1450,effect:"slide",ease:"linear",offset:[0,40]};
+ const v2={...p,version:2,events:[event]};eq(validateTransformPlan(v2,S,target),v2,"V2 event roundtrip");
+ eq(sampleTransformEvent(event,1000),{visible:0,opacity:0,offset:[0,40]},"Before reveal");
+ eq(sampleTransformEvent(event,1325),{visible:.5,opacity:.5,offset:[0,20]},"Reveal midpoint");
+ eq(sampleTransformEvent(event,1500),{visible:1,opacity:1,offset:[0,0]},"Reveal end");
+ eq(sampleTransformEvent({...event,side:"source",effect:"wipe-right"},1325),{visible:.5,opacity:1,offset:[0,0]},"Wipe exit");
+ fail(()=>validateTransformPlan({...v2,events:[{...event,layerId:"x"}]},S,target),"Mapped layer cannot reveal independently");
+ fail(()=>validateTransformPlan({...v2,events:[event,{...event,id:"e2"}]},S,target),"Duplicate event ownership");
+ fail(()=>validateTransformPlan({...v2,events:[{...event,endMs:1501}]},S,target),"Event duration overflow");
+ fail(()=>validateTransformPlan({...p,events:[event]},S,target),"V1 cannot silently accept events");
+ return "EDT oracle, endpoints, interpolation, determinism, immutability, bounds, full/empty masks, plan binding, timing, ownership and reveal events passed.";
+}
+test("local transformation kernel and source-bound plan",()=>tests());

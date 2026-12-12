@@ -340,3 +340,24 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
  body.phone-shell[data-phone-sheet=split].anatomy-workspace main{grid-template-rows:minmax(0,1fr) minmax(0,42%)}
  body.phone-shell #phone-sheet-handle{height:30px;min-height:30px}
 }
+
+/* ICE-01/03: visible naming and direct layer visibility. */
+#rename-project{justify-content:flex-start;min-width:0;max-width:100%;padding:3px 6px;background:transparent;border-color:transparent;min-height:44px}#rename-project strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#project-rename-dialog{width:min(420px,calc(100vw - 32px));max-width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:12px;padding:20px}#project-rename-dialog::backdrop{background:rgba(0,0,0,.55)}#project-rename-form{display:grid;gap:14px}#project-rename-form h2{margin:0}#project-rename-form input{width:100%}.object-visibility{flex:none;font-size:11px;padding:5px 8px;min-height:44px}.object-row{min-width:0}
+
+/* ICE-03: compact source-order layer browser. */
+.layer-browser-tools{display:grid;gap:6px;margin:8px 0}.object-section{display:grid;gap:3px;min-width:0}.object-entry{display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:3px;align-items:center;min-width:0}.object-entry>input[type=checkbox]{margin:0;justify-self:center;width:19px;height:19px}.object-entry .object-row{min-height:48px;padding:4px 6px;gap:7px}.object-entry .object-row>span:last-child{min-width:0;font-weight:550}.object-section .object-group{width:100%;min-height:44px;justify-content:flex-start;text-align:left;padding:4px 6px;background:transparent;border-color:transparent;color:var(--muted)}.object-group-arrow{flex:none;font-size:15px}.object-entry .object-thumbnail{width:38px;height:38px;display:grid;place-items:center;background:var(--canvas);overflow:hidden;color:var(--ink)}.object-thumbnail svg{display:block;width:100%;height:100%}.object-visibility{width:44px;height:44px;padding:4px}.layer-opacity-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin:8px 0}.layer-opacity-controls input{width:100%}
+
+/* ICE-03C: dedicated drag handle, preserving ordinary touch scroll elsewhere. */
+.object-entry{grid-template-columns:20px minmax(0,1fr) 44px 44px}.object-reorder{width:44px;min-width:44px;height:44px;padding:0;touch-action:none;cursor:grab;font-size:19px;letter-spacing:-3px;color:var(--muted)}.object-reorder:active{cursor:grabbing}.object-entry.object-drop-above{box-shadow:inset 0 3px var(--accent)}.object-entry.object-drop-below{box-shadow:inset 0 -3px var(--accent)}
+
+/* ICE hybrid stack and raster-specific contextual controls. */
+.object-thumbnail img{display:block;width:100%;height:100%;object-fit:contain}.object-entry:has([data-layer-type=raster]) .object-reorder{opacity:.25}.layer-raster-inspector{display:grid;gap:8px;border:1px solid var(--edge);border-radius:10px;padding:10px;margin:8px 0;background:var(--raised)}.layer-raster-inspector h3{margin:0}.layer-raster-inspector input:not([type=checkbox]){width:100%}.layer-raster-inspector .grid2{align-items:end}
+
+/* ICE local editing locks. */
+.object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px 44px}.object-lock{min-width:44px;width:44px;height:44px;padding:2px}.object-lock[aria-pressed=true]{color:var(--accent-ink)}@media(max-width:420px){.object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px;gap:2px}.object-lock{grid-column:4;grid-row:2}.object-entry .object-row{grid-row:1 / span 2}.object-entry .object-visibility{grid-column:3;grid-row:1}.object-entry .object-reorder{grid-column:4;grid-row:1}}
+
+/* ICE-03E opacity preview slider; numeric input remains available. */
+.layer-live-opacity{grid-column:1/-1;display:grid;gap:3px;min-width:0}.layer-live-opacity input[type=range]{width:100%;min-height:44px;touch-action:pan-y}.layer-opacity-controls>.hint{grid-column:1/-1;margin:0}
+
+/* ICE transform feedback and snapping increments. */
+.transform-bar select{width:auto;min-width:48px}.transform-bar #transform-feedback{font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap;flex:none}.transform-bar #transform-feedback:empty{display:none}

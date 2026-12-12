@@ -17,14 +17,16 @@ import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
 import {mountMotionWorkspace} from "./motion-workspace.mjs";
-import {auditRenderedMotion} from "./motion-visibility.mjs";
+import {mountTransformWorkspace} from "./motion-transform-workspace.mjs";
+import {auditRenderedMotion,auditTimes,changedPixels} from "./motion-visibility.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
 const workspace=mountMotionWorkspace();
+const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage});
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
-const controls=["motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -74,20 +76,49 @@ function availability(){
 }
 function currentTrack(){return scene?.tracks.find(t=>t.objectId===activeObject&&t.channel===activeChannel);}
 function currentKey(){return currentTrack()?.keys.find(k=>k.ms===Math.round(position));}
-function stop(){
+// Local-only, opt-in diagnostic. Samples the selected renderer and the actual
+// displayed canvas independently; no artwork, scene, history or network mutation.
+const playbackPanel=document.createElement("div"),playbackStatus=document.createElement("p"),diagnosePlayback=document.createElement("button");
+playbackPanel.className="playback-diagnostics";
+diagnosePlayback.id="motion-diagnose-playback";diagnosePlayback.type="button";diagnosePlayback.textContent="Diagnose playback";diagnosePlayback.disabled=true;
+playbackStatus.id="motion-playback-status";playbackStatus.className="hint";playbackStatus.setAttribute("role","status");playbackStatus.textContent="Open artwork to check playback.";
+playbackPanel.append(diagnosePlayback,playbackStatus);$("scrub").after(playbackPanel);
+let playbackProbe=null;
+function playbackMessage(state,message){playbackStatus.dataset.state=state;playbackStatus.textContent=message;}
+function finishPlaybackProbe(state,message){
+ const p=playbackProbe;playbackProbe=null;
+ if(p){clearInterval(p.watchdog);p.canvas.width=p.canvas.height=1;}
+ playbackMessage(state,message);
+}
+function sampleLivePlayback(now,final=false){
+ const p=playbackProbe;if(!p)return;
+ p.lastFrame=now;
+ if(!final&&now-p.lastSample<p.interval)return;
+ p.lastSample=now;
+ try{
+  p.ctx.clearRect(0,0,128,128);p.ctx.drawImage(canvas,0,0,128,128);
+  p.changed=Math.max(p.changed,changedPixels(p.first,p.ctx.getImageData(0,0,128,128).data));
+  if(p.changed>=2){finishPlaybackProbe("moving","Playback verified: displayed canvas pixels changed ("+p.changed+" sampled pixels). "+(p.expected?"Source motion was also detected.":"Source sampling did not detect this movement."));return;}
+  if(final||now-p.started>=p.duration){finishPlaybackProbe(p.expected?"mismatch":"static",p.expected?"Source frames contain movement, but displayed samples did not change. Inspect the playback/render path.":"No visible motion detected in source or displayed samples. Check keyframes, camera, visibility and covering layers.");}
+ }catch(e){finishPlaybackProbe("diagnostic-error","Playback diagnostic unavailable: "+e.message);}
+}
+function stop(reason){
+ const wasPlaying=!!clock?.playing;
  if(raf)cancelAnimationFrame(raf);raf=0;
- if(clock?.playing){position=clock.pause(performance.now());}
+ if(wasPlaying){position=clock.pause(performance.now());}
+ if(playbackProbe)finishPlaybackProbe("interrupted",reason||"Playback diagnostic interrupted before a conclusion.");
+ else if(wasPlaying&&playbackStatus.dataset.state==="playing")playbackMessage("paused",reason||"Playback paused.");
  $("play").textContent="Play";$("motion-ai-play").textContent="Play preview";
 }
-function seek(ms){if(!clock)return;stop();position=clock.seek(Math.max(0,Math.min(scene.durationMs,ms)),performance.now());draw(true);}
+function seek(ms){if(!clock)return false;stop();position=clock.seek(Math.max(0,Math.min(scene.durationMs,ms)),performance.now());return draw(true);}
 function newClock(){clock=createPlaybackClock(scene.durationMs,{loop:$("loop").checked});clock.seek(Math.min(position,scene.durationMs),performance.now());}
 function draw(updateInputs=false){
- if(!renderer)return;
+ if(!renderer)return false;
  try{const reviewing=aiPending?.baseScene===scene&&aiPending.session===session,view=$("motion-ai-view").value;
   (reviewing?(view==="original"?aiPending.originalRenderer:aiPending.candidateRenderer):renderer).render(canvas,position);
   $("proposal-stage-label").hidden=!reviewing;
   if(reviewing){$("proposal-stage-label").textContent=view==="original"?"CURRENT ANIMATION · comparison":aiPending.localTest?"LOCAL PLAYBACK TEST · not applied":"PROPOSAL PREVIEW · not applied";const c=$("motion-ai-preview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(canvas,0,0,c.width,c.height);$("motion-ai-scrub").value=Math.round(position);$("motion-ai-time").textContent=(position/1000).toFixed(2)+" s";$("motion-ai-play").textContent=clock?.playing?"Pause preview":"Play preview";}
- }catch(e){stop();notice("Preview unavailable: "+e.message,true);if(aiPending)motionAIStatus("Proposal preview failed: "+e.message);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
+ }catch(e){stop();playbackMessage("render-error","Preview rendering failed: "+e.message);notice("Preview unavailable: "+e.message,true);if(aiPending)motionAIStatus("Proposal preview failed: "+e.message);return false;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
  for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";
  if(updateInputs){
   for(const el of document.querySelectorAll("[data-key-ms]"))el.setAttribute("aria-current",String(Number(el.dataset.keyMs)===Math.round(position)));
@@ -96,6 +127,7 @@ function draw(updateInputs=false){
   if(frame){$("key-value").value=Number(frame.pose[activeChannel].toFixed(6));$("ease").value=key?.ease||"linear";}
   availability();
  }
+ return true;
 }
 function renderTracks(){
  const host=$("tracks");host.replaceChildren();
@@ -133,6 +165,7 @@ function install(next,initial,name){
  try{next.renderer(initial).render(probe,0);}finally{probe.width=probe.height=1;}
  stop();selectedBlock=null;artTarget="";discardRoute();clearMotionProposal("Ready for a new creative brief.");$("motion-ai-image").checked=false;for(const id of ["motion-ai-links","motion-ai-paths","motion-ai-camera"])$(id).checked=false;const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
  $("source-name").textContent=filename;$("empty").hidden=true;canvas.hidden=false;
+ playbackMessage("ready","Scene loaded. Diagnose playback to check source and displayed frames.");
  refresh();if(old&&old!==next)old.dispose();
 }
 async function loadFile(file,kind){
@@ -141,7 +174,7 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
  return true;
  }catch(e){candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}
@@ -511,11 +544,43 @@ $("scrub").oninput=()=>seek(Number($("scrub").value));
 $("start").onclick=()=>seek(0);$("end").onclick=()=>seek(scene.durationMs);
 $("loop").onchange=()=>{stop();newClock();draw(true);};
 function animate(){
- if(!clock?.playing){raf=0;draw(true);$("play").textContent="Play";return;}
- try{position=clock.tick(performance.now());draw();if(clock.playing)raf=requestAnimationFrame(animate);else{raf=0;draw(true);$("play").textContent="Play";}}catch(e){stop();notice(e.message,true);}
+ raf=0;
+ if(!clock?.playing){$("play").textContent="Play";$("motion-ai-play").textContent="Play preview";return;}
+ try{
+  const now=performance.now();position=clock.tick(now);
+  if(!draw())return; // A failed render must not be retried or overwritten by a final redraw.
+  sampleLivePlayback(now,!clock.playing);
+  if(clock.playing)raf=requestAnimationFrame(animate);
+  else{draw(true);$("play").textContent="Play";$("motion-ai-play").textContent="Play preview";if(playbackStatus.dataset.state==="playing")playbackMessage("ended","Playback reached the end.");}
+ }catch(e){stop();playbackMessage("clock-error","Playback failed: "+e.message);notice(e.message,true);}
 }
-$("play").onclick=()=>{if(!clock)return;if(clock.playing){stop();draw(true);return;}clock.play(performance.now());$("play").textContent="Pause";$("motion-ai-play").textContent="Pause preview";raf=requestAnimationFrame(animate);};
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&clock?.playing){stop();draw(true);}});
+$("play").onclick=()=>{
+ if(!clock||busy)return;
+ if(clock.playing){stop();draw(true);return;}
+ try{position=clock.play(performance.now());$("play").textContent="Pause";$("motion-ai-play").textContent="Pause preview";
+  if(!playbackProbe)playbackMessage("playing","Playing. Diagnose playback to verify visible motion.");
+  raf=requestAnimationFrame(animate);
+ }catch(e){stop();playbackMessage("clock-error","Playback could not start: "+e.message);notice(e.message,true);}
+};
+diagnosePlayback.onclick=()=>{
+ if(!session||busy||!clock)return;
+ stop();let probe=null;
+ try{
+  if(!seek(0))return;
+  const reviewing=aiPending?.baseScene===scene&&aiPending.session===session&&$("motion-ai-view").value!=="original",selectedScene=reviewing?aiPending.scene:scene,selectedRenderer=reviewing?aiPending.candidateRenderer:renderer;
+  probe=document.createElement("canvas");probe.width=probe.height=128;
+  const ctx=probe.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas analysis unavailable.");
+  let first=null,expected=0;
+  for(const ms of auditTimes(selectedScene)){selectedRenderer.render(probe,ms);const data=ctx.getImageData(0,0,128,128).data;if(first)expected=Math.max(expected,changedPixels(first,data));else first=data;}
+  ctx.clearRect(0,0,128,128);ctx.drawImage(canvas,0,0,128,128);
+  const now=performance.now(),p={canvas:probe,ctx,first:ctx.getImageData(0,0,128,128).data,expected:expected>=2,changed:0,started:now,lastFrame:now,lastSample:now,interval:Math.max(40,scene.durationMs/40),duration:scene.durationMs,watchdog:0};
+  playbackProbe=p;probe=null;
+  playbackMessage("checking",(p.expected?"Source movement detected.":"No source movement detected in sampled frames.")+" Checking live canvas playback…");
+  p.watchdog=setInterval(()=>{if(playbackProbe===p&&!document.hidden&&performance.now()-p.lastFrame>1500){stop();playbackMessage("stalled","Playback frame scheduling stalled while the tab was visible.");}},500);
+  $("play").click();
+ }catch(e){if(probe)probe.width=probe.height=1;if(playbackProbe)finishPlaybackProbe("diagnostic-error","Playback diagnostic failed: "+e.message);else playbackMessage("diagnostic-error","Playback diagnostic failed: "+e.message);}
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&clock?.playing){stop("Playback paused because the tab was hidden. Press Play to resume.");draw(true);}});
 document.addEventListener("keydown",e=>{if(!session||busy||e.defaultPrevented||e.target.closest?.("input,select,button,a,textarea,[contenteditable]"))return;if(e.code==="Space"){e.preventDefault();$("play").click();}else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(position+(e.key==="ArrowLeft"?-1:1)*1000/scene.fps);}});
 window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.returnValue="";}});
 window.addEventListener("pagehide",e=>{aiAbort?.abort();videoAbort?.abort();stop();if(!e.persisted){clearExportResult();session?.dispose();}});

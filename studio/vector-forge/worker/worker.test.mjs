@@ -173,3 +173,18 @@ test("semantic scope is bounded and enforced at provider boundary",()=>{
 test("detailed artwork has a higher bounded budget, while planning and critique stay unchanged",()=>{for(const [mode,tokens,ms] of [["create",32000,600000],["reconstruct",32000,600000],["edit",16000,420000],["plan",2500,150000],["critique",2500,150000]]){assert.equal(proposalOutputTokens(mode),tokens);assert.equal(proposalTimeoutMs(mode),ms);assert.equal(buildRequest({...base,mode},{}).max_output_tokens,tokens);}assert.throws(()=>readProposal({status:"incomplete",incomplete_details:{reason:"max_output_tokens"}},{mode:"create"}),/output limit.*no automatic paid retry/);});
 
  test("new artwork contract forbids placeholder-only SVG and distinguishes empty response text",()=>{for(const mode of ["create","reconstruct"])assert.match(buildRequest({...base,mode},{}).input[0].content,/REQUIRED NONEMPTY ARTWORK/);assert.doesNotMatch(buildRequest(base,{}).input[0].content,/REQUIRED NONEMPTY ARTWORK/);assert.throws(()=>readProposal({status:"completed",output:[]},base),/no proposal text/);});
+
+test("Director outlined text replacement uses exact registry IDs and isolated operations",()=>{
+ const b={...base,selected:"",selectedOnly:false,context:JSON.stringify({registryVersion:1,complete:true,regions:[{id:"vf-glyph-a"},{id:"vf-glyph-b"},{id:"vf-logo"}]})};
+ const a={action:"replace_text",target:"vf-glyph-a",label:"",text:"is slow AF today.",colors:["#000000"],numbers:[]};
+ const d={action:"delete",target:"vf-glyph-b",label:"",text:"",colors:[],numbers:[]};
+ const candidate={summary:"Replace lettering only",svg:"",operations:[a,d]};
+ assert.equal(validateProposal(candidate,b),candidate);
+ assert.throws(()=>validateProposal({...candidate,operations:[{...a,target:"vf-invented"},d]},b),/unknown or noneditable/);
+ assert.throws(()=>validateProposal({...candidate,operations:[a,{...d,target:a.target}]},b));
+ assert.throws(()=>validateProposal({...candidate,operations:[a,{...op,target:"vf-logo"}]},b));
+ assert.throws(()=>validateProposal({...candidate,operations:[{...a,text:"\n"},d]},b));
+ assert.throws(()=>validateProposal(candidate,{...b,selectedOnly:true,selected:a.target}));
+ assert.throws(()=>validateProposal({...candidate,operations:[d,{...op,target:d.target}]},b));
+ assert.match(buildRequest(b,{}).input[0].content,/verbatim/);
+});

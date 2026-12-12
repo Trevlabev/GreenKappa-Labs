@@ -12,7 +12,7 @@ export function validateWarp(grid){
  for(let i=0;i<8;i++)for(let j=i+2;j<8;j++){if(i===0&&j===7)continue;if(intersect(grid[perimeter[i]],grid[perimeter[(i+1)%8]],grid[perimeter[j]],grid[perimeter[(j+1)%8]]))throw Error("Warp boundary would overlap");}
  return grid;
 }
-export function moveWarpPoint(grid,index,x,y){validateWarp(grid);if(!Number.isInteger(index)||index<0||index>=9||![x,y].every(Number.isFinite))throw Error("Invalid warp point");const target=[x,y].map(n=>Math.max(-.35,Math.min(1.35,n))),old=grid[index];for(let f=1;f>=1/128;f/=2){const next=grid.map(p=>p.slice());next[index]=old.map((n,i)=>n+(target[i]-n)*f);try{return validateWarp(next);}catch{}}return grid.map(p=>p.slice());}
+function moveWarpPointCandidate(grid,index,x,y){validateWarp(grid);if(!Number.isInteger(index)||index<0||index>=9||![x,y].every(Number.isFinite))throw Error("Invalid warp point");const target=[x,y].map(n=>Math.max(-.35,Math.min(1.35,n))),old=grid[index];for(let f=1;f>=1/128;f/=2){const next=grid.map(p=>p.slice());next[index]=old.map((n,i)=>n+(target[i]-n)*f);try{return validateWarp(next);}catch{}}return grid.map(p=>p.slice());}
 export function relaxWarp(grid,amount=.5){validateWarp(grid);const base=identityWarp(),f=Math.max(0,Math.min(1,amount));let next=grid.map((p,i)=>p.map((v,j)=>v+(base[i][j]-v)*f));try{return validateWarp(next);}catch{return grid.map(p=>p.slice());}}
 export function warpBounds(grid){const points=grid?validateWarp(grid):identityWarp();return [0,1].map(k=>[Math.min(...points.map(p=>p[k])),Math.max(...points.map(p=>p[k]))]);}
 export function barycentric(a,b,c,x,y){const d=cross(a,b,c);if(Math.abs(d)<1e-12)return null;const u=cross([x,y],b,c)/d,v=cross(a,[x,y],c)/d,w=1-u-v;return Math.min(u,v,w)>=-1e-8?[u,v,w]:null;}
@@ -22,3 +22,15 @@ export function inverseWarp(compiled,x,y){if(!compiled)return x>=0&&x<=1&&y>=0&&
 export function forwardWarp(compiled,x,y){if(!compiled)return [x,y];for(const t of compiled){const b=barycentric(...t.src,x,y);if(b)return interpolate(t.dst,b);}return null;}
 export function warpDistortion(grid){const g=grid?validateWarp(grid):identityWarp(),base=identityWarp();let min=Infinity,max=0;for(const t of WARP_TRIANGLES){const ratio=cross(...t.map(i=>g[i]))/cross(...t.map(i=>base[i]));min=Math.min(min,ratio);max=Math.max(max,ratio);}return {min,max};}
 export function reorderTattoo(layers,id,direction){if(![-1,1].includes(direction))throw Error("Invalid layer direction");const i=layers.findIndex(p=>p.id===id),j=i+direction;if(i<0||j<0||j>=layers.length)return layers.slice();const next=layers.slice();[next[i],next[j]]=[next[j],next[i]];return next;}
+
+
+// Initial registered operation. Caller authorizes placement and owns history.
+export const WARP_OPERATION_REGISTRY=Object.freeze({
+ "spatial.move-pin":Object.freeze({version:1,input:"warp-grid-3x3",target:"pin-index",parameters:Object.freeze({x:Object.freeze([-.35,1.35]),y:Object.freeze([-.35,1.35])}),preview:"candidate-grid",undo:"restore-source-grid",failure:"reject-invalid-or-protected; clamp-and-backtrack-valid-gesture"})
+});
+export function proposeWarpOperation(grid,operation,allowedPins){
+ if(!operation||typeof operation!=="object"||Array.isArray(operation)||Object.keys(operation).length!==5||!["id","version","pin","x","y"].every(k=>Object.hasOwn(operation,k))||operation.id!=="spatial.move-pin"||operation.version!==1||!Number.isInteger(operation.pin)||operation.pin<0||operation.pin>=9||![operation.x,operation.y].every(Number.isFinite))throw Error("Invalid spatial.move-pin operation");
+ if(!Array.isArray(allowedPins)||allowedPins.length>9||allowedPins.some(p=>!Number.isInteger(p)||p<0||p>=9)||!allowedPins.includes(operation.pin))throw Error("Protected warp pin");
+ return moveWarpPointCandidate(grid,operation.pin,operation.x,operation.y);
+}
+export function moveWarpPoint(grid,index,x,y){return proposeWarpOperation(grid,{id:"spatial.move-pin",version:1,pin:index,x,y},[index]);}

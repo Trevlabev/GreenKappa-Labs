@@ -38,13 +38,14 @@ export function pngDimensions(bytes){
 }
 function json(bytes,max){require(bytes.length<=max,"JSON exceeds import budget");return JSON.parse(decoder.decode(bytes));}
 function imageBytes(zip,name,w,h){const b=zip.read(name),[width,height]=pngDimensions(b);require(width===w&&height===h,"PNG dimensions differ from manifest: "+name);return b;}
-export async function openMotionPackage(input){
+export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS}={}){
+ require(Number.isInteger(maxDecodePixels)&&maxDecodePixels>0&&maxDecodePixels<=MAX_DECODE_PIXELS,"Invalid decode budget");
  require(typeof document!=="undefined"&&typeof createImageBitmap==="function","Motion preview requires browser Canvas and ImageBitmap");
  const zip=readMotionZip(input),manifestBytes=zip.read("manifest.json"),artworkBytes=zip.read("artwork.json"),manifest=json(manifestBytes,1000000);
  const source={artworkSHA256:await sourceDigest(artworkBytes),manifestSHA256:await sourceDigest(manifestBytes)};
  const scene=sceneFromManifest(manifest,source),{width:W,height:H}=scene.source;
  const pixels=scene.objects.reduce((n,o)=>n+o.asset.width*o.asset.height,0);
- require(pixels+2*W*H<=MAX_DECODE_PIXELS,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
+ require(pixels+2*W*H<=maxDecodePixels,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
  const images=new Map(),whiteFields=[];let master=null,a=null,b=null,disposed=false;
  const decode=async (name,w,h)=>{const bitmap=await createImageBitmap(new Blob([imageBytes(zip,name,w,h)],{type:"image/png"}));if(bitmap.width!==w||bitmap.height!==h){bitmap.close();throw Error("Decoded image dimensions differ");}return bitmap;};
  function dispose(){if(disposed)return;disposed=true;for(const im of images.values())im.close();images.clear();}
@@ -79,7 +80,15 @@ export async function openMotionPackage(input){
   for(let y=0;y<H;y+=64){const h=Math.min(64,H-y),p=actual.getImageData(0,y,W,h).data,q=expected.getImageData(0,y,W,h).data;
    for(let i=0;i<p.length;i+=4){let error=Math.abs(p[i+3]-q[i+3]);for(let k=0;k<3;k++)error=Math.max(error,Math.abs(p[i+k]*p[i+3]-q[i+k]*q[i+3])/255);maxError=Math.max(maxError,error);if(error>6)bad++;}}
   const comparison={maxError,badFraction:bad/(W*H)};require(comparison.badFraction<=.005,"Registered layers do not reproduce the original artwork within tolerance");
-  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),dispose});
+  // Read-only registered drawing access for the dual-artwork transformation workspace.
+  // No decoded bitmap or mutable original scene is returned.
+  function drawRegistered(ctx,ids){
+   require(!disposed,"Preview disposed");
+   require(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&ids.every(id=>images.has(id)),"Unknown registered component");
+   const selected=new Set(ids);
+   for(const o of scene.objects)if(selected.has(o.id))ctx.drawImage(images.get(o.id),o.origin[0],o.origin[1]);
+  }
+  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

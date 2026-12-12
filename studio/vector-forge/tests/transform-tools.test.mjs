@@ -9,3 +9,21 @@ test("edge scale and center scaling",()=>{const b={x:0,y:0,width:100,height:50},
 test("rotation uses selection pivot and snaps to 15 degrees",()=>{const b={x:0,y:0,width:100,height:100},m=gestureMatrix("rotate",{x:50,y:0},{x:100,y:50},b,{angleSnap:true});pointNear(apply(m,{x:50,y:0}),{x:100,y:50});pointNear(apply(m,{x:50,y:50}),{x:50,y:50});});
 test("translation snap and bounds",()=>{const b={x:0,y:0,width:10,height:20};assert.deepEqual(gestureMatrix("move",{x:0,y:0},{x:12,y:-8},b,{snap:5}),[1,0,0,1,10,-10]);assert.deepEqual(bounds(corners(b)),b);assert.ok(intersects(b,{x:9,y:19,width:5,height:5}));assert.ok(!intersects(b,{x:11,y:0,width:5,height:5}));});
 test("no accidental reflection; valid bounded SVG matrix",()=>{const b={x:0,y:0,width:10,height:10};near(gestureMatrix("e",{x:10,y:5},{x:-20,y:5},b)[0],.01);assert.equal(svgMatrix(IDENTITY),"matrix(1 0 0 1 0 0)");assert.throws(()=>svgMatrix([NaN,0,0,1,0,0]));});
+
+// Continuous gesture ownership and cancellation rules.
+import {touchHistoryHoldAction} from "../transform-tools.mjs";
+test("continuous history holds honor finger count, motion, release and QuickMenu",()=>{
+ const base={peak:2,contacts:2,travel:0};assert.equal(touchHistoryHoldAction(base),"undo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3}),"redo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3,quickHold:true}),null);assert.equal(touchHistoryHoldAction({...base,quickHold:true}),"undo");
+ for(const change of [{contacts:1},{travel:11},{cancelled:true},{released:true},{enabled:false},{peak:4,contacts:4}])assert.equal(touchHistoryHoldAction({...base,...change}),null);
+});
+
+import {transformFeedback,transformHandleRadius} from "../transform-tools.mjs";
+test("configurable angle snap and delta feedback",()=>{const b={x:0,y:0,width:100,height:100},p={x:50,y:0},r=40*Math.PI/180,q={x:50+50*Math.sin(r),y:50-50*Math.cos(r)};near(transformFeedback("rotate",gestureMatrix("rotate",p,q,b,{angleSnap:true,angleStep:30})).degrees,30);assert.deepEqual(transformFeedback("move",translation(12,-8)),{kind:"move",dx:12,dy:-8});assert.deepEqual(transformFeedback("se",[1.5,0,0,.5,0,0]),{kind:"scale",xPercent:150,yPercent:50});});
+test("transform hit radii scale with screen zoom and limit overlap",()=>{near(transformHandleRadius(300,200,1,true),22);near(transformHandleRadius(300,200,2,true)*2,22);near(transformHandleRadius(300,200,1,false),12.5);assert.ok(transformHandleRadius(20,20,1,true)<5);assert.throws(()=>transformHandleRadius(10,10,0,true));});
+
+import {objectAreaContains,combineObjectSelection,toolbarTransformMatrix} from "../transform-tools.mjs";
+test("object selection methods use component centers and combine without artwork mutation",()=>{const p=[{x:0,y:0},{x:10,y:10}],b={x:2,y:2,width:2,height:2};assert.ok(objectAreaContains("rectangle",p,b));assert.ok(objectAreaContains("ellipse",p,b));assert.ok(!objectAreaContains("ellipse",p,{x:0,y:0,width:0,height:0}));assert.ok(objectAreaContains("lasso",[{x:0,y:0},{x:10,y:0},{x:0,y:10}],b));assert.deepEqual(combineObjectSelection(["a","b"],["b","c"],"add"),["a","b","c"]);assert.deepEqual(combineObjectSelection(["a","b"],["b"],"remove"),["a"]);assert.deepEqual(combineObjectSelection(["a"],["c"],"replace"),["c"]);});
+test("toolbar transforms preserve centers and fit proportionally",()=>{const b={x:10,y:20,width:40,height:20},center={x:30,y:30};pointNear(apply(toolbarTransformMatrix("rotate45",b),center),center);pointNear(apply(toolbarTransformMatrix("flip-x",b),{x:10,y:20}),{x:50,y:20});const fit=toolbarTransformMatrix("fit",b,[0,0,100,100]);assert.deepEqual(bounds(corners(b).map(p=>apply(fit,p))),{x:0,y:25,width:100,height:50});});
+
+import {touchGestureAction as classifyTouchGesture} from "../transform-tools.mjs";
+test("four-finger focus requires a stationary uncancelled tap",()=>{const base={peak:4,travel:0,elapsed:100};assert.equal(classifyTouchGesture(base),"focus");assert.equal(classifyTouchGesture({...base,travel:15}),null);assert.equal(classifyTouchGesture({...base,elapsed:700}),null);assert.equal(classifyTouchGesture({...base,cancelled:true}),null);assert.equal(classifyTouchGesture({...base,peak:5}),null);});
