@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot v0.6.2
-Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/2291764c0c9247afc4cc3b3e20fe7faadaa90bf0
-TableArc-inspired light editorial workspace, navy story rail, gold selection, current-situation strip, shared icons, side-by-side scene and outcome cards on wide screens. Prior focused task views and runtime state preserved. No TableArc private source or engine shipped. HTML transforms: return-to-dossier links, white-logo favicon, source commit metadata. index.html duplicates app.html. All development remains in FINITE-Worlds/main. Rollback by reverting this deployment commit.
+# FINITE public runtime snapshot v0.6.3
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/cd36e15130d96463ef0cccfeabbb87fd0e7a87b1
+Research pilot: expanded Last Train, narrative function metadata, GM readiness checklist, earned opportunities, advisory minimum-time estimate, archived readiness. No human playtesting or certification. Legacy gates remain; current estimate is not a general route solver. Existing local saves remain unchanged; prepare a new Last Train session to use the pilot. HTML transforms as documented in release.js. Rollback by reverting this release commit.

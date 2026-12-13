@@ -85,7 +85,7 @@ const lastTrain = {
         {
           "id": "carriage",
           "title": "The carriage of names",
-          "minutes": 25,
+          "minutes": 10,
           "location": "Passenger carriage",
           "purpose": "Discover where the passengers came from.",
           "readAloud": "Tickets change their destinations every time you look away.",
@@ -94,7 +94,7 @@ const lastTrain = {
               "id": "tickets",
               "title": "Recover the lost names",
               "kind": "Investigation",
-              "minutes": 20,
+              "minutes": 8,
               "required": false,
               "situation": "Passengers have tickets bearing erased towns. The ticket inspector refuses to release the ledger.",
               "approaches": [
@@ -121,14 +121,20 @@ const lastTrain = {
                 {
                   "id": "brief",
                   "label": "Brief",
-                  "minutes": 8,
-                  "procedure": "Identify one destination from the available evidence, or record that the attempt failed."
+                  "minutes": 4,
+                  "procedure": "Offer one credible destination fragment; resolve access to the full ledger and record the cost."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
-                  "minutes": 20,
-                  "procedure": "Passengers have tickets bearing erased towns. The ticket inspector refuses to release the ledger."
+                  "minutes": 8,
+                  "procedure": "Interview a passenger, examine tickets and negotiate access. Reveal fragments through credible engagement."
+                },
+                {
+                  "id": "expanded",
+                  "label": "Expanded",
+                  "minutes": 10,
+                  "procedure": "Explore a passenger's investment and a second record; add no obstacle simply to fill time."
                 }
               ]
             }
@@ -154,7 +160,7 @@ const lastTrain = {
         {
           "id": "engine",
           "title": "The engine of endings",
-          "minutes": 20,
+          "minutes": 12,
           "location": "Engine compartment",
           "purpose": "Discover why the train cannot stop.",
           "readAloud": "The boiler is filled with discarded maps rather than coal.",
@@ -163,7 +169,7 @@ const lastTrain = {
               "id": "driver",
               "title": "Negotiate with the driver",
               "kind": "Negotiation",
-              "minutes": 15,
+              "minutes": 10,
               "required": false,
               "situation": "The driver claims the railway survives by erasing destinations, and fears the consequences of disobedience.",
               "approaches": [
@@ -190,14 +196,20 @@ const lastTrain = {
                 {
                   "id": "brief",
                   "label": "Brief",
-                  "minutes": 6,
-                  "procedure": "Ask for one final offer and determine the driver's response."
+                  "minutes": 5,
+                  "procedure": "Explain what the engine consumes and resolve one final offer."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
-                  "minutes": 15,
-                  "procedure": "The driver claims the railway survives by erasing destinations, and fears the consequences of disobedience."
+                  "minutes": 10,
+                  "procedure": "Inspect the engine, explain its dependence on discarded destinations and negotiate assistance or another approach."
+                },
+                {
+                  "id": "expanded",
+                  "label": "Expanded",
+                  "minutes": 12,
+                  "procedure": "Explore the driver's conflicting loyalties or alternate fuel. Preserve concessions."
                 }
               ]
             }
@@ -212,6 +224,180 @@ const lastTrain = {
               }
             ]
           }
+        },
+        {
+          "id": "dining",
+          "title": "Dining car",
+          "minutes": 8,
+          "location": "Dining car",
+          "purpose": "Establish shared interests.",
+          "readAloud": "Every place setting bears a name. The food tastes like a meal you once forgot.",
+          "encounters": [
+            {
+              "id": "coalition",
+              "title": "Build a passenger coalition",
+              "kind": "Social",
+              "minutes": 6,
+              "required": false,
+              "situation": "Some passengers want their homes restored; others want a new life.",
+              "approaches": [
+                "Hear competing priorities",
+                "Propose an agreement",
+                "Offer separate destinations"
+              ],
+              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "outcomes": [
+                {
+                  "label": "Coalition formed",
+                  "effect": "Passengers agree to negotiate collectively."
+                },
+                {
+                  "label": "Divided passengers",
+                  "effect": "Different preferences remain visible."
+                },
+                {
+                  "label": "Coalition rejected",
+                  "effect": "No collective mandate earned."
+                }
+              ],
+              "profiles": [
+                {
+                  "id": "brief",
+                  "label": "Brief",
+                  "minutes": 3,
+                  "procedure": "Present two preferences; ask for one proposal."
+                },
+                {
+                  "id": "standard",
+                  "label": "Standard",
+                  "minutes": 6,
+                  "procedure": "Hear two perspectives, permit a proposal and establish responses."
+                },
+                {
+                  "id": "expanded",
+                  "label": "Expanded",
+                  "minutes": 8,
+                  "procedure": "Invite a personal memory and compromise; record dissent."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "luggage",
+          "title": "Luggage compartment",
+          "minutes": 7,
+          "location": "Luggage compartment",
+          "purpose": "Reveal the link between memories and destinations.",
+          "readAloud": "A suitcase rattles. Its label is written in familiar handwriting.",
+          "encounters": [
+            {
+              "id": "luggage-choice",
+              "title": "Open the impossible luggage",
+              "kind": "Investigation",
+              "minutes": 5,
+              "required": false,
+              "situation": "Luggage contains traces of choices made before boarding. A case may belong to a character if they agree.",
+              "approaches": [
+                "Inspect a label",
+                "Ask permission to open a case",
+                "Leave a memory private"
+              ],
+              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "outcomes": [
+                {
+                  "label": "Record recovered",
+                  "effect": "Original destination fragment recovered."
+                },
+                {
+                  "label": "Memory protected",
+                  "effect": "Privacy respected; no record claimed."
+                },
+                {
+                  "label": "Record lost",
+                  "effect": "No usable record obtained."
+                }
+              ],
+              "profiles": [
+                {
+                  "id": "brief",
+                  "label": "Brief",
+                  "minutes": 3,
+                  "procedure": "Offer one record and a choice about access."
+                },
+                {
+                  "id": "standard",
+                  "label": "Standard",
+                  "minutes": 5,
+                  "procedure": "Inspect two cases and establish what is disclosed."
+                },
+                {
+                  "id": "expanded",
+                  "label": "Expanded",
+                  "minutes": 7,
+                  "procedure": "Explore a relationship to a recovered object; demand no confession."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "observation",
+          "title": "Observation carriage",
+          "minutes": 8,
+          "location": "Observation carriage",
+          "purpose": "Expose the costs of the junction.",
+          "readAloud": "Vanished places drift beyond the glass like reflections on water.",
+          "encounters": [
+            {
+              "id": "conductor-choice",
+              "title": "Ask about the final signal",
+              "kind": "Negotiation",
+              "minutes": 6,
+              "required": false,
+              "situation": "The conductor knows an alternate route but fears responsibility.",
+              "approaches": [
+                "Ask for the truth",
+                "Offer to share responsibility",
+                "Refuse the terms"
+              ],
+              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "outcomes": [
+                {
+                  "label": "Conductor trusts party",
+                  "effect": "A further route is offered."
+                },
+                {
+                  "label": "Terms offered",
+                  "effect": "Record the conditional route and price."
+                },
+                {
+                  "label": "Trust withheld",
+                  "effect": "No additional advantage."
+                }
+              ],
+              "profiles": [
+                {
+                  "id": "brief",
+                  "label": "Brief",
+                  "minutes": 3,
+                  "procedure": "Explain the signal and ask for one commitment."
+                },
+                {
+                  "id": "standard",
+                  "label": "Standard",
+                  "minutes": 6,
+                  "procedure": "Discuss the conductor's fears, then negotiate or refuse."
+                },
+                {
+                  "id": "expanded",
+                  "label": "Expanded",
+                  "minutes": 8,
+                  "procedure": "Invite discussion of responsibility; preserve freedom to refuse."
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -335,5 +521,149 @@ const lastTrain = {
         }
       ]
     }
-  ]
+  ],
+  "method": {
+    "version": 1,
+    "archetype": "Revelation",
+    "theme": "Are we defined by the experiences we retain, or by the decisions we make after losing them?",
+    "units": [
+      {
+        "encounter": "board",
+        "functions": [
+          "inciting"
+        ],
+        "essential": "Destinations vanished; the junction is an actionable objective.",
+        "alternative": "Frame the party already aboard by agreement.",
+        "protected": "Personal stakes and refusal."
+      },
+      {
+        "encounter": "tickets",
+        "functions": [
+          "exploration",
+          "transformation"
+        ],
+        "essential": "Tickets retain destination fragments.",
+        "alternative": "Junction reveals baseline route and costs; no free ledger.",
+        "protected": "Earned records and facts."
+      },
+      {
+        "encounter": "driver",
+        "functions": [
+          "exploration",
+          "transformation"
+        ],
+        "essential": "The engine consumes discarded destinations.",
+        "alternative": "Explain baseline choices at junction; no unearned assistance.",
+        "protected": "Assistance, conditions and refusals."
+      },
+      {
+        "encounter": "coalition",
+        "functions": [
+          "exploration",
+          "transformation"
+        ],
+        "essential": "Passengers have competing preferences.",
+        "alternative": "Invite preferences at junction; no assumed mandate.",
+        "protected": "Promises, dissent and cooperation."
+      },
+      {
+        "encounter": "luggage-choice",
+        "functions": [
+          "exploration",
+          "transformation"
+        ],
+        "essential": "Destinations relate to earlier choices.",
+        "alternative": "Offer a future to accept or reject at junction.",
+        "protected": "Privacy and recovered records."
+      },
+      {
+        "encounter": "conductor-choice",
+        "functions": [
+          "exploration",
+          "transformation"
+        ],
+        "essential": "The signal marks a consequential choice.",
+        "alternative": "State baseline options without granting trust.",
+        "protected": "Terms, trust and refusals."
+      },
+      {
+        "encounter": "switch",
+        "functions": [
+          "exploration",
+          "transformation",
+          "culmination"
+        ],
+        "essential": "Establish viable options and stakes; resolve the defining choice.",
+        "alternative": "Frame the crisis directly and explain baseline options.",
+        "protected": "All earned resources, relationships, facts and intentions."
+      },
+      {
+        "encounter": "train-epilogue",
+        "functions": [
+          "consequence"
+        ],
+        "essential": "Establish material and personal consequences.",
+        "alternative": "Concise summary and one reflection per player.",
+        "protected": "Actual outcome and character ownership."
+      }
+    ],
+    "opportunities": [
+      {
+        "title": "Accept the offered route",
+        "detail": "Describe destination and risks before players decide.",
+        "requires": []
+      },
+      {
+        "title": "Restore a named destination",
+        "detail": "Use the recovered ledger.",
+        "requires": [
+          {
+            "encounter": "tickets",
+            "outcome": "Names recovered"
+          }
+        ]
+      },
+      {
+        "title": "Controlled diversion",
+        "detail": "Use earned technical assistance.",
+        "requires": [
+          {
+            "encounter": "driver",
+            "outcome": "Driver assists"
+          }
+        ]
+      },
+      {
+        "title": "Collective alternative",
+        "detail": "Respect dissent and commitments.",
+        "requires": [
+          {
+            "encounter": "coalition",
+            "outcome": "Coalition formed"
+          }
+        ]
+      },
+      {
+        "title": "Route using recovered memories",
+        "detail": "Use the fragment as evidence, not automatic success.",
+        "requires": [
+          {
+            "encounter": "luggage-choice",
+            "outcome": "Record recovered"
+          }
+        ]
+      },
+      {
+        "title": "Conductor's alternative",
+        "detail": "Offer the earned route; players may refuse.",
+        "requires": [
+          {
+            "encounter": "conductor-choice",
+            "outcome": "Conductor trusts party"
+          }
+        ]
+      }
+    ],
+    "terminal": "State the remaining conflict and visible stakes. Invite each player to declare one final intention or abstain. Resolve uncertainty with agreed rules or explicitly agreed abbreviated procedures. Preserve facts, resources and commitments. Record the actual result and invite one brief epilogue per player. Never silently award success or advance fictional time."
+  }
 };

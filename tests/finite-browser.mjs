@@ -19,6 +19,7 @@ try{
  await page.locator('#agreement').check();await page.locator('#launch').click();await page.waitForURL('**/director.html*');
  await page.locator('#encTitle').waitFor({state:'visible'});assert.equal((await state()).setup.party,4);await page.locator('#focusLocation').waitFor({state:'visible'});assert.ok((await page.locator('#focusLocation').textContent()).trim());assert.ok((await page.locator('#focusObjective').textContent()).trim());assert.equal(await page.locator('.focus-tabs svg.fn-nav-icon').count(),5);assert.equal(await page.locator('#view-run').evaluate(e=>getComputedStyle(e).display),'grid');await page.screenshot({path:'artifacts/finite-browser/director-new-theme.png',fullPage:true});
  await page.locator('#startEncounter').click();await eq(page.locator('#focusState'),'Live');await outcome('Boarded');
+ await page.locator('#methodPanel > summary').click();await page.locator('#methodReadiness input[data-function=inciting]').check();assert.equal((await state()).methodConfirmed.inciting,true);assert.match(await page.locator('#methodEstimate').textContent(),/Estimated minimum/);assert.match(await page.locator('#methodOpportunities').textContent(),/Accept the offered route/);assert.doesNotMatch(await page.locator('#methodOpportunities').textContent(),/Restore a named destination/);
  await select('Recover the lost names');assert.equal(await page.locator('#view-media').isHidden(),true);await page.locator('[data-view=media]').click();await page.locator('#showMap').click();
  await page.waitForFunction(()=>document.querySelector('#sceneImage').naturalWidth>0);
  const player=await ctx.newPage();monitor(player);await player.goto(root+'player.html');
@@ -32,11 +33,11 @@ try{
  await page.locator('#revealMedia').click();await player.waitForFunction(()=>document.querySelector('#media').src.startsWith('blob:')&&document.querySelector('#media').naturalWidth>0);
  await page.locator('[data-view=notes]').click();await page.locator('#clearPlayer').click();await player.waitForFunction(()=>document.querySelector('#media').hidden);
  await page.locator('[data-view=table]').click();await page.locator('#partyName').fill('Browser test actor');await page.locator('#partyHP').fill('20');await page.locator('#addParty').click();assert.equal((await state()).production.party[0].hp,20);
- await page.locator('[data-view=run]').click();await page.getByText('Timing & resolution profile',{exact:true}).click();await page.locator('#profileSelect').selectOption('brief');await page.locator('#startEncounter').click();await outcome('Partial record');
+ await page.locator('[data-view=run]').click();await page.getByText('Timing & resolution profile',{exact:true}).click();await page.locator('#profileSelect').selectOption('brief');await page.locator('#startEncounter').click();await outcome('Names recovered');assert.match(await page.locator('#methodOpportunities').textContent(),/Restore a named destination/);
  await select('Choose the final route');await page.locator('#startEncounter').click();await outcome('Arrival');
  await select('One last ticket');await page.locator('#startEncounter').click();await outcome('Story concluded');await page.locator('#finish').click();
  assert.equal((await state()).closed,true);await page.screenshot({path:'artifacts/finite-browser/director.png',fullPage:true});
- await page.goto(root+'retrospective.html');await page.getByRole('button',{name:'Review',exact:true}).first().click();assert.match(await page.locator('#detail').textContent(),/Completed within budget/);
+ await page.goto(root+'retrospective.html');await page.getByRole('button',{name:'Review',exact:true}).first().click();assert.match(await page.locator('#detail').textContent(),/Completed within budget/);assert.match(await page.locator('#detail').textContent(),/inciting: Confirmed/);
  await page.goto(root+'architect.html');await page.locator('[data-edit=story]').click();await page.locator('#title').fill('Browser QA draft');await page.locator('#saveFields').click();await page.locator('#saveLibrary').click();assert.match(await page.locator('#status').textContent(),/Saved a separate library copy/);
  await page.goto(root);assert.match(await page.locator('#library').textContent(),/Browser QA draft/);
  await page.screenshot({path:'artifacts/finite-browser/library.png',fullPage:true});
