@@ -1,0 +1,3 @@
+# INKLITH Lite 0.44.0 — Direct creative navigation
+
+Home and Illustrate are persistent direct buttons rather than a destination dropdown. Active route is explicit; Home retains Projects, Director and Body Studio. Contextual Send to Director opens the existing full brief controls; navigation does not submit requests. No new schema or engine, no loss of classic interface. Responsive regression covers direct controls, touch targets, source preservation and mocked Director navigation. Full qualification and physical testing pending. Adopt feature-minor/maintenance-patch convention from this release; preserve all published version identifiers. 0.50.0 remains a proposed milestone. Main-only qualified release, no infrastructure changes.

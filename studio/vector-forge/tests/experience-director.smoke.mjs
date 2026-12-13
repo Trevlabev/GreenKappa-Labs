@@ -9,7 +9,7 @@ try{
   await page.route("**/api/**",async r=>{const path=new URL(r.request().url()).pathname;let result={};if(path==="/api/ai/propose"){paid.push(r.request().postDataJSON());result={proposal:{summary:"Mock design",svg:responseSvg??svg,operations:[]},model:"mock-model",remaining:19};}else if(path==="/api/ai/status")result={configured:true,model:"mock-model"};else if(path==="/api/assets")result={revision:0,pack:null};await r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(result)});});
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
-  await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#experience-mode > summary").textContent(),"Home");
+  await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
   await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
   assert.equal(await page.locator("#experience-director-review-button").isDisabled(),true);
   await page.locator('[data-task="create"]').click();
@@ -63,9 +63,14 @@ try{
   assert.equal(paid.length,3,"no implicit retry after rejected candidates");
   await page.locator("#experience-director-reference #clear-reference").click();
   assert.equal(await page.locator(".experience-reference-image").isVisible(),false);
-  await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="gallery"]').click();
+  await page.locator('#experience-mode [data-destination="gallery"]').click();
   await page.locator('[data-panel="project"] #import-reference').waitFor({state:"attached"});
-  await page.locator("#experience-mode > summary").click();await page.locator('[data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#experience-mode > summary").textContent(),"Home");
+  await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
+  const priorBrief=await page.locator("#ai-prompt").inputValue();
+  await page.locator('#experience-mode [data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
+  await page.locator("#experience-edit > summary").click();await page.locator('#experience-edit [data-panel-target="ai"]').click();await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
+  assert.equal(await page.locator("#ai-prompt").inputValue(),priorBrief,"Director brief survives contextual navigation");
+  assert.equal(paid.length,3,"navigation does not submit a paid request");
   await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
   assert.equal(await page.locator("#experience-director-brief").isVisible(),false);
   assert.ok(await page.locator('[data-panel="ai"] #ai-prompt').count()===1);

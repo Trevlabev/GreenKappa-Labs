@@ -502,3 +502,21 @@ body.experience .experience-home-tabs button[aria-pressed=true]{border-color:var
 body.experience .experience-home-projects:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 body.experience .experience-home-projects #experience-tools,body.experience .experience-home-projects #experience-layers,body.experience .experience-home-projects #experience-edit{display:none!important}
 @media screen and (max-width:600px){body.experience .experience-home-bar:not([hidden]) .experience-pop{max-height:min(58dvh,calc(100dvh - 178px));bottom:calc(env(safe-area-inset-bottom) + 104px)}}
+
+/* Direct Home / Illustrate navigation. No additional toolbar row in Illustrate. */
+body.experience #experience-mode.experience-primary-nav{display:grid;grid-template-columns:repeat(2,minmax(44px,1fr));gap:2px;min-width:0;align-self:stretch}
+body.experience #experience-mode .experience-direct{min-width:44px;min-height:44px;white-space:nowrap;padding:3px;font-size:12px}
+body.experience #experience-mode .experience-direct[aria-current=page]{background:var(--raised);border-color:var(--edge);box-shadow:inset 0 -2px var(--experience-accent)}
+@media screen and (min-width:601px){
+ body.experience .experience-bar:not(.experience-illustrate-bar):not(.experience-home-projects):not([hidden]){grid-template-columns:minmax(138px,1.3fr) repeat(4,minmax(0,1fr))}
+ body.experience[data-active-panel=placement] .experience-bar:not([hidden]){grid-template-columns:minmax(138px,1.3fr) repeat(3,minmax(0,1fr))}
+ body.experience .experience-illustrate-bar.experience-integrated-layers:not([hidden]){grid-template-columns:minmax(138px,auto) repeat(3,minmax(44px,auto)) minmax(0,1fr)}
+}
+@media screen and (max-width:600px){
+ body.experience .experience-bar:not([hidden]),body.experience .experience-illustrate-bar:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}
+ body.experience #experience-mode.experience-primary-nav{grid-column:span 2}
+ body.experience #experience-mode .experience-direct{font-size:11px;padding:2px}
+ body.experience .experience-home-projects:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ body.experience[data-active-panel=placement] .experience-bar:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media screen and (max-width:360px){body.experience #experience-mode .experience-direct{font-size:10px;padding:1px}}

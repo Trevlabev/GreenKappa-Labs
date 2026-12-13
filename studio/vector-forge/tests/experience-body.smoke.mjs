@@ -10,7 +10,7 @@ try{
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached",timeout:30000});
   const open=async id=>page.locator("#"+id+" > summary").click();
-  await open("experience-mode");await page.locator('[data-destination="gallery"]').click();await page.locator('[data-home-tab="body"]').click();assert.equal(await page.locator('[data-home-tab="body"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#experience-mode > summary").textContent(),"Home");
+  await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="body"]').click();assert.equal(await page.locator('[data-home-tab="body"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
   await page.locator("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached",timeout:30000});
   assert.ok(await page.locator("#native-uv-preview").isVisible());
   assert.equal(await page.locator(".native-stage-toolbar").isVisible(),false);

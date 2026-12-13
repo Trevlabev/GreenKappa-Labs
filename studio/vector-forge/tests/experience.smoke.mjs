@@ -100,8 +100,13 @@ try{
   assert.equal(await child.count(),1);assert.ok(await parent.locator(".logical-tree-children").count());await parent.locator(".logical-tree-expand").first().click();assert.equal(await child.isVisible(),false);await parent.locator(".logical-tree-expand").first().click();assert.ok(await child.isVisible());
   await page.locator('#layer-view-switch [data-layer-view="layers"]').click();assert.ok(await page.locator("#object-list").isVisible());
   assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"semantic tree does not change paint order");
-  await open("experience-mode");assert.equal(await page.locator("#experience-mode [data-destination]").count(),2);await page.locator('[data-destination="gallery"]').click();
-  assert.equal(await page.locator("#experience-mode > summary").textContent(),"Home");assert.ok(await page.locator("#experience-home-tabs").isVisible());
+  const primary=page.locator("#experience-mode"),home=primary.getByRole("button",{name:"Home",exact:true}),illustrate=primary.getByRole("button",{name:"Illustrate",exact:true});
+  assert.equal(await primary.locator("[data-destination]").count(),2);assert.equal(await primary.locator("summary").count(),0);
+  assert.ok(await home.isVisible());assert.ok(await illustrate.isVisible());assert.equal(await illustrate.getAttribute("aria-current"),"page");
+  for(const button of [home,illustrate]){const bounds=await button.boundingBox();assert.ok(bounds&&bounds.width>=44&&bounds.height>=44,"primary navigation touch target "+width);}
+  const sourceBeforeHome=await page.locator("#stage svg").evaluate(el=>el.outerHTML);
+  await home.click();
+  assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await illustrate.getAttribute("aria-current"),"false");assert.ok(await page.locator("#experience-home-tabs").isVisible());
   assert.equal(await page.locator('[data-home-tab="projects"]').getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#experience-layers").isVisible(),false);
   assert.equal(await page.locator("#experience-home-tabs button").count(),3);
@@ -112,7 +117,7 @@ try{
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();
   await page.locator('[data-panel="project"] #import-svg').waitFor({state:"attached"});
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
-  assert.ok(await page.locator("#stage svg").isVisible());assert.equal(await page.locator("#experience-home-tabs").isVisible(),false);
+  assert.ok(await page.locator("#stage svg").isVisible());assert.equal(await page.locator("#experience-home-tabs").isVisible(),false);assert.equal(await illustrate.getAttribute("aria-current"),"page");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"navigation preserves mounted artwork");
   await open("experience-view");await page.getByRole("button",{name:"Save a copy",exact:true}).click();
   await page.locator("#project-rename-input").fill("ICE independent copy");await page.locator("#project-rename-form button[type=submit]").click();await page.locator("#project-rename-dialog").waitFor({state:"hidden"});
   assert.equal(await page.locator("#project-heading").textContent(),"ICE named project");
@@ -195,7 +200,7 @@ try{
    await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);
   }
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
-  await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
+  await illustrate.click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
   await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();assert.equal(await page.locator("body").evaluate(b=>b.classList.contains("experience")),false);assert.ok(await page.locator(".workspaces").isVisible());

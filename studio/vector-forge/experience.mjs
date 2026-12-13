@@ -157,8 +157,13 @@ export function installExperience(doc=document){
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("inklith-experience-focus",()=>setDistractionFree(!body.classList.contains("experience-distraction-free")));
- const modes=menu("experience-mode","Illustrate");
- for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,false),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
+ // Primary destinations are always one tap away; no extra menu or document state.
+ const modes=make("div","experience-primary-nav");modes.id="experience-mode";modes.setAttribute("role","group");modes.setAttribute("aria-label","Primary workspaces");
+ for(const dest of DESTINATIONS){
+  const b=button(dest.label,()=>{if(body.dataset.activePanel===dest.panel){closeMenus();return;}route(dest.panel,false);},"experience-direct");
+  b.dataset.destination=dest.id;b.setAttribute("aria-current","false");modes.append(b);
+ }
+ bar.append(modes);
  const homeNav=make("div","experience-home-tabs");homeNav.id="experience-home-tabs";homeNav.hidden=true;homeNav.setAttribute("role","group");homeNav.setAttribute("aria-label","Home workspaces");
  const homeButtons=new Map();
  for(const tab of HOME_TABS){const b=button(tab.label,()=>route(tab.panel,tab.id==="director",tab.id==="director"));b.dataset.homeTab=tab.id;b.setAttribute("aria-pressed","false");homeButtons.set(tab.id,b);homeNav.append(b);}
@@ -171,7 +176,7 @@ export function installExperience(doc=document){
  for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
- for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,true,["export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
+ for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,true,["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
  function chooseActions(id){if(!actionGroups.has(id))return;for(const [key,group] of actionGroups){group.hidden=key!==id;actionButtons.get(key).setAttribute("aria-pressed",String(key===id));}}
@@ -666,7 +671,7 @@ export function installExperience(doc=document){
  const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";account.append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
-  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace);modes.s.textContent=DESTINATIONS.find(d=>d.id===primary)?.label||"Export";
+  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace);
   for(const b of bar.querySelectorAll("[data-destination]"))b.setAttribute("aria-current",b.dataset.destination===primary?"page":"false");
   for(const b of bar.querySelectorAll("[data-command]")){const src=$(b.dataset.command);b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",src?.getAttribute("aria-pressed")==="true"?"true":"false");}
   const active=Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true");
