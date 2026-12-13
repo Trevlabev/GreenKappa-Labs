@@ -1,0 +1,694 @@
+{
+  "version": "v1.3-P documentation; v1.2-P mechanical control",
+  "miracles": [
+    {
+      "id": "M01",
+      "title": "Spark of Worship",
+      "cost": 3,
+      "effect": "Gain 1 Glory."
+    },
+    {
+      "id": "M02",
+      "title": "Public Miracle",
+      "cost": 4,
+      "effect": "Gain 1 Glory. Choose another god: they lose 1 Devotion."
+    },
+    {
+      "id": "M03",
+      "title": "Borrowed Spotlight",
+      "cost": 4,
+      "effect": "Gain 1 Glory. If this Miracle was sponsored, your sponsor gains 1 Devotion. Then choose one: gain 2 Devotion; OR awaken one dormant Titan without paying its usual 4-Devotion awakening cost."
+    },
+    {
+      "id": "M04",
+      "title": "Open Invitation",
+      "cost": 4,
+      "effect": "Gain 1 Glory and 2 Devotion. Choose another god: they gain 1 Devotion."
+    },
+    {
+      "id": "M05",
+      "title": "Small, Beautiful Lie",
+      "cost": 4,
+      "effect": "Gain 1 Glory and 1 Devotion."
+    },
+    {
+      "id": "M06",
+      "title": "A Beautiful Mistake",
+      "cost": 4,
+      "effect": "Gain 1 Glory. Then choose one: return one other Miracle from your private hand face down to the bottom of the Miracle draw pile and privately draw a replacement; OR awaken one dormant Titan without paying its usual 4-Devotion awakening cost."
+    },
+    {
+      "id": "M07",
+      "title": "Midnight Reversal",
+      "cost": 5,
+      "effect": "Gain 1 Glory. Steal up to 1 Devotion from another god."
+    },
+    {
+      "id": "M08",
+      "title": "Everyone Is Listening",
+      "cost": 5,
+      "effect": "Gain 2 Glory. Choose another god: they gain 1 Glory."
+    },
+    {
+      "id": "M09",
+      "title": "Lasting Impression",
+      "cost": 5,
+      "effect": "Gain 1 Glory. Choose another god: they lose 2 Devotion."
+    },
+    {
+      "id": "M10",
+      "title": "Second Wind",
+      "cost": 6,
+      "effect": "Gain 1 Glory and 4 Devotion."
+    },
+    {
+      "id": "M11",
+      "title": "Beautiful Fraud",
+      "cost": 6,
+      "effect": "Gain 1 Glory. Steal up to 2 Devotion from another god."
+    },
+    {
+      "id": "M12",
+      "title": "Shared Delusion",
+      "cost": 6,
+      "effect": "Gain 2 Glory. Choose another god: they gain 1 Devotion."
+    },
+    {
+      "id": "M13",
+      "title": "The Grand Promise",
+      "cost": 7,
+      "effect": "Gain 2 Glory."
+    },
+    {
+      "id": "M14",
+      "title": "Neon Ascension",
+      "cost": 7,
+      "effect": "Gain 2 Glory. If sponsored, your sponsor gains 1 Devotion."
+    },
+    {
+      "id": "M15",
+      "title": "The Half-Finished World",
+      "cost": 7,
+      "effect": "Gain 2 Glory. Then choose one: return one other Miracle from your private hand face down to the bottom of the Miracle draw pile and privately draw a replacement; OR awaken one dormant Titan without paying its usual 4-Devotion awakening cost."
+    },
+    {
+      "id": "M16",
+      "title": "Infinite Encore",
+      "cost": 8,
+      "effect": "Gain 2 Glory and 2 Devotion."
+    },
+    {
+      "id": "M17",
+      "title": "Blackout Benediction",
+      "cost": 8,
+      "effect": "Gain 2 Glory. Choose another god: they lose 2 Devotion."
+    },
+    {
+      "id": "M18",
+      "title": "A Favor From Heaven",
+      "cost": 8,
+      "effect": "Gain 2 Glory. If sponsored, your sponsor chooses a god other than either of you: they lose 2 Devotion."
+    }
+  ],
+  "deities": [
+    {
+      "id": "VESHKA",
+      "ability": "The Invitation",
+      "frequency": "Once each own turn",
+      "effect": "Once during your turn, invite another god to exchange Miracles with you. If they agree, you each choose one Miracle from your own hand and exchange them face down. Only the recipients may look at the cards."
+    },
+    {
+      "id": "RAVEL",
+      "ability": "Tomorrow Never Comes",
+      "frequency": "Once per game",
+      "effect": "When a Covenant you owe comes due, you may cancel that debt instead of repaying it. You lose no Glory for its default."
+    },
+    {
+      "id": "GILT",
+      "ability": "Call In the Debt",
+      "frequency": "Twice per game",
+      "effect": "When a god owing you a Covenant gains Worship on the turn that Covenant is due, you may require them to settle that Covenant immediately, before their Move."
+    },
+    {
+      "id": "RIFF",
+      "ability": "Creative Theft",
+      "frequency": "Twice per game",
+      "effect": "During your turn, secretly take one random Miracle from another god’s hand. Then give that god one Miracle of your choice from yours, face down."
+    },
+    {
+      "id": "NULVE",
+      "ability": "Forbidden Knowledge",
+      "frequency": "Once each own turn",
+      "effect": "Once during your turn, privately look at one Miracle in another god’s hand. Return it without revealing it."
+    },
+    {
+      "id": "TALLY",
+      "ability": "Balance the Books",
+      "frequency": "Once each own turn",
+      "effect": "Once during your turn, choose two gods with different Devotion totals. Transfer 1 Devotion from the god with more to the god with less."
+    },
+    {
+      "id": "KETH",
+      "ability": "Contradiction of Order",
+      "frequency": "Twice per game",
+      "effect": "After you invoke a Titan and roll a 2–7, you may replace the rolled result with its opposite face: 2↔7, 3↔6, or 4↔5. Resolve that new result instead."
+    },
+    {
+      "id": "NOID",
+      "ability": "The Unmaking",
+      "frequency": "Once each own turn",
+      "effect": "Choose another god. They must either give you 1 Devotion, or have one random Miracle from their hand placed face down at the bottom of the Miracle deck, then privately draw a replacement."
+    }
+  ],
+  "titans": [
+    {
+      "id": "OG01",
+      "title": "The Gap That Hungers",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–4",
+          "title": "Conservation of Absence",
+          "effect": "Choose one god tied for the most Devotion and a different god tied for the least, using totals before this effect. The first loses up to 2 Devotion; the second gains 1 Devotion."
+        },
+        {
+          "roll": "5–6",
+          "title": "Something From Nothing",
+          "effect": "You and another god of your choice each gain 1 Devotion."
+        },
+        {
+          "roll": "7",
+          "title": "The Hollowing",
+          "effect": "Using totals from before this effect, every god with at least 7 Devotion loses up to 2 Devotion; every god with 2 or fewer gains 1 Devotion."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG02",
+      "title": "The First Unpaid Cause",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–3",
+          "title": "Interest Before Principal",
+          "effect": "Choose a god sponsoring at least one live Covenant. You and that god each gain 1 Devotion. If no eligible sponsor exists, you gain 1 Devotion."
+        },
+        {
+          "roll": "4–5",
+          "title": "Effect Before Cause",
+          "effect": "Choose a borrower with a live Covenant; that borrower gains 2 Devotion. If none exists, you gain 1 Devotion."
+        },
+        {
+          "roll": "6",
+          "title": "The Original Contract",
+          "effect": "Choose one live Covenant. Its sponsor may forgive the entire debt: if they do, the sponsor gains 1 Glory, the borrower gains 1 Devotion, and the Covenant is discarded. If the sponsor refuses or no Covenant exists, you gain 1 Devotion."
+        },
+        {
+          "roll": "7",
+          "title": "Unpaid Causality",
+          "effect": "For each live Covenant, its borrower loses up to 1 Devotion and its sponsor gains 1 Devotion. This does not count as repayment. If no live Covenants exist, you lose up to 1 Devotion."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG03",
+      "title": "The Future That Refused",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2",
+          "title": "Unchosen Timeline",
+          "effect": "Privately look at up to 2 cards on top of the Miracle draw pile. Return those cards to the top in any order."
+        },
+        {
+          "roll": "3",
+          "title": "Alternate Hand",
+          "effect": "Privately draw 1 Miracle; then return 1 Miracle from your hand face down to the bottom of the draw pile."
+        },
+        {
+          "roll": "4",
+          "title": "Tomorrow for Sale",
+          "effect": "Choose another god. They may privately look at up to 2 cards on top of the Miracle draw pile and return them in any order. You gain 1 Devotion."
+        },
+        {
+          "roll": "5",
+          "title": "Two Versions",
+          "effect": "You and another god of your choice each privately draw 1 Miracle and discard 1 Miracle face down."
+        },
+        {
+          "roll": "6",
+          "title": "Paradox Dividend",
+          "effect": "Choose another god. They gain 1 Glory; you gain 3 Devotion."
+        },
+        {
+          "roll": "7",
+          "title": "Yesterday’s Mistake",
+          "effect": "Choose another god with more Glory than you. They lose 1 Glory and you gain 1 Devotion. If none exists, gain 1 Devotion."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG04",
+      "title": "The Wound Before Light",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–3",
+          "title": "Ignition",
+          "effect": "Choose another god. They lose up to 2 Devotion; you gain 1 Devotion."
+        },
+        {
+          "roll": "4–5",
+          "title": "Backwash",
+          "effect": "You lose up to 2 Devotion; choose another god, who gains 1 Glory."
+        },
+        {
+          "roll": "6–7",
+          "title": "Mutual Conflagration",
+          "effect": "Choose another god. If both of you agree and can each pay 2 Devotion, each pays 2 and gains 1 Glory. Otherwise nothing happens."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG05",
+      "title": "The Last Witness",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–5",
+          "title": "Remembered by None",
+          "effect": "Choose another god tied for the least Glory. You and that god each gain 1 Devotion."
+        },
+        {
+          "roll": "6",
+          "title": "The Unobserved Winner",
+          "effect": "Choose another god with more Glory than you. They lose 1 Glory; you lose up to 1 Devotion. If none exists, gain 1 Devotion."
+        },
+        {
+          "roll": "7",
+          "title": "Evidence Unmade",
+          "effect": "Choose one live Covenant. Its borrower loses 1 Glory, its sponsor gains 1 Glory, and the Covenant is canceled without further repayment. If no Covenant exists, gain 1 Devotion."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG06",
+      "title": "The Geometry That Cannot Close",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–4",
+          "title": "Around the Fold",
+          "effect": "Each god with at least 1 Devotion simultaneously gives 1 Devotion to the player on their left. Determine contributions before transfers; no one may drop below 0, and gains above the Devotion cap are lost."
+        },
+        {
+          "roll": "5–6",
+          "title": "Folded Distance",
+          "effect": "Choose two different gods, including yourself if desired. Transfer up to 2 Devotion from the first to the second, limited by the first’s holdings and the second’s Devotion cap."
+        },
+        {
+          "roll": "7",
+          "title": "Inside Out",
+          "effect": "Choose another god. You and that god swap your current Devotion totals, up to each god’s cap; excess is lost."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG07",
+      "title": "The Choir Without Voices",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Bad Boon",
+          "effect": "Draw and resolve one Bad Boon."
+        },
+        {
+          "roll": "2–4",
+          "title": "Resonant Oath",
+          "effect": "Choose another god. If both of you agree and can each pay 1 Devotion, each pays 1 Devotion and gains 1 Glory. Otherwise nothing happens."
+        },
+        {
+          "roll": "5–6",
+          "title": "False Harmony",
+          "effect": "Choose two different other gods. One gains 2 Devotion; the other loses up to 2 Devotion. You choose which god receives which outcome."
+        },
+        {
+          "roll": "7",
+          "title": "Silent Chorus",
+          "effect": "If every player has at least 1 Miracle in hand, each privately chooses 1 Miracle and all simultaneously pass those cards face down to the player on their left. No Miracle is shown publicly. Otherwise, nothing happens."
+        },
+        {
+          "roll": "8",
+          "title": "Good Boon",
+          "effect": "Draw and resolve one Good Boon."
+        }
+      ]
+    },
+    {
+      "id": "OG08",
+      "title": "The Unfinished Constant",
+      "rows": [
+        {
+          "roll": "1",
+          "title": "Exact-ten catastrophe",
+          "effect": "At exactly 10 Devotion when rolling, lose all Devotion and 2 Glory; remain in the game; no Bad Boon. Otherwise draw one Bad Boon."
+        },
+        {
+          "roll": "2–4",
+          "title": "Error Term",
+          "effect": "If your current Devotion is odd, gain 1 Devotion. If it is even, lose up to 1 Devotion."
+        },
+        {
+          "roll": "5–6",
+          "title": "The Missing Unit",
+          "effect": "Choose another god. If they have more Devotion than you, steal up to 1 Devotion from them; otherwise give them up to 1 Devotion (respecting both caps)."
+        },
+        {
+          "roll": "7",
+          "title": "Proof by Contradiction",
+          "effect": "Choose another god. You and that god swap your current Devotion totals, up to each god’s cap; excess is lost."
+        },
+        {
+          "roll": "8",
+          "title": "Exact-ten victory",
+          "effect": "At exactly 10 Devotion when rolling, win immediately; no Good Boon. Otherwise draw one Good Boon."
+        }
+      ]
+    }
+  ],
+  "boons_and_covenants": [
+    {
+      "id": "BB01",
+      "title": "TITHE OF THE FORGOTTEN",
+      "effect": "Lose up to 2 Devotion. Choose another god; they gain 1 Devotion.",
+      "flavor": null,
+      "concept": "Shattered vessel spilling into a descending fissure"
+    },
+    {
+      "id": "BB02",
+      "title": "A PUBLIC UNMAKING",
+      "effect": "Lose 1 Glory.",
+      "flavor": null,
+      "concept": "Broken star under a watching tribunal"
+    },
+    {
+      "id": "BB03",
+      "title": "THE WRONG RECIPIENT",
+      "effect": "Choose an opponent tied for the most Glory among your opponents. They gain 2 Devotion.",
+      "flavor": null,
+      "concept": "A diverted payment climbing toward an undeserving crown"
+    },
+    {
+      "id": "BB04",
+      "title": "UNWELCOME INTEREST",
+      "effect": "Lose up to 1 Devotion. If you are a borrower or sponsor in a live Covenant, choose one counterparty to a live Covenant involving you; they gain 1 Devotion.",
+      "flavor": null,
+      "concept": "Barbed interest coil constricting a coin"
+    },
+    {
+      "id": "BB05",
+      "title": "OFFERINGS TO ASH",
+      "effect": "If you have at least 8 Devotion when this Boon resolves, lose up to 3 Devotion. Otherwise, lose up to 1 Devotion.",
+      "flavor": null,
+      "concept": "Offerings burning in a fractured sacrificial furnace"
+    },
+    {
+      "id": "BB06",
+      "title": "THE DOOR CLOSES",
+      "effect": "Miracles cost 2 additional Devotion this turn. If you perform no Miracle this turn, lose up to 1 Devotion after your action.",
+      "flavor": null,
+      "concept": "Closing gates compressing a narrow column of light"
+    },
+    {
+      "id": "BB07",
+      "title": "ENVY OF HEAVEN",
+      "effect": "Choose two different other gods. Each gains 1 Devotion; you gain nothing.",
+      "flavor": null,
+      "concept": "An empty halo trapped between two favored jewels"
+    },
+    {
+      "id": "BB08",
+      "title": "A CROWN OF DUST",
+      "effect": "If you are tied for the most Glory, lose 1 Glory. Otherwise, lose up to 1 Devotion; choose another god with more Glory than you, and they gain 1 Devotion.",
+      "flavor": null,
+      "concept": "Crown disintegrating into a diagonal abyss"
+    },
+    {
+      "id": "C01",
+      "title": "A MERE FORMALITY",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Your signature is mostly ceremonial.",
+      "concept": "Descending signet over an altar of contracts"
+    },
+    {
+      "id": "C02",
+      "title": "NO STRINGS ATTACHED",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "The strings are invisible.",
+      "concept": "Suspended gemstone inside a broken marionette apparatus"
+    },
+    {
+      "id": "C03",
+      "title": "FRIENDLY ARRANGEMENT",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Friends do not ask for collateral.",
+      "concept": "Twin ring relics bridging opposed vaults"
+    },
+    {
+      "id": "C04",
+      "title": "TOMORROW’S PROBLEM",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "The calendar has concerns.",
+      "concept": "Calendar leaf caught in a crescent of time"
+    },
+    {
+      "id": "C05",
+      "title": "A MODEST FAVOR",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Nothing too extravagant. Probably.",
+      "concept": "Scales over an unequal staircase of wealth"
+    },
+    {
+      "id": "C06",
+      "title": "WRITTEN IN STARLIGHT",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "The stars requested copies.",
+      "concept": "Astral pen crossing a constellation of gold"
+    },
+    {
+      "id": "C07",
+      "title": "PLEASE INITIAL HERE",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "And here. And here.",
+      "concept": "Three seals floating above a lightning-signed document"
+    },
+    {
+      "id": "C08",
+      "title": "PROMISSORY PRAYER",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "A promise is a kind of worship.",
+      "concept": "Origami messenger in a wind tunnel of gilded paper"
+    },
+    {
+      "id": "C09",
+      "title": "FAITH-BASED FINANCING",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "No miracles until approved.",
+      "concept": "Coin temple on stepped celestial foundations"
+    },
+    {
+      "id": "C10",
+      "title": "BEFORE THE MUSIC STOPS",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Interest keeps perfect time.",
+      "concept": "Broken lyre within a skewed pendulum chamber"
+    },
+    {
+      "id": "C11",
+      "title": "DIVINE IOU",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "This counts as divine intervention.",
+      "concept": "Winged receipt rising through split ledger covers"
+    },
+    {
+      "id": "C12",
+      "title": "THE FINE PRINT",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Large consequences in small letters.",
+      "concept": "Magnifying lens suspended over a folded contract"
+    },
+    {
+      "id": "C13",
+      "title": "SIGNED AT MIDNIGHT",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "The ink has not dried.",
+      "concept": "Midnight clock set into an asymmetric observatory"
+    },
+    {
+      "id": "C14",
+      "title": "JUST THIS ONCE",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "As always, a dangerous phrase.",
+      "concept": "A single flame inside an interrupted recurrence"
+    },
+    {
+      "id": "C15",
+      "title": "EVERYTHING IS TEMPORARY",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Especially liquidity.",
+      "concept": "Hourglass above a field of falling stars"
+    },
+    {
+      "id": "C16",
+      "title": "A LITTLE INTEREST",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Really, hardly any at all.",
+      "concept": "Growing coin spiral in a mineral garden"
+    },
+    {
+      "id": "C17",
+      "title": "WITNESSED BY NO ONE",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "No mortal saw a thing.",
+      "concept": "Blindfolded eye enclosed by a sealed tribunal"
+    },
+    {
+      "id": "C18",
+      "title": "PROMISE OF TOMORROW",
+      "effect": "Sponsor contributes 2 Devotion toward a Miracle. Borrower repays 3 at the end of their next turn; borrower loses 1 Glory per Devotion unpaid.",
+      "flavor": "Tomorrow has retained counsel.",
+      "concept": "Ledger opens onto a dawn horizon"
+    },
+    {
+      "id": "GB01",
+      "title": "THE FIRST OFFERING",
+      "effect": "Gain 2 Devotion. Choose another god; they gain 1 Devotion.",
+      "flavor": null,
+      "concept": "Chalice above a rising fountain of light"
+    },
+    {
+      "id": "GB02",
+      "title": "A THOUSAND KNEEL",
+      "effect": "Gain 1 Glory. Choose another god; they may pay you 2 Devotion to gain 1 Glory.",
+      "flavor": null,
+      "concept": "Congregation in a cathedral of convergent rays"
+    },
+    {
+      "id": "GB03",
+      "title": "UNBURDENED MIRACLE",
+      "effect": "The first Miracle you perform this turn costs 2 less Devotion (minimum 1). If it is sponsored, its sponsor gains 1 Devotion after it resolves. If you perform no Miracle this turn, gain 1 Devotion at the end of your turn.",
+      "flavor": null,
+      "concept": "Feather lifting a tethered stone into open sky"
+    },
+    {
+      "id": "GB04",
+      "title": "MERCY OF STRANGERS",
+      "effect": "Choose another god. They may give you 1 Devotion. If they do, you and they each gain 2 Devotion from the supply. If they decline, you gain 1 Devotion.",
+      "flavor": null,
+      "concept": "Two hands beneath a shared jewel in a split sanctuary"
+    },
+    {
+      "id": "GB05",
+      "title": "LANTERN AGAINST DEBT",
+      "effect": "If you owe a live Covenant, gain 3 Devotion. Otherwise, gain 2 Devotion.",
+      "flavor": null,
+      "concept": "Lantern suspended over a broken chain and staircase"
+    },
+    {
+      "id": "GB06",
+      "title": "THE OPEN GATE",
+      "effect": "Privately draw 2 Miracle cards. Then put any 2 Miracle cards from your hand face down on the bottom of the Miracle draw pile in any order.",
+      "flavor": null,
+      "concept": "Open doors with an ascending pair of tablets"
+    },
+    {
+      "id": "GB07",
+      "title": "GOLDEN SIGNATURE",
+      "effect": "If you sponsor a live Covenant, gain 1 Glory; choose one borrower you currently sponsor, and they gain 1 Devotion. Otherwise, gain 2 Devotion.",
+      "flavor": null,
+      "concept": "Quill writing a luminous signature over a gilt folio"
+    },
+    {
+      "id": "GB08",
+      "title": "THE FAVOR EVERYONE SAW",
+      "effect": "Gain 1 Glory. Choose another god; they gain 1 Glory.",
+      "flavor": null,
+      "concept": "Two stars in a public eye above ascending terraces"
+    }
+  ],
+  "interpretation_notes": {
+    "M03": "alternate sponsored-only",
+    "M13": "7D/2G control",
+    "GB06": "return actual drawn count",
+    "OG05": "skip entire 2–5 row if no other global least-Glory god",
+    "GB03_BB06": "no-Miracle consequence before ordinary settlement"
+  },
+  "inactive_historical_omens": [
+    "O01",
+    "O02",
+    "O03",
+    "O04",
+    "O05",
+    "O06",
+    "O07",
+    "O08",
+    "O09",
+    "O10",
+    "O11",
+    "O12"
+  ]
+}
