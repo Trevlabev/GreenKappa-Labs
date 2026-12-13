@@ -241,3 +241,21 @@ export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64,method
  const proposals=groups.slice(0,maxGroups),included=new Set(proposals.flatMap(g=>g.members));
  return {version:SEMANTIC_GROUPING_VERSION,method:method==="multi-scale"?"multi-scale-aabb-affinity":"complete-link-aabb-affinity",threshold,sourceCount:source.length,eligibleCount:n,protectedCount:source.filter(r=>r.owner!==null).length,degenerateCount:source.filter(r=>r.owner===null&&(r.bounds.width===0||r.bounds.height===0)).length,omittedGroups:groups.length-proposals.length,proposals,unassigned:eligible.filter(r=>!included.has(r.id)).map(r=>r.id)};
 }
+
+// Resolve explicit layer changes without silently continuing to paint a previous raster target.
+export function layerEditingMode(mode,target){
+ if(target==="raster"){
+  if(["draw","brush","raster-paint"].includes(mode))return "raster-paint";
+  if(["erase","raster-erase"].includes(mode))return "raster-erase";
+  if(["select","move","pan"].includes(mode))return mode;
+  return "select";
+ }
+ if(target==="vector"){
+  if(mode==="raster-paint")return "brush";
+  if(mode==="raster-erase")return "erase";
+ }
+ return mode;
+}
+
+// Reserved IDs produced by drawingLayerId: timestamp, counter, random suffix.
+export function isDrawingLayerId(id){return typeof id==="string"&&/^vf-drawing-layer-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+$/.test(id);}
