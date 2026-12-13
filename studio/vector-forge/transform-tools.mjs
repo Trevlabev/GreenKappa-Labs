@@ -431,3 +431,12 @@ export function orderedLayerHits(hits,available){const allowed=new Set(available
 export function reconcileSecondaryLayers(marked,available,primary){
  const valid=new Set(available);return [...new Set(marked)].filter(id=>valid.has(id)&&id!==primary);
 }
+
+// Fit the unrotated artboard to actual viewport content; rotation remains scrollable.
+export function fitViewportSize(viewportWidth,viewportHeight,artWidth,artHeight,zoom,padding){
+ if(![viewportWidth,viewportHeight,artWidth,artHeight,zoom].every(n=>Number.isFinite(n)&&n>0)||!Array.isArray(padding)||padding.length!==4||!padding.every(n=>Number.isFinite(n)&&n>=0))return null;
+ const [top,right,bottom,left]=padding,availableWidth=viewportWidth-left-right,availableHeight=viewportHeight-top-bottom;
+ if(availableWidth<1||availableHeight<1)return null;
+ const factor=Math.min(availableWidth/artWidth,availableHeight/artHeight)*zoom;
+ return {width:Math.max(1,Math.floor(artWidth*factor)),height:Math.max(1,Math.floor(artHeight*factor))};
+}

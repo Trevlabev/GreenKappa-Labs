@@ -27,3 +27,11 @@ test("toolbar transforms preserve centers and fit proportionally",()=>{const b={
 
 import {touchGestureAction as classifyTouchGesture} from "../transform-tools.mjs";
 test("four-finger focus requires a stationary uncancelled tap",()=>{const base={peak:4,travel:0,elapsed:100};assert.equal(classifyTouchGesture(base),"focus");assert.equal(classifyTouchGesture({...base,travel:15}),null);assert.equal(classifyTouchGesture({...base,elapsed:700}),null);assert.equal(classifyTouchGesture({...base,cancelled:true}),null);assert.equal(classifyTouchGesture({...base,peak:5}),null);});
+ 
+import {fitViewportSize} from "../transform-tools.mjs";
+test("viewport fit accounts for every padding boundary without changing zoom semantics",()=>{
+ for(const [vw,vh,pad,expected] of [[1000,680,[15,15,108,66],{width:514,height:557}],[1000,680,[15,66,108,4],{width:514,height:557}],[844,230,[4,4,60,4],{width:153,height:166}]])assert.deepEqual(fitViewportSize(vw,vh,600,650,1,pad),expected);
+ assert.deepEqual(fitViewportSize(1000,680,600,650,2,[15,66,108,4]),{width:1028,height:1114});
+ assert.equal(fitViewportSize(100,100,600,650,1,[50,0,50,0]),null);
+ assert.equal(fitViewportSize(100,100,0,650,1,[0,0,0,0]),null);
+});
