@@ -4,10 +4,14 @@ on:
     branches: [main]
     paths:
       - 'scripts/build-cloudflare-pages.mjs'
+      - 'worlds/finite/play/**'
+      - 'tests/finite-browser.mjs'
       - '.github/workflows/cloudflare-pages-preflight.yml'
   pull_request:
     paths:
       - 'scripts/build-cloudflare-pages.mjs'
+      - 'worlds/finite/play/**'
+      - 'tests/finite-browser.mjs'
       - '.github/workflows/cloudflare-pages-preflight.yml'
   workflow_dispatch:
 
@@ -37,7 +41,21 @@ jobs:
           test ! -e dist/tests
           test ! -e dist/card-games/agent-fault/game-app
           test ! -e dist/card-games/agent-fault/benchmark
-          if find dist -type f \\( -name '*.sql' -o -name '*.mts' -o -name '*.ps1' -o -name '.env*' \\) | grep -q .; then
+          if find dist -type f \( -name '*.sql' -o -name '*.mts' -o -name '*.ps1' -o -name '.env*' \) | grep -q .; then
             echo "::error::Unexpected backend/development file in output"
             exit 1
           fi
+      - name: Install browser test dependency
+        run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - name: Verify FINITE in Chromium against curated build
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/finite-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          sleep 2
+          node tests/finite-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finite-browser-evidence
+          path: artifacts/finite-browser/
+          retention-days: 14
