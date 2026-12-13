@@ -145,6 +145,26 @@ assert.equal(await page.locator('.appnav svg.fn-nav-icon').count(),5);
  authored=await page.evaluate(()=>JSON.parse(localStorage.getItem('finite-architect-v1')));
  assert.deepEqual(authored.beats[1].scenes[0].encounters[0].requires,[{encounter:'board',outcome:'Boarded'}]);
  await page.screenshot({path:'artifacts/finite-browser/architect-content.png',fullPage:true});
+ await page.locator('[data-edit=graph]').click();
+ assert.equal(await page.locator('[data-graph-node]').count(),8);
+ assert.equal(await page.locator('[data-edge-from="board"][data-edge-to="tickets"]').count(),1);
+ await page.locator('[data-graph-node="tickets"] .graph-node-select').click();
+ await page.locator('#graphEditor').getByRole('button',{name:'Remove connection',exact:true}).click();
+ assert.equal(await page.locator('[data-edge-from="board"][data-edge-to="tickets"]').count(),0);
+ await page.locator('#graphEditor select[aria-label="Prerequisite unit"]').selectOption('board');
+ await page.locator('#graphEditor select[aria-label="Connection outcome"]').selectOption('Boarded');
+ await page.locator('#graphEditor').getByRole('button',{name:'Add connection',exact:true}).click();
+ assert.equal(await page.locator('[data-edge-from="board"][data-edge-to="tickets"]').count(),1);
+ let graphDraft=await page.evaluate(()=>JSON.parse(localStorage.getItem('finite-architect-v1')));
+ assert.deepEqual(graphDraft.beats[1].scenes[0].encounters[0].requires,[{encounter:'board',outcome:'Boarded'}]);
+ const handle=page.locator('[data-graph-node="tickets"] .graph-handle');
+ const priorLeft=await page.locator('[data-graph-node="tickets"]').evaluate(n=>parseFloat(n.style.left));
+ await handle.focus();await handle.press('ArrowRight');
+ assert.equal(await page.locator('[data-graph-node="tickets"]').evaluate(n=>parseFloat(n.style.left)),priorLeft+20);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('finite-graph-layout-v1:'+JSON.parse(localStorage.getItem('finite-architect-v1')).id)).tickets.x),priorLeft+20);
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('finite-architect-v1'))),graphDraft);
+ await page.screenshot({path:'artifacts/finite-browser/architect-graph.png',fullPage:true});
+
 
  await page.locator('[data-edit=story]').click();await page.locator('#title').fill('Browser QA draft');await page.locator('#saveFields').click();await page.locator('#saveLibrary').click();assert.match(await page.locator('#status').textContent(),/Saved a separate library copy/);
  await page.locator('#newDuration').selectOption('120');await page.locator('#new').click();

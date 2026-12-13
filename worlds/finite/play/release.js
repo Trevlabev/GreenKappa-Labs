@@ -1,20 +1,20 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "7478d71f6f43d541859ffd5ba573598892e5f3ed",
-  "version": "0.8.2",
+  "commit": "6dbded65f8f6a73f141c6c56eb28a4acc8f28487",
+  "version": "0.8.3",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "a3e5c9e1b2e56d978c573730f8962f3c3f39a567"
+      "sha": "51a55a8a9b2295641fc76ce517855953937ea218"
     },
     {
       "path": "director.html",
-      "sha": "4194e11dc1393a8470f51ce5c755e0db5f208ec5"
+      "sha": "be433b6e1f334cb63eef904476cab4a1cac606be"
     },
     {
       "path": "architect.html",
-      "sha": "4331757c831513138e6c1d29742f70ce7369eb5c"
+      "sha": "2f7cc6edd136919b6452912672c79782dfaed5c1"
     },
     {
       "path": "retrospective.html",
@@ -105,6 +105,14 @@ const FINITE_RELEASE = {
     {
       "path": "architect-method-ui.js",
       "sha": "a6c1eab9de185e448157299333e495dc3e00134c"
+    },
+    {
+      "path": "architect-graph.js",
+      "sha": "aea1c2e0fa821929fb47fdbd1d9ca43aecb38da0"
+    },
+    {
+      "path": "architect-graph-ui.js",
+      "sha": "0f66ecdb23ee45ea627e95b8fccca7733895d323"
     }
   ],
   "transforms": "HTML: return-to-dossier links, white-logo favicon, source commit meta; index.html duplicates app.html."
