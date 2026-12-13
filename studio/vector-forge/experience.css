@@ -575,3 +575,11 @@ body.experience #secondary-layer-controls button{min-height:44px;font-size:11px}
 body.experience #secondary-layer-mode[aria-pressed=true]{box-shadow:inset 0 -2px #8756c9;border-color:#8756c9}
 body.experience .drawing-layer-row[data-secondary=true],body.experience .object-row[data-secondary=true]{outline:2px solid #8756c9;outline-offset:-2px}
 body.experience .object-row[data-layer-type=raster]{touch-action:pan-y}
+
+/* Full source layer preview and explicit whole-layer picking/transform. */
+body.experience .whole-layer-preview{width:100%;height:100%;object-fit:contain}
+body.experience #whole-layer-transform{width:100%;margin-top:4px}
+body.experience #selection-layer-pick[aria-pressed=true]{border-color:var(--experience-accent);box-shadow:inset 0 -2px var(--experience-accent)}
+body.experience #layer-pick-options:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+body.experience #layer-pick-choice{max-width:100%;min-width:0}
+body.experience #layer-pick-options[hidden]{display:none!important}

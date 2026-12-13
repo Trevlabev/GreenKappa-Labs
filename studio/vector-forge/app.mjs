@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -248,15 +248,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
- let layerSet=new Set(),layerProject=null,transformDrag=null,rasterTransformActive=false,selectionMethod="object",transformSession=null;
- function transformSessionKey(ids=transformIds()){return JSON.stringify([rasterTransformActive,[...new Set(ids)].sort()]);}
+ let layerSet=new Set(),layerProject=null,transformDrag=null,rasterTransformActive=false,selectionMethod="object",transformSession=null,wholeTransformIds=null,layerPickMode=false,layerPickGesture=null,layerPickBase=null;
+ function transformSessionKey(ids=transformIds()){return JSON.stringify([rasterTransformActive,!!wholeTransformIds,[...new Set(ids)].sort()]);}
  function validTransformSession(key=transformSessionKey()){return !!transformSession&&transformSession.key===key&&transformSession.last===state&&transformSession.anchor===history.at(-1);}
  function commitTransform(svg,items){commit({...state,svg:serial(parse(serial(svg)))},selected,transformSessionKey(items.map(i=>i.id)));}
  $("transform-reset-session").onclick=()=>{
   if(mode!=="move"||transformDrag||!validTransformSession())return;
   const ids=transformIds(),prior=state,raster=rasterTransformActive;
   $("undo").click();if(state===prior)return;
-  if(!raster){layerSet=new Set(ids);select(ids.at(-1)||null);}else drawTransforms();
+  if(!raster&&!wholeTransformIds){layerSet=new Set(ids);select(ids.at(-1)||null);}else drawTransforms();
   status("Transform session reset. Redo restores its final geometry.");
  };
  // ICE Layers: source-order browser with view-only collapse/search state.
@@ -364,9 +364,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!isDrawingLayer(g,svg))throw Error("Drawing layer no longer exists. Select a drawing layer.");
   if(isLayerLocked(id))throw Error("Drawing layer locked. Unlock before drawing.");
   if(g.getAttribute("display")==="none"||g.getAttribute("visibility")==="hidden")throw Error("Drawing layer hidden. Show it before drawing.");
-  if(g.hasAttribute("transform")||g.hasAttribute("clip-path")||g.hasAttribute("mask"))throw Error("Drawing into transformed or masked groups is not supported yet.");
+  if(g.hasAttribute("clip-path")||g.hasAttribute("mask"))throw Error("Drawing into clipped or masked groups is not supported yet.");
   return g;
  }
+ // New strokes are authored in artboard units even after a whole-layer transform.
+ function newStrokeCompensation(svg,parent){return parent===svg||!parent.hasAttribute("transform")?{}:{transform:svgMatrix(inverse(artboardMatrix(svg,parent)))};}
  function activeDrawingId(svg){if(!canvasFirstStudio())return null;syncDrawingFocus(svg);return drawingFocus;}
  function renderDrawingLayers(svg){
   syncDrawingFocus(svg);const list=$("drawing-layer-target"),groups=drawingLayers(svg);
@@ -379,7 +381,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function focusDrawingLayer(id){
   const svg=parse(state.svg);if(id&&!isDrawingLayer(lookup(svg,id),svg))throw Error("Drawing layer target not found: "+id);
-  cancelRasterStroke();cancelBrush();if(draw){draw.path.remove();draw=null;}transformDrag=null;layerRasterFocus=false;rasterTransformActive=false;layerSet.clear();setDrawingFocus(id);select(null);
+  wholeTransformIds=null;cancelRasterStroke();cancelBrush();if(draw){draw.path.remove();draw=null;}transformDrag=null;layerRasterFocus=false;rasterTransformActive=false;layerSet.clear();setDrawingFocus(id);select(null);
   if(["raster-paint","raster-erase"].includes(mode))setMode(layerEditingMode(mode,"vector"));
   else if(mode==="move")setMode("select");else render();
  }
@@ -454,7 +456,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function canvasFirstStudio(){return document.body.classList.contains("experience")&&document.body.dataset.activeWorkspace==="studio";}
  function focusRasterLayer(id){
   const svg=parse(state.svg);if(!rasterLayers(svg).some(el=>el.id===id))return;
-  const next=layerEditingMode(mode,"raster"),experience=canvasFirstStudio();clearLayerIsolation();drawingLayerContext=null;
+  const next=layerEditingMode(mode,"raster"),experience=canvasFirstStudio();wholeTransformIds=null;clearLayerIsolation();drawingLayerContext=null;
   rasterProject=state.id;rasterSelected=id;layerSet.clear();select(null);layerRasterFocus=true;
   if(experience){rasterTransformActive=next==="move";setMode(next);}
   else if(!["raster-paint","raster-erase","select"].includes(mode)||rasterTransformActive)setMode("select");
@@ -543,6 +545,32 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function layerGroupPath(el,svg){
   const path=[];for(let p=el.parentElement;p&&p!==svg;p=p.parentElement){if(p.localName==="g")path.unshift({key:p.id||"@"+[...p.parentElement.children].indexOf(p),name:p.getAttribute("data-vf-label")||p.id||"Group"});}
   return {key:JSON.stringify(path.map(p=>p.key)),name:path.map(p=>p.name).join(" / ")||"Ungrouped"};
+ }
+ // Standalone, cached source composites preserve SVG masks, paint order and transforms.
+ // No duplicate IDs enter the live DOM; the previews are local Blob URLs.
+ let thumbnailSource=null,thumbnailBytes=0;const layerThumbnailCache=new Map();
+ function compositeLayerThumbnail(svg,el){
+  const sw=document.createElement("span");sw.className="object-swatch object-thumbnail";sw.setAttribute("aria-hidden","true");sw.title="Complete layer source preview (without procedural effects)";
+  if(thumbnailSource!==state.svg){for(const url of layerThumbnailCache.values())if(url)URL.revokeObjectURL(url);layerThumbnailCache.clear();thumbnailBytes=0;thumbnailSource=state.svg;}
+  if(!layerThumbnailCache.has(el.id)){
+   let url=null;try{
+    if(layerThumbnailCache.size>=64)throw Error("Preview count budget");
+    const clone=el.cloneNode(true);clone.removeAttribute("display");clone.removeAttribute("visibility");
+    const root=svg.cloneNode(false);root.removeAttribute("id");root.setAttribute("width","96");root.setAttribute("height","96");
+    const roots=[...svg.children].filter(n=>n.localName==="defs").flatMap(n=>[...n.children]),byId=new Map(),included=new Set(),own=new Set([el,...el.querySelectorAll("[id]")].map(n=>n.id).filter(Boolean));
+    for(const def of roots)for(const n of [def,...def.querySelectorAll("[id]")])if(n.id)byId.set(n.id,def);
+    const inspect=n=>{for(const child of [n,...n.querySelectorAll("*")])for(const attr of child.attributes){
+     if(attr.localName==="data-vf-owner")continue;const ref=localReference(attr.localName,attr.value.trim());if(!ref||own.has(ref))continue;
+     const def=byId.get(ref);if(!def)throw Error("External paint reference");if(!included.has(def)){included.add(def);inspect(def);}
+    }};
+    inspect(el);const definition=node("defs");for(const def of roots)if(included.has(def))definition.append(def.cloneNode(true));if(definition.childNodes.length)root.append(definition);root.append(clone);
+    const blob=new Blob([serial(root)],{type:"image/svg+xml"});if(blob.size>3500000||thumbnailBytes+blob.size>8000000)throw Error("Preview size budget");
+    thumbnailBytes+=blob.size;url=URL.createObjectURL(blob);
+   }catch{/* Never substitute a representative shape for a whole-layer composite. */}
+   layerThumbnailCache.set(el.id,url);
+  }
+  const url=layerThumbnailCache.get(el.id);if(url){const im=document.createElement("img");im.alt="";im.src=url;im.className="whole-layer-preview";sw.append(im);}else{sw.textContent="—";sw.title="Composite preview unavailable (reference or preview budget).";}
+  return sw;
  }
  function layerThumbnail(el,mounted){
   const sw=document.createElement("span");sw.className="object-swatch";sw.setAttribute("aria-hidden","true");
@@ -643,9 +671,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("secondary-layer-mode").setAttribute("aria-pressed",String(secondaryMarkMode));$("secondary-layer-mode").textContent=secondaryMarkMode?"Done marking":"Mark layers";
   $("secondary-layer-count").textContent=secondaryLayers.size+" secondary "+(secondaryLayers.size===1?"layer":"layers")+(secondaryMarkMode?" · tap a layer to mark":"");
   for(const id of ["secondary-layer-clear","secondary-layer-hide","secondary-layer-show"])$(id).disabled=!secondaryLayers.size;
+  $("whole-layer-transform").disabled=!enabled||!ids.includes(activeWholeLayer())&&!secondaryLayers.size;
  }
  function toggleSecondaryLayer(id){
   if(!canvasFirstStudio())return;
+  if(wholeTransformIds){status("Finish the whole-layer transform before changing marks.");return;}
   const svg=parse(state.svg);
   if(id===activeWholeLayer()){status("The active painting layer stays separate from secondary marks.");return;}
   if(!secondaryCandidates(svg).some(el=>el.id===id))return;
@@ -670,6 +700,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("secondary-layer-clear").onclick=()=>{secondaryLayers.clear();secondaryMarkMode=false;refreshControls();status("Secondary layer marks cleared.");};
  $("secondary-layer-hide").onclick=()=>markedVisibility(false);
  $("secondary-layer-show").onclick=()=>markedVisibility(true);
+ function wholeTransformEntries(svg,ids){
+  const stack=wholeLayerStack(svg),entries=ids.map(id=>stack.find(e=>e.el.id===id));
+  if(!entries.length||entries.some(e=>!e?.eligible||e.locked||e.el.closest('[display="none"],[visibility="hidden"]')))throw Error("Select visible, unlocked whole layers without external owned artwork.");
+  for(const {el} of entries){const graph=drawingReferenceGraph(svg,el);if(externalLayerReferences(graph.layerIds,graph.references).length)throw Error("Other artwork references this layer; independent transformation is not supported.");}
+  return entries.map(e=>e.el);
+ }
+ $("whole-layer-transform").onclick=()=>{
+  try{
+   if(!canvasFirstStudio())return;const svg=parse(state.svg),available=secondaryCandidates(svg).map(el=>el.id),ids=orderedLayerHits([activeWholeLayer(),...secondaryLayers],available);
+   wholeTransformEntries(svg,ids);clearLayerIsolation();layerSet.clear();selected=null;rasterTransformActive=false;wholeTransformIds=ids;transformSession=null;secondaryMarkMode=false;setMode("move");
+   // Existing transform handles, toolbar commands and history are the single engine.
+   if(document.body.classList.contains("phone-shell"))setPhoneSheet("canvas");
+   else if(mobileMedia.matches){if(!document.body.classList.contains("mobile-controls-closed"))$("mobile-controls").click();}
+   else if(!document.body.classList.contains("inspector-collapsed"))$("inspector-toggle").click();
+   status(ids.length+" whole layers selected for transformation. Done exits this transform scope.");
+  }catch(err){wholeTransformIds=null;status(err.message);}
+ };
+ // Explicit one-shot layer picking uses the actual painted browser hit stack.
+ // A raster hit is its image rectangle, not a decoded alpha-pixel hit.
+ function cancelLayerPick(){layerPickMode=false;layerPickGesture=null;layerPickBase=null;$("selection-layer-pick").setAttribute("aria-pressed","false");$("layer-pick-options").hidden=true;$("layer-pick-choice").replaceChildren();}
+ function startLayerPick(){if(!canvasFirstStudio())return;if(layerPickMode){cancelLayerPick();return;}clearLayerIsolation();setMode("select");layerPickMode=true;layerPickBase=state;$("selection-layer-pick").setAttribute("aria-pressed","true");status("Tap artwork to pick its whole layer. Overlap choices appear below.");}
+ $("selection-layer-pick").onclick=startLayerPick;
+ $("layer-pick-cancel").onclick=cancelLayerPick;
+ function choosePickedLayer(id){
+  if(layerPickBase!==state||!canvasFirstStudio()){cancelLayerPick();status("Artwork changed; pick again.");return;}
+  const svg=parse(state.svg),el=secondaryCandidates(svg).find(n=>n.id===id);cancelLayerPick();if(!el)return;
+  if(el.localName==="image")focusRasterLayer(id);else focusDrawingLayer(id);status("Picked "+label(el)+".");
+ }
+ $("layer-pick-apply").onclick=()=>choosePickedLayer($("layer-pick-choice").value);
+ function finishLayerPick(e){
+  const g=layerPickGesture;if(!g||g.id!==e.pointerId)return false;layerPickGesture=null;
+  if(!layerPickMode||layerPickBase!==state||Math.hypot(e.clientX-g.x,e.clientY-g.y)>8)return true;
+  const source=parse(state.svg),available=secondaryCandidates(source).map(el=>el.id),live=$("stage").querySelector("svg");
+  const hits=document.elementsFromPoint(e.clientX,e.clientY).filter(el=>live.contains(el)).map(el=>{
+   const owner=el.closest("[data-vf-owner]")?.getAttribute("data-vf-owner");let sourceEl=lookup(source,owner||el.closest("[id]")?.id);
+   while(sourceEl&&sourceEl.parentElement!==source)sourceEl=sourceEl.parentElement;return sourceEl?.id;
+  });
+  const ids=orderedLayerHits(hits,available);
+  if(!ids.length){status("No eligible drawing or raster layer at this point. Tap artwork again.");return true;}
+  if(ids.length===1){choosePickedLayer(ids[0]);return true;}
+  $("layer-pick-choice").replaceChildren(...ids.map(id=>new Option(label(lookup(source,id)),id)));$("layer-pick-options").hidden=false;status("Multiple layers hit. Choose the intended layer.");return true;
+ }
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&layerPickMode){cancelLayerPick();e.preventDefault();e.stopPropagation();}},true);
  function bindWholeLayerGesture(main,id,actions=null){
   let gesture=null,suppress=false;
   main.addEventListener("pointerdown",e=>{suppress=false;if(e.isPrimary&&e.button===0&&["touch","pen"].includes(e.pointerType))gesture={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:false};});
@@ -695,8 +768,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   intercept=bindWholeLayerGesture(main,id,openActions);
   row.dataset.secondary=String(secondaryLayers.has(id));main.title="Tap to select; swipe right or Shift-click to mark a secondary layer";if(secondaryLayers.has(id))main.setAttribute("aria-label","Select drawing layer "+name+" (secondary marked)");
   main.dataset.drawingTarget=id;main.setAttribute("aria-pressed",String(active));main.setAttribute("aria-expanded",String(active&&drawingLayerContext===id));
-  const representative=members.slice().reverse().find(el=>!el.closest('[display="none"],[visibility="hidden"]'))||members.at(-1),thumb=representative?layerThumbnail(representative,mounted.get(representative.id)):document.createElement("span");
-  thumb.classList.add("drawing-layer-thumb");if(!representative)thumb.textContent="V";
+  const thumb=compositeLayerThumbnail(svg,g);thumb.classList.add("drawing-layer-thumb");
   const words=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");title.textContent=name;meta.textContent="Vector · "+members.length+(members.length===1?" component":" components")+(locked?" · Locked":"")+(hidden?" · Hidden":"")+(layerIsolation?.id===id?" · Isolated":"")+(secondaryLayers.has(id)?" · Marked":"");words.append(title,meta);main.append(thumb,words);
   const alpha=btn("drawing-layer-alpha",opacity+"%","Opacity for "+name,openActions);
   const eye=btn("drawing-layer-eye","", (hidden?"Show ":"Hide ")+name,()=>editDrawingGroup(id,el=>{if(hidden)el.removeAttribute("display");else el.setAttribute("display","none");},"Vector layer visibility updated."));
@@ -737,7 +809,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const parent=canvasFirstStudio()?el.closest('g[id^="vf-drawing-layer-"]'):null,group=isDrawingLayer(parent,svg)?{key:JSON.stringify([parent.id]),name:label(parent)}:layerGroupPath(el,svg),raster=el.localName==="image";
    if(lastGroup!==group.key){section=document.createElement("div");section.className="object-section";section.dataset.groupKey=group.key;const h=document.createElement("button");h.type="button";h.className="object-group";const arrow=document.createElement("span");arrow.className="object-group-arrow";arrow.setAttribute("aria-hidden","true");const title=document.createElement("span");title.textContent=group.name;h.append(arrow,title);h.onclick=()=>{if($("layer-search").value.trim())$("layer-search").value="";if(collapsedLayerGroups.has(group.key))collapsedLayerGroups.delete(group.key);else collapsedLayerGroups.add(group.key);filterLayerRows();};section.append(h);frag.append(section);lastGroup=group.key;}
    const hidden=el.getAttribute("display")==="none",locked=isLayerLocked(el.id),b=document.createElement("button");b.type="button";b.className="object-row";b.dataset.layerType=raster?"raster":"vector";b.setAttribute("aria-pressed",String(raster?layerRasterFocus&&el.id===rasterSelected:el.id===selected));b.dataset.objectId=el.id;
-   let sw;if(raster){sw=document.createElement("span");sw.className="object-swatch object-thumbnail";const im=document.createElement("img");im.alt="";im.src=el.getAttribute("href");sw.append(im);}else sw=layerThumbnail(el,previewCount++<96?mounted.get(el.id):null);
+   let sw;if(raster){sw=compositeLayerThumbnail(svg,el);}else sw=layerThumbnail(el,previewCount++<96?mounted.get(el.id):null);
    const t=document.createElement("span");t.textContent=(hidden?"Hidden · ":"")+label(el)+(raster?" · Raster"+(isPaintProtected(el.id)?" · Paint protected":""):"")+(locked?" · Locked":"");b.append(sw,t);
    const secondaryRaster=raster&&canvasFirstStudio()&&el.parentElement===svg&&!el.hasAttribute("data-vf-owner"),interceptRaster=secondaryRaster?bindWholeLayerGesture(b,el.id):()=>false;
    if(secondaryRaster){b.dataset.secondary=String(secondaryLayers.has(el.id));b.title="Tap to select; swipe right or Shift-click to mark a secondary layer";if(secondaryLayers.has(el.id))t.textContent+=" · Marked";}
@@ -1013,11 +1085,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();syncObjectSelection();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){clearOpacityPreview();if(layerIsolation&&id)clearLayerIsolation();if(id){layerRasterFocus=false;if(canvasFirstStudio()){const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();}
- function setMode(next){if(layerIsolation&&next!==mode)clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){cancelLayerPick();if(next!=="move")wholeTransformIds=null;$("transform-multi").disabled=!!wholeTransformIds;if(layerIsolation&&next!==mode)clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
- function transformIds(){return rasterTransformActive?(rasterSelected?[rasterSelected]:[]):layerSet.size?[...layerSet]:selected?[selected]:[];}
+ function transformIds(){return wholeTransformIds?[...wholeTransformIds]:rasterTransformActive?(rasterSelected?[rasterSelected]:[]):layerSet.size?[...layerSet]:selected?[selected]:[];}
  function selectionCandidates(svg){return regions(svg).filter(el=>el.id&&!el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]'));}
  function currentObjectIds(){return selected?(layerSet.has(selected)?[...layerSet]:[selected]):[];}
  function syncObjectSelection(){
@@ -1047,10 +1119,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){render();status(e.message);}
  };
  function transformItems(svg,ids=transformIds()){
-  const wanted=new Set(ids),all=rasterTransformActive?rasterLayers(svg):regions(svg),items=[],owned=new Set([...svg.querySelectorAll("[data-vf-owner]")].map(g=>g.getAttribute("data-vf-owner")));
+  const wanted=new Set(ids),all=wholeTransformIds?wholeTransformEntries(svg,ids):rasterTransformActive?rasterLayers(svg):regions(svg),items=[],owned=new Set([...svg.querySelectorAll("[data-vf-owner]")].map(g=>g.getAttribute("data-vf-owner")));
   for(const el of all){if(!wanted.has(el.id)||el.closest('[display="none"],[visibility="hidden"]'))continue;if(isLayerLocked(el.id))throw Error("Layer locked: "+label(el)+". Unlock before transforming.");
    if(el.closest("[data-vf-owner]")||el.hasAttribute("data-vf-owner")||owned.has(el.id))throw Error("Baked material geometry cannot be transformed safely. Use the uncoated master.");
-   const box=el.getBBox(),parent=artboardMatrix(svg,el.parentNode),global=artboardMatrix(svg,el),local=multiply(inverse(parent),global),points=corners(box).map(p=>apply(global,p));items.push({el,id:el.id,parent,local,points});
+   const box=el.getBBox();if(wholeTransformIds&&!(box.width>0||box.height>0))throw Error("Empty layer cannot be transformed: "+label(el));const parent=artboardMatrix(svg,el.parentNode),global=artboardMatrix(svg,el),local=multiply(inverse(parent),global),points=corners(box).map(p=>apply(global,p));items.push({el,id:el.id,parent,local,points});
   }return items;
  }
  function transformBounds(items){return bounds(items.flatMap(x=>x.points));}
@@ -1058,10 +1130,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!preview)$("transform-feedback").textContent="";$("transform-reset-session").disabled=mode!=="move"||!!transformDrag||!validTransformSession();for(const b of $("transform-bar").querySelectorAll("[data-transform-command]"))b.disabled=true;
   const svg=$("stage").querySelector("svg");if(!svg)return;svg.querySelectorAll("[data-vf-transform-overlay]").forEach(el=>el.remove());if(mode!=="move"||!svg.getScreenCTM())return;
   let items,b;try{items=preview&&transformDrag?.items?transformDrag.items:transformItems(svg);b=preview||transformBounds(items);}catch(e){$("transform-status").textContent=e.message;return;}
-  $("transform-status").textContent=rasterTransformActive?(items.length?"Raster layer · drag inside the box or use handles":"Select a visible raster layer"):items.length?items.length+" selected · drag artwork or handles":"Select artwork or drag a selection rectangle";if(!b)return;for(const btn of $("transform-bar").querySelectorAll("[data-transform-command]"))btn.disabled=false;
+  $("transform-status").textContent=wholeTransformIds?items.length+" whole layers · drag box or handles":rasterTransformActive?(items.length?"Raster layer · drag inside the box or use handles":"Select a visible raster layer"):items.length?items.length+" selected · drag artwork or handles":"Select artwork or drag a selection rectangle";if(!b)return;for(const btn of $("transform-bar").querySelectorAll("[data-transform-command]"))btn.disabled=false;
   const m=svg.getScreenCTM(),scale=Math.max(.00001,Math.hypot(m.a,m.b)),touchHandles=document.body.classList.contains("experience")&&matchMedia("(any-pointer:coarse)").matches,hit=transformHandleRadius(b.width,b.height,scale,touchHandles),r=Math.min((touchHandles?7:5)/scale,hit),g=node("g",{"data-vf-transform-overlay":"1"});
   const x=b.x,y=b.y,w=Math.max(b.width,r),h=Math.max(b.height,r),cx=x+w/2,cy=y+h/2,orange="#f26c48",vb=parseViewBox(svg.getAttribute("viewBox")),rotationY=y-36/scale>=vb[1]?y-36/scale:y+36/scale;
-  if(rasterTransformActive)g.append(node("rect",{"data-vf-transform-handle":"move",x,y,width:w,height:h,fill:"transparent","pointer-events":"all"}));
+  if(rasterTransformActive||wholeTransformIds)g.append(node("rect",{"data-vf-transform-handle":"move",x,y,width:w,height:h,fill:"transparent","pointer-events":"all"}));
   g.append(node("rect",{x,y,width:w,height:h,fill:"none",stroke:orange,"stroke-width":r*.24,"pointer-events":"none"}),node("path",{d:"M"+cx+" "+y+" V"+rotationY,stroke:orange,"stroke-width":r*.24,"pointer-events":"none"}));
   for(const [kind,hx,hy] of [["nw",x,y],["n",cx,y],["ne",x+w,y],["e",x+w,cy],["se",x+w,y+h],["s",cx,y+h],["sw",x,y+h],["w",x,cy],["rotate",cx,rotationY]]){
    const handle=node("g",{"data-vf-transform-handle":kind});handle.append(node("circle",{cx:hx,cy:hy,r:hit,fill:"transparent"}));if(kind==="rotate")handle.append(node("circle",{cx:hx,cy:hy,r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));else handle.append(node("rect",{x:hx-r,y:hy-r,width:2*r,height:2*r,fill:"#fff",stroke:orange,"stroke-width":r*.25,"pointer-events":"none"}));g.append(handle);
@@ -1070,7 +1142,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function transformSelect(id,add=false){if(!add)layerSet.clear();if(id){if(add&&layerSet.has(id))layerSet.delete(id);else layerSet.add(id);}select(id&&layerSet.has(id)?id:[...layerSet].at(-1)||null);}
  function beginTransform(e,svg){
   const handle=e.target.closest?.("[data-vf-transform-handle]")?.getAttribute("data-vf-transform-handle"),id=e.target.closest?.(shapes)?.id,add=e.shiftKey||$("transform-multi").checked,start=point(e,svg);
-  if(rasterTransformActive){if(!handle)return;let items;try{items=transformItems(svg);}catch(err){status(err.message);return;}const b=transformBounds(items);if(!b)return;transformDrag={kind:handle,id:e.pointerId,start,svg,items,b,base:state.svg,delta:IDENTITY,moved:false};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}
+  if(rasterTransformActive||wholeTransformIds){if(!handle)return;let items;try{items=transformItems(svg);}catch(err){status(err.message);return;}const b=transformBounds(items);if(!b)return;transformDrag={kind:handle,id:e.pointerId,start,svg,items,b,base:state.svg,delta:IDENTITY,moved:false};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}
   if(!handle&&id&&add){transformSelect(id,true);return;}
   if(!handle&&!id){if(!add)transformSelect(null);transformDrag={kind:"marquee",id:e.pointerId,start,svg,add,prior:new Set(layerSet),base:state.svg};}
   else{if(!handle&&!layerSet.has(id))transformSelect(id);let items;try{items=transformItems(svg);}catch(e){status(e.message);return;}const b=transformBounds(items);if(!b)return;transformDrag={kind:handle||"move",id:e.pointerId,start,svg,items,b,base:state.svg,delta:IDENTITY,moved:false};}
@@ -1135,12 +1207,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    select(id);vb=["x","y","width","height"].map(k=>Number(target.el.getAttribute(k)));
    if(!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0){brushStatus("Stroke bounds are invalid.");return;}
   }
-  const layer=erase?null:activeDrawingId(svg),parent=erase?svg:drawingParent(svg,layer);
+  const layer=erase?null:activeDrawingId(svg),parent=erase?svg:drawingParent(svg,layer),compensation=erase?{}:newStrokeCompensation(svg,parent);
   const tip=assetById($("asset-pen-tip").value),grain=assetById($("asset-pen-grain").value),settings=currentBrushSettings(),color=$("brush-color").value;
   const session=createBrushSession({vb,tip,grain,settings,color,erase});
-  const preview=node("image",{x:vb[0],y:vb[1],width:vb[2],height:vb[3],opacity:settings.opacity,preserveAspectRatio:"none","pointer-events":"none"});
+  const preview=node("image",{...compensation,x:vb[0],y:vb[1],width:vb[2],height:vb[3],opacity:settings.opacity,preserveAspectRatio:"none","pointer-events":"none"});
   (target?target.mask:parent).append(preview);
-  brushActive={session,preview,svg,target,id,erase,layer,base:state,pointer:e.pointerId,color,name:tip?.name||"Round ink",vb,last:null};
+  brushActive={session,preview,svg,target,id,erase,layer,compensation,base:state,pointer:e.pointerId,color,name:tip?.name||"Round ink",vb,last:null};
   try{const p=brushPoint(e,svg,target);brushActive.last=p;session.add(p);updateBrushPreview();$("stage").setPointerCapture(e.pointerId);}
   catch(error){cancelBrush();brushStatus(error.message);}
  }
@@ -1171,7 +1243,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const [x,y,w,h]=data.vb,[bx,by,bw,bh]=data.bounds,dx=w/data.w,dy=h/data.h,rect=[x+bx*dx,y+by*dy,bw*dx,bh*dy],mid=uid();id=uid();
     const mask=node("mask",{id:mid,maskUnits:"userSpaceOnUse",maskContentUnits:"userSpaceOnUse",x:rect[0],y:rect[1],width:rect[2],height:rect[3]});
     mask.append(brushMaskPaths(data,"#ffffff"));defs(svg).append(mask);
-    drawingParent(svg,b.layer).append(node("rect",{id,x:rect[0],y:rect[1],width:rect[2],height:rect[3],fill:b.color,opacity:data.opacity,mask:"url(#"+mid+")","data-vf-label":("Brush / "+b.name).slice(0,100)}));
+    drawingParent(svg,b.layer).append(node("rect",{...b.compensation,id,x:rect[0],y:rect[1],width:rect[2],height:rect[3],fill:b.color,opacity:data.opacity,mask:"url(#"+mid+")","data-vf-label":("Brush / "+b.name).slice(0,100)}));
    }
    const next={...state,svg:serial(parse(serial(svg)))};
    cancelBrush();commit(next,id);brushStatus((b.erase?"Erased pigment from selected stroke.":"Textured stroke added.")+" "+data.dabs+" dabs · "+data.paths.length+" alpha levels"+(data.reduced?" · reduced sampling to fit geometry budget.":"."));
@@ -1201,26 +1273,27 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  $("stage").addEventListener("pointerdown",e=>{
   if(mode==="pan"||!e.isPrimary||e.button>0)return;if(layerIsolation){e.preventDefault();status("Exit layer isolation before editing the canvas.");return;}const svg=$("stage").querySelector("svg");if(!svg)return;
+  if(layerPickMode&&canvasFirstStudio()){e.preventDefault();layerPickGesture={id:e.pointerId,x:e.clientX,y:e.clientY};$("stage").setPointerCapture(e.pointerId);return;}
   if(mode==="raster-paint"||mode==="raster-erase"){e.preventDefault();startRasterStroke(e,svg).catch(err=>{cancelRasterStroke();status(err.message);});return;}
   if(mode==="sculpt"){beginSculptDrag(e,svg);return;}
   if(mode==="brush"||mode==="erase"){e.preventDefault();try{startBrush(e,svg);}catch(error){cancelBrush();brushStatus(error.message);}return;}
   if(mode==="nodes"){const handle=e.target.closest?.("[data-vf-node]");if(handle){const el=lookup(svg,selected),segments=editablePath(el?.getAttribute("d"));if(!segments)return;const [i,j]=handle.getAttribute("data-vf-node").split(":").map(Number);drag={kind:"node",id:e.pointerId,el,segments,i,j};e.preventDefault();$("stage").setPointerCapture(e.pointerId);return;}select(e.target.closest?.(shapes)?.id||null);return;}
   if(mode==="move"){beginTransform(e,svg);return;}
   if(mode==="select"){const owner=e.target.closest?.("[data-vf-owner]"),shape=e.target.closest?.(shapes),id=owner?.getAttribute("data-vf-owner")||shape?.id||null;if(document.body.classList.contains("experience")&&document.body.dataset.activeWorkspace==="studio"){if(selectionMethod!=="object"){const start=point(e,svg);transformDrag={kind:"object-area",method:selectionMethod,op:$("selection-operation").value,prior:currentObjectIds(),points:[start],start,id:e.pointerId,svg,base:state.svg,moved:false};e.preventDefault();$("stage").setPointerCapture(e.pointerId);}else applyObjectSelection(id?[id]:[],e.shiftKey?"add":$("selection-operation").value);return;}select(id);return;}
-  e.preventDefault();try{const layer=activeDrawingId(svg),parent=drawingParent(svg,layer),p=point(e,svg),path=node("path",{fill:$("pen-color").value,opacity:1});parent.append(path);draw={points:[p],path,id:e.pointerId,opacity:1,layer,base:state};$("stage").setPointerCapture(e.pointerId);}catch(err){status(err.message);}
+  e.preventDefault();try{const layer=activeDrawingId(svg),parent=drawingParent(svg,layer),p=point(e,svg),compensation=newStrokeCompensation(svg,parent),path=node("path",{...compensation,fill:$("pen-color").value,opacity:1});parent.append(path);draw={points:[p],path,id:e.pointerId,opacity:1,layer,compensation,base:state};$("stage").setPointerCapture(e.pointerId);}catch(err){status(err.message);}
  });
  $("stage").addEventListener("pointermove",e=>{if(moveRasterStroke(e)||moveSculptDrag(e)||moveTransformGesture(e))return;if(brushActive){moveBrush(e);return;}if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
- $("stage").addEventListener("pointerup",e=>{if(finishRasterStroke(e)||finishSculptDrag(e)||finishTransformGesture(e))return;if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const g=draw,d=penOutline(g.points,Number($("pen-width").value)),opacity=g.opacity??1;g.path.remove();draw=null;if(!d)return;try{if(g.base!==state)throw Error("Artwork changed during drawing.");const svg=parse(state.svg),id=uid();drawingParent(svg,g.layer).append(node("path",{id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");}catch(err){render();status(err.message);}});
- $("stage").addEventListener("lostpointercapture",e=>{if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);});
- $("stage").addEventListener("pointercancel",e=>{if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
- $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>{if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
+ $("stage").addEventListener("pointerup",e=>{if(finishLayerPick(e))return;if(finishRasterStroke(e)||finishSculptDrag(e)||finishTransformGesture(e))return;if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const g=draw,d=penOutline(g.points,Number($("pen-width").value)),opacity=g.opacity??1;g.path.remove();draw=null;if(!d)return;try{if(g.base!==state)throw Error("Artwork changed during drawing.");const svg=parse(state.svg),id=uid();drawingParent(svg,g.layer).append(node("path",{...g.compensation,id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");}catch(err){render();status(err.message);}});
+ $("stage").addEventListener("lostpointercapture",e=>{if(layerPickGesture?.id===e.pointerId)layerPickGesture=null;if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);});
+ $("stage").addEventListener("pointercancel",e=>{layerPickGesture=null;if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
+ $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>{wholeTransformIds=null;if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
  let activeWorkspace="studio",activeTabs=initialTabs();try{activeTabs=restoreTabs(JSON.parse(localStorage.getItem("inklith.workspace-tabs.v1")||"null"));}catch{}
  const panelTitles={project:"Local projects",shared:"Shared library",layers:"Layers & objects",geometry:"Geometry",brush:"Brushes",linework:"Linework",trace:"Trace",color:"Color laboratory",styles:"Surface treatments",assets:"Asset browser",ai:"Creative brief",body3d:"Anatomical composition",placement:"Photo mockup",preflight:"Preflight",print:"Print setup",export:"Export"};
  const quickActions={studio:[["layers","Layers"],["geometry","Geometry"],["linework","Linework"]],color:[["layers","Layers"],["assets","Color assets"]],materials:[["assets","Browse assets"],["styles","Treatments"]],ai:[["layers","Inspect layers"],["color","Color direction"]],production:[["preflight","Analyze"],["print","Print"],["export","Export"]]};
- function workspaceChrome(w,tab){const spec=WORKSPACES[w],stage=stageFor(tab),special=stage!=="artwork";document.body.dataset.activeWorkspace=w;document.body.dataset.activePanel=tab;document.body.classList.toggle("task-workspace",special&&stage!=="body3d");$("canvas-context-label").textContent=spec.name.toUpperCase()+" / "+panelTitles[tab].toUpperCase();$("canvas-context-description").textContent=spec.description;$("inspector-context").textContent=panelTitles[tab];for(const b of document.querySelectorAll(".tool-rail button"))b.hidden=!spec.tools.includes(b.id);for(const id of ["project","shared","assets","placement"])$(id+"-stage").hidden=stage!==id;
+ function workspaceChrome(w,tab){cancelLayerPick();if(w!=="studio")wholeTransformIds=null;const spec=WORKSPACES[w],stage=stageFor(tab),special=stage!=="artwork";document.body.dataset.activeWorkspace=w;document.body.dataset.activePanel=tab;document.body.classList.toggle("task-workspace",special&&stage!=="body3d");$("canvas-context-label").textContent=spec.name.toUpperCase()+" / "+panelTitles[tab].toUpperCase();$("canvas-context-description").textContent=spec.description;$("inspector-context").textContent=panelTitles[tab];for(const b of document.querySelectorAll(".tool-rail button"))b.hidden=!spec.tools.includes(b.id);for(const id of ["project","shared","assets","placement"])$(id+"-stage").hidden=stage!==id;
  const actions=$("workspace-quick-actions");actions.replaceChildren();for(const [target,label] of quickActions[w]||[]){const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed",String(target===tab));b.onclick=()=>document.querySelector('[data-tab="'+target+'"]').click();actions.append(b);}actions.hidden=!actions.childNodes.length;
  if(state&&w!=="studio"&&mode!=="select"&&mode!=="pan")setMode("select");
  }
@@ -2604,7 +2677,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function cancelTouchEdit(restoreSelection=true){
   if(!touchSession?.editing)return;
-  const prior=touchSession;prior.editing=false;
+  const prior=touchSession;prior.editing=false;layerPickGesture=null;
   cancelRasterStroke();cancelBrush();
   if(sculptDrag)finishSculptDrag({pointerId:sculptDrag.id},true);
   if(draw){draw.path.remove();draw=null;}

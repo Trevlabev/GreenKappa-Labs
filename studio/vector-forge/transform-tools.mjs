@@ -322,6 +322,8 @@ export function externalLayerReferences(layerIds,references){
 }
 
  // Whole-layer marks are independent of editable component selection and the active paint target.
+// Stable, unique hit order; no guessed overlaps or implicit selection of unsupported layers.
+export function orderedLayerHits(hits,available){const allowed=new Set(available);return [...new Set(hits)].filter(id=>allowed.has(id));}
 export function reconcileSecondaryLayers(marked,available,primary){
  const valid=new Set(available);return [...new Set(marked)].filter(id=>valid.has(id)&&id!==primary);
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerEditingMode,layerRowGesture,wholeLayerMoveIndex} from "../transform-tools.mjs";
+import {apply,multiply,inverse,orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerEditingMode,layerRowGesture,wholeLayerMoveIndex} from "../transform-tools.mjs";
 test("layer switching preserves compatible intent and never continues on a previous raster",()=>{
  for(const [mode,target,expected] of [["draw","raster","raster-paint"],["brush","raster","raster-paint"],["erase","raster","raster-erase"],["raster-paint","vector","brush"],["raster-erase","vector","erase"],["draw","vector","draw"],["select","raster","select"],["move","raster","move"],["pan","raster","pan"],["nodes","raster","select"],["nodes","vector","nodes"]])assert.equal(layerEditingMode(mode,target),expected);
 });
@@ -29,3 +29,6 @@ test("deletion blocks outside references but not internal ones",()=>{const f=gra
 test("local reference extraction distinguishes paint colors and embedded raster data",()=>{assert.equal(localReference("fill","#ffeeaa"),null);assert.equal(localReference("href","data:image/png;base64,example"),null);assert.equal(localReference("mask","url(#mask)"),"mask");assert.equal(localReference("stroke","url(https://example.test/)"),null);});
 
 test("secondary marks exclude active and missing layers and retain stable order",()=>{assert.deepEqual(reconcileSecondaryLayers(["b","a","missing","b","c"],["a","b","c"],"a"),["b","c"]);assert.deepEqual(reconcileSecondaryLayers(["a"],["a"],"a"),[]);assert.deepEqual(reconcileSecondaryLayers(["a"],[],null),[]);});
+
+test("whole-layer hit ordering keeps front-to-back unique eligible IDs",()=>{assert.deepEqual(orderedLayerHits(["r","r","unsupported","g",null,"g"],["g","r"]),["r","g"]);assert.deepEqual(orderedLayerHits([],["g"]),[]);});
+test("new artboard strokes counteract an existing layer affine",()=>{const layer=[1.2,.3,-.2,.8,35,-12],p={x:125,y:43},result=apply(multiply(layer,inverse(layer)),p);assert.ok(Math.abs(result.x-p.x)<1e-8&&Math.abs(result.y-p.y)<1e-8);});

@@ -6,6 +6,8 @@ try{
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<=900});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:200,contentType:"application/json",body:'{}'}));
+  // Capture only the local SVG preview Blob in the test harness; no CSP changes or network fetch.
+  if(width===1366)await page.addInitScript(()=>{const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),blobs=new Map();window.__testPreviewBlobs=blobs;URL.createObjectURL=blob=>{const url=create(blob);if(blob.type==="image/svg+xml")blobs.set(url,blob);return url;};URL.revokeObjectURL=url=>{blobs.delete(url);return revoke(url);};});
   await page.goto("http://127.0.0.1:8765/index.html");
   await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
   assert.equal(await page.locator(".workspaces").isVisible(),false);
@@ -223,8 +225,34 @@ try{
     await page.locator("#secondary-layer-mode").click();await secondRow.click();assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"true");assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
     await page.locator("#secondary-layer-mode").click();await secondRow.click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),second);assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"false","promoting marked layer removes secondary mark");
     await row.click();
-
-
+    // Composite preview uses the full source group rather than a representative path.
+    const thumbnail=section.locator("img.whole-layer-preview");await thumbnail.evaluate(img=>img.decode());const thumbText=await thumbnail.evaluate(img=>window.__testPreviewBlobs.get(img.src).text());
+    assert.equal((thumbText.match(/<path\b/g)||[]).length,2,"whole layer preview contains both paths");
+    await secondRow.click({modifiers:["Shift"]});
+    const transformsBefore=await Promise.all([g.getAttribute("transform"),other.getAttribute("transform")]);
+    await page.locator("#whole-layer-transform").click();assert.match(await page.locator("#transform-status").textContent(),/2 whole layers/);
+    await page.locator('[data-transform-command="rotate45"]').click();
+    assert.notEqual(await g.getAttribute("transform"),transformsBefore[0]);assert.notEqual(await other.getAttribute("transform"),transformsBefore[1]);
+    assert.deepEqual(await g.locator(":scope > path").evaluateAll(els=>els.map(el=>({id:el.id,d:el.getAttribute("d"),fill:el.getAttribute("fill")}))),originalPaths,"whole-layer transform preserves child identities and paths");
+    await page.locator("#transform-reset-session").click();assert.deepEqual(await Promise.all([g.getAttribute("transform"),other.getAttribute("transform")]),transformsBefore);
+    await page.locator('[data-transform-command="rotate45"]').click();await page.locator("#transform-done").click();
+    await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),3,"new contour remains drawable after transforming its layer");assert.match(await g.locator(":scope > path").last().getAttribute("transform"),/^matrix\(/);
+    await page.evaluate(()=>document.getElementById("undo").click());await page.evaluate(()=>document.getElementById("undo").click());
+    await ensureDrawingLayers();await page.locator("#secondary-layer-clear").click();
+    // Add native raster layer, then mark and batch hide/show using the same whole-layer controls.
+    await page.locator("#experience-layer-create").click();await page.locator(".experience-layer-create-actions").getByRole("button",{name:"Raster layer",exact:true}).click();
+    const raster=page.locator('#stage svg > image[data-vf-raster="paint"]').last(),rasterId=await raster.getAttribute("id"),rasterRow=page.locator('.object-row[data-object-id="'+rasterId+'"]');
+    await ensureDrawingLayers();await row.click();await rasterRow.click({modifiers:["Shift"]});assert.equal(await rasterRow.getAttribute("data-secondary"),"true");
+    await page.locator("#secondary-layer-hide").click();assert.equal(await raster.getAttribute("display"),"none");await page.locator("#secondary-layer-show").click();assert.equal(await raster.getAttribute("display"),null);
+    await page.locator("#secondary-layer-clear").click();await page.locator('#experience-layers[aria-expanded="true"]').click();
+    // Pick painted source layers through the visible canvas, not an object ID guessed by the UI.
+    await page.evaluate(()=>document.getElementById("select-mode").click());
+    await page.locator("#selection-layer-pick").click();
+    const hit=await g.locator(":scope > path").first().evaluate(el=>{const b=el.getBoundingClientRect();for(let y=b.top+1;y<b.bottom;y+=3)for(let x=b.left+1;x<b.right;x+=3){if(document.elementsFromPoint(x,y).includes(el))return {x,y};}return null;});
+    assert.ok(hit,"painted layer has a browser hit");await page.mouse.click(hit.x,hit.y);
+    if(await page.locator("#layer-pick-options").isVisible()){await page.locator("#layer-pick-choice").selectOption(group);await page.locator("#layer-pick-apply").click();}
+    assert.equal(await page.locator("#drawing-layer-target").inputValue(),group,"canvas picking sets the whole drawing target");
+    await ensureDrawingLayers();
 
    }
    await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);
