@@ -1,8 +1,8 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "cefc015f3654f3d8972f1d678ed9b5c3362f689f",
-  "version": "0.7.3",
+  "commit": "981b4cb914f8a8683160e205ce8d28f106615284",
+  "version": "0.8.0",
   "htmlSources": [
     {
       "path": "app.html",
@@ -14,7 +14,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "architect.html",
-      "sha": "f8b75442064caa3ab6c2866322a1b96dd4fe96c3"
+      "sha": "e7f43951ad3e19909d735993f4fad47f8c473179"
     },
     {
       "path": "retrospective.html",
@@ -89,6 +89,14 @@ const FINITE_RELEASE = {
     {
       "path": "research-ui.js",
       "sha": "de9e99025cd93075a6997fc47c3e8d18aa7bebd8"
+    },
+    {
+      "path": "architect-method.js",
+      "sha": "721968ee8344c4c41fa8ac4b128bb5078f20e38d"
+    },
+    {
+      "path": "architect-method-ui.js",
+      "sha": "ecb5f0cbcb6b6fed0f6c376fd56f695124534b70"
     }
   ],
   "transforms": "HTML: return-to-dossier links, white-logo favicon, source commit meta; index.html duplicates app.html."

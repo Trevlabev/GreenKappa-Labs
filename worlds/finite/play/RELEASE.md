@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot v0.7.3
-Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/cefc015f3654f3d8972f1d678ed9b5c3362f689f
-Research lab: local-only anonymous structured human playtest records, printed/manual or explicitly archive-seeded Director condition, questionnaires, observed duration and completion, descriptive cohort and timing analytics, validated JSON dataset transfer. No human evidence bundled. Manuscript single-H1 accessibility correction. Existing archive and adventure contracts preserved. HTML transforms documented in release.js. Rollback: revert this release commit.
+# FINITE public runtime snapshot v0.8.0
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/981b4cb914f8a8683160e205ce8d28f106615284
+Architect visual Method authoring: function lanes, narrative unit inspector, culmination, information and state editing, observed predicates, draft scaffold, transactional validated apply. Existing v1 packages retained. Legacy media text unchanged on unrelated edits. No human validation. Rollback: revert this release commit.
