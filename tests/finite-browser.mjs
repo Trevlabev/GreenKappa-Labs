@@ -15,10 +15,10 @@ const select=async t=>page.locator('#tree button').filter({hasText:t}).first().c
 const outcome=async t=>page.locator('#outcomes button').filter({hasText:t}).first().click();
 try{
  await page.goto(root+'?story=last-train');await page.locator('#prepareTitle').waitFor({state:'visible'});
- await eq(page.locator('#prepareTitle'),'The Last Train to Nowhere');
+ await eq(page.locator('#prepareTitle'),'The Last Train to Nowhere');assert.equal(await page.locator('.appnav svg.fn-nav-icon').count(),5);
  await page.locator('#agreement').check();await page.locator('#launch').click();await page.waitForURL('**/director.html*');
- await page.locator('#encTitle').waitFor({state:'visible'});assert.equal((await state()).setup.party,4);
- await page.locator('#startEncounter').click();await outcome('Boarded');
+ await page.locator('#encTitle').waitFor({state:'visible'});assert.equal((await state()).setup.party,4);await page.locator('#focusLocation').waitFor({state:'visible'});assert.ok((await page.locator('#focusLocation').textContent()).trim());assert.ok((await page.locator('#focusObjective').textContent()).trim());assert.equal(await page.locator('.focus-tabs svg.fn-nav-icon').count(),5);assert.equal(await page.locator('#view-run').evaluate(e=>getComputedStyle(e).display),'grid');await page.screenshot({path:'artifacts/finite-browser/director-new-theme.png',fullPage:true});
+ await page.locator('#startEncounter').click();await eq(page.locator('#focusState'),'Live');await outcome('Boarded');
  await select('Recover the lost names');assert.equal(await page.locator('#view-media').isHidden(),true);await page.locator('[data-view=media]').click();await page.locator('#showMap').click();
  await page.waitForFunction(()=>document.querySelector('#sceneImage').naturalWidth>0);
  const player=await ctx.newPage();monitor(player);await player.goto(root+'player.html');

@@ -1,24 +1,24 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "c0c0e372ee58379ff01f24a10f3ac6860eebfdba",
-  "version": "0.6.1",
+  "commit": "2291764c0c9247afc4cc3b3e20fe7faadaa90bf0",
+  "version": "0.6.2",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "fc33741b2633bfa2b2ea005de0270a9e3dd36fa3"
+      "sha": "176a655981157aef7894b6ba6cc03c88432aceba"
     },
     {
       "path": "director.html",
-      "sha": "4793034a62b3196cd299849bf51618be3e68c450"
+      "sha": "7a83d5022c0d07f41d87ec215a305153dc6d0686"
     },
     {
       "path": "architect.html",
-      "sha": "a42732299aed552685524fc081dacc6371e431b8"
+      "sha": "f8b75442064caa3ab6c2866322a1b96dd4fe96c3"
     },
     {
       "path": "retrospective.html",
-      "sha": "582cc9e669a1c9e1099cffc2aceba6951a4e9f02"
+      "sha": "53d19e0e03d0415fb856a165f2bc099db16e6b7b"
     },
     {
       "path": "player.html",
@@ -69,6 +69,14 @@ const FINITE_RELEASE = {
     {
       "path": "studio-store.js",
       "sha": "e1ce7a730f9fd48f072dd14aae89174a253b0bd6"
+    },
+    {
+      "path": "workspace-theme.css",
+      "sha": "fdcef623cfb2eb708e1d6960c235ce253fcfd7e8"
+    },
+    {
+      "path": "workspace-icons.js",
+      "sha": "7174baef0a982f1ca7c7684a55a6646aa953a89b"
     }
   ],
   "transforms": "HTML: return-to-dossier links, white-logo favicon, source commit meta; index.html duplicates app.html."
