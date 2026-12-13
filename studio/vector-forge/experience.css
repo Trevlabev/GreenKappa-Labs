@@ -484,3 +484,5 @@ body.experience .drawing-layer-reorder{grid-column:1/-1;touch-action:none;cursor
 body.experience .drawing-layer-reorder:active{cursor:grabbing}
 body.experience .drawing-layer-row.object-drop-above{border-top:3px solid var(--experience-accent)}
 body.experience .drawing-layer-row.object-drop-below{border-bottom:3px solid var(--experience-accent)}
+
+body.experience .drawing-layer-delete{color:#f26c48}

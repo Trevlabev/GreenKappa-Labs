@@ -275,3 +275,48 @@ export function wholeLayerMoveIndex(entries,from,to,side){
  const index=to+(side==="above"?1:0)-(from<to?1:0);
  return index===from?null:index;
 }
+
+
+// Independent drawing-layer copy planning. Only local SVG references are accepted.
+export function localReference(attribute,value){
+ if(typeof value!=="string")return null;
+ if(attribute==="data-vf-owner")return value||null;
+ if(attribute==="href")return value.startsWith("#")?value.slice(1):null;
+ if(!["fill","stroke","mask","clip-path"].includes(attribute))return null;
+ return /^url\(#([A-Za-z_][\w:.-]*)\)$/.exec(value)?.[1]||null;
+}
+export function planLayerCopy({layerIds,references,definitionRoots,allocate,sourceLayerId}){
+ const selected=new Set(layerIds);
+ if(!selected.has(sourceLayerId))throw Error("Missing source drawing layer");
+ const ownerOf=new Map();
+ for(const [root,members] of definitionRoots){
+  if(!members.includes(root))throw Error("Invalid definition root");
+  for(const id of members){if(ownerOf.has(id)||selected.has(id))throw Error("Overlapping SVG identities");ownerOf.set(id,root);}
+ }
+ const roots=new Set(),pending=[...selected];
+ while(pending.length){
+  const id=pending.pop();
+  for(const dependency of references.get(id)||[]){
+   if(selected.has(dependency))continue;
+   const root=ownerOf.get(dependency);if(!root)throw Error("Reference outside independently copyable artwork: "+dependency);
+   if(roots.has(root))continue;roots.add(root);
+   for(const member of definitionRoots.get(root)){selected.add(member);pending.push(member);}
+  }
+ }
+ const used=new Set([...references.keys(),...ownerOf.keys(),...layerIds]),idMap=new Map();
+ for(const id of selected){
+  const fresh=allocate(id,id===sourceLayerId);
+  if(typeof fresh!=="string"||!/^vf-[A-Za-z0-9_.:-]+$/.test(fresh)||used.has(fresh))throw Error("Invalid or duplicate replacement ID");
+  used.add(fresh);idMap.set(id,fresh);
+ }
+ return {definitionRoots:[...roots],idMap};
+}
+export function remapLocalReference(attribute,value,idMap){
+ const id=localReference(attribute,value);if(!id||!idMap.has(id))return value;
+ const next=idMap.get(id);return attribute==="data-vf-owner"?next:attribute==="href"?"#"+next:"url(#"+next+")";
+}
+export function externalLayerReferences(layerIds,references){
+ const removed=new Set(layerIds),blockers=[];
+ for(const [owner,ids] of references){if(removed.has(owner))continue;for(const target of ids)if(removed.has(target))blockers.push({owner,target});}
+ return blockers;
+}

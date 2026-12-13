@@ -155,6 +155,21 @@ try{
     await row.click({button:"right"});assert.ok(await actions.isVisible(),"desktop contextual action");
     await section.getByRole("button",{name:"Close drawing layer actions"}).click();
     await row.evaluate(el=>{for(const [type,x,y] of [["pointerdown",100,30],["pointermove",70,31],["pointerup",42,32]])el.dispatchEvent(new PointerEvent(type,{pointerType:"touch",pointerId:8,isPrimary:true,button:0,clientX:x,clientY:y,bubbles:true,cancelable:true}));});assert.ok(await actions.isVisible(),"horizontal touch gesture reveals actions");
+    const originalPaths=await g.locator(":scope > path").evaluateAll(els=>els.map(el=>({id:el.id,d:el.getAttribute("d"),fill:el.getAttribute("fill")})));
+    await section.getByRole("button",{name:"Duplicate Linework",exact:true}).click();
+    const copyId=await page.locator("#drawing-layer-target").inputValue();assert.notEqual(copyId,group);assert.notEqual(copyId,second);assert.deepEqual(await order(),[second,copyId,group]);
+    const copied=page.locator('#stage svg > g[id="'+copyId+'"]'),copySection=page.locator('[data-drawing-layer-id="'+copyId+'"]'),copyRow=copySection.locator(".drawing-layer-select");
+    const copiedPaths=await copied.locator(":scope > path").evaluateAll(els=>els.map(el=>({id:el.id,d:el.getAttribute("d"),fill:el.getAttribute("fill")})));
+    assert.equal(copiedPaths.length,originalPaths.length);assert.deepEqual(copiedPaths.map(({d,fill})=>({d,fill})),originalPaths.map(({d,fill})=>({d,fill})));assert.ok(copiedPaths.every((p,i)=>p.id!==originalPaths[i].id),"duplicate geometry uses independent identities");
+    assert.match(await copyRow.textContent(),/Linework copy/);assert.equal(await copyRow.getAttribute("aria-pressed"),"true");
+    await copyRow.click();const removeCopy=copySection.getByRole("button",{name:"Delete Linework copy",exact:true});
+    page.once("dialog",dialog=>dialog.dismiss());await removeCopy.click();assert.equal(await copied.count(),1,"cancel deletion preserves layer");
+    page.once("dialog",dialog=>dialog.accept());await removeCopy.click();assert.equal(await copied.count(),0);assert.equal(await g.locator(":scope > path").count(),2,"original survives deleting copy");
+    await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await copied.count(),1,"undo restores duplicate layer");
+    assert.deepEqual(await copied.locator(":scope > path").evaluateAll(els=>els.map(el=>el.id)),copiedPaths.map(p=>p.id),"undo preserves restored source IDs");
+    await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await copied.count(),0,"redo deletes restored copy");
+    await page.evaluate(()=>document.getElementById("undo").click());await page.evaluate(()=>document.getElementById("undo").click());assert.deepEqual(await order(),[second,group],"second undo restores pre-duplication stack");
+
    }
    await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);
   }

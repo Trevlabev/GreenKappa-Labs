@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -351,6 +351,58 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  $("drawing-layer-new").onclick=()=>{try{const svg=parse(state.svg);syncDrawingFocus(svg);const id=drawingLayerId(),g=node("g",{id,"data-vf-label":"Vector layer "+(drawingLayers(svg).length+1)});insertAboveActiveLayer(svg,g);commit({...state,svg:serial(parse(serial(svg)))},null);focusDrawingLayer(id);status("Vector drawing layer created.");}catch(e){status(e.message);}};
  function editDrawingGroup(id,fn,message){try{const svg=parse(state.svg),g=lookup(svg,id);if(!isDrawingLayer(g,svg))throw Error("Select a vector drawing layer.");if(isLayerLocked(id))throw Error("Drawing layer locked. Unlock before editing.");fn(g);commit({...state,svg:serial(parse(serial(svg)))},selected);status(message);}catch(e){render();status(e.message);}}
+ // Build the reference graph from the sanitized source, including anonymous nodes.
+ // Anonymous descendants contribute references to the nearest identified ancestor.
+ function drawingReferenceGraph(svg,g){
+  const subtree=el=>[el,...el.querySelectorAll("*")],ids=el=>subtree(el).map(n=>n.id).filter(Boolean),layerIds=ids(g),references=new Map(),definitionRoots=new Map();
+  let anonymous=0;
+  for(const el of subtree(svg)){
+   let owner=el;while(owner&&!owner.id)owner=owner.parentElement;
+   const key=owner?.id||"@anonymous-"+(++anonymous),refs=references.get(key)||[];
+   for(const attr of el.attributes){const ref=localReference(attr.localName,attr.value.trim());if(ref)refs.push(ref);}
+   references.set(key,refs);
+  }
+  for(const defsNode of [...svg.children].filter(el=>el.localName==="defs")){
+   for(const root of defsNode.children)if(root.id)definitionRoots.set(root.id,ids(root));
+  }
+  return {layerIds,references,definitionRoots};
+ }
+ function drawingGroupForMutation(svg,id){
+  const g=lookup(svg,id);if(!isDrawingLayer(g,svg))throw Error("Drawing layer no longer exists.");
+  if([g,...g.querySelectorAll("[id]")].some(el=>isLayerLocked(el.id)))throw Error("Unlock the drawing layer and its components before this operation.");
+  return g;
+ }
+ function duplicateDrawingGroup(id){
+  try{
+   const svg=parse(state.svg),g=drawingGroupForMutation(svg,id),graph=drawingReferenceGraph(svg,g);
+   // Baked geometry outside this group would otherwise be left behind.
+   if([...svg.querySelectorAll("[data-vf-owner]")].some(el=>!g.contains(el)&&graph.layerIds.includes(el.getAttribute("data-vf-owner"))))throw Error("Layer has externally owned artwork; independent duplication is not supported.");
+   const plan=planLayerCopy({...graph,sourceLayerId:id,allocate:(_,root)=>root?drawingLayerId():uid()});
+   function independentClone(source){
+    const copy=source.cloneNode(true);
+    for(const el of [copy,...copy.querySelectorAll("*")]){
+     if(el.id)el.id=plan.idMap.get(el.id)||el.id;
+     for(const attr of [...el.attributes]){const value=remapLocalReference(attr.localName,attr.value.trim(),plan.idMap);if(value!==attr.value.trim())attr.value=value;}
+    }
+    return copy;
+   }
+   for(const key of plan.definitionRoots){const source=lookup(svg,key);if(!source)throw Error("Referenced definition no longer exists.");source.parentElement.append(independentClone(source));}
+   const copy=independentClone(g);copy.setAttribute("data-vf-label",label(g).slice(0,95)+" copy");g.after(copy);
+   const effects={...state.effects};for(const old of graph.layerIds)if(state.effects[old])effects[plan.idMap.get(old)]=structuredClone(state.effects[old]);
+   const next=serial(parse(serial(svg)));commit({...state,svg:next,effects},null);focusDrawingLayer(copy.id);status("Drawing layer duplicated with independent geometry and definitions.");
+  }catch(err){status(err.message);}
+ }
+ function deleteDrawingGroup(id){
+  try{
+   const svg=parse(state.svg),g=drawingGroupForMutation(svg,id),graph=drawingReferenceGraph(svg,g);
+   if(externalLayerReferences(graph.layerIds,graph.references).length)throw Error("Other artwork references this layer. Remove those dependencies before deleting.");
+   const remaining=drawingLayers(svg).filter(el=>el!==g),siblings=[...svg.children],at=siblings.indexOf(g);
+   const nextTarget=[...remaining].sort((x,y)=>Math.abs(siblings.indexOf(x)-at)-Math.abs(siblings.indexOf(y)-at))[0]?.id||null;
+   // Keep shared definitions rather than potentially destroying another layer's resources.
+   g.remove();const effects={...state.effects};for(const key of graph.layerIds)delete effects[key];
+   const next=serial(parse(serial(svg)));commit({...state,svg:next,effects},null);focusDrawingLayer(nextTarget);status("Drawing layer deleted. Undo restores its editable artwork.");
+  }catch(err){status(err.message);}
+ }
  function editDrawingLayer(fn,message){if(layerRasterFocus)return status("Select a vector drawing layer.");editDrawingGroup(drawingFocus,fn,message);}
  $("drawing-layer-name").onchange=()=>editDrawingLayer(g=>g.setAttribute("data-vf-label",$("drawing-layer-name").value.trim().slice(0,100)||"Vector layer"),"Vector layer renamed.");
  $("drawing-layer-visibility").onclick=()=>editDrawingLayer(g=>{if(g.getAttribute("display")==="none")g.removeAttribute("display");else g.setAttribute("display","none");},"Vector layer visibility updated.");
@@ -574,7 +626,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const up=btn("drawing-layer-step","Move up","Move "+name+" up",()=>stepWholeLayer(id,"above")),down=btn("drawing-layer-step","Move down","Move "+name+" down",()=>stepWholeLayer(id,"below"));
    up.disabled=wholeLayerMoveIndex(stack,from,from+1,"above")===null;down.disabled=wholeLayerMoveIndex(stack,from,from-1,"below")===null;
    const grip=btn("drawing-layer-reorder","Drag to reorder","Drag to reorder "+name,()=>{});grip.disabled=up.disabled&&down.disabled;grip.title="Drag onto another layer, or use arrow keys";bindLayerReorder(grip,id,true);
-   context.append(rename,range,lock,close,up,down,grip);section.append(context);
+   const protectedMember=locked||members.some(el=>isLayerLocked(el.id));
+   const duplicate=btn("drawing-layer-copy","Duplicate","Duplicate "+name,()=>duplicateDrawingGroup(id));
+   const remove=btn("drawing-layer-delete","Delete","Delete "+name,()=>{if(window.confirm("Delete "+name+" and its "+members.length+" components? Undo can restore this layer."))deleteDrawingGroup(id);});
+   duplicate.disabled=remove.disabled=protectedMember;
+   context.append(rename,range,lock,close,up,down,grip,duplicate,remove);section.append(context);
   }
   return section;
  }
