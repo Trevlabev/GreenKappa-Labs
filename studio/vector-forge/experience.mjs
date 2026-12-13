@@ -333,6 +333,12 @@ export function installExperience(doc=document){
  const layerOptions=make("div","experience-layer-options"),batchToggle=button("Multi-select",()=>{layerBatchMode=!layerBatchMode;syncLayerContext();}),contextClose=button("Close actions",()=>{layerContextOpen=false;syncLayerContext();$("object-list").querySelector('.object-row[aria-pressed="true"]')?.closest(".object-entry")?.querySelector(".object-more")?.focus();});
  batchToggle.id="experience-layer-multi";batchToggle.setAttribute("aria-pressed","false");contextClose.id="experience-layer-context-close";contextClose.hidden=true;
  layerOptions.append(batchToggle,layerPin,contextClose);$("object-list").before(layerOptions);
+ const createLayer=make("details","experience-layer-create ice-stack-only"),createSummary=make("summary","","＋ Add layer"),createActions=make("div","experience-layer-create-actions");
+ createSummary.id="experience-layer-create";createLayer.append(createSummary,createActions);
+ for(const [name,id] of [["Vector layer","drawing-layer-new"],["Raster layer","layer-add-raster"],["Vector shape","layer-add-vector"]])createActions.append(button(name,()=>{createLayer.open=false;invoke(id);}));
+ createActions.append(button("Ungrouped drawing",()=>{createLayer.open=false;const target=$("drawing-layer-target");target.value="";target.dispatchEvent(new Event("change",{bubbles:true}));}));
+ $("layer-add-vector").parentElement.classList.add("ice-legacy-create");$("layer-add-vector").parentElement.before(createLayer);
+
  function syncLayerContext(){
   const enabled=body.classList.contains("experience"),stack=layerView==="layers";
   layerPanel.classList.toggle("ice-context-open",enabled&&layerContextOpen);
@@ -360,7 +366,7 @@ export function installExperience(doc=document){
  selectedActions.classList.add("ice-selected-controls");$("layer-raster-inspector").classList.add("ice-selected-controls");$("layer-opacity-controls").classList.add("ice-selected-controls");$("layer-geometry").classList.add("ice-selected-controls");
  const viewDescriptions={layers:"Manage front-to-back paint order, visibility, locks and quick edits.",objects:"Organize logical objects without moving artwork. Select members in Layers and manage hierarchy here.",properties:"Edit the current vector or raster selection; advanced controls open the corresponding workspace."};
  function setLayerView(view){
-  if(!Object.hasOwn(viewDescriptions,view))return;layerView=view;layerPanel.dataset.layerView=view;
+  if(!Object.hasOwn(viewDescriptions,view))return;layerView=view;layerPanel.dataset.layerView=view;if(view!=="layers")createLayer.open=false;
   $("layer-view-heading").textContent=({layers:"Layers",objects:"Objects",properties:"Properties"})[view];layerDescription.textContent=viewDescriptions[view];
   for(const b of layerSwitch.querySelectorAll("[data-layer-view]"))b.setAttribute("aria-pressed",String(b.dataset.layerView===view));
   propertyLinks.hidden=view!=="properties";if(view==="objects")artisticObjects.open=true;syncLayerContext();

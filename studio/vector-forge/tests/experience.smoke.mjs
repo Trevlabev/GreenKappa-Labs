@@ -118,28 +118,32 @@ try{
   assert.equal(await page.locator("#project-heading").textContent(),"ICE new artwork");
   assert.equal(await page.locator("#object-list .object-row").count(),0);
   assert.equal(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count(),1);
-  if(width===1366){
-   // New Project may already reveal the inspector. Open it idempotently rather than toggle blindly.
+  {
    const ensureDrawingLayers=async()=>{
-    const control=page.locator("#experience-layers");
-    const panel=page.locator("#drawing-layer-new");
+    const control=page.locator("#experience-layers"),panel=page.locator("#experience-layer-create");
     if(!await panel.isVisible()){if(await control.getAttribute("aria-expanded")!=="true")await control.click();else await page.locator('#layer-view-switch [data-layer-view="layers"]').click();}
-    await panel.waitFor({state:"visible"});
-    assert.equal(await control.getAttribute("aria-expanded"),"true");
+    await panel.waitFor({state:"visible"});assert.equal(await control.getAttribute("aria-expanded"),"true");
    };
-   await ensureDrawingLayers();await page.locator("#drawing-layer-new").click();
-   const group=await page.locator("#drawing-layer-target").inputValue();assert.match(group,/^vf-drawing-layer-/,`Drawing-layer activation failed: ${await page.locator("#status").textContent()}`);assert.equal(await page.locator('#stage svg > g[id="'+group+'"]').count(),1,"New drawing group is present in mounted artwork");
-   await page.locator("#drawing-layer-name").fill("Linework");await page.locator("#drawing-layer-name").press("Tab");
-   await page.locator("#experience-direct-draw-mode").click();
-   const stroke=async()=>{const b=await page.locator("#stage svg").boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.45,b.y+b.height*.45,{steps:8});await page.mouse.up();};
-   await stroke();await stroke();const g=page.locator('#stage svg > g[id="'+group+'"]');assert.equal(await g.locator(":scope > path").count(),2);
-   await ensureDrawingLayers();assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
-   await page.locator("#drawing-layer-new").click();const second=await page.locator("#drawing-layer-target").inputValue();assert.notEqual(second,group);
-   await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await page.locator('#stage svg > g[id="'+second+'"] > path').count(),1);assert.equal(await g.locator(":scope > path").count(),2);
-   await ensureDrawingLayers();await page.locator("#drawing-layer-target").selectOption(group);await page.locator("#drawing-layer-lock").click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
-   await ensureDrawingLayers();await page.locator("#drawing-layer-lock").click();await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),"none");await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),null);
-   await page.locator('#experience-layers[aria-expanded="true"]').click();
-   assert.equal(await page.locator("#drawing-layer-new").isVisible(),false);
+   const createVector=async()=>{await ensureDrawingLayers();await page.locator("#experience-layer-create").click();await page.locator(".experience-layer-create-actions").getByRole("button",{name:"Vector layer",exact:true}).click();const id=await page.locator("#drawing-layer-target").inputValue();assert.match(id,/^vf-drawing-layer-/,await page.locator("#status").textContent());return id;};
+   const group=await createVector(),section=page.locator('[data-drawing-layer-id="'+group+'"]'),row=section.locator(".drawing-layer-select");
+   assert.ok(await row.isVisible(),"empty drawing layer has a selectable row");assert.equal(await row.getAttribute("aria-pressed"),"true");
+   assert.equal(await page.locator("#drawing-layer-target").isVisible(),false,"legacy target dropdown not in primary UI");
+   if(width===1366){
+    await row.click();const rename=section.getByRole("textbox",{name:"Rename drawing layer Vector layer 1"});await rename.fill("Linework");await rename.press("Tab");assert.match(await row.textContent(),/Linework/);
+    await page.locator("#experience-direct-draw-mode").click();
+    const stroke=async()=>{const b=await page.locator("#stage svg").boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.45,b.y+b.height*.45,{steps:8});await page.mouse.up();};
+    await stroke();await stroke();const g=page.locator('#stage svg > g[id="'+group+'"]');assert.equal(await g.locator(":scope > path").count(),2);
+    await ensureDrawingLayers();assert.equal(await row.getAttribute("aria-pressed"),"true");assert.equal(await section.locator(".object-row:visible").count(),0,"components collapsed by default");
+    await section.locator(".drawing-layer-expand").click();assert.equal(await section.locator(".object-row:visible").count(),2);await section.locator(".drawing-layer-expand").click();assert.equal(await section.locator(".object-row:visible").count(),0);
+    const second=await createVector();assert.notEqual(second,group);assert.deepEqual(await page.locator("[data-drawing-layer-id]").evaluateAll(rows=>rows.map(r=>r.dataset.drawingLayerId)),[second,group],"new layer inserted above active target");
+    await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await page.locator('#stage svg > g[id="'+second+'"] > path').count(),1);assert.equal(await g.locator(":scope > path").count(),2);
+    await ensureDrawingLayers();await row.click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
+    await row.click();await section.getByRole("button",{name:"Lock Linework",exact:true}).click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
+    await ensureDrawingLayers();if(!await section.getByRole("button",{name:"Unlock Linework",exact:true}).isVisible())await row.click();await section.getByRole("button",{name:"Unlock Linework",exact:true}).click();
+    await section.getByRole("button",{name:"Hide Linework",exact:true}).click();assert.equal(await g.getAttribute("display"),"none");await section.getByRole("button",{name:"Show Linework",exact:true}).click();assert.equal(await g.getAttribute("display"),null);
+    await section.locator(".drawing-layer-alpha").click();const opacity=section.getByRole("slider",{name:"Drawing layer opacity Linework"});await opacity.evaluate(el=>{el.value="64";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await g.getAttribute("opacity"),"0.64");await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await g.getAttribute("opacity"),null);
+   }
+   await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);
   }
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
   await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
