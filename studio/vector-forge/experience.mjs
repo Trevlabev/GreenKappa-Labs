@@ -670,6 +670,7 @@ export function installExperience(doc=document){
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
+  if(!enabled)doc.dispatchEvent(new Event("inklith-exit-layer-isolation"));
   body.classList.toggle("experience",enabled);bar.hidden=!enabled;toggle.textContent=enabled?"Return to classic interface":"Try canvas-first interface";
   foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}

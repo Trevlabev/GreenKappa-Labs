@@ -169,6 +169,23 @@ try{
     assert.deepEqual(await copied.locator(":scope > path").evaluateAll(els=>els.map(el=>el.id)),copiedPaths.map(p=>p.id),"undo preserves restored source IDs");
     await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await copied.count(),0,"redo deletes restored copy");
     await page.evaluate(()=>document.getElementById("undo").click());await page.evaluate(()=>document.getElementById("undo").click());assert.deepEqual(await order(),[second,group],"second undo restores pre-duplication stack");
+    // Isolation changes only mounted display; visibility and history survive exit.
+    if(await row.getAttribute("aria-pressed")!=="true")await row.click();
+    if(!await actions.isVisible())await row.click();
+    const other=page.locator('#stage svg > g[id="'+second+'"]');
+    const savedVisibility=await other.getAttribute("display"),undoBefore=await page.locator("#undo").isEnabled();
+    await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();
+    assert.ok(await page.locator("#drawing-isolation-banner").isVisible());assert.equal(await other.getAttribute("display"),savedVisibility);
+    assert.equal(await other.evaluate(el=>getComputedStyle(el).display),"none");assert.notEqual(await g.evaluate(el=>getComputedStyle(el).display),"none");
+    assert.equal(await page.locator("#undo").isEnabled(),undoBefore);
+    const countBefore=await g.locator(":scope > path").count();
+    await page.locator("#experience-layers").click();
+    await stroke();assert.equal(await g.locator(":scope > path").count(),countBefore,"isolation inspection blocks accidental artwork edits");
+    await page.locator("#drawing-isolation-exit").click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false);assert.equal(await other.getAttribute("display"),savedVisibility);assert.notEqual(await other.evaluate(el=>getComputedStyle(el).display),"none");
+    await ensureDrawingLayers();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();
+    await page.locator('[data-drawing-layer-id="'+second+'"] .drawing-layer-select').click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"switching drawing target exits isolation");
+    await row.click();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();await page.keyboard.press("Escape");assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"Escape restores full canvas");
+
 
    }
    await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);

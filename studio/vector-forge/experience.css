@@ -486,3 +486,11 @@ body.experience .drawing-layer-row.object-drop-above{border-top:3px solid var(--
 body.experience .drawing-layer-row.object-drop-below{border-bottom:3px solid var(--experience-accent)}
 
 body.experience .drawing-layer-delete{color:#f26c48}
+
+/* Layer isolation is display-only; no hidden attributes are written to source. */
+#stage>svg>[data-vf-isolation-hidden]{display:none!important}
+.drawing-isolation-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:var(--raised);border-bottom:1px solid var(--edge);font-size:12px;min-width:0}
+.drawing-isolation-banner[hidden]{display:none!important}
+.drawing-isolation-banner span{min-width:0;overflow-wrap:anywhere}
+.drawing-isolation-banner button{min-height:44px;flex-shrink:0}
+body.experience .drawing-layer-row[data-isolated=true]{outline:1px dashed var(--experience-accent);outline-offset:-2px}
