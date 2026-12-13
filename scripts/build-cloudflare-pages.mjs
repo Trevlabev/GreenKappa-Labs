@@ -79,7 +79,10 @@ for (const dir of publicDirectories) copyDirectory(dir);
 for (const required of [
   'index.html', 'assets/greenkappa-logo.png',
   'card-games/agent-fault/index.html', 'tools/index.html', 'journal/feed.xml',
-  'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css'
+  'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css',
+  'worlds/finite/play/index.html', 'worlds/finite/play/director.html', 'worlds/finite/play/architect.html',
+  'worlds/finite/play/retrospective.html', 'worlds/finite/play/player.html', 'worlds/finite/play/finite-core.js',
+  'worlds/finite/play/production.js', 'worlds/finite/play/assets/identity/logo-white.png'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }
