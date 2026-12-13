@@ -175,3 +175,47 @@ function planNarrative(st,now,limit=512){
  }
  return result(queue.length?"limited":"uncovered",best,explored);
 }
+
+/* Contextual resolution console; stage is explicit GM observation, not inference. */
+const tableStages=["investigating","approach","resolving","ready"];
+function tableStage(st){return st.active&&st.tableProgress?.encounter===st.active&&tableStages.includes(st.tableProgress.stage)?st.tableProgress.stage:"investigating"}
+function setTableStage(st,stage){
+ if(st.closed||!st.active||!tableStages.includes(stage))return false;
+ st.tableProgress={encounter:st.active,stage};return true
+}
+function resolutionConsole(st,now,plan=null){
+ const t=timing(st,now),x=flatten(st.adventure).find(r=>r.e.id===st.selected);
+ const state=narrativeState(st),method=st.adventure.method;
+ const missing=(state?.facts||[]).filter(f=>f.essential&&!f.discovery);
+ const stage=tableStage(st),active=st.active===x.e.id;
+ const localFacts=active?missing.filter(f=>f.sources.some(s=>s.encounter===x.e.id)):[];
+ const unit=method?.units.find(u=>u.encounter===x.e.id);
+ const functions=method?methodReadiness(st).filter(f=>!f.confirmed).map(f=>f.id):[];
+ const estimate=method?methodEstimate(st,now):null;
+ const slack=plan&&["feasible","over-budget"].includes(plan.status)?t.rem-plan.seconds:estimate?.flexibility;
+ const context={stage,active,remaining:t.rem,slack:slack??null,planStatus:plan?.status||null,missingFacts:localFacts.map(f=>({id:f.id,title:f.title,statement:f.statement,delivery:f.sources.find(s=>s.encounter===x.e.id).delivery})),missingCount:missing.length,functions,essential:unit?.essential||x.s.purpose,protected:unit?.protected||"Preserve established player decisions and consequences.",ledgerCount:state?.ledger.length||0,terminal:method?.terminal||"State the unresolved conflict and stakes, invite player intentions, resolve using agreed rules, and establish consequences."};
+ const response=(kind,title,detail,action=null,profile=null)=>({...context,kind,title,detail,action,profile});
+ if(st.closed)return response("closed","Session complete","Review the actual outcome and confirmations in Retrospective.");
+ if(st.active&&!active)return response("normal","Return to the live encounter","Resolve the current commitment before starting another unit.","focus");
+ if(!st.active){
+  if(!t.open.length&&!t.finale.length&&!t.closure.length)return response("normal","Close the story","Confirm the aftermath with the table before archiving the session.","finish");
+  if(t.rem<=0||slack!==undefined&&slack<0)return response("urgent","Consult the terminal protocol","Ordinary resolution may exceed the remaining time. Agree a concise procedure with the table; the clock cannot choose an outcome.","terminal");
+  if(!canStart(st,x.e.id,now)){
+   const shorter=profiles(x.e).filter(p=>p.minutes<selectedProfile(st,x.e).minutes).sort((a,b)=>b.minutes-a.minutes).find(p=>canStart({...st,profiles:{...st.profiles,[x.e.id]:p.id}},x.e.id,now));
+   if(shorter)return response("warn","A shorter profile fits","Review the authored shorter procedure before starting this optional unit.","profile",shorter.id);
+   return response("normal","Choose an eligible unit","This unit is resolved, locked or outside its available budget. Review the story navigator or next eligible encounter.","next");
+  }
+  if(x.b.kind==="elastic"&&slack!==undefined&&slack<=300)return response("warn","Consider converging","The estimated flexibility is low. Avoid introducing optional material unless it serves a meaningful player objective.","route");
+  return response("normal","Present the situation","Describe the situation and stakes, then start when the table is ready.","start");
+ }
+ if(t.rem<=0||slack!==undefined&&slack<0)return response("urgent","Consult the terminal protocol","Preserve established facts, commitments and player participation. Use an agreed abbreviated procedure only if needed.","terminal");
+ if(localFacts.length&&x.b.kind==="finale")return response("warn","Check essential information","Disclose relevant baseline information before adjudicating the final choice. Do not grant unearned advantages.","facts");
+ if(stage==="ready")return response("normal","Record the actual outcome","Confirm what happened and its consequences. No outcome is selected for you.","outcome");
+ const left=Math.min(t.current,groupLeft(st,x,now),x.b.kind==="elastic"?t.elastic:Infinity);
+ if(left<=0||left<=120||slack!==undefined&&slack<=300)return response("urgent","Bring the current decision to resolution","Invite a decisive player intention; consult the authored bounded procedure and preserve earned consequences.","bounded");
+ const shorter=profiles(x.e).filter(p=>p.minutes<selectedProfile(st,x.e).minutes).sort((a,b)=>b.minutes-a.minutes)[0];
+ if((left<=300||slack!==undefined&&slack<=900)&&shorter&&stage!=="resolving")return response("warn","Consider the shorter procedure","Review the authored profile. Shortening the procedure does not erase elapsed time or established state.","profile",shorter.id);
+ if(stage==="resolving")return response("normal","Adjudicate the chosen approach","Apply the agreed rules and established consequences; record the result when the table is ready.","outcome");
+ if(stage==="approach")return response("normal","Invite a decisive action","Clarify the stakes and let the players commit to their chosen approach.");
+ return response("normal","Explore the situation","Deliver relevant information, invite approaches and follow demonstrated player interests.");
+}

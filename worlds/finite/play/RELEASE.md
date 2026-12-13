@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot v0.7.0
-Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/835c624a65523ac003aa4d0fbd0856bf51a1fd7a
-Bounded advisory narrative coverage search, selectable function lanes, explicit state prerequisites on optional units. Legacy anchors remain. No assumed future outcomes, no automatic adjudication or readiness. Existing saves unchanged. No human validation. HTML transforms documented in release.js. Rollback: revert this release commit.
+# FINITE public runtime snapshot v0.7.1
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/2e23db3f597168b9575dc30355b8578ca54c2508
+Unified resolution console: GM-reported table stage, advisory timing and route context, explicit shorter-profile review, essential disclosure and protected-element reminders. Existing manual controls, anchor gates and authored outcomes remain authoritative. No automatic adjudication or human validation. Existing saves unchanged. HTML transforms documented in release.js. Rollback: revert this release commit.
