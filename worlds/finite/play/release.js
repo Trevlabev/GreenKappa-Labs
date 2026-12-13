@@ -1,16 +1,16 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "db3333e5c8b7081cd46e51c27cd2a5ef968bcc33",
-  "version": "0.7.2",
+  "commit": "cefc015f3654f3d8972f1d678ed9b5c3362f689f",
+  "version": "0.7.3",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "7cf43a94a439579a7095b9b66d290bc8f5275369"
+      "sha": "34c100f02dd6cdd478f7ba87c2404f2eb750575c"
     },
     {
       "path": "director.html",
-      "sha": "4b1d0973d6953fa157c2093b878f408547af59f6"
+      "sha": "0955af6a401d780c0066163f77f5cc4127da8cbd"
     },
     {
       "path": "architect.html",
@@ -18,7 +18,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "retrospective.html",
-      "sha": "3a35d67dc0753fbce53691b67c6ac1a67b57069e"
+      "sha": "c862917f40e4fe71787a9d3b29cd3763cf280b68"
     },
     {
       "path": "player.html",
@@ -26,7 +26,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "last-train-manuscript.html",
-      "sha": "31a858787aefea1f50e3259b8106ffd408c1c5b2"
+      "sha": "5264651d858c4593e24dbc4e9b84f45f858bd246"
     }
   ],
   "assets": [
@@ -81,6 +81,14 @@ const FINITE_RELEASE = {
     {
       "path": "workspace-icons.js",
       "sha": "7174baef0a982f1ca7c7684a55a6646aa953a89b"
+    },
+    {
+      "path": "research.js",
+      "sha": "2728181d585232a63975197d5ce5b8376803fc4d"
+    },
+    {
+      "path": "research-ui.js",
+      "sha": "de9e99025cd93075a6997fc47c3e8d18aa7bebd8"
     }
   ],
   "transforms": "HTML: return-to-dossier links, white-logo favicon, source commit meta; index.html duplicates app.html."

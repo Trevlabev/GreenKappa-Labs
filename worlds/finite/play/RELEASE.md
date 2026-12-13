@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot v0.7.2
-Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/db3333e5c8b7081cd46e51c27cd2a5ef968bcc33
-Expanded Last Train research manuscript: eight units, five character roles, nine handouts, print worksheet and feedback forms. Static print edition generated from canonical adventure and editorial guide; source scripts stay in FINITE repo. Existing saved copies remain unchanged. No human validation or certification. HTML transforms as documented in release.js. Rollback: revert this publication commit.
+# FINITE public runtime snapshot v0.7.3
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/cefc015f3654f3d8972f1d678ed9b5c3362f689f
+Research lab: local-only anonymous structured human playtest records, printed/manual or explicitly archive-seeded Director condition, questionnaires, observed duration and completion, descriptive cohort and timing analytics, validated JSON dataset transfer. No human evidence bundled. Manuscript single-H1 accessibility correction. Existing archive and adventure contracts preserved. HTML transforms documented in release.js. Rollback: revert this release commit.
