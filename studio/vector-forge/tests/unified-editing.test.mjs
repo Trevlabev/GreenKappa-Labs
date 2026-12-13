@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerEditingMode,layerRowGesture,wholeLayerMoveIndex} from "../transform-tools.mjs";
+import {reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerEditingMode,layerRowGesture,wholeLayerMoveIndex} from "../transform-tools.mjs";
 test("layer switching preserves compatible intent and never continues on a previous raster",()=>{
  for(const [mode,target,expected] of [["draw","raster","raster-paint"],["brush","raster","raster-paint"],["erase","raster","raster-erase"],["raster-paint","vector","brush"],["raster-erase","vector","erase"],["draw","vector","draw"],["select","raster","select"],["move","raster","move"],["pan","raster","pan"],["nodes","raster","select"],["nodes","vector","nodes"]])assert.equal(layerEditingMode(mode,target),expected);
 });
@@ -11,7 +11,7 @@ test("generated persistent vector layer IDs are recognized",()=>{
 });
 
 test("horizontal layer swipes do not consume vertical scroll or short taps",()=>{
- for(const [x,y,result] of [[-45,5,"actions"],[-40,0,"actions"],[-60,30,"actions"],[-39,0,"none"],[2,4,"none"],[-60,70,"scroll"],[-30,30,"scroll"],[50,0,"none"],[NaN,0,"none"]])assert.equal(layerRowGesture(x,y),result,JSON.stringify([x,y]));
+ for(const [x,y,result] of [[-45,5,"actions"],[-40,0,"actions"],[-60,30,"actions"],[-39,0,"none"],[2,4,"none"],[-60,70,"scroll"],[-30,30,"scroll"],[50,0,"secondary"],[40,0,"secondary"],[39,0,"none"],[60,70,"scroll"],[NaN,0,"none"]])assert.equal(layerRowGesture(x,y),result,JSON.stringify([x,y]));
 });
 test("whole-layer ordering respects reversed paint order and locked or legacy boundaries",()=>{
  const a={eligible:true,locked:false},b={eligible:true,locked:true},c={eligible:false,locked:false};
@@ -27,3 +27,5 @@ test("layer duplication refuses external artwork references",()=>{const f=graph(
 test("layer duplication rejects allocated collisions and overlapping definitions",()=>{const f=graph();f.allocate=()=>"vf-same";assert.throws(()=>planLayerCopy(f),/duplicate/);const g=graph();g.definitionRoots.set("gradient",["gradient","maskPath"]);assert.throws(()=>planLayerCopy(g),/Overlapping/);});
 test("deletion blocks outside references but not internal ones",()=>{const f=graph();f.references.set("outside",["shape"]);f.references.set("stroke",["shape"]);assert.deepEqual(externalLayerReferences(f.layerIds,f.references),[{owner:"outside",target:"shape"}]);});
 test("local reference extraction distinguishes paint colors and embedded raster data",()=>{assert.equal(localReference("fill","#ffeeaa"),null);assert.equal(localReference("href","data:image/png;base64,example"),null);assert.equal(localReference("mask","url(#mask)"),"mask");assert.equal(localReference("stroke","url(https://example.test/)"),null);});
+
+test("secondary marks exclude active and missing layers and retain stable order",()=>{assert.deepEqual(reconcileSecondaryLayers(["b","a","missing","b","c"],["a","b","c"],"a"),["b","c"]);assert.deepEqual(reconcileSecondaryLayers(["a"],["a"],"a"),[]);assert.deepEqual(reconcileSecondaryLayers(["a"],[],null),[]);});

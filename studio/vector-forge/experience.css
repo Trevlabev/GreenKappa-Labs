@@ -567,3 +567,11 @@ body.experience .experience-asset-controls .hint{overflow-wrap:anywhere;margin:3
 body.experience .experience-assets-manage{min-height:44px}
 body.experience .experience-home-workspaces[hidden],body.experience .experience-asset-controls[hidden],body.experience .experience-assets-manage[hidden]{display:none!important}
 @media screen and (max-width:600px){body.experience .experience-home-tabs button{font-size:11px;padding:3px}body.experience .experience-home-workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Secondary whole-layer marks never replace the primary painting target. */
+body:not(.experience) #secondary-layer-controls,body.experience #secondary-layer-controls[hidden]{display:none!important}
+body.experience #secondary-layer-controls{padding:6px 0;border-top:1px solid var(--edge);margin-top:6px}
+body.experience #secondary-layer-controls button{min-height:44px;font-size:11px}
+body.experience #secondary-layer-mode[aria-pressed=true]{box-shadow:inset 0 -2px #8756c9;border-color:#8756c9}
+body.experience .drawing-layer-row[data-secondary=true],body.experience .object-row[data-secondary=true]{outline:2px solid #8756c9;outline-offset:-2px}
+body.experience .object-row[data-layer-type=raster]{touch-action:pan-y}

@@ -207,6 +207,23 @@ try{
     await ensureDrawingLayers();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();
     await page.locator('[data-drawing-layer-id="'+second+'"] .drawing-layer-select').click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"switching drawing target exits isolation");
     await row.click();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();await page.keyboard.press("Escape");assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"Escape restores full canvas");
+    // Whole-layer marks must not change drawing focus, geometry or component selection.
+    const secondRow=page.locator('[data-drawing-layer-id="'+second+'"] .drawing-layer-select');
+    const targetBeforeMark=await page.locator("#drawing-layer-target").inputValue(),beforeMark=await page.locator("#stage svg").evaluate(el=>el.outerHTML);
+    assert.equal(targetBeforeMark,group);
+    await secondRow.evaluate(el=>{for(const [type,x,y] of [["pointerdown",40,30],["pointermove",70,31],["pointerup",100,32]])el.dispatchEvent(new PointerEvent(type,{pointerType:"touch",pointerId:9,isPrimary:true,button:0,clientX:x,clientY:y,bubbles:true,cancelable:true}));});
+    assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"true");
+    assert.equal(await page.locator("#drawing-layer-target").inputValue(),targetBeforeMark);
+    assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),beforeMark);
+    await page.locator("#secondary-layer-hide").click();assert.equal(await other.getAttribute("display"),"none");assert.equal(await g.getAttribute("display"),null);
+    await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await other.getAttribute("display"),savedVisibility);
+    await page.locator("#secondary-layer-clear").click();assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"false");
+    await secondRow.click({modifiers:["Shift"]});assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"true");
+    await page.locator("#secondary-layer-clear").click();
+    await page.locator("#secondary-layer-mode").click();await secondRow.click();assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"true");assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
+    await page.locator("#secondary-layer-mode").click();await secondRow.click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),second);assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"false","promoting marked layer removes secondary mark");
+    await row.click();
+
 
 
    }

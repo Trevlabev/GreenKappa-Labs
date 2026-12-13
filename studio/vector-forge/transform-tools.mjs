@@ -265,7 +265,7 @@ export function isDrawingLayerId(id){return typeof id==="string"&&/^vf-drawing-l
 export function layerRowGesture(dx,dy){
  if(!Number.isFinite(dx)||!Number.isFinite(dy))return "none";
  if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)/1.5)return "scroll";
- return dx<=-40&&Math.abs(dx)>=1.5*Math.abs(dy)?"actions":"none";
+ return Math.abs(dx)>=40&&Math.abs(dx)>=1.5*Math.abs(dy)?dx<0?"actions":"secondary":"none";
 }
 // Plan a reorder in source paint order. Never cross an unsupported or locked boundary.
 export function wholeLayerMoveIndex(entries,from,to,side){
@@ -319,4 +319,9 @@ export function externalLayerReferences(layerIds,references){
  const removed=new Set(layerIds),blockers=[];
  for(const [owner,ids] of references){if(removed.has(owner))continue;for(const target of ids)if(removed.has(target))blockers.push({owner,target});}
  return blockers;
+}
+
+ // Whole-layer marks are independent of editable component selection and the active paint target.
+export function reconcileSecondaryLayers(marked,available,primary){
+ const valid=new Set(available);return [...new Set(marked)].filter(id=>valid.has(id)&&id!==primary);
 }
