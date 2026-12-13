@@ -1,0 +1,7 @@
+# INKLITH Lite 0.52.0 — Bounded fill-edge evidence and grouping efficiency
+
+CI-03B combines read-only approximate sampled fill-edge separation (16×16 occupancy grids, up to 64 points/operand; unresolved and unsupported explicit) with behavior-preserving internal pairwise validation reuse. Exact output parity in 1746 session comparisons, 27–30% median reduction at 512 regions in that isolate only. No grouping threshold, default, artwork, scene schema, paid calls, workflow or infrastructure change. Full-device timings and independent holdout remain separate. Do not equate occupancy edge proximity with exact contour contact or inferred visibility.
+
+Canonical quality 49065270783 at 99522b389a3896415d8cf7a00b907f8219550258 passed: 559/559 Lite and 6/6 flagship Node tests, actual CI-03B bounded occupancy edge separation browser assertion, unchanged artwork, frozen grouping baseline, transformed nesting/compound-hole fixtures and all five responsive viewports. Pages 49065269727 success. Optional geometry/trace/WebKit skipped. Observed completed runner seconds 257; rounded per-job minutes 7 (not billing data).
+
+Previous verified production 0.51.0: canonical d386972dfe67a66edaa3222ceda96b870f64627a, exact mirror 98e264719ccca0c820b7dd28bb51535ff4cace32, destination run 49064309705, Cloudflare confirmation 2026-12-13T04:01:53Z; direct HTTP 403. Release-specific quality, mirror and provider verification pending. Authenticated runtime, artist, physical device and Procreate acceptance independent. Rollback via reviewed forward revert and qualified release.

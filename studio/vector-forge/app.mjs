@@ -911,7 +911,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const fill=fillEvidence.get(item.id),sample=document.createElement("div");sample.className="hint";sample.dataset.semanticFill="true";
     const pct=x=>x.coverage===null?"unresolved":Math.round(x.coverage*100)+"% ("+x.shared+"/"+x.inside+" samples)";
     sample.textContent=fill&&!fill.reason?"Sampled source-fill coverage · selected "+pct(fill.anchor)+" · neighbor "+pct(fill.neighbor)+" · "+fill.grid+"×"+fill.grid+" per envelope; not rendered overlap or occlusion.":"Sampled source-fill unavailable · "+(fill?.reason||"measurement unavailable");
-    details.className="hint";line.append(name,details,sample);$("logical-spatial-results").append(line);
+    const boundary=document.createElement("div");boundary.className="hint";boundary.dataset.semanticBoundary="true";
+    const edge=fill?.boundary;
+    boundary.textContent=edge&&!edge.reason&&edge.distance!==null?"Sampled fill-edge separation · "+edge.distance.toFixed(2)+" artboard units · "+edge.anchor.samples+"/"+edge.anchor.edgeCount+" and "+edge.neighbor.samples+"/"+edge.neighbor.edgeCount+" edge samples · "+edge.grid+"×"+edge.grid+" occupancy grids; not exact contour contact.":edge&&!edge.reason?"Sampled fill-edge separation unresolved · no occupied edge samples for one or both sources.":"Sampled fill-edge separation unavailable · "+(edge?.reason||fill?.reason||"measurement unavailable");
+    details.className="hint";line.append(name,details,sample,boundary);$("logical-spatial-results").append(line);
    }
   }catch(e){$("logical-spatial-status").textContent=e.message;}finally{host.remove();}
  };

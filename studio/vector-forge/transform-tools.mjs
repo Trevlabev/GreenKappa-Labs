@@ -130,7 +130,10 @@ function spatialRecord(r){
  return {id:r.id,paintIndex:r.paintIndex,type:r.type,owner:r.owner,bounds:spatialBox(r.bounds),fill:typeof r.fill==="string"?r.fill.slice(0,100):null,material:typeof r.material==="string"?r.material.slice(0,100):null};
 }
 export function semanticSpatialRelation(anchor,other){
- const a=spatialRecord(anchor),b=spatialRecord(other);
+ return spatialRelationValidated(spatialRecord(anchor),spatialRecord(other));
+}
+// Internal only: callers must validate records and unique identities at their input boundary.
+function spatialRelationValidated(a,b){
  if(a.id===b.id||a.paintIndex===b.paintIndex)throw Error("Distinct source regions required.");
  const x=a.bounds,y=b.bounds,ar=x.width*x.height,br=y.width*y.height;
  const iw=Math.max(0,Math.min(x.x+x.width,y.x+y.width)-Math.max(x.x,y.x)),ih=Math.max(0,Math.min(x.y+x.height,y.y+y.height)-Math.max(x.y,y.y)),intersection=iw*ih;
@@ -152,7 +155,7 @@ export function analyzeSemanticNeighborhood(records,anchorId,{limit=16}={}){
  const sources=records.map(spatialRecord),ids=new Set(sources.map(r=>r.id)),paint=new Set(sources.map(r=>r.paintIndex));
  if(ids.size!==sources.length||paint.size!==sources.length)throw Error("Duplicate semantic source identity or paint index.");
  const anchor=sources.find(r=>r.id===anchorId);if(!anchor)throw Error("Select a measurable source region.");
- const relations=sources.filter(r=>r.id!==anchorId).map(r=>semanticSpatialRelation(anchor,r));
+ const relations=sources.filter(r=>r.id!==anchorId).map(r=>spatialRelationValidated(anchor,r));
  relations.sort((a,b)=>a.normalizedGap-b.normalizedGap||b.envelopeOverlap-a.envelopeOverlap||Math.abs(a.paintIndex-anchor.paintIndex)-Math.abs(b.paintIndex-anchor.paintIndex)||a.paintIndex-b.paintIndex);
  return {version:SEMANTIC_SPATIAL_VERSION,method:"transformed-aabb",anchor,sourceCount:sources.length,relationshipCount:relations.length,complete:relations.length<=limit,neighbors:relations.slice(0,limit)};
 }
@@ -199,6 +202,40 @@ export function sampleSemanticFillPair(a,b){
  }
  return {method:"sampled-source-fill",grid:n,anchor:direction(A,a.contains,b.contains,B),neighbor:direction(B,b.contains,a.contains,A)};
 }
+// A sampled occupancy contour, not the actual vector boundary. Each occupied cell
+// represents a 16×16 artboard-envelope sample; retain bounded edge midpoints.
+export const SEMANTIC_BOUNDARY_SAMPLES=64;
+export function sampleSemanticBoundaryGrid(operand){
+ const box=spatialBox(operand?.bounds),n=SEMANTIC_FILL_GRID;
+ if(!box.width||!box.height||typeof operand?.contains!=="function")throw Error("Positive fill envelope required.");
+ const dx=box.width/n,dy=box.height/n,cells=new Uint8Array(n*n);
+ if(!dx||!dy)throw Error("Boundary grid resolution unavailable.");
+ let occupied=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const v=Number(Boolean(operand.contains({x:box.x+(x+.5)*dx,y:box.y+(y+.5)*dy})));
+  cells[y*n+x]=v;occupied+=v;
+ }
+ const has=(x,y)=>x>=0&&x<n&&y>=0&&y<n&&cells[y*n+x]===1;
+ const edges=[];
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(has(x,y)){
+  const px=box.x+x*dx,py=box.y+y*dy;
+  if(!has(x-1,y))edges.push({x:px,y:py+dy/2});
+  if(!has(x+1,y))edges.push({x:px+dx,y:py+dy/2});
+  if(!has(x,y-1))edges.push({x:px+dx/2,y:py});
+  if(!has(x,y+1))edges.push({x:px+dx/2,y:py+dy});
+ }
+ const count=Math.min(edges.length,SEMANTIC_BOUNDARY_SAMPLES);
+ const points=Array.from({length:count},(_,i)=>edges[Math.floor(i*edges.length/count)]);
+ return {grid:n,cellWidth:dx,cellHeight:dy,occupied,edgeCount:edges.length,points};
+}
+export function sampleSemanticBoundaryPair(a,b){
+ const valid=grid=>grid&&grid.grid===SEMANTIC_FILL_GRID&&Number.isFinite(grid.cellWidth)&&grid.cellWidth>0&&Number.isFinite(grid.cellHeight)&&grid.cellHeight>0&&Array.isArray(grid.points)&&Number.isInteger(grid.occupied)&&grid.occupied>=0&&grid.occupied<=SEMANTIC_FILL_GRID**2&&Number.isInteger(grid.edgeCount)&&grid.edgeCount>=0&&grid.edgeCount<=4*SEMANTIC_FILL_GRID**2&&(grid.occupied===0)===(grid.edgeCount===0)&&grid.points.length===Math.min(grid.edgeCount,SEMANTIC_BOUNDARY_SAMPLES)&&grid.points.every(p=>p&&[p.x,p.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=2e9));
+ if(!valid(a)||!valid(b))throw Error("Invalid boundary sample budget.");
+ let min=Infinity;
+ for(const p of a.points)for(const q of b.points){const dx=p.x-q.x,dy=p.y-q.y;min=Math.min(min,dx*dx+dy*dy);}
+ return {method:"sampled-fill-edge-proximity",distance:Number.isFinite(min)?Math.sqrt(min):null,grid:SEMANTIC_FILL_GRID,anchor:{samples:a.points.length,edgeCount:a.edgeCount,cellWidth:a.cellWidth,cellHeight:a.cellHeight},neighbor:{samples:b.points.length,edgeCount:b.edgeCount,cellWidth:b.cellWidth,cellHeight:b.cellHeight},comparisons:a.points.length*b.points.length};
+}
+
 // Reuse the existing measured source list and affine convention; never measure excluded sources.
 export function measureSemanticFillEvidence(svg,elements,neighborhood,shapePath){
  if(!svg?.isConnected||typeof shapePath!=="function"||!Array.isArray(elements)||elements.length>4096||!Array.isArray(neighborhood?.neighbors)||neighborhood.neighbors.length>SEMANTIC_FILL_NEIGHBORS)throw Error("Source-fill evidence budget or adapter unavailable.");
@@ -229,6 +266,8 @@ export function measureSemanticFillEvidence(svg,elements,neighborhood,shapePath)
    if(fillRule!==null&&!["nonzero","evenodd"].includes(fillRule))throw Error("unsupported-fill-rule");
    let path;try{path=new Path2D(shapePath(el));}catch{throw Error("unsupported-source-path");}
    out={bounds:record.bounds,contains:p=>{const q=apply(local,p);return context.isPointInPath(path,q.x,q.y,fillRule??"nonzero");}};
+   // Cache each operand once. Boundary measurement failure must not erase fill evidence.
+   try{out.boundary=sampleSemanticBoundaryGrid(out);}catch{out.boundaryReason="boundary-grid-unavailable";}
   }catch(e){out={reason:e.message||"unsupported-source-fill"};}
   cache.set(record.id,out);return out;
  }
@@ -236,14 +275,20 @@ export function measureSemanticFillEvidence(svg,elements,neighborhood,shapePath)
  return neighborhood.neighbors.map(item=>{
   const other=operand(item);
   if(anchor.reason||other.reason)return {id:item.id,reason:anchor.reason?"anchor: "+anchor.reason:"neighbor: "+other.reason};
-  try{return {id:item.id,...sampleSemanticFillPair(anchor,other)};}catch(e){return {id:item.id,reason:"fill-sampling-unavailable: "+String(e?.name||"Error").slice(0,60)};}
+  try{
+   const fill=sampleSemanticFillPair(anchor,other);let boundary={reason:anchor.boundaryReason||other.boundaryReason||"boundary-grid-unavailable"};
+   if(anchor.boundary&&other.boundary)try{boundary=sampleSemanticBoundaryPair(anchor.boundary,other.boundary);}catch{boundary={reason:"boundary-sampling-unavailable"};}
+   return {id:item.id,...fill,boundary};
+  }catch(e){return {id:item.id,reason:"fill-sampling-unavailable: "+String(e?.name||"Error").slice(0,60)};}
  });
 }
 
 // SOI-04 v1: conservative complete-link proposals. Scores are heuristic affinities, not probabilities.
 export const SEMANTIC_GROUPING_VERSION=1;
 export function semanticAffinity(a,b){
- const p=semanticSpatialRelation(a,b);
+ return affinityFromRelation(semanticSpatialRelation(a,b),a,b);
+}
+function affinityFromRelation(p,a,b){
  const proximity=Math.max(0,1-p.normalizedGap*5);
  const order=1/(1+Math.abs(a.paintIndex-b.paintIndex)/5);
  const color=p.solidColorSimilarity??.5;
@@ -258,7 +303,7 @@ export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64,method
  const eligible=source.filter(r=>r.owner===null&&r.bounds.width>0&&r.bounds.height>0);
  const n=eligible.length,matrix=new Float64Array(n*n),edges=[];
  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-  const {score}=semanticAffinity(eligible[i],eligible[j]);matrix[i*n+j]=matrix[j*n+i]=score;
+  const {score}=affinityFromRelation(spatialRelationValidated(eligible[i],eligible[j]),eligible[i],eligible[j]);matrix[i*n+j]=matrix[j*n+i]=score;
   if(score>=threshold)edges.push({i,j,score});
  }
  edges.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);

@@ -18,9 +18,11 @@ export async function verifySemanticFill(page){
  assert.deepEqual(result.excluded,[{id:"vf-f",reason:"clipped-masked-filtered"}]);
  const disjoint=result.first.find(x=>x.id==="vf-b");assert.ok(disjoint.anchor.inside>0&&disjoint.neighbor.inside>0);
  assert.equal(disjoint.anchor.shared,0);assert.equal(disjoint.neighbor.shared,0);
- const nested=result.second.find(x=>x.id==="vf-d");assert.equal(nested.anchor.coverage,.25);assert.equal(nested.neighbor.coverage,1);
+ assert.ok(Number.isFinite(disjoint.boundary.distance));assert.ok(disjoint.boundary.comparisons<=4096);
+ const nested=result.second.find(x=>x.id==="vf-d");assert.equal(nested.anchor.coverage,.25);assert.equal(nested.neighbor.coverage,1);assert.ok(Math.abs(nested.boundary.distance-4)<.02);
  assert.match(result.first.find(x=>x.id==="vf-e").reason,/non-solid/);
- const hole=result.hole.find(x=>x.id==="vf-inside-hole");assert.equal(hole.anchor.shared,0);assert.equal(hole.neighbor.shared,0);
+ const hole=result.hole.find(x=>x.id==="vf-inside-hole");assert.equal(hole.anchor.shared,0);assert.equal(hole.neighbor.shared,0);assert.ok(hole.boundary.distance>0&&hole.boundary.distance<1.5);assert.ok(hole.boundary.anchor.edgeCount>hole.boundary.anchor.samples);
  assert.match(result.hole.find(x=>x.id==="vf-open").reason,/unsupported-source-path/);
  console.log("CI-03A transformed source-fill evidence: disjoint contours, directional containment, unsupported fills and clipped exclusion; SVG unchanged.");
+ console.log("CI-03B bounded occupancy edge separation: transformed nesting, compound hole, retained samples and unchanged source verified.");
 }
