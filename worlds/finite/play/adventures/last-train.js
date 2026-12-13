@@ -664,6 +664,240 @@ const lastTrain = {
         ]
       }
     ],
-    "terminal": "State the remaining conflict and visible stakes. Invite each player to declare one final intention or abstain. Resolve uncertainty with agreed rules or explicitly agreed abbreviated procedures. Preserve facts, resources and commitments. Record the actual result and invite one brief epilogue per player. Never silently award success or advance fictional time."
+    "terminal": "State the remaining conflict and visible stakes. Invite each player to declare one final intention or abstain. Resolve uncertainty with agreed rules or explicitly agreed abbreviated procedures. Preserve facts, resources and commitments. Record the actual result and invite one brief epilogue per player. Never silently award success or advance fictional time.",
+    "state": {
+      "version": 1,
+      "variables": [
+        {
+          "id": "ledger",
+          "dimension": "assets",
+          "title": "Destination ledger",
+          "initial": "Not obtained",
+          "encounter": "tickets",
+          "values": [
+            "Not obtained",
+            "Full record recovered",
+            "Partial record recovered",
+            "No record obtained"
+          ],
+          "effects": [
+            {
+              "outcome": "Names recovered",
+              "value": "Full record recovered"
+            },
+            {
+              "outcome": "Partial record",
+              "value": "Partial record recovered"
+            },
+            {
+              "outcome": "No record",
+              "value": "No record obtained"
+            }
+          ]
+        },
+        {
+          "id": "driver-support",
+          "dimension": "relationships",
+          "title": "Driver's assistance",
+          "initial": "Not negotiated",
+          "encounter": "driver",
+          "values": [
+            "Not negotiated",
+            "Assistance earned",
+            "Conditional terms — consult actual record",
+            "Refused"
+          ],
+          "effects": [
+            {
+              "outcome": "Driver assists",
+              "value": "Assistance earned"
+            },
+            {
+              "outcome": "Conditional assistance",
+              "value": "Conditional terms — consult actual record"
+            },
+            {
+              "outcome": "Driver refuses",
+              "value": "Refused"
+            }
+          ]
+        },
+        {
+          "id": "passengers",
+          "dimension": "relationships",
+          "title": "Passenger coalition",
+          "initial": "No established agreement",
+          "encounter": "coalition",
+          "values": [
+            "No established agreement",
+            "Collective agreement",
+            "Divided preferences",
+            "No mandate"
+          ],
+          "effects": [
+            {
+              "outcome": "Coalition formed",
+              "value": "Collective agreement"
+            },
+            {
+              "outcome": "Divided passengers",
+              "value": "Divided preferences"
+            },
+            {
+              "outcome": "Coalition rejected",
+              "value": "No mandate"
+            }
+          ]
+        },
+        {
+          "id": "memory",
+          "dimension": "assets",
+          "title": "Personal destination fragment",
+          "initial": "Not obtained",
+          "encounter": "luggage-choice",
+          "values": [
+            "Not obtained",
+            "Fragment recovered",
+            "Privacy preserved",
+            "Record unavailable"
+          ],
+          "effects": [
+            {
+              "outcome": "Record recovered",
+              "value": "Fragment recovered"
+            },
+            {
+              "outcome": "Memory protected",
+              "value": "Privacy preserved"
+            },
+            {
+              "outcome": "Record lost",
+              "value": "Record unavailable"
+            }
+          ]
+        },
+        {
+          "id": "conductor",
+          "dimension": "relationships",
+          "title": "Conductor's support",
+          "initial": "Not negotiated",
+          "encounter": "conductor-choice",
+          "values": [
+            "Not negotiated",
+            "Trust earned",
+            "Conditional offer — consult actual record",
+            "Trust withheld"
+          ],
+          "effects": [
+            {
+              "outcome": "Conductor trusts party",
+              "value": "Trust earned"
+            },
+            {
+              "outcome": "Terms offered",
+              "value": "Conditional offer — consult actual record"
+            },
+            {
+              "outcome": "Trust withheld",
+              "value": "Trust withheld"
+            }
+          ]
+        },
+        {
+          "id": "arrival",
+          "dimension": "world",
+          "title": "Passengers' fate",
+          "initial": "Undecided",
+          "encounter": "switch",
+          "values": [
+            "Undecided",
+            "Reached a destination",
+            "Escaped without restored homes",
+            "Route changed at a cost",
+            "Journey completed; consult actual outcome"
+          ],
+          "effects": [
+            {
+              "outcome": "Arrival",
+              "value": "Reached a destination"
+            },
+            {
+              "outcome": "Evacuation",
+              "value": "Escaped without restored homes"
+            },
+            {
+              "outcome": "Costly diversion",
+              "value": "Route changed at a cost"
+            },
+            {
+              "outcome": "Lost route",
+              "value": "Journey completed; consult actual outcome"
+            }
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "id": "destinations",
+          "title": "Missing destinations",
+          "statement": "Passengers' original destinations have vanished.",
+          "essential": true,
+          "sources": [
+            {
+              "encounter": "board",
+              "delivery": "Conductor explains the missing destinations and the junction."
+            },
+            {
+              "encounter": "tickets",
+              "delivery": "Compare passengers' tickets with the blank timetable."
+            },
+            {
+              "encounter": "switch",
+              "delivery": "State the missing destinations and baseline crisis before the final decision."
+            }
+          ]
+        },
+        {
+          "id": "fuel",
+          "title": "The engine's cost",
+          "statement": "The railway consumes discarded destinations to keep moving.",
+          "essential": true,
+          "sources": [
+            {
+              "encounter": "driver",
+              "delivery": "Inspect discarded maps and hear the driver's explanation."
+            },
+            {
+              "encounter": "conductor-choice",
+              "delivery": "Ask the conductor what the final signal costs."
+            },
+            {
+              "encounter": "switch",
+              "delivery": "Explain the engine's dependence on discarded destinations before adjudicating the chosen route."
+            }
+          ]
+        },
+        {
+          "id": "junction",
+          "title": "A consequential choice",
+          "statement": "At the junction, an offered route can be accepted or refused; other approaches depend on the established situation.",
+          "essential": true,
+          "sources": [
+            {
+              "encounter": "conductor-choice",
+              "delivery": "Explain the final signal and visible costs."
+            },
+            {
+              "encounter": "coalition",
+              "delivery": "Discuss passengers' different desired destinations and their right to refuse."
+            },
+            {
+              "encounter": "switch",
+              "delivery": "Present the offered route, risks, refusal or evacuation, and actual earned alternatives."
+            }
+          ]
+        }
+      ]
+    }
   }
 };

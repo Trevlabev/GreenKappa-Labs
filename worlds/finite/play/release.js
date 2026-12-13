@@ -1,16 +1,16 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "cd36e15130d96463ef0cccfeabbb87fd0e7a87b1",
-  "version": "0.6.3",
+  "commit": "5a04873283783727d35d1a74056d62f4e01900ea",
+  "version": "0.6.4",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "bc0943b08c8d917bdc62d724aaa5df0070a5d10c"
+      "sha": "bbbb440c8cda1cfdad7bc85aac16ce86b74d8d9b"
     },
     {
       "path": "director.html",
-      "sha": "753ba6015e167d0c60ca77b14e8f4af9dd3f4146"
+      "sha": "c2ca70f76797158f99b85d25f66348f365f414cf"
     },
     {
       "path": "architect.html",
@@ -18,7 +18,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "retrospective.html",
-      "sha": "3b05703c4105ba611d74cf44eade6b2c6afe00d4"
+      "sha": "3a35d67dc0753fbce53691b67c6ac1a67b57069e"
     },
     {
       "path": "player.html",
@@ -28,7 +28,7 @@ const FINITE_RELEASE = {
   "assets": [
     {
       "path": "adventures/last-train.js",
-      "sha": "84bc747d9db5920f571250c3284714e5ed870cbe"
+      "sha": "a491f2e30a5f0bb2424290f83188267518bdd0f9"
     },
     {
       "path": "adventures/midnight.js",
@@ -52,7 +52,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "finite-core.js",
-      "sha": "e4af6f6dcf1ecc3bd4c495677a6f2e235498563a"
+      "sha": "444381c7c24224c0c2999abfd055852d2cfdeec1"
     },
     {
       "path": "identity.css",
@@ -68,7 +68,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "studio-store.js",
-      "sha": "e1ce7a730f9fd48f072dd14aae89174a253b0bd6"
+      "sha": "9eed20273429feab1eea89d1bfef7abad1ec9e23"
     },
     {
       "path": "workspace-theme.css",

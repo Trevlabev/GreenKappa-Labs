@@ -11,7 +11,7 @@ const FiniteStudio=(()=>{
  function remove(key){write(keys.library,library().filter(x=>x.key!==key))}
  function all(){return [{key:"midnight",adventure:sample,builtin:true},{key:"last-train",adventure:lastTrain,builtin:true},...library()]}
  function active(){const s=read(keys.active,null);if(s&&!s.sessionId){s.sessionId=id();write(keys.active,s)}return s}
- function hasWork(s){return !!(s&&(s.elapsed||s.started!==null||s.active||s.closed||s.notes||s.log?.length||Object.keys(s.results||{}).length||s.setup||s.production?.party?.length||Object.keys(s.production?.media||{}).length||s.production?.dice?.length||s.worldClock?.value))}
+ function hasWork(s){return !!(s&&(s.elapsed||s.started!==null||s.active||s.closed||s.notes||s.log?.length||Object.keys(s.results||{}).length||s.setup||s.production?.party?.length||Object.keys(s.production?.media||{}).length||s.production?.dice?.length||s.worldClock?.value||s.narrativeLedger?.length||Object.keys(s.narrativeDiscoveries||{}).length||Object.values(s.methodConfirmed||{}).some(Boolean)))}
  function archive(s,now=Date.now()){if(!hasWork(s))return null;const snapshot=copy(s);settle(snapshot,now);snapshot.sessionId=s.sessionId||id();const entry={id:snapshot.sessionId,savedAt:new Date(now).toISOString(),state:snapshot,stats:report(snapshot,now)};const list=read(keys.archive,[]).filter(x=>x.id!==entry.id);list.unshift(entry);write(keys.archive,list);s.sessionId=snapshot.sessionId;return entry}
  function history(){return read(keys.archive,[])}
  function deleteRecord(key){write(keys.archive,history().filter(x=>x.id!==key))}
