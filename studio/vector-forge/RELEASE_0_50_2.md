@@ -1,0 +1,7 @@
+# INKLITH Lite 0.50.2 — Independent component copies
+
+Maintenance candidate. Component duplication now uses the existing whole-layer independent reference-copy engine. Local SVG gradient chains, clip paths and mask descendants receive fresh IDs; material recipes are deep-copied. Original artwork, paint order, adjacent copy placement and existing 8-unit translation behavior remain unchanged. Unsupported externally owned artwork is rejected rather than partially copied. Logical group membership is not inferred; no schema or migration change.
+
+Canonical qualification 49059790968 at 666e8bea853bac3eb19a67bb4e5919645e1a8643 passed: 551/551 Lite Node and 6/6 flagship tests; actual Chromium application regression verified gradient chain, clip, nested mask IDs, original geometry, exact undo/redo and local reopen; prior atomic-save regression passed. Five responsive experience viewports passed (1366x900, 820x1180, 390x844, 320x568, 844x390). Worker packaging, independent PSD decode and retained render audits passed. Optional WebKit skipped. Physical and authenticated production acceptance unverified.
+
+Previous provider-confirmed release: 0.50.1 canonical da98077396089aa7b0cdaa4954c70323790ccb0a; mirror 23ab644cf7ba85a59786ae714fa77d39537444dc; destination run 49059115522. Direct HTTP revision probe returned 403. Publication pending existing canonical/destination quality and provider verification. Rollback by reviewed forward revert and qualified release. No paid requests or infrastructure changes.

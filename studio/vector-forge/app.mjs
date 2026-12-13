@@ -414,23 +414,26 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if([g,...g.querySelectorAll("[id]")].some(el=>isLayerLocked(el.id)))throw Error("Unlock the drawing layer and its components before this operation.");
   return g;
  }
+ function independentArtworkCopy(svg,source,allocateRoot){
+  const graph=drawingReferenceGraph(svg,source);
+  if(source.closest("[data-vf-owner]")||[...svg.querySelectorAll("[data-vf-owner]")].some(el=>!source.contains(el)&&graph.layerIds.includes(el.getAttribute("data-vf-owner"))))throw Error("Layer has externally owned artwork; independent duplication is not supported.");
+  const plan=planLayerCopy({...graph,sourceLayerId:source.id,allocate:(_,root)=>root?allocateRoot():uid()});
+  function independentClone(original){
+   const copy=original.cloneNode(true);
+   for(const el of [copy,...copy.querySelectorAll("*")]){
+    if(el.id)el.id=plan.idMap.get(el.id)||el.id;
+    for(const attr of [...el.attributes]){const value=remapLocalReference(attr.localName,attr.value.trim(),plan.idMap);if(value!==attr.value.trim())attr.value=value;}
+   }
+   return copy;
+  }
+  for(const key of plan.definitionRoots){const original=lookup(svg,key);if(!original)throw Error("Referenced definition no longer exists.");original.parentElement.append(independentClone(original));}
+  return {copy:independentClone(source),idMap:plan.idMap,sourceIds:graph.layerIds};
+ }
  function duplicateDrawingGroup(id){
   try{
-   const svg=parse(state.svg),g=drawingGroupForMutation(svg,id),graph=drawingReferenceGraph(svg,g);
-   // Baked geometry outside this group would otherwise be left behind.
-   if([...svg.querySelectorAll("[data-vf-owner]")].some(el=>!g.contains(el)&&graph.layerIds.includes(el.getAttribute("data-vf-owner"))))throw Error("Layer has externally owned artwork; independent duplication is not supported.");
-   const plan=planLayerCopy({...graph,sourceLayerId:id,allocate:(_,root)=>root?drawingLayerId():uid()});
-   function independentClone(source){
-    const copy=source.cloneNode(true);
-    for(const el of [copy,...copy.querySelectorAll("*")]){
-     if(el.id)el.id=plan.idMap.get(el.id)||el.id;
-     for(const attr of [...el.attributes]){const value=remapLocalReference(attr.localName,attr.value.trim(),plan.idMap);if(value!==attr.value.trim())attr.value=value;}
-    }
-    return copy;
-   }
-   for(const key of plan.definitionRoots){const source=lookup(svg,key);if(!source)throw Error("Referenced definition no longer exists.");source.parentElement.append(independentClone(source));}
-   const copy=independentClone(g);copy.setAttribute("data-vf-label",label(g).slice(0,95)+" copy");g.after(copy);
-   const effects={...state.effects};for(const old of graph.layerIds)if(state.effects[old])effects[plan.idMap.get(old)]=structuredClone(state.effects[old]);
+   const svg=parse(state.svg),g=drawingGroupForMutation(svg,id),{copy,idMap,sourceIds}=independentArtworkCopy(svg,g,drawingLayerId);
+   copy.setAttribute("data-vf-label",label(g).slice(0,95)+" copy");g.after(copy);
+   const effects={...state.effects};for(const old of sourceIds)if(state.effects[old])effects[idMap.get(old)]=structuredClone(state.effects[old]);
    const next=serial(parse(serial(svg)));commit({...state,svg:next,effects},null);focusDrawingLayer(copy.id);status("Drawing layer duplicated with independent geometry and definitions.");
   }catch(err){status(err.message);}
  }
@@ -1406,7 +1409,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  };
  $("component-name").onchange=()=>edit(el=>el.setAttribute("data-vf-label",$("component-name").value.slice(0,100)),"Component renamed.");
  $("add-shape").onclick=()=>{const svg=parse(state.svg),[x,y,w,h]=parseViewBox(svg.getAttribute("viewBox")),id=uid(),cx=x+w*.5,cy=y+h*.5;svg.append(node("ellipse",{id,cx,cy,rx:w*.13,ry:h*.09,fill:"#12a7b9",stroke:"#15151c","stroke-width":Math.min(w,h)*.015,"data-vf-label":"New ellipse"}));commit({...state,svg:serial(svg)},id);status("Ellipse added.");};
- $("duplicate").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");const c=cloneRegion(el),id=uid();c.id=id;c.setAttribute("data-vf-label",label(el)+" copy");const brush=brushTarget(svg,el.id);if(brush){const mask=brush.mask.cloneNode(true),mid=uid();mask.id=mid;defs(svg).append(mask);c.setAttribute("mask","url(#"+mid+")");}c.setAttribute("transform",moveTransform(el.getAttribute("transform"),8,8));el.parentNode.insertBefore(c,el.nextSibling);const effects={...state.effects};if(effects[selected])effects[id]={...effects[selected]};commit({...state,svg:serial(svg),effects},id);status("Component duplicated.");}catch(e){status(e.message);}};
+ $("duplicate").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el||!regions(svg).includes(el))throw Error("Select a component.");const {copy:c}=independentArtworkCopy(svg,el,uid),id=c.id;c.setAttribute("data-vf-label",label(el).slice(0,95)+" copy");c.setAttribute("transform",moveTransform(el.getAttribute("transform"),8,8));el.after(c);const effects={...state.effects};if(effects[selected])effects[id]=structuredClone(effects[selected]);commit({...state,svg:serial(parse(serial(svg))),effects},id);status("Component duplicated with independent definitions.");}catch(e){status(e.message);}};
  $("remove").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");el.remove();const effects={...state.effects};delete effects[selected];commit({...state,svg:serial(svg),effects},null);status("Region deleted. Undo to restore.");}catch(e){status(e.message);}};
  $("back").onclick=()=>stepComponent(selected,"below");
  $("front").onclick=()=>stepComponent(selected,"above");

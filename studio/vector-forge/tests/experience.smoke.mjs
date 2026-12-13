@@ -1,6 +1,7 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {verifyDocumentAtomicity} from "./document-atomicity-browser.mjs";
+import {verifyIndependentCopy} from "./independent-copy-browser.mjs";
 const browser=await chromium.launch({headless:true});
 try{
  for(const [width,height] of [[1366,900],[820,1180],[390,844],[320,568],[844,390]]){
@@ -264,6 +265,7 @@ try{
   await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();assert.equal(await page.locator("body").evaluate(b=>b.classList.contains("experience")),false);assert.ok(await page.locator(".workspaces").isVisible());
+  if(width===1366)await verifyIndependentCopy(page);
   assert.deepEqual(errors,[]);console.log("experience shell "+width+"x"+height+" passed");await context.close();
  }
 }finally{await browser.close();}
