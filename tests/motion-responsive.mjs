@@ -8,7 +8,7 @@ const output=path.resolve('artifacts/marketing-responsive/motion');
 fs.mkdirSync(output,{recursive:true});
 execFileSync(process.execPath,['scripts/build-cloudflare-pages.mjs'],{stdio:'inherit'});
 for(const file of ['media/motion/index.html','assets/motion/motion-player.js','assets/motion/v03/showcase.mp4','assets/motion/v03/revenant-groups.webp'])assert.ok(fs.existsSync('dist/'+file),'curated output missing '+file);
-const routes=['/','/tools/inklith/','/work/inklith/','/card-games/agent-fault/','/tablearc/','/tools/kappadex/','/media/','/media/motion/'];
+const routes=['/','/tools/inklith/','/work/inklith/','/card-games/agent-fault/','/tablearc/','/media/','/media/motion/'];
 const reports=[];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 try{
@@ -20,10 +20,10 @@ try{
    page.on('request',onRequest);page.on('pageerror',onError);
    const response=await page.goto(origin+route,{waitUntil:'domcontentloaded'});
    assert.ok(response?.ok(),route+' HTTP '+response?.status());
-   const selector=route==='/'?'.gkl-showcase-frame':route==='/tablearc/'||route==='/tools/kappadex/'?'.gm-inline-host':route==='/media/'?'.lab-hero':'.gkl-motion';
+   const selector=route==='/'?'.gkl-showcase-frame':route==='/tablearc/'?'.gm-inline-host':route==='/media/'?'.lab-hero':'.gkl-motion';
    await page.locator(selector).first().waitFor({state:'attached'});
    if(route==='/'){await page.locator('.gm-slide-motion-toggle').waitFor({state:'attached'});assert.equal(await page.locator('#gkl-arrival[open]').count(),0);assert.equal(await page.locator('.gm-companion').count(),0);}
-   if(['/tools/inklith/','/tablearc/','/tools/kappadex/'].includes(route))assert.equal(await page.locator('.gm-inline-toggle').count(),1,route+' identity control missing');
+   if(['/tools/inklith/','/tablearc/'].includes(route))assert.equal(await page.locator('.gm-inline-toggle').count(),1,route+' identity control missing');
    const panels=page.locator(selector);
    for(const panel of await panels.all())if(await panel.isVisible()){const overflow=await panel.evaluate(n=>n.scrollWidth-n.clientWidth);assert.ok(overflow<=4,route+' motion panel overflow '+overflow);}
    assert.equal(await page.locator('.gm-player video[src]').count(),0,route+' unexpected reduced-motion preload');
@@ -39,7 +39,7 @@ try{
     const panel=page.locator('.gm-af-reaction');await panel.getByRole('button',{name:'Fault',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Fault',exact:true}).getAttribute('aria-pressed'),'true');
     await panel.getByRole('button',{name:'Ready',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Ready',exact:true}).getAttribute('aria-pressed'),'true');
    }
-   if(['/tools/inklith/','/tablearc/','/tools/kappadex/'].includes(route)){
+   if(['/tools/inklith/','/tablearc/'].includes(route)){
     const button=page.locator('.gm-inline-toggle');await button.click();
     await page.waitForFunction(()=>{const v=document.querySelector('.gm-inline-film video');return v&&!v.paused&&v.currentTime>0.05;},{},{timeout:12000});
     await button.click();assert.equal(await page.locator('.gm-inline-film').isVisible(),false);
@@ -48,7 +48,6 @@ try{
     const exhibit=page.locator('#tablearc-d20');await exhibit.locator('summary').click();await exhibit.locator('svg polygon').first().waitFor();
     const points=await exhibit.locator('svg polygon').first().getAttribute('points');await exhibit.getByRole('button',{name:'Rotate right'}).click();assert.notEqual(await exhibit.locator('svg polygon').first().getAttribute('points'),points,'D20 rotation must change geometry');await exhibit.locator('summary').click();
    }
-   if(route==='/tools/kappadex/'){const dl=page.locator('#broadcast-assets a[download]');assert.match(await dl.getAttribute('href'),/\.webm$/);}
    if(route==='/media/motion/'){
     assert.equal(await page.locator('.gm-player').count(),11);
     const card=page.locator('[data-motion-asset="showcase"]');
@@ -65,5 +64,5 @@ try{
   }
   await context.close();
  }
- console.log('PASS: 16 actual-site motion route/viewport checks; reduced-motion, responsive panels, artwork views, mascot state and explicit sound.');
+ console.log('PASS: 14 actual-site motion route/viewport checks; reduced-motion, responsive panels, artwork views, mascot state and explicit sound.');
 }finally{fs.writeFileSync(path.join(output,'measurements.json'),JSON.stringify(reports,null,2));await browser.close();}

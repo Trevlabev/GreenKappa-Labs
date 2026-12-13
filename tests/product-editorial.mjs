@@ -4,7 +4,6 @@ import {chromium} from 'playwright';
 const origin='http://127.0.0.1:8765',out='artifacts/product-editorial';
 const routes=[
  ['/tablearc/','.tablearc-hero','a[href="#product"]'],
- ['/tools/kappadex/','.kd-hero','a[href="#preview"]'],
  ['/tools/inklith/','.gkl-fp-hero','a[href="https://vector-forge-private.grenkappa459.workers.dev/"]'],
  ['/card-games/agent-fault/','.gd-hero','.gd-actions a.gd-button-primary'],
  ['/card-games/small-gods-large-debts/','.sgld-hero','.sgld-hero__actions a[href="awakening-table/play.html"]'],
@@ -28,7 +27,6 @@ try{
    assert.ok(m.clip<=8,route+' hero clipping '+m.clip);
    assert.ok(m.ctaHeight>=40&&m.ctaWidth>40,route+' primary action sizing');
    if(route==='/tablearc/'){assert.ok(await page.locator('#product').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('#showcase'))&Node.DOCUMENT_POSITION_FOLLOWING)));await page.getByRole('tab',{name:'Adventure Foundry',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#galleryImage')?.getAttribute('src')?.includes('adventure-foundry')&&document.querySelector('#galleryCaption strong')?.textContent==='Adventure Foundry');assert.equal(await page.getByRole('tab',{name:'Adventure Foundry',exact:true}).getAttribute('aria-selected'),'true');assert.match(await page.locator('#galleryImage').getAttribute('src'),/adventure-foundry/);}
-   if(route==='/tools/kappadex/'){assert.ok(await page.locator('#preview').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('.gkl-choice-kd'))&Node.DOCUMENT_POSITION_FOLLOWING)));await page.locator('#kd-scene').selectOption('gameplay');assert.equal(await page.locator('#kd-stage').getAttribute('data-scene'),'gameplay');}
    if(route.includes('/inklith/')){await page.locator('#artwork-studies').waitFor();assert.ok(await hero.evaluate(n=>n.nextElementSibling.id==='artwork-studies'));await page.locator('#artwork-studies').getByRole('button',{name:'Components',exact:true}).click();assert.match(await page.locator('#artwork-studies .gm-art-image').getAttribute('src'),/prism-groups\.webp/);}
    if(route.includes('/agent-fault/')){assert.equal(await hero.locator('#af-hero-motion').count(),1);assert.ok(await page.locator('.gkl-choice-af').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('#showcase'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert.equal(await page.locator('#af-hero-motion source[src]').count(),0);}
    if(route.includes('/small-gods')){assert.ok(await page.locator('#play-and-explore').evaluate(n=>Boolean(n.compareDocumentPosition(document.querySelector('#showcase'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert.ok(await hero.locator('.sgld-hero__art img').evaluate(n=>n.complete&&n.naturalWidth>0));}
@@ -40,5 +38,5 @@ try{
   }
   await context.close();
  }
- console.log('PASS: seven distinct product heroes at four widths; local font loading, TableArc gallery, KappaDex preview, primary actions, artwork, motion and section order.');
+ console.log('PASS: six distinct product heroes at four widths; local font loading, TableArc gallery, primary actions, artwork, motion and section order.');
 }finally{fs.writeFileSync(out+'/measurements.json',JSON.stringify(report,null,2));await browser.close();}

@@ -59,7 +59,7 @@ async function run(v){
  try{
   await page.goto(url,{waitUntil:'domcontentloaded'});await page.locator('#party-size').selectOption(String(v.n));await page.locator('#deity').selectOption('Veshka');await startFrom(page.locator('#start'));
   const host=page.locator('#tabletop-host');
-  if(v.mobile){assert.equal(await host.isVisible(),false);await page.locator('#tabletop-toggle').click()}
+  if(v.mobile){assert.equal(await host.isVisible(),false);await page.locator('#tabletop-toggle').tap()}
   await host.locator('canvas').waitFor({timeout:60000});await page.waitForFunction(n=>{const d=document.querySelector('#tabletop-host')?.dataset;return Number(d?.seats)===n&&Number(d.modelsPending)===0&&Number(d.modelsLoaded)>0},v.n,{timeout:120000});
   const metrics=await host.evaluate(e=>({...e.dataset,canvasWidth:e.querySelector('canvas').width,canvasHeight:e.querySelector('canvas').height}));
   assert.equal(metrics.webgl,'ready');assert.equal(metrics.view,v.mobile?'ritual':'table');assert.equal(Number(metrics.modelsFailed),0,'Original model fallback');assert.equal(modelErrors.length,0,modelErrors.join('\n'));
@@ -72,10 +72,10 @@ async function run(v){
   await host.locator('[data-table-view="overhead"]').click();assert.equal(await host.locator('[data-table-view="overhead"]').getAttribute('aria-pressed'),'true');
   await page.locator('#liveStage').screenshot({path:resolve(out,name+'-overhead.png')});
   for(const mode of ['ritual','ledger','die']){await host.locator('[data-table-view="'+mode+'"]').click();assert.equal(await host.getAttribute('data-view'),mode);assert.equal(await host.locator('[data-table-view="'+mode+'"]').getAttribute('aria-pressed'),'true');await page.locator('#liveStage').screenshot({path:resolve(out,name+'-'+mode+'.png')})}
-  await host.locator('[data-table-view="hand"]').click();await host.locator('#spatial-hand button').first().click();assert.equal(await host.locator('#spatial-hand button').first().getAttribute('aria-pressed'),'true');
+  await activate(page,host.locator('[data-table-view="hand"]'),v.mobile?'touch':'mouse');await activate(page,host.locator('#spatial-hand button').first(),v.mobile?'touch':'mouse');assert.equal(await host.locator('#spatial-hand button').first().getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#hand .miracle').first().getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#spatial-selection p').textContent(),await page.locator('#hand .miracle').first().locator('small').textContent());assert.equal(await page.locator('#spatial-selection .spatial-funding').textContent(),await page.locator('#hand .miracle').first().locator('.funding').textContent());
   await page.locator('#liveStage').screenshot({path:resolve(out,name+'-hand.png')});
-  await host.locator('#tableReset').click();const gather=host.locator('#spatial-actions').getByRole('button',{name:'Gather · +2 Dev',exact:true});await gather.click();assert.equal(await page.locator('#stat-dev').textContent(),'8 / 10');assert.equal(await gather.isDisabled(),true);assert.equal(await page.locator('#spatial-phase').textContent(),'Settlement');await page.waitForFunction(()=>document.querySelector('#spatial-event-copy')?.textContent.includes('gathers · +2 D'),null,{timeout:10000});await host.screenshot({path:resolve(out,name+'-gather.png')});
+  await host.locator('#tableReset').click();const gather=host.locator('#spatial-actions').getByRole('button',{name:'Gather · +2 Dev',exact:true});await activate(page,gather,v.mobile?'touch':'mouse');assert.equal(await page.locator('#stat-dev').textContent(),'8 / 10');assert.equal(await gather.isDisabled(),true);assert.equal(await page.locator('#spatial-phase').textContent(),'Settlement');await page.waitForFunction(()=>document.querySelector('#spatial-event-copy')?.textContent.includes('gathers · +2 D'),null,{timeout:10000});await host.screenshot({path:resolve(out,name+'-gather.png')});
   await page.locator('#tabletop-toggle').click();assert.equal(await host.isVisible(),false);assert.equal(await page.locator('#controls').getByRole('button',{name:'End turn',exact:true}).isEnabled(),true);
   await page.locator('#tabletop-toggle').click();assert.equal(await host.isVisible(),true);assert.equal(await page.locator('#spatial-scores .spatial-score').count(),v.n);
   await page.locator('#restart').click();await startFrom(page.locator('#dialog-choices').getByRole('button',{name:'Restart',exact:true}));assert.equal(await page.locator('#stat-dev').textContent(),'6 / 10');
@@ -87,12 +87,34 @@ async function run(v){
 // Complete real UI matches: no direct game-state writes, no mocked rule functions.
 // Every normal round must be observed. The low-range startup fixture excludes OG08,
 // so these cases exercise the scheduled Final Reckoning rather than instant victory.
+async function tabTo(page,locator){
+ await locator.waitFor({state:'visible'});
+ for(let i=0;i<160;i++){if(await locator.evaluate(el=>el===document.activeElement))return;await page.keyboard.press('Tab')}
+ throw new Error('Keyboard navigation could not reach required control');
+}
+async function activate(page,locator,mode){
+ if(mode==='keyboard'){await tabTo(page,locator);await page.keyboard.press('Enter')}
+ else if(mode==='touch')await locator.tap();
+ else await locator.click();
+}
+async function startWithInput(page,mode){
+ if(mode==='mouse')return startFrom(page.locator('#start'));
+ // Preserve the existing synchronous first-seat fixture without synthetic button activation.
+ await page.locator('#start').evaluate(el=>el.addEventListener('click',()=>{const native=Math.random;Math.random=()=>native()*0.1;queueMicrotask(()=>{Math.random=native})},{capture:true,once:true}));
+ await activate(page,page.locator('#start'),mode);
+}
 async function fullMatch(n,deity,mobile){
+ const inputMode=n===3?'keyboard':mobile?'touch':'mouse';
  const name='full-match-'+n+'-'+deity,ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'}),p=await ctx.newPage();
  const errors=[],modelErrors=[],rounds=new Set(),dialogTitles=[],moves=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/SGLD spatial model unavailable/.test(m.text()))modelErrors.push(m.text())});
  try{
-  await p.goto(url,{waitUntil:'domcontentloaded'});await p.locator('#party-size').selectOption(String(n));await p.locator('#deity').selectOption(deity);await startFrom(p.locator('#start'));
-  if(mobile)await p.locator('#tabletop-toggle').click();
+  await p.goto(url,{waitUntil:'domcontentloaded'});
+  if(inputMode==='keyboard'){
+   await tabTo(p,p.locator('#deity'));assert.equal(await p.locator('#deity').inputValue(),deity);
+   await tabTo(p,p.locator('#party-size'));assert.equal(await p.locator('#party-size').inputValue(),String(n));
+  }else{await p.locator('#party-size').selectOption(String(n));await p.locator('#deity').selectOption(deity)}
+  await startWithInput(p,inputMode);
+  if(mobile)await activate(p,p.locator('#tabletop-toggle'),inputMode);
   await p.locator('#tabletop-host canvas').waitFor({timeout:60000});
   const deadline=Date.now()+480000;
   let final='',copy='',lastAction=Date.now();
@@ -103,15 +125,19 @@ async function fullMatch(n,deity,mobile){
     if(/^(The Final Reckoning|The Unfinished Constant)$/.test(state.title)){final=state.title;copy=state.copy;break}
     dialogTitles.push(state.title);let index=state.options.findIndex(x=>/^Pay \d+ Devotion$/.test(x));
     if(index<0)index=state.options.findIndex(x=>x==='Accept');if(index<0)index=state.options.findIndex(x=>!/^Cancel$/.test(x));assert.ok(index>=0,'No legal modal option');
-    await p.locator('#dialog-choices button').nth(index).click({timeout:10000});lastAction=Date.now();continue
+    if(inputMode==='keyboard'){
+     assert.ok(await p.locator('#modal').evaluate(el=>el.contains(document.activeElement)),'Modal must own focus');
+     const buttons=p.locator('#dialog-choices button');await tabTo(p,buttons.first());await p.keyboard.press('Shift+Tab');assert.ok(await buttons.last().evaluate(el=>el===document.activeElement));await p.keyboard.press('Tab');assert.ok(await buttons.first().evaluate(el=>el===document.activeElement));
+    }
+    await activate(p,p.locator('#dialog-choices button').nth(index),inputMode);lastAction=Date.now();continue
    }
-   if(state.actions.includes('End turn')){await p.locator('#controls').getByRole('button',{name:'End turn',exact:true}).click();lastAction=Date.now();continue}
+   if(state.actions.includes('End turn')){await activate(p,p.locator('#controls').getByRole('button',{name:'End turn',exact:true}),inputMode);lastAction=Date.now();continue}
    if(state.actions.includes('Gather · +2 Dev')){
     // Alternate a legal self-funded Miracle with Petition; gather when necessary.
     const c=state.cards.find(x=>!x.disabled&&x.funding.startsWith('Self-funded'));
-    if(c&&moves.length%2===0){await p.locator('#hand .miracle').nth(c.i).click();await p.locator('#controls').getByRole('button',{name:'Perform selected Miracle',exact:true}).click();moves.push('Miracle')}
-    else if(state.actions.includes('Petition · 4 Dev → 1 Glory')){await p.locator('#controls').getByRole('button',{name:'Petition · 4 Dev → 1 Glory',exact:true}).click();moves.push('Petition')}
-    else{await p.locator('#controls').getByRole('button',{name:'Gather · +2 Dev',exact:true}).click();moves.push('Gather')}
+    if(c&&moves.length%2===0){await activate(p,p.locator('#hand .miracle').nth(c.i),inputMode);await activate(p,p.locator('#controls').getByRole('button',{name:'Perform selected Miracle',exact:true}),inputMode);moves.push('Miracle')}
+    else if(state.actions.includes('Petition · 4 Dev → 1 Glory')){await activate(p,p.locator('#controls').getByRole('button',{name:'Petition · 4 Dev → 1 Glory',exact:true}),inputMode);moves.push('Petition')}
+    else{await activate(p,p.locator('#controls').getByRole('button',{name:'Gather · +2 Dev',exact:true}),inputMode);moves.push('Gather')}
     lastAction=Date.now();continue
    }
    assert.ok(Date.now()-lastAction<150000,'No legal UI progress for 150 seconds');await p.waitForTimeout(150)
@@ -125,7 +151,10 @@ async function fullMatch(n,deity,mobile){
   const actual=copy.split(' wins!')[0].split(' & ');assert.deepEqual(actual.sort(),winners.sort());
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(modelErrors.length,0,modelErrors.join('\n'));
   await p.screenshot({path:resolve(out,name+'-final.png'),fullPage:true,timeout:60000});
-  report.tests.push({name,status:'pass',rounds:[...rounds],moves,dialogTitles,score,winners});
+  if(inputMode==='keyboard'){
+   assert.ok(await p.locator('#modal').evaluate(el=>el.contains(document.activeElement)),'Final dialog focus');
+  }
+  report.tests.push({name,status:'pass',inputMode,rounds:[...rounds],moves,dialogTitles,score,winners});
  }catch(e){failure=true;report.tests.push({name,status:'fail',error:e.stack,errors,modelErrors,rounds:[...rounds],moves,dialogTitles});await p.screenshot({path:resolve(out,name+'-FAIL.png'),fullPage:true,timeout:30000}).catch(()=>{})}
  finally{await ctx.close()}
 }

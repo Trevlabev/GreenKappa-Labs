@@ -662,7 +662,7 @@
     // Avoid an unsolicited floating overlay; the launcher is sufficient.
     $("arcanaNudge").hidden=true;
     const currentPath=location.pathname;
-    const contextQuestions=[["/tablearc/lite/","What is TableArc Lite?"],["/tablearc-red/","What is TableArc RED?"],["/tablearc/","Compare TableArc editions"],["/tools/inklith/","Compare INKLITH editions"],["/tools/kappadex/","What is KappaDex Live?"],["/card-games/agent-fault/","What is AGENT/FAULT?"],["/media/","Which essays can I watch?"]]; 
+    const contextQuestions=[["/tablearc/lite/","What is TableArc Lite?"],["/tablearc-red/","What is TableArc RED?"],["/tablearc/","Compare TableArc editions"],["/tools/inklith/","Compare INKLITH editions"],["/card-games/agent-fault/","What is AGENT/FAULT?"],["/media/","Which essays can I watch?"]]; 
     const contextual=contextQuestions.find(([prefix])=>currentPath.startsWith(prefix));
     if(contextual){
       const prompts=$("arcanaWidgetPrompts"),button=document.createElement("button");

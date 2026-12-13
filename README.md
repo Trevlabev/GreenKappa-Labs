@@ -25,7 +25,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/flowglass/` | Local-first dependency-map editor and structural impact analysis | Working browser alpha v0.1 |
 | `/tools/handoff-atlas/` | Procedure builder, branching guided runner and handoff history | Working browser alpha v0.1 |
 | `/tools/inklith/` | INKLITH product family | Lite private alpha; flagship development |
-| `/tools/kappadex/` | KappaDex Live streaming companion | Local prototype and public preview |
+| [kappadex.site](https://kappadex.site/) | KappaDex Live streaming companion | Dedicated product website; legacy studio route redirects |
 | `/media/` | Studio introduction, two published essays and Lab Notes | Public publishing hub |
 | `/live/` | Live entertainment, community programming and KappaDex creator technology | Hark’s December 12, 2026 Rejuvenation stream announced; Winds & Waves date TBA |
 | `/work/` | Portfolio and case studies | Public-facing site |

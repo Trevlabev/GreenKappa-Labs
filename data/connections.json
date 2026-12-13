@@ -90,8 +90,8 @@
       ],
       "reason": "Creator-oriented interfaces organize a live presentation and the state behind it.",
       "name": "KappaDex Live",
-      "route": "/tools/kappadex/",
-      "status": "Independent local application in development and public preview"
+      "route": "https://kappadex.site/",
+      "status": "Independent application in development"
     },
     {
       "id": "worlds",
