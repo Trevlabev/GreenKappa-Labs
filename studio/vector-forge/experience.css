@@ -477,3 +477,10 @@ body.experience .drawing-layer-actions{display:grid;grid-template-columns:1fr 1f
 body.experience .drawing-layer-actions input{grid-column:1/-1;min-width:0;width:100%}
 body.experience .drawing-layer-actions button{min-height:44px}
 body.experience .drawing-layer-section>.object-entry{margin-left:12px;border-left:1px solid var(--edge);padding-left:3px}
+
+/* ICE-12: vertical scrolling owns the row; horizontal touch/pen swipe reveals actions. */
+body.experience .drawing-layer-select{touch-action:pan-y}
+body.experience .drawing-layer-reorder{grid-column:1/-1;touch-action:none;cursor:grab}
+body.experience .drawing-layer-reorder:active{cursor:grabbing}
+body.experience .drawing-layer-row.object-drop-above{border-top:3px solid var(--experience-accent)}
+body.experience .drawing-layer-row.object-drop-below{border-bottom:3px solid var(--experience-accent)}

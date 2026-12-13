@@ -259,3 +259,19 @@ export function layerEditingMode(mode,target){
 
 // Reserved IDs produced by drawingLayerId: timestamp, counter, random suffix.
 export function isDrawingLayerId(id){return typeof id==="string"&&/^vf-drawing-layer-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+$/.test(id);}
+
+
+// Layer swipes are intentionally horizontal; vertical movement belongs to scrolling.
+export function layerRowGesture(dx,dy){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy))return "none";
+ if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)/1.5)return "scroll";
+ return dx<=-40&&Math.abs(dx)>=1.5*Math.abs(dy)?"actions":"none";
+}
+// Plan a reorder in source paint order. Never cross an unsupported or locked boundary.
+export function wholeLayerMoveIndex(entries,from,to,side){
+ if(!Array.isArray(entries)||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=entries.length||to>=entries.length||!["above","below"].includes(side))return null;
+ if(entries.slice(Math.min(from,to),Math.max(from,to)+1).some(e=>!e?.eligible||e.locked))return null;
+ if(from===to)return null;
+ const index=to+(side==="above"?1:0)-(from<to?1:0);
+ return index===from?null:index;
+}

@@ -141,7 +141,20 @@ try{
     await row.click();await section.getByRole("button",{name:"Lock Linework",exact:true}).click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
     await ensureDrawingLayers();if(!await section.getByRole("button",{name:"Unlock Linework",exact:true}).isVisible())await row.click();await section.getByRole("button",{name:"Unlock Linework",exact:true}).click();
     await section.getByRole("button",{name:"Hide Linework",exact:true}).click();assert.equal(await g.getAttribute("display"),"none");await section.getByRole("button",{name:"Show Linework",exact:true}).click();assert.equal(await g.getAttribute("display"),null);
-    await section.locator(".drawing-layer-alpha").click();const opacity=section.getByRole("slider",{name:"Drawing layer opacity Linework"});await opacity.evaluate(el=>{el.value="64";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await g.getAttribute("opacity"),"0.64");await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await g.getAttribute("opacity"),null);
+    await section.locator(".drawing-layer-alpha").click();const opacity=section.getByRole("slider",{name:"Drawing layer opacity Linework"});await opacity.evaluate(el=>{el.value="40";el.dispatchEvent(new Event("input",{bubbles:true}));});assert.equal(await g.getAttribute("opacity"),"0.4","stage opacity previews before commit");
+    await opacity.evaluate(el=>el.dispatchEvent(new Event("pointercancel",{bubbles:true})));assert.equal(await g.getAttribute("opacity"),null,"canceled preview restores source opacity");
+    await opacity.evaluate(el=>{el.value="64";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await g.getAttribute("opacity"),"0.64");await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await g.getAttribute("opacity"),null,"one undo restores source opacity, not canceled preview");
+    const order=()=>page.locator("[data-drawing-layer-id]").evaluateAll(rows=>rows.map(r=>r.dataset.drawingLayerId));
+    const actions=section.locator(".drawing-layer-actions");if(!await actions.isVisible())await row.click();
+    await section.getByRole("button",{name:"Move Linework up",exact:true}).click();assert.deepEqual(await order(),[group,second]);assert.equal(await g.locator(":scope > path").count(),2);
+    await page.evaluate(()=>document.getElementById("undo").click());assert.deepEqual(await order(),[second,group],"one undo restores whole-layer paint order");
+    if(!await actions.isVisible())await row.click();
+    const grip=section.getByRole("button",{name:"Drag to reorder Linework",exact:true});await grip.focus();await grip.press("ArrowUp");assert.deepEqual(await order(),[group,second],"keyboard reordering uses the same transaction");
+    await page.evaluate(()=>document.getElementById("undo").click());assert.deepEqual(await order(),[second,group]);
+    if(await actions.isVisible())await section.getByRole("button",{name:"Close drawing layer actions"}).click();
+    await row.click({button:"right"});assert.ok(await actions.isVisible(),"desktop contextual action");
+    await section.getByRole("button",{name:"Close drawing layer actions"}).click();
+    await row.evaluate(el=>{for(const [type,x,y] of [["pointerdown",100,30],["pointermove",70,31],["pointerup",42,32]])el.dispatchEvent(new PointerEvent(type,{pointerType:"touch",pointerId:8,isPrimary:true,button:0,clientX:x,clientY:y,bubbles:true,cancelable:true}));});assert.ok(await actions.isVisible(),"horizontal touch gesture reveals actions");
    }
    await page.locator('#experience-layers[aria-expanded="true"]').click();assert.equal(await page.locator("#experience-layer-create").isVisible(),false);
   }
