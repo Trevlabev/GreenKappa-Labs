@@ -18,6 +18,13 @@ try{
  await eq(page.locator('#prepareTitle'),'The Last Train to Nowhere');assert.equal(await page.locator('.appnav svg.fn-nav-icon').count(),5);
  await page.locator('#agreement').check();await page.locator('#launch').click();await page.waitForURL('**/director.html*');
  await page.locator('#encTitle').waitFor({state:'visible'});assert.equal((await state()).setup.party,4);await page.locator('#focusLocation').waitFor({state:'visible'});assert.ok((await page.locator('#focusLocation').textContent()).trim());assert.ok((await page.locator('#focusObjective').textContent()).trim());assert.equal(await page.locator('.focus-tabs svg.fn-nav-icon').count(),5);assert.equal(await page.locator('#view-run').evaluate(e=>getComputedStyle(e).display),'grid');await page.screenshot({path:'artifacts/finite-browser/director-new-theme.png',fullPage:true});
+ await page.locator('#routePlanner > summary').click();
+ assert.match(await page.locator('#routeSummary').textContent(),/Shortest estimated coverage route found · 20m/);
+ assert.equal(await page.locator('#functionGraph > section').count(),5);
+ assert.equal(await page.locator('#routeSteps > li').count(),3);
+ await page.locator('#routeSelect').click();
+ assert.equal((await state()).profiles.board,'brief');assert.equal((await state()).active,null);
+ await page.locator('#routePlanner > summary').click();
  await page.locator('#startEncounter').click();await eq(page.locator('#focusState'),'Live');await page.locator('#methodPanel > summary').click();
  await page.locator('#narrativeStatePanel > summary').click();
  const factCard=title=>page.locator('#narrativeFacts > div').filter({has:page.locator('strong').filter({hasText:title})});
@@ -30,7 +37,7 @@ try{
  assert.equal((await state()).narrativeLedger.length,1);
  await page.locator('#methodPanel > summary').click();
  await outcome('Boarded');
- await page.locator('#methodPanel > summary').click();await page.locator('#methodReadiness input[data-function=inciting]').check();assert.equal((await state()).methodConfirmed.inciting,true);assert.match(await page.locator('#methodEstimate').textContent(),/Estimated minimum/);assert.match(await page.locator('#methodOpportunities').textContent(),/Accept the offered route/);assert.doesNotMatch(await page.locator('#methodOpportunities').textContent(),/Restore a named destination/);
+ await page.locator('#methodPanel > summary').click();await page.locator('#methodReadiness input[data-function=inciting]').check();assert.equal((await state()).methodConfirmed.inciting,true);assert.match(await page.locator('#routeSteps > li').first().textContent(),/Choose the final route/);assert.match(await page.locator('#methodEstimate').textContent(),/Estimated minimum/);assert.match(await page.locator('#methodOpportunities').textContent(),/Accept the offered route/);assert.doesNotMatch(await page.locator('#methodOpportunities').textContent(),/Restore a named destination/);
  await select('Recover the lost names');assert.equal(await page.locator('#view-media').isHidden(),true);await page.locator('[data-view=media]').click();await page.locator('#showMap').click();
  await page.waitForFunction(()=>document.querySelector('#sceneImage').naturalWidth>0);
  const player=await ctx.newPage();monitor(player);await player.goto(root+'player.html');

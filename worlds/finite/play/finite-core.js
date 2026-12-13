@@ -1,6 +1,6 @@
 
 "use strict";
-function validate(a){const fail=m=>{throw Error(m)};const str=x=>typeof x==="string"&&x.trim()&&x.length<=20000;const mins=x=>Number.isInteger(x)&&x>0&&x<=720;const obj=x=>x&&typeof x==="object"&&!Array.isArray(x);const ids=new Set();function id(x){if(!str(x)||x.length>100||ids.has(x)||Object.hasOwn(Object.prototype,x)||["prototype"].includes(x))fail("Missing or duplicate ID: "+String(x));ids.add(x)}function list(x,max){return Array.isArray(x)&&x.length>0&&x.length<=max}if(!obj(a)||a.type!=="finite.adventure"||a.version!==1||!str(a.title)||!str(a.id)||!str(a.author)||!str(a.premise)||!mins(a.duration)||a.duration<30||!Number.isInteger(a.reserve)||a.reserve<0||a.reserve>=a.duration||!list(a.beats,30))fail("Invalid FINITE package metadata or duration.");const order=a.beats.map(b=>b.kind);if(order[0]!=="opening"||order.at(-1)!=="closure"||order.filter(k=>k==="opening").length!==1||order.filter(k=>k==="finale").length!==1||order.filter(k=>k==="closure").length!==1||order.at(-2)!=="finale"||order.slice(1,-2).some(k=>k!=="elastic"))fail("Expected opening, optional elastic beats, finale, closure.");let total=0;for(const b of a.beats){id(b.id);if(!str(b.title)||!mins(b.minutes)||!list(b.scenes,60))fail("Invalid beat "+b.id);total+=b.minutes;let sc=0;for(const s of b.scenes){id(s.id);if(!str(s.title)||!mins(s.minutes)||!str(s.purpose)||typeof s.location!=="string"||typeof s.readAloud!=="string"||!list(s.encounters,60))fail("Invalid scene "+s.id);if(s.production!==undefined)FiniteProduction.validateScene(s.production);sc+=s.minutes;let ec=0;for(const e of s.encounters){id(e.id);if(!str(e.title)||!str(e.kind)||!mins(e.minutes)||typeof e.required!=="boolean"||!str(e.situation)||!str(e.resolution)||!Array.isArray(e.approaches)||!e.approaches.every(str)||!list(e.outcomes,20)||!e.outcomes.every(o=>obj(o)&&str(o.label)&&str(o.effect)))fail("Invalid encounter "+e.id);if(b.kind==="elastic"&&e.required)fail("Elastic encounters must be optional; move indispensable events to an anchor.");if(e.profiles!==undefined){if(!list(e.profiles,3)||new Set(e.profiles.map(p=>p.id)).size!==e.profiles.length||!e.profiles.some(p=>p.id==="standard"&&p.minutes===e.minutes)||!e.profiles.every(p=>obj(p)&&["brief","standard","expanded"].includes(p.id)&&str(p.label)&&mins(p.minutes)&&str(p.procedure)&&(p.id!=="brief"||p.minutes<=e.minutes)&&(p.id!=="expanded"||p.minutes>=e.minutes)))fail("Invalid resolution profiles for "+e.title)}ec+=e.minutes}if(ec>s.minutes)fail("Encounter budgets exceed scene "+s.title)}if(sc>b.minutes)fail("Scene budgets exceed beat "+b.title);if(b.kind!=="elastic"&&!b.scenes.some(s=>s.encounters.some(e=>e.required)))fail("Anchor beat must include a required encounter: "+b.title)}if(total+a.reserve>a.duration)fail("Beat budgets plus reserve exceed session duration.");validateDependencies(a);validateMethod(a);return validateNarrativeState(a)}
+function validate(a){const fail=m=>{throw Error(m)};const str=x=>typeof x==="string"&&x.trim()&&x.length<=20000;const mins=x=>Number.isInteger(x)&&x>0&&x<=720;const obj=x=>x&&typeof x==="object"&&!Array.isArray(x);const ids=new Set();function id(x){if(!str(x)||x.length>100||ids.has(x)||Object.hasOwn(Object.prototype,x)||["prototype"].includes(x))fail("Missing or duplicate ID: "+String(x));ids.add(x)}function list(x,max){return Array.isArray(x)&&x.length>0&&x.length<=max}if(!obj(a)||a.type!=="finite.adventure"||a.version!==1||!str(a.title)||!str(a.id)||!str(a.author)||!str(a.premise)||!mins(a.duration)||a.duration<30||!Number.isInteger(a.reserve)||a.reserve<0||a.reserve>=a.duration||!list(a.beats,30))fail("Invalid FINITE package metadata or duration.");const order=a.beats.map(b=>b.kind);if(order[0]!=="opening"||order.at(-1)!=="closure"||order.filter(k=>k==="opening").length!==1||order.filter(k=>k==="finale").length!==1||order.filter(k=>k==="closure").length!==1||order.at(-2)!=="finale"||order.slice(1,-2).some(k=>k!=="elastic"))fail("Expected opening, optional elastic beats, finale, closure.");let total=0;for(const b of a.beats){id(b.id);if(!str(b.title)||!mins(b.minutes)||!list(b.scenes,60))fail("Invalid beat "+b.id);total+=b.minutes;let sc=0;for(const s of b.scenes){id(s.id);if(!str(s.title)||!mins(s.minutes)||!str(s.purpose)||typeof s.location!=="string"||typeof s.readAloud!=="string"||!list(s.encounters,60))fail("Invalid scene "+s.id);if(s.production!==undefined)FiniteProduction.validateScene(s.production);sc+=s.minutes;let ec=0;for(const e of s.encounters){id(e.id);if(!str(e.title)||!str(e.kind)||!mins(e.minutes)||typeof e.required!=="boolean"||!str(e.situation)||!str(e.resolution)||!Array.isArray(e.approaches)||!e.approaches.every(str)||!list(e.outcomes,20)||!e.outcomes.every(o=>obj(o)&&str(o.label)&&str(o.effect)))fail("Invalid encounter "+e.id);if(b.kind==="elastic"&&e.required)fail("Elastic encounters must be optional; move indispensable events to an anchor.");if(e.profiles!==undefined){if(!list(e.profiles,3)||new Set(e.profiles.map(p=>p.id)).size!==e.profiles.length||!e.profiles.some(p=>p.id==="standard"&&p.minutes===e.minutes)||!e.profiles.every(p=>obj(p)&&["brief","standard","expanded"].includes(p.id)&&str(p.label)&&mins(p.minutes)&&str(p.procedure)&&(p.id!=="brief"||p.minutes<=e.minutes)&&(p.id!=="expanded"||p.minutes>=e.minutes)))fail("Invalid resolution profiles for "+e.title)}ec+=e.minutes}if(ec>s.minutes)fail("Encounter budgets exceed scene "+s.title)}if(sc>b.minutes)fail("Scene budgets exceed beat "+b.title);if(b.kind!=="elastic"&&!b.scenes.some(s=>s.encounters.some(e=>e.required)))fail("Anchor beat must include a required encounter: "+b.title)}if(total+a.reserve>a.duration)fail("Beat budgets plus reserve exceed session duration.");validateDependencies(a);validateMethod(a);validateNarrativeState(a);return validateRouteConditions(a)}
 function adaptTableArc(p){
  const fail=m=>{throw Error(m)},text=x=>typeof x==="string"?x.trim().slice(0,12000):"",list=x=>Array.isArray(x)?x:x==null?[]:[x],display=x=>typeof x==="string"?x:JSON.stringify(x),a=p.adventure;
  if(p.type!=="tablearc.adventure-package"||p.version!==1||!a||!p.metadata||!text(p.metadata.title)||!text(p.metadata.author)||!text(p.metadata.sourceVersion)||!["personal","redistribution-reviewed"].includes(p.metadata.distribution)||p.metadata.rulesBaseline!=="SRD 5.1")fail("Expected TableArc authored adventure package v1 with supported metadata.");
@@ -23,13 +23,13 @@ function nextEligible(st,now){const rows=flatten(st.adventure),priority=x=>x.b.k
 function report(st,now){const rows=flatten(st.adventure),resolved=rows.filter(x=>Object.hasOwn(st.results,x.e.id)),planned=resolved.reduce((sum,x)=>sum+selectedProfile(st,x.e).minutes*60,0),actual=resolved.reduce((sum,x)=>sum+(st.results[x.e.id].seconds||0),0);return {total:rows.length,resolved:resolved.length,required:rows.filter(x=>x.e.required).length,requiredResolved:resolved.filter(x=>x.e.required).length,elapsedSeconds:Math.round(elapsed(st,now)/1000),plannedEncounterSeconds:planned,actualEncounterSeconds:actual,overruns:resolved.filter(x=>st.results[x.e.id].seconds>selectedProfile(st,x.e).minutes*60).length,interventions:st.log.filter(l=>/Consulted bounded-resolution|Changed profile/.test(l.text)).length,closed:st.closed,onTime:st.closed&&elapsed(st,now)<=st.adventure.duration*60000}}
 function validateDependencies(a){const rows=flatten(a),by=new Map(rows.map(x=>[x.e.id,x])),visiting=new Set(),done=new Set();for(const x of rows){const req=x.e.requires;if(req===undefined)continue;if(x.b.kind!=="elastic"||x.e.required||!Array.isArray(req)||req.length>30)throw Error("Only optional elastic encounters may have prerequisites: "+x.e.title);for(const r of req){const target=by.get(r?.encounter);if(!target||target.e.id===x.e.id||!["opening","elastic"].includes(target.b.kind)||r.outcome!==undefined&&!target.e.outcomes.some(o=>o.label===r.outcome))throw Error("Invalid prerequisite for "+x.e.title)}}function visit(x){if(visiting.has(x.e.id))throw Error("Circular encounter prerequisites");if(done.has(x.e.id))return;visiting.add(x.e.id);for(const r of x.e.requires||[])visit(by.get(r.encounter));visiting.delete(x.e.id);done.add(x.e.id)}rows.forEach(visit);return a}
 function unmet(st,e){return (e.requires||[]).filter(r=>!Object.hasOwn(st.results,r.encounter)||r.outcome!==undefined&&st.results[r.encounter].label!==r.outcome)}
-function encounterStatus(st,x,now){if(Object.hasOwn(st.results,x.e.id))return "Resolved";if(st.active===x.e.id)return "Live";if(st.closed)return "Not played";if(unmet(st,x.e).length)return "Prerequisite unmet";const probe={...st,active:null};if(canStart(probe,x.e.id,now))return "Available";if(x.b.kind==="elastic"&&profiles(x.e).some(p=>canStart({...probe,profiles:{...probe.profiles,[x.e.id]:p.id}},x.e.id,now)))return "Shorter profile available";return "Unavailable";}
+function encounterStatus(st,x,now){if(Object.hasOwn(st.results,x.e.id))return "Resolved";if(st.active===x.e.id)return "Live";if(st.closed)return "Not played";if(unmet(st,x.e).length||routeUnmet(st,x.e.id).length)return "Prerequisite unmet";const probe={...st,active:null};if(canStart(probe,x.e.id,now))return "Available";if(x.b.kind==="elastic"&&profiles(x.e).some(p=>canStart({...probe,profiles:{...probe.profiles,[x.e.id]:p.id}},x.e.id,now)))return "Shorter profile available";return "Unavailable";}
 function flatten(a){return a.beats.flatMap(b=>b.scenes.flatMap(s=>s.encounters.map(e=>({b,s,e}))))}
 function blank(a){return {version:2,adventure:a,elapsed:0,started:null,active:null,spent:{},profiles:{},results:{},selected:flatten(a)[0].e.id,notes:"",log:[],closed:false}}
 function elapsed(st,now){return st.elapsed+(st.started===null?0:Math.max(0,now-st.started))}
 function timeUsed(st,id,now){return (st.spent[id]||0)+(st.active===id&&st.started!==null?Math.max(0,now-st.activeSince):0)}
 function timing(st,now){const a=st.adventure,rows=flatten(a),rem=a.duration*60- elapsed(st,now)/1000;const open=rows.filter(x=>x.b.kind==="opening"&&x.e.required&&!Object.hasOwn(st.results,x.e.id));const finale=rows.filter(x=>x.b.kind==="finale"&&x.e.required&&!Object.hasOwn(st.results,x.e.id));const closure=rows.filter(x=>x.b.kind==="closure"&&x.e.required&&!Object.hasOwn(st.results,x.e.id));const due=rows.find(x=>x.e.id===st.active);const remainingBeat=k=>{const b=a.beats.find(x=>x.kind===k);return b?Math.max(0,b.minutes*60-rows.filter(x=>x.b.id===b.id).reduce((n,x)=>n+timeUsed(st,x.e.id,now)/1000,0)):0};const protectedSeconds=(finale.length?remainingBeat("finale"):0)+(closure.length?remainingBeat("closure"):0)+a.reserve*60;const elastic=rem-protectedSeconds;const current=due?selectedProfile(st,due.e).minutes*60-timeUsed(st,due.e.id,now)/1000:null;return {rem,elastic,current,open,finale,closure,due}}
-function canStart(st,id,now){const x=flatten(st.adventure).find(x=>x.e.id===id);if(!x||st.closed||st.active||Object.hasOwn(st.results,id)||unmet(st,x.e).length)return false;const t=timing(st,now);if(x.b.kind!=="opening"&&t.open.length)return false;if(x.b.kind==="opening"&&!t.open.length)return false;if(x.b.kind==="elastic")return t.finale.length>0&&!flatten(st.adventure).some(r=>(r.b.kind==="finale"||r.b.kind==="closure")&&Object.hasOwn(st.results,r.e.id))&&Math.min(t.elastic,groupLeft(st,x,now))>=selectedProfile(st,x.e).minutes*60;if(x.b.kind==="closure"&&t.finale.length)return false;if(x.b.kind==="finale"&&!t.finale.length)return false;return true}
+function canStart(st,id,now){const x=flatten(st.adventure).find(x=>x.e.id===id);if(!x||st.closed||st.active||Object.hasOwn(st.results,id)||unmet(st,x.e).length||routeUnmet(st,id).length)return false;const t=timing(st,now);if(x.b.kind!=="opening"&&t.open.length)return false;if(x.b.kind==="opening"&&!t.open.length)return false;if(x.b.kind==="elastic")return t.finale.length>0&&!flatten(st.adventure).some(r=>(r.b.kind==="finale"||r.b.kind==="closure")&&Object.hasOwn(st.results,r.e.id))&&Math.min(t.elastic,groupLeft(st,x,now))>=selectedProfile(st,x.e).minutes*60;if(x.b.kind==="closure"&&t.finale.length)return false;if(x.b.kind==="finale"&&!t.finale.length)return false;return true}
 function advice(st,now){const t=timing(st,now);if(st.closed)return ["closed","Session complete."];if(t.rem<=0)return ["urgent","Deadline reached. Resolve the current commitment and remaining anchors with the agreed abbreviated procedure; record actual consequences."];if(t.due){if(t.current<=0||groupLeft(st,t.due,now)<=0||(t.due.b.kind==="elastic"&&t.elastic<=0)||(t.due.b.kind==="finale"&&t.rem<=st.adventure.beats.at(-1).minutes*60))return ["urgent",t.due.e.resolution];const left=Math.min(t.current,groupLeft(st,t.due,now),t.due.b.kind==="elastic"?t.elastic:Infinity);if(left<=120)return ["warn","Two minutes or less in this encounter budget. Prepare the authored resolution."];if(left<=300)return ["warn","Five minutes or less. Ask players to settle on an approach, then use the authored shorter profile if useful."];return ["normal","Run the encounter; record the result when the table reaches a decision."]}if(t.open.length)return ["normal","Establish the opening anchor."];if(t.finale.length&&t.elastic<=0)return ["urgent","Protected finale window reached. Open a finale encounter now."];if(!t.finale.length&&t.closure.length)return ["warn","Complete the epilogue and record the consequences."];return ["normal","Select the next eligible encounter, or move to the finale when ready."]}
 function settle(st,now){if(st.started!==null){st.elapsed+=Math.max(0,now-st.started);st.started=null;if(st.active){st.spent[st.active]=(st.spent[st.active]||0)+Math.max(0,now-st.activeSince);st.activeSince=null}}}
 function begin(st,now){if(st.started===null){st.started=now;if(st.active)st.activeSince=now}}
@@ -97,4 +97,81 @@ function confirmNarrativeFact(st,id,encounter,now){
 function recordNarrativeEntry(st,dimension,value,now){
  if(st.closed||!st.adventure.method?.state||!narrativeDimensions.includes(dimension)||typeof value!=="string"||!value.trim()||value.trim().length>1000||!Number.isFinite(now)||(st.narrativeLedger||[]).length>=200)return false;
  st.narrativeLedger=[...(st.narrativeLedger||[]),{dimension,text:value.trim(),encounter:st.active||null,at:now}];return true;
+}
+
+/* Advisory planner, no projected outcomes or disclosures. */
+function validateRouteConditions(a){
+ const spec=a.method?.state, rows=new Map(flatten(a).map(x=>[x.e.id,x]));
+ for(const u of a.method?.units||[]){
+  if(u.conditions===undefined)continue;
+  const row=rows.get(u.encounter);
+  if(!Array.isArray(u.conditions)||u.conditions.length>10||row.e.required||row.b.kind!=="elastic")throw Error("Conditions require an optional elastic unit: "+u.encounter);
+  for(const c of u.conditions){
+   if(c?.type==="fact"){
+    const fact=spec?.facts.find(f=>f.id===c.id);
+    if(!fact||!fact.sources.some(s=>s.encounter!==u.encounter&&["opening","elastic"].includes(rows.get(s.encounter).b.kind)))throw Error("Invalid fact predicate: "+u.encounter);
+   }else if(c?.type==="variable"){
+    const v=spec?.variables.find(v=>v.id===c.id);
+    if(!v||!v.values.includes(c.value)||v.encounter===u.encounter||!["opening","elastic"].includes(rows.get(v.encounter).b.kind))throw Error("Invalid variable predicate: "+u.encounter);
+   }else throw Error("Invalid route predicate: "+u.encounter);
+  }
+ }
+ return a;
+}
+function routeUnmet(st,id){
+ const conditions=st.adventure.method?.units.find(u=>u.encounter===id)?.conditions||[];
+ if(!conditions.length)return [];
+ const state=narrativeState(st);
+ return conditions.filter(c=>{
+  if(c.type==="fact")return !state.facts.find(f=>f.id===c.id)?.discovery;
+  return !state.variables.some(v=>v.id===c.id&&!v.unmapped&&v.value===c.value);
+ });
+}
+function routeConditionLabel(st,c){
+ const state=narrativeState(st);
+ if(c.type==="fact")return "Disclose "+(state?.facts.find(f=>f.id===c.id)?.title||c.id);
+ return (state?.variables.find(v=>v.id===c.id)?.title||c.id)+" = "+c.value;
+}
+function planNarrative(st,now,limit=512){
+ const m=st.adventure.method;if(!m)return null;
+ const rows=flatten(st.adventure),units=new Map(m.units.map(u=>[u.encounter,u]));
+ const missing=methodReadiness(st).filter(x=>!x.confirmed).map(x=>x.id);
+ const bit=id=>1<<methodFunctions.indexOf(id);
+ const mask=missing.reduce((n,id)=>n|bit(id),0);
+ const cover=id=>units.get(id).functions.reduce((n,f)=>n|bit(f),0);
+ const remaining=timing(st,now).rem;
+ const result=(status,q,explored)=>({status,route:q.route,seconds:q.cost,remaining,slack:remaining-q.cost,missing,uncovered:missing.filter(id=>!(q.cov&bit(id))),explored});
+ const unresolved=rows.filter(x=>!Object.hasOwn(st.results,x.e.id));
+ let seed={state:{...st,results:{...st.results},spent:{...st.spent},profiles:{...st.profiles},started:null,elapsed:elapsed(st,now)},route:[],cost:0,cov:0};
+ if(st.closed)return result("closed",seed,0);
+ if(unresolved.length>20)return result("limited",seed,0);
+ const observedBlocked=new Set(rows.filter(x=>routeUnmet(st,x.e.id).length).map(x=>x.e.id));
+ const shortest=e=>[...profiles(e)].sort((a,b)=>a.minutes-b.minutes)[0];
+ function advance(q,x,active=false){
+  const s=q.state,p=shortest(x.e),used=active?timeUsed(st,x.e.id,now):0;
+  const seconds=Math.max(0,p.minutes*60-used/1000);
+  const state={...s,active:null,activeSince:null,elapsed:s.elapsed+seconds*1000,spent:{...s.spent,[x.e.id]:used+seconds*1000},profiles:{...s.profiles,[x.e.id]:p.id},results:{...s.results,[x.e.id]:{label:null,effect:"",seconds:0}}};
+  return {state,route:[...q.route,{id:x.e.id,title:x.e.title,profile:p.id,seconds,active,functions:units.get(x.e.id).functions}],cost:q.cost+seconds,cov:q.cov|cover(x.e.id)};
+ }
+ if(st.active)seed=advance(seed,rows.find(x=>x.e.id===st.active),true);
+ const queue=[seed],seen=new Set();let explored=0,best=seed;
+ const key=q=>JSON.stringify(Object.keys(q.state.results).sort());
+ seen.add(key(seed));
+ const anchorCount=q=>{const t=timing(q.state,now);return t.open.length+t.finale.length+t.closure.length};
+ const rank=q=>anchorCount(q)*10+missing.filter(id=>!(q.cov&bit(id))).length;
+ while(queue.length&&explored<limit){
+  queue.sort((a,b)=>a.cost-b.cost||a.route.length-b.route.length);
+  const q=queue.shift();explored++;
+  if(rank(q)<rank(best)||rank(q)===rank(best)&&q.cost<best.cost)best=q;
+  if(anchorCount(q)===0&&(q.cov&mask)===mask)return result(q.cost<=remaining?"feasible":"over-budget",q,explored);
+  for(const x of unresolved){
+   if(Object.hasOwn(q.state.results,x.e.id)||observedBlocked.has(x.e.id))continue;
+   const p=shortest(x.e),probe={...q.state,profiles:{...q.state.profiles,[x.e.id]:p.id}};
+   if(!canStart(probe,x.e.id,now))continue;
+   const next=advance(q,x),k=key(next);
+   if(!seen.has(k)){seen.add(k);queue.push(next)}
+  }
+  if(queue.length>limit*4)return result("limited",best,explored);
+ }
+ return result(queue.length?"limited":"uncovered",best,explored);
 }

@@ -1,16 +1,16 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "5a04873283783727d35d1a74056d62f4e01900ea",
-  "version": "0.6.4",
+  "commit": "835c624a65523ac003aa4d0fbd0856bf51a1fd7a",
+  "version": "0.7.0",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "bbbb440c8cda1cfdad7bc85aac16ce86b74d8d9b"
+      "sha": "e609a9eac75424bef88e3d3c7929ed372ca74910"
     },
     {
       "path": "director.html",
-      "sha": "c2ca70f76797158f99b85d25f66348f365f414cf"
+      "sha": "bae30373285ce79467ae1e4d7340331a1a6436a8"
     },
     {
       "path": "architect.html",
@@ -52,7 +52,7 @@ const FINITE_RELEASE = {
     },
     {
       "path": "finite-core.js",
-      "sha": "444381c7c24224c0c2999abfd055852d2cfdeec1"
+      "sha": "e656ca64dc852d8fe62e4d308f8cc41c3a8205cb"
     },
     {
       "path": "identity.css",

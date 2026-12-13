@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot v0.6.4
-Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/5a04873283783727d35d1a74056d62f4e01900ea
-Research pilot: optional authored outcome-derived state, explicit information disclosure and append-only GM record. Last Train includes six state variables and three essential facts, each with three authored sources. No automatic knowledge, reward or outcome assignment. Existing local saves unchanged; prepare a new Last Train session for the new package. No general state mutation engine or human validation. HTML transforms documented in release.js. Rollback: revert this release commit.
+# FINITE public runtime snapshot v0.7.0
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/835c624a65523ac003aa4d0fbd0856bf51a1fd7a
+Bounded advisory narrative coverage search, selectable function lanes, explicit state prerequisites on optional units. Legacy anchors remain. No assumed future outcomes, no automatic adjudication or readiness. Existing saves unchanged. No human validation. HTML transforms documented in release.js. Rollback: revert this release commit.
