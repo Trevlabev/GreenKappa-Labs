@@ -1,20 +1,20 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "981b4cb914f8a8683160e205ce8d28f106615284",
-  "version": "0.8.0",
+  "commit": "ddeebedb75c13efd2206cb69e43cce6230eb120a",
+  "version": "0.8.1",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "34c100f02dd6cdd478f7ba87c2404f2eb750575c"
+      "sha": "629173784fd12e1637e5ca238bf9dce987930aba"
     },
     {
       "path": "director.html",
-      "sha": "0955af6a401d780c0066163f77f5cc4127da8cbd"
+      "sha": "f314a5ac65a361852acea42ce71023bb43cb282e"
     },
     {
       "path": "architect.html",
-      "sha": "e7f43951ad3e19909d735993f4fad47f8c473179"
+      "sha": "1ee035202111454564f219e9ff754a473ae59335"
     },
     {
       "path": "retrospective.html",
@@ -97,6 +97,10 @@ const FINITE_RELEASE = {
     {
       "path": "architect-method-ui.js",
       "sha": "ecb5f0cbcb6b6fed0f6c376fd56f695124534b70"
+    },
+    {
+      "path": "architect-content.js",
+      "sha": "289c80bc0801bd86744fb2b2475e0b504a1280a7"
     }
   ],
   "transforms": "HTML: return-to-dossier links, white-logo favicon, source commit meta; index.html duplicates app.html."
