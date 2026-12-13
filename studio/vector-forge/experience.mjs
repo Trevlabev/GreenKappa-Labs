@@ -466,6 +466,11 @@ export function installExperience(doc=document){
  doc.addEventListener("inklith-experience-quick",()=>{if(!quickHost.hidden){closeMenus();shortcut.d.open=true;shortcut.s.focus();}});
  // Director: move actual controls, not copies, and preserve the existing provider boundary.
  const director=doc.querySelector('[data-panel="ai"]'),prompt=$("ai-prompt").closest("label"),taskTabs=director.querySelector(".task-tabs"),taskLabel=$("ai-mode").closest("label");
+ const directorIntro=make("div","experience-director-intro");directorIntro.id="experience-director-intro";directorIntro.hidden=true;
+ const introText=make("div"),introTitle=make("strong","","Develop your artwork"),introHint=make("p","hint","Prepare a brief, choose its inputs and review a proposal before applying it. Illustration remains a separate workspace.");
+ introText.append(introTitle,introHint);
+ const artworkPreview=button("View current artwork",()=>{closeMenus();if(!$("review-board").hidden)invoke("review-close");inspector(false);},"experience-director-artwork");artworkPreview.id="experience-director-artwork";
+ directorIntro.append(introText,artworkPreview);taskTabs.before(directorIntro);
  const brief=make("div","experience-director-brief");brief.id="experience-director-brief";
  const intentTitle=make("h3","experience-director-intent"),intentHint=make("p","hint"),briefCount=make("small","experience-brief-count");
  brief.append(intentTitle,intentHint,briefCount);taskLabel.after(brief);
@@ -511,7 +516,7 @@ export function installExperience(doc=document){
  function syncDirectorLayout(){
   const active=body.classList.contains("experience")&&body.dataset.activePanel==="ai";
   const enabled=body.classList.contains("experience");
-  for(const el of [brief,refPanel,artistic,workflowBox])el.hidden=!active;
+  for(const el of [directorIntro,brief,refPanel,artistic,workflowBox])el.hidden=!active;
   for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
   tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["project","shared","body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
   if(active){
@@ -538,7 +543,7 @@ export function installExperience(doc=document){
   const ready=!$("review-open").hidden,busy=$("ai-submit").disabled;
   proposalNotice.hidden=!active||!ready;
   directorReview.disabled=!ready||busy;directorReview.textContent=busy?"Working…":"Review";
-  directorBrief.setAttribute("aria-pressed",String(active&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")));
+  directorBrief.setAttribute("aria-pressed",String(active&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")&&(!phone()||body.dataset.phoneSheet!=="canvas")));
   if(!enabled)proposalNotice.hidden=true;
  }
  for(const id of ["ai-prompt","ai-mode","ai-workflow","ai-engine","ai-include-canvas","ai-reference","ai-portfolio","ai-image-allow-inputs"])for(const event of ["input","change"])$(id).addEventListener(event,syncDirectorLayout);

@@ -2,7 +2,7 @@ import {chromium} from "playwright";
 import assert from "node:assert/strict";
 const browser=await chromium.launch({headless:true});
 try{
- for(const [width,height] of [[1366,900],[390,844]]){
+ for(const [width,height] of [[1366,900],[820,1180],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,deviceScaleFactor:1});
   const page=await context.newPage(),errors=[],paid=[];let responseSvg=null;page.on("pageerror",e=>errors.push(e.message));
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect id="candidate-one" x="40" y="40" width="320" height="320" fill="#32b9af"/></svg>';
@@ -12,6 +12,18 @@ try{
   await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
   await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
   assert.equal(await page.locator("#experience-director-review-button").isDisabled(),true);
+  assert.ok(await page.locator("#experience-director-intro").isVisible(),"dedicated creative workspace");
+  assert.equal(await page.locator("#viewport").isVisible(),false,"brief preparation does not compete with artwork canvas");
+  if(width>600){const bounds=await page.locator("#studio-inspector").boundingBox();assert.ok(bounds&&bounds.width>width*.85,"full-width Director form");}
+  if(width>=901){const brief=await page.locator("#experience-director-brief").boundingBox(),refs=await page.locator("#experience-director-reference").boundingBox();assert.ok(brief&&refs&&refs.x>brief.x+brief.width-1,"desktop brief and references have separate columns");}
+  const initialArtwork=await page.locator("#stage svg").evaluate(el=>el.outerHTML);
+  await page.locator("#experience-director-artwork").click();await page.locator("#viewport").waitFor({state:"visible"});
+  assert.equal(await page.locator("#studio-inspector").isVisible(),false);
+  assert.equal(await page.locator("body").getAttribute("data-active-panel"),"ai");
+  await page.locator("#experience-director-brief-button").click();await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
+  assert.equal(await page.locator("#viewport").isVisible(),false);
+  assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),initialArtwork,"view switch does not mutate artwork");
+  assert.equal(paid.length,0,"no implicit request from opening artwork or brief");
   await page.locator('[data-task="create"]').click();
   assert.match(await page.locator(".experience-input-summary").textContent(),/no artwork\/reference inputs enabled/);
   await page.locator("#ai-include-canvas").check();
@@ -73,6 +85,7 @@ try{
   assert.equal(paid.length,3,"navigation does not submit a paid request");
   await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
   assert.equal(await page.locator("#experience-director-brief").isVisible(),false);
+  assert.equal(await page.locator("#experience-director-intro").isVisible(),false,"classic fallback retains original presentation");
   assert.ok(await page.locator('[data-panel="ai"] #ai-prompt').count()===1);
   assert.equal(paid.length,3);assert.deepEqual(errors,[]);
   console.log("Director experience "+width+"x"+height+" passed");await context.close();

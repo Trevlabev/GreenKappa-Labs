@@ -520,3 +520,29 @@ body.experience #experience-mode .experience-direct[aria-current=page]{backgroun
  body.experience[data-active-panel=placement] .experience-bar:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media screen and (max-width:360px){body.experience #experience-mode .experience-direct{font-size:10px;padding:1px}}
+
+/* Director is a creative brief workspace, not an illustration sidebar.
+   The original mounted artwork and its review board remain in place. */
+body.experience[data-active-panel=ai] .experience-director-intro:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid var(--edge);border-radius:12px;background:var(--raised)}
+body.experience[data-active-panel=ai] .experience-director-intro>div{flex:1 1 230px;min-width:0}
+body.experience[data-active-panel=ai] .experience-director-intro strong{font-size:16px}
+body.experience[data-active-panel=ai] .experience-director-intro p{margin:4px 0 0}
+body.experience[data-active-panel=ai] .experience-director-artwork{min-height:44px;white-space:normal}
+body.experience[data-active-panel=ai] .experience-director-intro[hidden]{display:none!important}
+@media screen and (min-width:601px){
+ body.experience[data-active-panel=ai]:not(.inspector-collapsed):not(.mobile-controls-closed):not(.focus) main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
+ body.experience[data-active-panel=ai]:not(.inspector-collapsed):not(.mobile-controls-closed):not(.focus) main>.workspace{grid-area:1/1;visibility:hidden;pointer-events:none;min-width:0}
+ body.experience[data-active-panel=ai]:not(.inspector-collapsed):not(.mobile-controls-closed):not(.focus) main>.inspector{grid-area:1/1;position:relative;z-index:1;width:100%;min-width:0;max-height:none;border-left:0}
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]:not([hidden]){width:100%;max-width:1200px;box-sizing:border-box;margin-inline:auto;padding:clamp(12px,2vw,26px)}
+ body.experience[data-active-panel=ai] #ai-action-dock:not([hidden]){width:100%;max-width:1200px;box-sizing:border-box;margin-inline:auto}
+ body.experience[data-active-panel=ai] .experience-director-brief textarea{min-height:210px}
+}
+@media screen and (min-width:901px){
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]:not([hidden]){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>*{grid-column:1/-1;min-width:0}
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>.experience-director-brief,
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>.experience-director-artistic{grid-column:1;margin:0}
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>.experience-director-reference,
+ body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>.experience-director-workflow{grid-column:2;margin:0}
+ body.experience[data-active-panel=ai] .task-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
