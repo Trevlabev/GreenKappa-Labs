@@ -5,7 +5,7 @@ function makeMethodEditor(root,changed,selectUnit){
  let a=null,m=null,id=null,view="unit";
  const notify=()=>{changed();updateDiagnostics()};
  const field=(parent,label,value,set,multi=false)=>{const l=N("label",label),n=N(multi?"textarea":"input");n.value=value??"";n.oninput=()=>{set(n.value);notify()};l.append(n);parent.append(l);return n};
- const choose=(parent,label,choices,value,set,redraw=false)=>{const l=N("label",label),n=N("select");for(const x of choices){const v=typeof x==="string"?x:x.value,o=N("option",typeof x==="string"?x:x.label);o.value=v;n.append(o)}n.value=value??"";n.onchange=()=>{set(n.value);notify();if(redraw)render()};l.append(n);parent.append(l);return n};
+ const choose=(parent,label,choices,value,set,redraw=false)=>{const l=N("label",label),n=N("select");n.setAttribute("aria-label",label);for(const x of choices){const v=typeof x==="string"?x:x.value,o=N("option",typeof x==="string"?x:x.label);o.value=v;n.append(o)}n.value=value??"";n.onchange=()=>{set(n.value);notify();if(redraw)render()};l.append(n);parent.append(l);return n};
  const tick=(parent,label,value,set)=>{const l=N("label","","method-check"),n=N("input");n.type="checkbox";n.checked=value;l.append(n,document.createTextNode(" "+label));n.onchange=()=>{set(n.checked);notify()};parent.append(l)};
  const rowBox=(parent,title,remove)=>{const p=N("div","","method-item");const h=N("div","","toolbar");h.append(N("strong",title));if(remove)h.append(B("Remove",()=>{remove();notify();render()}));p.append(h);parent.append(p);return p};
  const rows=()=>flatten(a);

@@ -20,7 +20,7 @@ function makeContentEditor(roots,changed){
  const B=(t,fn)=>{const b=N("button",t);b.type="button";b.onclick=fn;return b};
  let a,x,c;
  const field=(parent,label,value,set,multi=false)=>{const l=N("label",label),n=N(multi?"textarea":"input");n.value=value;n.oninput=()=>{set(n.value);changed()};l.append(n);parent.append(l);return n};
- const choose=(parent,label,options,value,set,redraw=false)=>{const l=N("label",label),n=N("select");for(const v of options){const o=N("option",v.label);o.value=v.value;n.append(o)}n.value=value;n.onchange=()=>{set(n.value);changed();if(redraw)render()};l.append(n);parent.append(l)};
+ const choose=(parent,label,options,value,set,redraw=false)=>{const l=N("label",label),n=N("select");n.setAttribute("aria-label",label);for(const v of options){const o=N("option",v.label);o.value=v.value;n.append(o)}n.value=value;n.onchange=()=>{set(n.value);changed();if(redraw)render()};l.append(n);parent.append(l)};
  const cards=(key,title,fields,initial,min=0,max=30)=>{
   const root=roots[key];root.replaceChildren();
   for(const [i,v] of c[key].entries()){
