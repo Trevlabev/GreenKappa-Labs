@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs,BODY_TOOLS,PRODUCTION_INTENTS} from "../experience.mjs";
+import {HOME_TABS,homeTabForPanel,primaryDestination,DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs,BODY_TOOLS,PRODUCTION_INTENTS} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -10,6 +10,12 @@ test("experience shell reaches all existing routes and illustration commands",()
  for(const id of WORKSPACES.studio.tools){assert.ok(TOOL_GROUPS.some(g=>g.items.some(i=>i[1]===id)),id);assert.ok(html.includes('id="'+id+'"'),id);}
  assert.equal(currentDestination("color"),"illustrate");assert.equal(currentDestination("materials"),"illustrate");
  assert.ok(!DESTINATIONS.some(d=>d.id==="motion"));
+ assert.deepEqual(DESTINATIONS.map(d=>d.label),["Home","Illustrate"]);
+ assert.deepEqual(HOME_TABS.map(t=>t.id),["projects","director","body"]);
+ for(const [panel,tab] of [["project","projects"],["shared","projects"],["ai","director"],["body3d","body"],["placement","body"],["layers",null],["export",null]])assert.equal(homeTabForPanel(panel),tab,panel);
+ for(const workspace of ["library","ai","body"])assert.equal(primaryDestination(workspace),"gallery");
+ for(const workspace of ["studio","color","materials"])assert.equal(primaryDestination(workspace),"illustrate");
+ assert.equal(primaryDestination("production"),"export");
 });
 test("candidate is packaged, explicit and reversible",()=>{
  const prepare=readFileSync(new URL("../worker/prepare.mjs",import.meta.url),"utf8");

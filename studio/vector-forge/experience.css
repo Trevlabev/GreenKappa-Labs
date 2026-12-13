@@ -494,3 +494,11 @@ body.experience .drawing-layer-delete{color:#f26c48}
 .drawing-isolation-banner span{min-width:0;overflow-wrap:anywhere}
 .drawing-isolation-banner button{min-height:44px;flex-shrink:0}
 body.experience .drawing-layer-row[data-isolated=true]{outline:1px dashed var(--experience-accent);outline-offset:-2px}
+
+/* Home is a navigation umbrella, not a new document or workspace engine. */
+body.experience .experience-home-tabs:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;min-width:0;border-top:1px solid var(--edge);padding-top:4px}
+body.experience .experience-home-tabs button{min-width:0;min-height:44px;white-space:normal;line-height:1.15;font-weight:650}
+body.experience .experience-home-tabs button[aria-pressed=true]{border-color:var(--experience-accent);box-shadow:inset 0 -2px var(--experience-accent);background:var(--raised);color:var(--ink)}
+body.experience .experience-home-projects:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+body.experience .experience-home-projects #experience-tools,body.experience .experience-home-projects #experience-layers,body.experience .experience-home-projects #experience-edit{display:none!important}
+@media screen and (max-width:600px){body.experience .experience-home-bar:not([hidden]) .experience-pop{max-height:min(58dvh,calc(100dvh - 178px));bottom:calc(env(safe-area-inset-bottom) + 104px)}}

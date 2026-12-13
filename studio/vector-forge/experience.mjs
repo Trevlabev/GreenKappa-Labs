@@ -1,10 +1,16 @@
 // Canvas-first experience candidate. All edits use the existing Lite command handlers.
 export const DESTINATIONS=Object.freeze([
- {id:"gallery",label:"Gallery",panel:"project"},
- {id:"illustrate",label:"Illustrate",panel:"layers"},
- {id:"director",label:"Director",panel:"ai"},
- {id:"body",label:"Body Studio",panel:"body3d"}
+ {id:"gallery",label:"Home",panel:"project"},
+ {id:"illustrate",label:"Illustrate",panel:"layers"}
 ]);
+// Public navigation hierarchy is independent of the established internal routes.
+export const HOME_TABS=Object.freeze([
+ {id:"projects",label:"Projects",panel:"project",panels:["project","shared"]},
+ {id:"director",label:"Director",panel:"ai",panels:["ai"]},
+ {id:"body",label:"Body Studio",panel:"body3d",panels:["body3d","placement"]}
+]);
+export function homeTabForPanel(panel){return HOME_TABS.find(tab=>tab.panels.includes(panel))?.id||null;}
+export function primaryDestination(workspace){const dest=currentDestination(workspace);return ["gallery","director","body"].includes(dest)?"gallery":dest;}
 // Motion is intentionally not exposed before an integrated engine exists.
 export const TOOL_GROUPS=Object.freeze([
  {label:"Select & transform",items:[["Select","select-mode"],["Transform","move-mode"],["Edit nodes","nodes-mode"]]},
@@ -13,7 +19,7 @@ export const TOOL_GROUPS=Object.freeze([
 ]);
 export const PANEL_GROUPS=Object.freeze([
  {label:"Artwork",items:[["Layers & objects","layers"],["Brush library","brush"],["Color","color"],["Materials","styles"],["Linework","linework"],["Geometry","geometry"],["Trace image","trace"],["Assets","assets"]]},
- {label:"Projects & placement",items:[["Local gallery","project"],["Shared library","shared"],["Anatomy","body3d"],["Photo mockup","placement"]]},
+ {label:"Home",items:[["Projects","project"],["Shared library","shared"],["Send to Director","ai"],["Body Studio","body3d"],["Photo mockup","placement"]]},
  {label:"Prepare & export",items:[["Export formats","export"],["Print size","print"],["Tattoo preflight","preflight"]]}
 ]);
 export function currentDestination(workspace){
@@ -152,7 +158,15 @@ export function installExperience(doc=document){
  }
  doc.addEventListener("inklith-experience-focus",()=>setDistractionFree(!body.classList.contains("experience-distraction-free")));
  const modes=menu("experience-mode","Illustrate");
- for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,!["illustrate","gallery","body"].includes(dest.id),dest.id==="director"),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
+ for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,false),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
+ const homeNav=make("div","experience-home-tabs");homeNav.id="experience-home-tabs";homeNav.hidden=true;homeNav.setAttribute("role","group");homeNav.setAttribute("aria-label","Home workspaces");
+ const homeButtons=new Map();
+ for(const tab of HOME_TABS){const b=button(tab.label,()=>route(tab.panel,tab.id==="director",tab.id==="director"));b.dataset.homeTab=tab.id;b.setAttribute("aria-pressed","false");homeButtons.set(tab.id,b);homeNav.append(b);}
+ function syncHomeNavigation(){
+  const enabled=body.classList.contains("experience"),tab=enabled?homeTabForPanel(body.dataset.activePanel):null;
+  homeNav.hidden=!tab;bar.classList.toggle("experience-home-bar",!!tab);bar.classList.toggle("experience-home-projects",tab==="projects");
+  for(const [id,b] of homeButtons){b.setAttribute("aria-pressed",String(id===tab));b.setAttribute("aria-current",id===tab?"page":"false");}
+ }
  const tools=menu("experience-tools","Tools");
  for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
@@ -165,7 +179,7 @@ export function installExperience(doc=document){
  const projectActions=actionGroups.get("project"),canvasActions=actionGroups.get("canvas"),shareActions=actionGroups.get("share"),preferenceActions=actionGroups.get("preferences"),helpActions=actionGroups.get("help");chooseActions("project");
  canvasActions.append(button("Fit artwork",()=>{invoke("fit");closeMenus();}),button("Rotate view left",()=>{invoke("rotate-left");closeMenus();}),button("Rotate view right",()=>{invoke("rotate-right");closeMenus();}),button("Reset rotation",()=>{invoke("rotate-reset");closeMenus();}),button("Canvas only",()=>{inspector(false);body.classList.remove("experience-view-controls");closeMenus();}),button("Distraction-free canvas",()=>setDistractionFree(true)),button("Show current controls",()=>{inspector(true);closeMenus();}),button("All canvas settings",()=>{body.classList.toggle("experience-view-controls");closeMenus();}));
  const zoom=make("label","","Zoom");const range=make("input");range.type="range";range.min="50";range.max="400";range.step=$("zoom")?.step||"1";range.setAttribute("aria-label","Canvas zoom");range.addEventListener("input",()=>{const src=$("zoom");if(src){src.value=range.value;src.dispatchEvent(new Event("input",{bubbles:true}));}});zoom.append(range);canvasActions.append(zoom);
- projectActions.append(make("h3","","Project & artwork"),button("Open gallery",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
+ projectActions.append(make("h3","","Project & artwork"),button("Open Home",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
  shareActions.append(make("h3","","Save & produce"),button("Export",()=>route("export",true,true)),button("Print size",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Shared project library",()=>route("shared",true)));
  helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Four-finger tap: toggle distraction-free canvas. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Escape closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
  const quick=make("div","experience-quick");quick.id="experience-quick";
@@ -385,7 +399,7 @@ export function installExperience(doc=document){
   for(const {b,id} of commandButtons){const original=$(id);b.disabled=!original||original.disabled;if(id==="layer-visibility")b.textContent=original?.textContent||"Visibility";}
  }
  // Gallery uses existing saved thumbnails, project metadata, import inputs and actions.
- const gallery=$("project-stage"),galleryActions=gallery.querySelector(".project-stage-actions");
+ const gallery=$("project-stage"),galleryActions=gallery.querySelector(".project-stage-actions"),galleryHeading=gallery.querySelector("h1");
  const galleryCard=make("div","experience-current-project");galleryCard.hidden=true;
  const activeInfo=make("div","experience-current-info"),activeName=make("strong"),activeStatus=make("small");activeInfo.append(make("span","experience-current-kicker","CURRENT ARTWORK"),activeName,activeStatus);
  galleryCard.append(activeInfo,button("Continue editing",()=>route("layers",false)),button("Rename project",()=>invoke("rename-project")),button("Project settings",()=>inspector(true)));
@@ -397,7 +411,7 @@ export function installExperience(doc=document){
  const galleryCount=make("p","experience-gallery-count");galleryCount.hidden=true;galleryImports.after(galleryCount);
  function syncGallery(){
   const enabled=body.classList.contains("experience"),active=enabled&&body.dataset.activePanel==="project";
-  galleryCard.hidden=galleryImports.hidden=galleryShared.hidden=galleryCount.hidden=!enabled;
+  galleryCard.hidden=galleryImports.hidden=galleryShared.hidden=galleryCount.hidden=!enabled;const heading=enabled?"Your artwork":"Your studio";if(galleryHeading.textContent!==heading)galleryHeading.textContent=heading;
   if(!active)galleryImports.open=false;
   for(const {node,marker} of importNodes){if(active){if(node.parentNode!==importHost)importHost.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
   activeName.textContent=$("project-heading").textContent;activeStatus.textContent=$("save-state").textContent;
@@ -494,7 +508,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience");
   for(const el of [brief,refPanel,artistic,workflowBox])el.hidden=!active;
   for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
-  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
+  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["project","shared","body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
   if(active){
    if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
    for(const {node,host} of slots)if(node.parentNode!==host)host.append(node);
@@ -648,12 +662,12 @@ export function installExperience(doc=document){
  const themeChoice=make("select");themeChoice.setAttribute("aria-label","Illustrate interface theme");const themeSource=$("theme");for(const opt of themeSource.options)themeChoice.append(new Option(opt.textContent,opt.value));themeChoice.value=themeSource.value;themeChoice.addEventListener("change",()=>{themeSource.value=themeChoice.value;themeSource.dispatchEvent(new Event("change",{bubbles:true}));});themeSource.addEventListener("change",()=>{themeChoice.value=themeSource.value;});preferenceActions.append(labeled("Theme",themeChoice));
  view.d.addEventListener("toggle",()=>{if(view.d.open)themeChoice.value=themeSource.value;});
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
- legacy.after(bar);
+ bar.append(homeNav);legacy.after(bar);
  const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";account.append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
-  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);modes.s.textContent=DESTINATIONS.find(d=>d.id===dest)?.label||"Export";
-  for(const b of bar.querySelectorAll("[data-destination]"))b.setAttribute("aria-current",b.dataset.destination===dest?"page":"false");
+  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace);modes.s.textContent=DESTINATIONS.find(d=>d.id===primary)?.label||"Export";
+  for(const b of bar.querySelectorAll("[data-destination]"))b.setAttribute("aria-current",b.dataset.destination===primary?"page":"false");
   for(const b of bar.querySelectorAll("[data-command]")){const src=$(b.dataset.command);b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",src?.getAttribute("aria-pressed")==="true"?"true":"false");}
   const active=Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true");
   const artwork=dest==="illustrate"&&!body.classList.contains("task-workspace");const ids=artwork?(PAINT_FIELDS[active]||[null,null,null]):[null,null,null];
@@ -666,7 +680,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   syncArtTools(artwork,active);
   layers.setAttribute("aria-expanded",String(layersVisible()));
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -675,7 +689,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls","experience-distraction-free");focusExit.hidden=true;}
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});

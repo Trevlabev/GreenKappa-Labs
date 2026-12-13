@@ -100,7 +100,11 @@ try{
   assert.equal(await child.count(),1);assert.ok(await parent.locator(".logical-tree-children").count());await parent.locator(".logical-tree-expand").first().click();assert.equal(await child.isVisible(),false);await parent.locator(".logical-tree-expand").first().click();assert.ok(await child.isVisible());
   await page.locator('#layer-view-switch [data-layer-view="layers"]').click();assert.ok(await page.locator("#object-list").isVisible());
   assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"semantic tree does not change paint order");
-  await open("experience-mode");await page.locator('[data-destination="gallery"]').click();
+  await open("experience-mode");assert.equal(await page.locator("#experience-mode [data-destination]").count(),2);await page.locator('[data-destination="gallery"]').click();
+  assert.equal(await page.locator("#experience-mode > summary").textContent(),"Home");assert.ok(await page.locator("#experience-home-tabs").isVisible());
+  assert.equal(await page.locator('[data-home-tab="projects"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("#experience-layers").isVisible(),false);
+  assert.equal(await page.locator("#experience-home-tabs button").count(),3);
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);assert.equal(await direct.isVisible(),false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
   await page.locator(".experience-gallery-imports summary").click();
@@ -108,7 +112,7 @@ try{
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();
   await page.locator('[data-panel="project"] #import-svg').waitFor({state:"attached"});
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
-  assert.ok(await page.locator("#stage svg").isVisible());
+  assert.ok(await page.locator("#stage svg").isVisible());assert.equal(await page.locator("#experience-home-tabs").isVisible(),false);
   await open("experience-view");await page.getByRole("button",{name:"Save a copy",exact:true}).click();
   await page.locator("#project-rename-input").fill("ICE independent copy");await page.locator("#project-rename-form button[type=submit]").click();await page.locator("#project-rename-dialog").waitFor({state:"hidden"});
   assert.equal(await page.locator("#project-heading").textContent(),"ICE named project");
