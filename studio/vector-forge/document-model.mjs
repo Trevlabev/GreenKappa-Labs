@@ -35,7 +35,23 @@ export async function readLocalDocument(db,id){
 }
 export async function writeLocalDocument(db,document,{draft=true,named=false,updated=Date.now()}={}){
  // Both the canonical document and legacy artwork index/pointer commit atomically.
- return new Promise((resolve,reject)=>{const tx=db.transaction(["documents","projects"],"readwrite"),projects=tx.objectStore("projects");tx.objectStore("documents").put({id:document.id,document,updated});if(draft)projects.put({...document.artwork,id:"__draft",draftId:document.id,updated});if(named)projects.put({...document.artwork,updated});tx.oncomplete=()=>resolve(document);tx.onerror=()=>reject(tx.error||Error("Document save failed"));tx.onabort=()=>reject(tx.error||Error("Document save aborted"));});
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(["documents","projects"],"readwrite");
+  let writeError;
+  tx.oncomplete=()=>resolve(document);
+  tx.onerror=()=>reject(writeError||tx.error||Error("Document save failed"));
+  tx.onabort=()=>reject(writeError||tx.error||Error("Document save aborted"));
+  try{
+   const projects=tx.objectStore("projects");
+   tx.objectStore("documents").put({id:document.id,document,updated});
+   if(draft)projects.put({...document.artwork,id:"__draft",draftId:document.id,updated});
+   if(named)projects.put({...document.artwork,updated});
+  }catch(error){
+   // A synchronous request-construction failure does not abort IndexedDB by itself.
+   writeError=error;
+   try{tx.abort();}catch{reject(error);}
+  }
+ });
 }
 
 export const SETTING_KEYS=Object.freeze({
