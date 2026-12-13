@@ -45,7 +45,7 @@ for(const [file,hash] of [['assets/motion/TA_D20_Concept.glb','d70393455576f3963
 new Function(fs.readFileSync('assets/motion/d20-viewer.js','utf8'));
 
 // Short product arrivals: verify exact media and early-loading markup.
-for(const [id,hash] of Object.entries({"worlds":"530621fef3315c850c8dde202c2b9742dbd4ce8a6402c068db2f9f3383f341f6","finite":"d9f587fa1610bda1d2cb9a17c724d697de7a7ddd32edad3ceaba53a26f47dc98","agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
+for(const [id,hash] of Object.entries({"worlds-v2":"e3835069e36c3fc30e6f234628c96200cf01f35922964133ccfc9bd4cdc58dc5","finite":"d9f587fa1610bda1d2cb9a17c724d697de7a7ddd32edad3ceaba53a26f47dc98","agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
 const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/","/worlds/"];
 const v5Routes=new Set(["/worlds/sourcebooks/","/worlds/adventures/","/worlds/finite/","/worlds/"]);
 for(const route of arrivalRoutes){
@@ -55,7 +55,7 @@ for(const route of arrivalRoutes){
   const firstScript=html.match(/<body\b[^>]*>\s*(<script\b[^>]*>)/)?.[1]||'';
   assert.ok(firstScript.includes('src="/assets/motion/arrival/arrival.js?v='+(v5Routes.has(route)?5:4)+'"'),route+' early shared controller');
   assert.ok(/\/assets\/motion\/arrival\/arrival\.css\?v=[12]/.test(html),route+' shared stylesheet');
-  if(route==='/worlds/finite/'||route==='/worlds/'){const id=route==='/worlds/'?'worlds':'finite';assert.ok(firstScript.includes('data-arrival="'+id+'"')&&firstScript.includes('data-clip="'+id+'"'));assert.ok(!firstScript.includes('data-rate='));}
+  if(route==='/worlds/finite/'||route==='/worlds/'){const id=route==='/worlds/'?'worlds':'finite';const clip=id==='worlds'?'worlds-v2':id;assert.ok(firstScript.includes('data-arrival="'+id+'"')&&firstScript.includes('data-clip="'+clip+'"'));assert.ok(!firstScript.includes('data-rate='));}
 }
 const worlds=fs.readFileSync('worlds/index.html','utf8');
 assert.ok(worlds.includes('<source src="/assets/motion/arrival/worlds-the-first-page-v0.4.mp4" type="video/mp4">'),'original Worlds film remains playable on demand');

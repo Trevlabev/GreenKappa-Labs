@@ -21,6 +21,7 @@ try{
    else if(path===routes[4])assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(2050);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
    if(videoRoutes.has(path)){
     const v=await dialog.locator('video').evaluate(el=>({width:el.videoWidth,height:el.videoHeight,rate:el.playbackRate,muted:el.muted,box:el.getBoundingClientRect().width,viewport:innerWidth}));
+    if(path==='/worlds/') {const source=await dialog.locator('video').evaluate(el=>({url:el.currentSrc,duration:el.duration}));assert.ok(source.url.endsWith('/worlds-v2-arrival.mp4'),'Worlds must use the registered replacement, not cached legacy clip');assert.ok(Math.abs(source.duration-2.8)<.04,'Worlds duration');}
     assert.equal(v.width,768,path+' video width');assert.equal(v.height,576,path+' video height');assert.equal(v.rate,1,path+' normal playback');assert.ok(v.muted&&v.box<=Math.min(720,v.viewport*.92)+2,path+' bounded arrival stage');
    }
    const geometry=await dialog.evaluate(el=>({w:el.clientWidth,h:el.clientHeight,sw:el.scrollWidth,sh:el.scrollHeight}));
