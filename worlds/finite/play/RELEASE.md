@@ -1,3 +1,3 @@
-# FINITE public runtime snapshot
-Source: https://github.com/Trevlabev/FINITE-Worlds/tree/4f0ac96be23c64ea2372dd0ac87869834472feeb
-Canonical development remains FINITE-Worlds/main. This is a generated release snapshot, not a competing implementation. JS/CSS/adventures/maps copied unchanged. HTML: project links return to dossier, favicon uses white logo, source commit metadata. index.html duplicates app.html. Local storage is origin-specific. To roll back, revert the release and staging commits. Update this snapshot when releasing a newer canonical source commit.
+# FINITE public runtime snapshot v0.6.1
+Canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/c0c0e372ee58379ff01f24a10f3ac6860eebfdba
+Focus workspace: Run story, Media, People & handouts, Table tools, Notes & session. Architect sections and compact preparation. Existing runtime contracts, assets and storage keys unchanged. HTML transforms: return-to-dossier links, white-logo favicon, source commit metadata. index.html duplicates app.html. All development remains in FINITE-Worlds/main. Rollback by reverting this deployment commit.

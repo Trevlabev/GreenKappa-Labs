@@ -1,20 +1,20 @@
-/* Public deployment snapshot; canonical source: https://github.com/Trevlabev/FINITE-Worlds/tree/4f0ac96be23c64ea2372dd0ac87869834472feeb */
+/* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "4f0ac96be23c64ea2372dd0ac87869834472feeb",
-  "version": "0.6",
+  "commit": "c0c0e372ee58379ff01f24a10f3ac6860eebfdba",
+  "version": "0.6.1",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "8628ccbeb4467ec6a16812740d8fb0a2a69bca04"
+      "sha": "fc33741b2633bfa2b2ea005de0270a9e3dd36fa3"
     },
     {
       "path": "director.html",
-      "sha": "320b33a0d1ceeb4337da40e70291986cccd2837b"
+      "sha": "4793034a62b3196cd299849bf51618be3e68c450"
     },
     {
       "path": "architect.html",
-      "sha": "a29fefc298383d7337a4544c269c81b6b21f887b"
+      "sha": "a42732299aed552685524fc081dacc6371e431b8"
     },
     {
       "path": "retrospective.html",
