@@ -16,7 +16,7 @@ const fileLimit = 25 * 1024 * 1024; // Cloudflare Pages static asset limit.
 
 const rootFiles = [
   'index.html', '404.html', 'privacy.html', 'robots.txt',
-  'sitemap.xml', 'site.webmanifest', 'style.css', 'studio.css',
+  'sitemap.xml', '_redirects', 'site.webmanifest', 'style.css', 'studio.css',
   'script.js', 'arcana-config.js', 'arcana-widget.js',
   'studio-identity.css', 'studio-subpages.css', 'studio-editorial.css', 'flagship.css',
   'data/products.json', 'data/connections.json', 'journal/feed.xml'
@@ -54,6 +54,11 @@ function copyPublicFile(sourceRelative) {
 }
 
 function copyDirectory(relativeDirectory) {
+  if (relativeDirectory.split(sep).join('/') === 'tools/kappadex') {
+    // Retired product: publish only the compatibility redirect, never the legacy runtime.
+    copyPublicFile('tools/kappadex/index.html');
+    return;
+  }
   const absolute = join(root, relativeDirectory);
   if (!existsSync(absolute)) throw new Error('Missing expected public directory: ' + relativeDirectory);
   for (const entry of readdirSync(absolute, { withFileTypes: true })) {
@@ -88,7 +93,8 @@ for (const required of [
 }
 for (const forbidden of [
   '.github', 'card-games/agent-fault/game-app',
-  'card-games/agent-fault/benchmark', 'tests', 'README.md', 'CNAME'
+  'card-games/agent-fault/benchmark', 'tests', 'README.md', 'CNAME',
+  'tools/kappadex/standalone', 'tools/kappadex/preview.js', 'tools/kappadex/kappadex.css', 'tools/kappadex/sprite-library.js'
 ]) {
   if (existsSync(join(output, forbidden))) throw new Error('Unsafe path in output: ' + forbidden);
 }

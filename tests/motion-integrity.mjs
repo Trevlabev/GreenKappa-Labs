@@ -26,7 +26,7 @@ for(const asset of records){
 for(const id of ['prism','revenant'])for(const variant of ['art','groups']){
   const b=fs.readFileSync(dir+id+'-'+variant+'.webp');assert.equal(b.toString('ascii',8,12),'WEBP');
 }
-for(const route of ['index.html','tools/inklith/index.html','work/inklith/index.html','card-games/agent-fault/index.html','tablearc/index.html','tools/kappadex/index.html','media/index.html','media/motion/index.html']){
+for(const route of ['index.html','tools/inklith/index.html','work/inklith/index.html','card-games/agent-fault/index.html','tablearc/index.html','media/index.html','media/motion/index.html']){
   const html=fs.readFileSync(route,'utf8');
   for(const asset of ['/assets/motion/v03/manifest.js','/assets/motion/motion-player.js','/assets/motion/motion-player.css'])assert.ok(html.includes(asset),route+' missing '+asset);
 }
@@ -46,7 +46,7 @@ new Function(fs.readFileSync('assets/motion/d20-viewer.js','utf8'));
 
 // Short product arrivals: verify exact media and early-loading markup.
 for(const [id,hash] of Object.entries({"worlds-v2":"e3835069e36c3fc30e6f234628c96200cf01f35922964133ccfc9bd4cdc58dc5","finite":"d9f587fa1610bda1d2cb9a17c724d697de7a7ddd32edad3ceaba53a26f47dc98","agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
-const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/","/worlds/"];
+const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/card-games/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/","/worlds/"];
 const v5Routes=new Set(["/worlds/sourcebooks/","/worlds/adventures/","/worlds/finite/","/worlds/"]);
 for(const route of arrivalRoutes){
   const html=fs.readFileSync(route.slice(1)+'index.html','utf8');

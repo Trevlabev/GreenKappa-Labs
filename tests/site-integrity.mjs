@@ -8,7 +8,7 @@ import './journal-publication.mjs';
 import vm from 'node:vm';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];
-const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/finite/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/kappadex/index.html','tools/inklith/index.html','media/index.html','live/index.html','media/motion/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','discover/connections/index.html','journal/a-portfolio-not-an-inventory/index.html','journal/the-state-beneath-the-story/index.html','journal/failure-as-a-game-mechanic/index.html','journal/local-knowledge-before-live-ai/index.html','journal/release-evidence-not-release-claims/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html'];
+const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/finite/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/inklith/index.html','media/index.html','live/index.html','media/motion/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','discover/connections/index.html','journal/a-portfolio-not-an-inventory/index.html','journal/the-state-beneath-the-story/index.html','journal/failure-as-a-game-mechanic/index.html','journal/local-knowledge-before-live-ai/index.html','journal/release-evidence-not-release-claims/index.html','work/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.
 const appMounts=[
@@ -36,8 +36,14 @@ function local(from,url){if(!url||url.startsWith('#')||/^(?:[a-z][a-z\d+.-]*:|\/
 let checked=0;
 for(const [p,s] of html){const values=[...s.matchAll(/(?<![\w-])id=["']([^"']+)["']/g)].map(m=>m[1]);if(values.length!==new Set(values).size)fail(p,'duplicate ids');if(appShells.has(p)){const source=appShells.get(p);if(!/<div\b[^>]*(?<![\w-])id=["']app["'][^>]*>/i.test(s))fail(p,'app shell missing #app mount');if(!fileSet.has(source)||!/<h1\b/i.test(fs.readFileSync(source,'utf8')))fail(p,'SPA source missing client-rendered h1')}else if((s.match(/<h1\b/gi)||[]).length!==1)fail(p,'expected exactly one h1');if(!/<html\b[^>]*\blang=/i.test(s))fail(p,'missing document language');for(const m of s.matchAll(/<img\b[^>]*>/gi))if(!/\balt=["'][^"']*["']/.test(m[0]))fail(p,'image without alt');for(const tag of s.matchAll(/<(?:a|link|script|img|source|video|audio|iframe)\b[^>]*>/gi)){for(const a of tag[0].matchAll(/\b(href|src|srcset|poster)=["']([^"']*)["']/gi)){const urls=a[1].toLowerCase()==='srcset'?a[2].split(',').map(v=>v.trim().split(/\s+/)[0]):[a[2]];for(const u of urls){if(u.startsWith('#')){if(u.length>1&&!ids.get(p).has(u.slice(1)))fail(p,'missing local anchor '+u);continue}const dest=local(p,u);if(!dest)continue;checked++;if(!fileSet.has(dest.file)){fail(p,'missing '+u+' -> '+dest.file);continue}if(dest.hash&&dest.file.endsWith('.html')){let hash=dest.hash;try{hash=decodeURIComponent(hash)}catch{}if(!ids.get(dest.file)?.has(hash)&&!(dest.file==='worlds/index.html'&&redirects.has(hash)))fail(p,'missing cross-page anchor '+u)}}}}}
 for(const p of all.filter(x=>x.endsWith('.css'))){const s=fs.readFileSync(p,'utf8');for(const m of s.matchAll(/url\(\s*["']?([^\)"']+)["']?\s*\)/gi)){const dest=local(p,m[1].trim());if(dest&&!fileSet.has(dest.file))fail(p,'missing CSS asset '+m[1])}}
+// The legacy route is a redirect, not an indexed studio product page.
+const retired=fs.readFileSync('tools/kappadex/index.html','utf8');
+if(!retired.includes('content="0;url=https://kappadex.site/"')||!retired.includes('name="robots" content="noindex,follow"'))fail('tools/kappadex/index.html','missing compatibility redirect');
+if(!fs.readFileSync('_redirects','utf8').includes('/tools/kappadex/* https://kappadex.site/ 301'))fail('_redirects','missing legacy subtree redirect');
+for(const [file,markup] of html){if(file!=='tools/kappadex/index.html'&&/href=["'](?:https:\/\/greenkappalabs\.art)?\/?tools\/kappadex(?:\/|["'#?])/i.test(markup))fail(file,'stale KappaDex website link');}
 const sitemap=fs.readFileSync('sitemap.xml','utf8'),urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
 for(const p of routes){const s=html.get(p);if(!s){fail(p,'public page absent');continue}if(!/<meta\b[^>]*name=["']description["']/i.test(s))fail(p,'missing description');if(!/<main\b/i.test(s))fail(p,'missing main');if(!/<a\b[^>]*class=["'][^"']*skip/i.test(s))fail(p,'missing skip link');const actual=s.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];const expected=domain+'/'+(p==='index.html'?'':p==='privacy.html'?p:p.replace(/index\.html$/,''));if(actual!==expected)fail(p,'canonical '+actual+' expected '+expected);if(!urls.includes(expected))fail('sitemap.xml','missing '+expected)}
+if(urls.some(url=>url.includes('/tools/kappadex')))fail('sitemap.xml','retired KappaDex page is indexed');
 for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other domain '+url);else {const dest=local('index.html',url.slice(domain.length));if(dest&&!fileSet.has(dest.file))fail('sitemap.xml','nonexistent page '+url)}}
 // AGENT/FAULT artwork release gate: exact card-specific images, never generic placeholders.
 {
@@ -96,7 +102,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const kd=slides.findIndex(m=>m[3].startsWith('KappaDex Live'));
  if(kd!==6||!slides[kd-1]?.[3].includes('Universe Sourcebooks')||!tabs[kd]?.[2].includes('KappaDex Live'))fail('index.html','KappaDex must follow Universe Sourcebooks');
  const kdSlide=home.match(/<article\b[^>]*gkl-portfolio-kappadex[^>]*>[\s\S]*?<\/article>/);
- if(!kdSlide||!kdSlide[0].includes('href="tools/kappadex/"')||!kdSlide[0].includes('kappadex-live-logo.webp')||!kdSlide[0].includes('broadcast-showcase.svg'))fail('index.html','KappaDex gallery link or hero assets missing');
+ if(!kdSlide||!kdSlide[0].includes('href="https://kappadex.site/"')||!kdSlide[0].includes('kappadex-live-logo.webp')||!kdSlide[0].includes('broadcast-showcase.svg'))fail('index.html','KappaDex gallery link or hero assets missing');
 }
 
 // BI PANIC! release gate — preserve every actual source card image and prompt variant.
@@ -151,7 +157,9 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
       if(!p.name||!p.status||!p.description||!p.limits||!p.access||!Array.isArray(p.aliases))fail('data/products.json','incomplete product '+p.id);
       if(!Object.hasOwn(registry.studio.divisions,p.division))fail('data/products.json','invalid division '+p.id);
       const dest=local('index.html',p.route);
-      if(!dest||!fileSet.has(dest.file))fail('data/products.json','missing public route '+p.route);
+      if(p.id==='kappadex'){
+        if(p.route!=='https://kappadex.site/'||p.actionUrl!==p.route||p.editorial?.exhibit)fail('data/products.json','KappaDex must use its dedicated site only');
+      }else if(!dest||!fileSet.has(dest.file))fail('data/products.json','missing public route '+p.route);
     }
     const directory=html.get('discover/index.html')||'';
     for(const p of registry.products){

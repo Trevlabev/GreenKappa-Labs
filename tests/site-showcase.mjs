@@ -58,14 +58,9 @@ try{
  await p.locator('#directory-reset').click();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),12);await screenshot(p,'directory-390');
  }finally{await c.close()}
  });
- await checked('KappaDex public preview recording',async()=>{
- const c=await context(1280,900,true);let video;try{const p=await c.newPage();video=p.video();await open(p,'/tools/kappadex/#preview');await p.locator('#kd-stage').scrollIntoViewIfNeeded();await p.waitForTimeout(1000);await screenshot(p,'kappadex-preview-before');
- await p.locator('#kd-scene').selectOption('reaction');await p.waitForTimeout(1200);
- assert.equal(await p.locator('#kd-stage').getAttribute('data-scene'),'reaction');
- await p.locator('[data-party-input="0"]').fill('Example partner');assert.equal(await p.locator('[data-party-name="0"]').innerText(),'Example partner');await p.waitForTimeout(1400);
- await p.locator('#kd-chat-toggle').uncheck();assert.match(await p.locator('#kd-stage').getAttribute('class'),/hide-chat/);await p.waitForTimeout(1200);
- await p.locator('#kd-stage').scrollIntoViewIfNeeded();await screenshot(p,'kappadex-preview-after');await p.waitForTimeout(1600);
- }finally{await c.close();if(video)await video.saveAs(out+'/kappadex-public-preview.webm')}
+ await checked('KappaDex dedicated site links',async()=>{
+ const c=await context(390);try{const p=await c.newPage();await open(p,'/discover/');const card=p.locator('[data-product-id="kappadex"]');assert.equal(await card.locator('a[href="https://kappadex.site/"]').count(),2);assert.equal(await card.locator('a[href*="/tools/kappadex/"]').count(),0);}
+ finally{await c.close()}
  });
  await checked('AGENT/FAULT scripted Classic walkthrough recording',async()=>{
  const c=await context(1280,900,true);let video;try{const p=await c.newPage();video=p.video();await open(p,'/card-games/agent-fault/classic-demo.html');
