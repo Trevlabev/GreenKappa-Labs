@@ -1,16 +1,16 @@
 /* Public release snapshot from canonical FINITE source. */
 const FINITE_RELEASE = {
   "source": "Trevlabev/FINITE-Worlds",
-  "commit": "2e23db3f597168b9575dc30355b8578ca54c2508",
-  "version": "0.7.1",
+  "commit": "db3333e5c8b7081cd46e51c27cd2a5ef968bcc33",
+  "version": "0.7.2",
   "htmlSources": [
     {
       "path": "app.html",
-      "sha": "3972026cd09c11e17de742115187d956871e03ac"
+      "sha": "7cf43a94a439579a7095b9b66d290bc8f5275369"
     },
     {
       "path": "director.html",
-      "sha": "55f138cc3d8b020a14a9e603f5aaa9adc4cf171b"
+      "sha": "4b1d0973d6953fa157c2093b878f408547af59f6"
     },
     {
       "path": "architect.html",
@@ -23,12 +23,16 @@ const FINITE_RELEASE = {
     {
       "path": "player.html",
       "sha": "cce8b8d54535343043a2e3f7b8615d97f917d933"
+    },
+    {
+      "path": "last-train-manuscript.html",
+      "sha": "31a858787aefea1f50e3259b8106ffd408c1c5b2"
     }
   ],
   "assets": [
     {
       "path": "adventures/last-train.js",
-      "sha": "a491f2e30a5f0bb2424290f83188267518bdd0f9"
+      "sha": "76387b7dbcb94e4509af75ecec83f86f8b29474d"
     },
     {
       "path": "adventures/midnight.js",

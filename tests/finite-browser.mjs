@@ -15,7 +15,19 @@ const select=async t=>page.locator('#tree button').filter({hasText:t}).first().c
 const outcome=async t=>page.locator('#outcomes button').filter({hasText:t}).first().click();
 try{
  await page.goto(root+'?story=last-train');await page.locator('#prepareTitle').waitFor({state:'visible'});
- await eq(page.locator('#prepareTitle'),'The Last Train to Nowhere');assert.equal(await page.locator('.appnav svg.fn-nav-icon').count(),5);
+ await eq(page.locator('#prepareTitle'),'The Last Train to Nowhere');
+ const printLink=page.getByRole('link',{name:'Print / read GM manuscript',exact:true});
+ assert.equal(await printLink.getAttribute('href'),'last-train-manuscript.html');
+ const manuscript=await ctx.newPage();monitor(manuscript);await manuscript.goto(root+'last-train-manuscript.html');
+ assert.equal(await manuscript.locator('.sheet').count(),29);
+ assert.equal(await manuscript.getByRole('heading',{name:'Mara Venn',exact:true}).count(),1);
+ assert.equal(await manuscript.getByRole('heading',{name:'Final junction route board',exact:true}).count(),1);
+ assert.equal(await manuscript.getByRole('heading',{name:'Director worksheet',exact:true}).count(),1);
+ await manuscript.emulateMedia({media:'print'});
+ assert.equal(await manuscript.locator('nav').isHidden(),true);
+ await manuscript.pdf({path:'artifacts/finite-browser/last-train-manuscript.pdf',preferCSSPageSize:true,printBackground:true});
+ await manuscript.close();
+assert.equal(await page.locator('.appnav svg.fn-nav-icon').count(),5);
  await page.locator('#agreement').check();await page.locator('#launch').click();await page.waitForURL('**/director.html*');
  await page.locator('#encTitle').waitFor({state:'visible'});assert.equal((await state()).setup.party,4);await page.locator('#focusLocation').waitFor({state:'visible'});assert.ok((await page.locator('#focusLocation').textContent()).trim());assert.ok((await page.locator('#focusObjective').textContent()).trim());assert.equal(await page.locator('.focus-tabs svg.fn-nav-icon').count(),5);assert.equal(await page.locator('#view-run').evaluate(e=>getComputedStyle(e).display),'grid');await page.screenshot({path:'artifacts/finite-browser/director-new-theme.png',fullPage:true});
  await page.locator('#routePlanner > summary').click();

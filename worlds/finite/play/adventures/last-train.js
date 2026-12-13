@@ -6,7 +6,7 @@ const lastTrain = {
   "author": "GreenKappa Labs",
   "duration": 120,
   "reserve": 10,
-  "premise": "A midnight train is carrying passengers whose destinations have disappeared. Decide where they can go before the final station closes.",
+  "premise": "A midnight railway has erased the passengers' destinations to sustain itself. Before the final junction closes, decide what future to accept, restore, invent or refuse — and whose wishes will be honored.",
   "beats": [
     {
       "id": "train-opening",
@@ -20,7 +20,7 @@ const lastTrain = {
           "minutes": 15,
           "location": "Station zero",
           "purpose": "Establish the vanished destinations and stakes.",
-          "readAloud": "The station clock strikes thirteen. A train pulls in with no destination displayed.",
+          "readAloud": "The station clock has thirteen hands. Each points at midnight. A brass locomotive draws in without a destination board. Your ticket is warm, its destination a clean white rectangle. A conductor lowers the step. 'The final junction is the last place we can change course. You're welcome aboard.'",
           "encounters": [
             {
               "id": "board",
@@ -28,17 +28,22 @@ const lastTrain = {
               "kind": "Social",
               "minutes": 10,
               "required": true,
-              "situation": "A conductor offers passage. Every passenger has lost the place they were headed. The train will terminate in one hour of fictional time.",
+              "situation": "Station Zero offers shelter. Ione offers passage to the final junction, with a safe default route and an emergency siding. Original destinations cannot be reached through ordinary travel. One fictional hour remains until the final signal. Ask what each character hoped to reach and whether they board; do not invent their memories.",
               "approaches": [
-                "Question the conductor",
-                "Help a passenger",
-                "Inspect the timetable"
+                "Question Ione about passage and the final junction.",
+                "Inspect the blank timetable and tickets: reveal missing destinations without a roll.",
+                "Help Mira or ask a passenger what they want.",
+                "Decline passage or negotiate another framing."
               ],
-              "resolution": "Reveal the deadline and offer the party a choice of investigations aboard the train.",
+              "resolution": "Record actual consent or refusal. If someone stays, offer a consenting passenger role, an agreed parallel approach, or conclude their character's arc at the station. If everyone declines the premise, resolve that honestly and record a deviation, not false boarding.",
               "outcomes": [
                 {
                   "label": "Boarded",
                   "effect": "The party knows the deadline and the conductor's offer."
+                },
+                {
+                  "label": "Passage declined",
+                  "effect": "Record who remains, their safety, and any agreed alternative or end of their journey."
                 }
               ],
               "profiles": [
@@ -46,13 +51,13 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 4,
-                  "procedure": "Reveal the deadline, establish one personal stake, and board or follow the train by an alternative route."
+                  "procedure": "State the lost destinations and final signal; offer passage or refusal; invite one personal stake per player and establish actual choice."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 10,
-                  "procedure": "A conductor offers passage. Every passenger has lost the place they were headed. The train will terminate in one hour of fictional time."
+                  "procedure": "Describe Station Zero, state vanished destinations and the final junction, let each player name a desired destination or pass, introduce Mira, answer questions, establish passage and offer the five optional locations."
                 }
               ]
             }
@@ -60,16 +65,26 @@ const lastTrain = {
           "production": {
             "npcs": [
               {
-                "name": "The Conductor",
-                "role": "Railway employee",
-                "motivation": "Bring passengers aboard before departure.",
-                "secret": "The train has a final deadline."
+                "name": "Ione Vale",
+                "role": "Conductor on duty",
+                "motivation": "Find a safe destination; avoid responsibility for an earlier loss.",
+                "secret": "She signed a manifest surrendering Mara's brother's destination. She can authorize an unlisted route by accepting responsibility; she cannot restore a name she does not know."
+              },
+              {
+                "name": "Mira Fen",
+                "role": "Passenger",
+                "motivation": "Find the house where she left a lamp burning.",
+                "secret": "Her ticket contains Bellweather. She shares it if asked; she does not want promises the party cannot keep."
               }
             ],
             "handouts": [
               {
                 "title": "One-way ticket",
-                "text": "Departure: Station Zero. Destination: [missing]. Valid until the final signal."
+                "text": "STATION ZERO — SINGLE JOURNEY\nPassenger: __________________\nDestination: __________________\nValid until the final signal."
+              },
+              {
+                "title": "Station timetable",
+                "text": "STATION ZERO → FINAL JUNCTION\nCarriage of Names • Engine • Dining Car • Luggage • Observation\nAt the final junction, change of route permitted. Emergency siding available.\nOriginal destinations: withdrawn."
               }
             ]
           }
@@ -88,7 +103,7 @@ const lastTrain = {
           "minutes": 10,
           "location": "Passenger carriage",
           "purpose": "Discover where the passengers came from.",
-          "readAloud": "Tickets change their destinations every time you look away.",
+          "readAloud": "The carriage smells of ink and rain. Tickets change lettering whenever you look away. An inspector guards a brass-bound ledger. 'Names aren't luggage,' he says. 'You can't simply take them.'",
           "encounters": [
             {
               "id": "tickets",
@@ -96,13 +111,14 @@ const lastTrain = {
               "kind": "Investigation",
               "minutes": 8,
               "required": false,
-              "situation": "Passengers have tickets bearing erased towns. The ticket inspector refuses to release the ledger.",
+              "situation": "Orrin retains a usable destination index but fears misuse. Mira can volunteer her own fragment. A credible privacy safeguard, authorized copy or careful alternative can earn a named destination. Essential information is free on reasonable engagement; only obtaining the usable record requires uncertainty.",
               "approaches": [
-                "Negotiate access",
-                "Examine tickets",
-                "Interview passengers"
+                "Ask Mira to share her fragment.",
+                "Offer a privacy agreement and request authorized copies.",
+                "Compare tickets with the ledger; attempt a credible alternative.",
+                "Continue without a full record."
               ],
-              "resolution": "Ask for one final method of discovering a destination; resolve access or a costly alternative.",
+              "resolution": "State stakes: full usable copy, partial record with an agreed limitation, or no record. Resolve once. Failure never erases known facts. Record actual places and privacy obligations. A full record enables restoration, not compulsory travel.",
               "outcomes": [
                 {
                   "label": "Names recovered",
@@ -122,19 +138,19 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 4,
-                  "procedure": "Offer one credible destination fragment; resolve access to the full ledger and record the cost."
+                  "procedure": "Give the essential fact, offer Mira's fragment if asked, resolve one approach to obtain a usable record."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 8,
-                  "procedure": "Interview a passenger, examine tickets and negotiate access. Reveal fragments through credible engagement."
+                  "procedure": "Hear Orrin's concern, let a passenger volunteer a fragment, inspect the index and negotiate access. Resolve one uncertainty if needed; record names and restrictions."
                 },
                 {
                   "id": "expanded",
                   "label": "Expanded",
                   "minutes": 10,
-                  "procedure": "Explore a passenger's investment and a second record; add no obstacle simply to fill time."
+                  "procedure": "Explore a passenger's attachment and a second record. Offer a meaningful privacy compromise without extra rolls to fill time."
                 }
               ]
             }
@@ -143,16 +159,22 @@ const lastTrain = {
             "map": "assets/scenes/carriage-map.svg",
             "npcs": [
               {
-                "name": "The Ticket Inspector",
-                "role": "Ledger custodian",
-                "motivation": "Refuse unrestricted access to the passenger ledger.",
-                "secret": "The tickets retain fragments of erased destinations."
+                "name": "Orrin Sable",
+                "role": "Ticket inspector",
+                "motivation": "Protect passengers' names from being sold or misused.",
+                "secret": "The ledger preserves Bellweather, Glass Harbor and the Orchard of Lamps. Substitute player-defined places by consent. He will give authorized copies if privacy is protected."
+              },
+              {
+                "name": "Mira Fen",
+                "role": "Passenger",
+                "motivation": "Find the house where she left a lamp burning.",
+                "secret": "Her ticket contains Bellweather. She shares it if asked; she does not want promises the party cannot keep."
               }
             ],
             "handouts": [
               {
                 "title": "Ticket ledger extract",
-                "text": "Three names, three blank destinations. A handwritten note: Do not discard the original tickets."
+                "text": "AUTHORIZED EXTRACT — protect private records.\nBellweather — lamp in an east window.\nGlass Harbor — tide bell.\nOrchard of Lamps — last lantern at dusk.\nA complete usable record enables a named restoration route. Confirm names with affected passengers."
               }
             ]
           }
@@ -163,7 +185,7 @@ const lastTrain = {
           "minutes": 12,
           "location": "Engine compartment",
           "purpose": "Discover why the train cannot stop.",
-          "readAloud": "The boiler is filled with discarded maps rather than coal.",
+          "readAloud": "Folded maps burn in the furnace without flame. Their names rise as silver smoke. The driver grips a lever marked RETURN. 'If I let go here, we won't reach the points.'",
           "encounters": [
             {
               "id": "driver",
@@ -171,13 +193,14 @@ const lastTrain = {
               "kind": "Negotiation",
               "minutes": 10,
               "required": false,
-              "situation": "The driver claims the railway survives by erasing destinations, and fears the consequences of disobedience.",
+              "situation": "Bess explains the engine's cost. Disengaging between stations strands the train; disengaging at the final junction after setting the points is safe. Assistance requires a credible passenger-safety plan. Inspection freely reveals the essential fact.",
               "approaches": [
-                "Offer an alternative",
-                "Challenge the system",
-                "Ask for technical assistance"
+                "Ask Bess to explain the furnace and points.",
+                "Offer a safe plan and negotiate assistance.",
+                "Propose a credible alternative fuel or route.",
+                "Decline her terms and retain the baseline siding."
               ],
-              "resolution": "Request the party's final offer. Determine whether the driver helps or refuses, preserving any concessions.",
+              "resolution": "Determine whether Bess assists, offers terms or refuses. Record the actual commitment. Assistance enables a controlled diversion, not guaranteed success or a named destination.",
               "outcomes": [
                 {
                   "label": "Driver assists",
@@ -197,19 +220,19 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 5,
-                  "procedure": "Explain what the engine consumes and resolve one final offer."
+                  "procedure": "Explain cost and safety constraint; resolve one offer."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 10,
-                  "procedure": "Inspect the engine, explain its dependence on discarded destinations and negotiate assistance or another approach."
+                  "procedure": "Inspect the controls, establish safety stakes, hear one plan and resolve cooperation if uncertain. Record exact terms."
                 },
                 {
                   "id": "expanded",
                   "label": "Expanded",
                   "minutes": 12,
-                  "procedure": "Explore the driver's conflicting loyalties or alternate fuel. Preserve concessions."
+                  "procedure": "Explore conflicting loyalties or a technical safeguard; agree a meaningful compromise and preserve its conditions."
                 }
               ]
             }
@@ -217,10 +240,16 @@ const lastTrain = {
           "production": {
             "npcs": [
               {
-                "name": "The Driver",
-                "role": "Engineer",
-                "motivation": "Keep the railway functioning and avoid punishment.",
-                "secret": "The engine consumes erased destinations."
+                "name": "Bess Rook",
+                "role": "Engine driver",
+                "motivation": "Keep passengers and crew safe.",
+                "secret": "The furnace consumes the possibility of returning to discarded places, not people. Disengaging at the junction is safe after the points are set. She will help if offered a credible safety plan."
+              }
+            ],
+            "handouts": [
+              {
+                "title": "Engine maintenance notice",
+                "text": "FURNACE FEED: discarded destinations.\nRETURN lever: remain engaged between stations.\nAt final junction: disengage after points are set to a viable route or emergency siding.\nNever promise restoration without a usable record."
               }
             ]
           }
@@ -231,7 +260,7 @@ const lastTrain = {
           "minutes": 8,
           "location": "Dining car",
           "purpose": "Establish shared interests.",
-          "readAloud": "Every place setting bears a name. The food tastes like a meal you once forgot.",
+          "readAloud": "Plates bear names instead of food. A woman in an apron sets down an empty chair. 'Some want to go home. Some of us are tired of home. Who gets to decide?'",
           "encounters": [
             {
               "id": "coalition",
@@ -239,13 +268,14 @@ const lastTrain = {
               "kind": "Social",
               "minutes": 6,
               "required": false,
-              "situation": "Some passengers want their homes restored; others want a new life.",
+              "situation": "Tamsin wants a new future; Mira wants her home. Both fear being carried somewhere unwillingly. Their preferences establish the right to refuse. A coalition requires actual consent and can organize practical support.",
               "approaches": [
-                "Hear competing priorities",
-                "Propose an agreement",
-                "Offer separate destinations"
+                "Hear opposing wishes.",
+                "Offer a plan with a safe option for dissenters.",
+                "Ask Tamsin to organize willing passengers.",
+                "Allow disagreement to remain."
               ],
-              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "resolution": "Record promises and dissent. A feasible fair proposal can earn a coalition; partial success retains differences. No roll or majority decision overrides player consent.",
               "outcomes": [
                 {
                   "label": "Coalition formed",
@@ -265,23 +295,45 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 3,
-                  "procedure": "Present two preferences; ask for one proposal."
+                  "procedure": "Present two competing preferences; ask for one proposal."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 6,
-                  "procedure": "Hear two perspectives, permit a proposal and establish responses."
+                  "procedure": "Hear both passengers, invite a proposal, resolve uncertain cooperation once and establish options for dissenters."
                 },
                 {
                   "id": "expanded",
                   "label": "Expanded",
                   "minutes": 8,
-                  "procedure": "Invite a personal memory and compromise; record dissent."
+                  "procedure": "Invite one willing character's fictional memory and explore one compromise; demand neither disclosure nor unanimity."
                 }
               ]
             }
-          ]
+          ],
+          "production": {
+            "npcs": [
+              {
+                "name": "Tamsin Reed",
+                "role": "Dining steward",
+                "motivation": "Give vulnerable passengers a voice.",
+                "secret": "She wants a new future rather than her old obligations. She can organize consenting passengers, not dissenters."
+              },
+              {
+                "name": "Mira Fen",
+                "role": "Passenger",
+                "motivation": "Find the house where she left a lamp burning.",
+                "secret": "Her ticket contains Bellweather. She shares it if asked; she does not want promises the party cannot keep."
+              }
+            ],
+            "handouts": [
+              {
+                "title": "Passenger agreement",
+                "text": "We, the willing passengers, propose: __________________\nWe promise: __________________\nThose who decline may: __________________\nConsent is individual."
+              }
+            ]
+          }
         },
         {
           "id": "luggage",
@@ -289,7 +341,7 @@ const lastTrain = {
           "minutes": 7,
           "location": "Luggage compartment",
           "purpose": "Reveal the link between memories and destinations.",
-          "readAloud": "A suitcase rattles. Its label is written in familiar handwriting.",
+          "readAloud": "Suitcases fill racks higher than the ceiling allows. One bears familiar handwriting — if you want it to. A case stamped LOST PROPERTY contains the sound of a distant station bell.",
           "encounters": [
             {
               "id": "luggage-choice",
@@ -297,13 +349,14 @@ const lastTrain = {
               "kind": "Investigation",
               "minutes": 5,
               "required": false,
-              "situation": "Luggage contains traces of choices made before boarding. A case may belong to a character if they agree.",
+              "situation": "Nell safeguards the cases. A public case holds a station fragment; a personal case may hold a fictional memento only with player consent. The fragment supports a proposed route but is not a full record. Privacy is a valid result.",
               "approaches": [
-                "Inspect a label",
-                "Ask permission to open a case",
-                "Leave a memory private"
+                "Inspect the public case.",
+                "Ask permission to examine a personal case.",
+                "Invent a fictional object or leave it closed.",
+                "Find another information source."
               ],
-              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "resolution": "Resolve actual access or recovery. Privacy needs no roll. Record what a recovered fragment establishes and its limits. Never require real disclosure or memory sacrifice.",
               "outcomes": [
                 {
                   "label": "Record recovered",
@@ -323,23 +376,39 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 3,
-                  "procedure": "Offer one record and a choice about access."
+                  "procedure": "Offer the public case and a privacy choice; resolve one uncertain recovery."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 5,
-                  "procedure": "Inspect two cases and establish what is disclosed."
+                  "procedure": "Inspect up to two cases with permission. Establish what is shared and record usable fragments."
                 },
                 {
                   "id": "expanded",
                   "label": "Expanded",
                   "minutes": 7,
-                  "procedure": "Explore a relationship to a recovered object; demand no confession."
+                  "procedure": "Explore a willing character's relationship to an object and how it informs a future route."
                 }
               ]
             }
-          ]
+          ],
+          "production": {
+            "npcs": [
+              {
+                "name": "Nell Ash",
+                "role": "Luggage porter",
+                "motivation": "Protect property and privacy.",
+                "secret": "A public lost-property case contains a station fragment. Personal cases belong to a character only with player consent."
+              }
+            ],
+            "handouts": [
+              {
+                "title": "Lost-property claim",
+                "text": "ITEM: a brass bell from an unnamed station.\nA fragment of a route survives in its sound.\nClaimant (optional): __________________\nReturn or keep private: __________________"
+              }
+            ]
+          }
         },
         {
           "id": "observation",
@@ -347,7 +416,7 @@ const lastTrain = {
           "minutes": 8,
           "location": "Observation carriage",
           "purpose": "Expose the costs of the junction.",
-          "readAloud": "Vanished places drift beyond the glass like reflections on water.",
+          "readAloud": "Vanished streets drift beyond the glass as reflections with no city behind them. Ione watches the signal. 'A route can be signed into existence. But someone must sign their real name.'",
           "encounters": [
             {
               "id": "conductor-choice",
@@ -355,13 +424,14 @@ const lastTrain = {
               "kind": "Negotiation",
               "minutes": 6,
               "required": false,
-              "situation": "The conductor knows an alternate route but fears responsibility.",
+              "situation": "Ione can authorize a specified new route if she accepts responsibility and passengers consent. She fears admitting her role in an earlier loss. She must explain baseline choices regardless of trust; extra authorization is earned.",
               "approaches": [
-                "Ask for the truth",
-                "Offer to share responsibility",
-                "Refuse the terms"
+                "Ask about the final signal; obtain baseline stakes freely.",
+                "Invite Ione to explain her responsibility.",
+                "Offer to share responsibility for a specific route.",
+                "Refuse conditional terms or propose another solution."
               ],
-              "resolution": "Ask for one final approach; adjudicate the actual result and preserve all commitments.",
+              "resolution": "Resolve whether Ione signs, offers conditions or withholds support. Record actual terms. Do not require Mara or another character to confess or forgive.",
               "outcomes": [
                 {
                   "label": "Conductor trusts party",
@@ -381,23 +451,39 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 3,
-                  "procedure": "Explain the signal and ask for one commitment."
+                  "procedure": "Explain signal and baseline choices; hear one commitment."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 6,
-                  "procedure": "Discuss the conductor's fears, then negotiate or refuse."
+                  "procedure": "Explain route signature, hear Ione's fears, negotiate one offer and record the response."
                 },
                 {
                   "id": "expanded",
                   "label": "Expanded",
                   "minutes": 8,
-                  "procedure": "Invite discussion of responsibility; preserve freedom to refuse."
+                  "procedure": "Explore responsibility with a willing character and a specific new destination; honor consent."
                 }
               ]
             }
-          ]
+          ],
+          "production": {
+            "npcs": [
+              {
+                "name": "Ione Vale",
+                "role": "Conductor on duty",
+                "motivation": "Find a safe destination; avoid responsibility for an earlier loss.",
+                "secret": "She signed a manifest surrendering Mara's brother's destination. She can authorize an unlisted route by accepting responsibility; she cannot restore a name she does not know."
+              }
+            ],
+            "handouts": [
+              {
+                "title": "Unsigned route authorization",
+                "text": "NEW DESTINATION: __________________\nReason: __________________\nAuthorizing conductor: __________________\nPassengers choosing this route: __________________\nNo signature is valid under coercion."
+              }
+            ]
+          }
         }
       ]
     },
@@ -413,7 +499,7 @@ const lastTrain = {
           "minutes": 35,
           "location": "Final junction",
           "purpose": "Decide what will happen to the passengers.",
-          "readAloud": "Three lines extend into darkness. The signal is changing.",
+          "readAloud": "The train slows beside a platform suspended in darkness. Three signals shine: amber toward a city without a name, white toward an empty siding, blue toward rails not yet laid. The points wait. For the first time, the railway is asking rather than telling you where to go.",
           "encounters": [
             {
               "id": "switch",
@@ -421,14 +507,15 @@ const lastTrain = {
               "kind": "Climax",
               "minutes": 30,
               "required": true,
-              "situation": "The final junction is accessible without previous investigations. The party can stop, divert, restore a destination, or accept the railway's terms according to the established fiction.",
+              "situation": "Two unconditional safe choices: amber, an unnamed new destination without guaranteed return; white, evacuation to a staffed emergency siding, with onward travel unresolved. Explain all three essential facts. Named restoration needs a usable record; Bess can manage a controlled diversion; a coalition can organize willing passengers; a fragment supports a proposed route; Ione can authorize a specified new place. Other feasible solutions are welcome.",
               "approaches": [
-                "Stop and evacuate",
-                "Divert the train",
-                "Use recovered names or help",
-                "Accept the railway's terms"
+                "Accept amber arrival or white emergency shelter.",
+                "Use a recovered record to restore a named place for consenting passengers.",
+                "Negotiate a new route using actual support or evidence.",
+                "Separate consenting groups if supported by available routes.",
+                "Propose a feasible alternative or deliberately refuse."
               ],
-              "resolution": "Ask for the final route and adjudicate its risks using established resources and discoveries. Record who arrives and what is lost.",
+              "resolution": "State undisclosed baseline facts and visible costs. Review earned support and actual promises. Invite each player's intention or abstention. Baseline arrival or evacuation succeeds without a roll. For genuine uncertainty, adjudicate once under agreed rules; on setback apply the declared cost or safe fallback if available. Record actual fates, dissent and mixed outcomes using protected records or a custom outcome. Never choose an outcome merely because time expired.",
               "outcomes": [
                 {
                   "label": "Arrival",
@@ -456,17 +543,51 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 12,
-                  "procedure": "Ask for a final commitment, resolve its uncertainty, and record the passengers' fate."
+                  "procedure": "Allow about 3 minutes for facts and options, 4 for intentions, 3 for adjudication, 2 for actual consequences."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 30,
-                  "procedure": "The final junction is accessible without previous investigations. The party can stop, divert, restore a destination, or accept the railway's terms according to the established fiction."
+                  "procedure": "Allow 5 minutes for stakes and earned options, 10 for intentions, 10 for decision and uncertainty, 5 for recording consequences. Compress repeated negotiation rather than dissent; finish earlier if resolved."
                 }
               ]
             }
-          ]
+          ],
+          "production": {
+            "npcs": [
+              {
+                "name": "Ione Vale",
+                "role": "Conductor on duty",
+                "motivation": "Find a safe destination; avoid responsibility for an earlier loss.",
+                "secret": "She signed a manifest surrendering Mara's brother's destination. She can authorize an unlisted route by accepting responsibility; she cannot restore a name she does not know."
+              },
+              {
+                "name": "Bess Rook",
+                "role": "Engine driver",
+                "motivation": "Keep passengers and crew safe.",
+                "secret": "The furnace consumes the possibility of returning to discarded places, not people. Disengaging at the junction is safe after the points are set. She will help if offered a credible safety plan."
+              },
+              {
+                "name": "Tamsin Reed",
+                "role": "Dining steward",
+                "motivation": "Give vulnerable passengers a voice.",
+                "secret": "She wants a new future rather than her old obligations. She can organize consenting passengers, not dissenters."
+              },
+              {
+                "name": "Mira Fen",
+                "role": "Passenger",
+                "motivation": "Find the house where she left a lamp burning.",
+                "secret": "Her ticket contains Bellweather. She shares it if asked; she does not want promises the party cannot keep."
+              }
+            ],
+            "handouts": [
+              {
+                "title": "Final junction route board",
+                "text": "AMBER — Unnamed destination. Safe arrival; no guaranteed restoration.\nWHITE — Emergency siding. Safe shelter; onward journey unresolved.\nBLUE — Unlisted route. Requires credible means and authorization or another established solution.\nNAMED RESTORATION — Use an actual recovered record.\nNo passenger must accept another's destination."
+              }
+            ]
+          }
         }
       ]
     },
@@ -482,7 +603,7 @@ const lastTrain = {
           "minutes": 15,
           "location": "GM determines",
           "purpose": "Close passenger and character arcs.",
-          "readAloud": "The doors open. What lies beyond them depends on the route you chose.",
+          "readAloud": "The doors open. The sound outside is unfamiliar — or painfully familiar. Your last ticket no longer changes. It holds a single word you may choose for yourself.",
           "encounters": [
             {
               "id": "train-epilogue",
@@ -490,12 +611,13 @@ const lastTrain = {
               "kind": "Epilogue",
               "minutes": 10,
               "required": true,
-              "situation": "Summarize the fate of the passengers and invite each character's final reflection.",
+              "situation": "Describe the actual outcome only: arrival, restored place, new route, shelter, refusal, mixed result or other resolution. Revisit commitments and dissent. Invite each character to decide what they carry forward.",
               "approaches": [
-                "Describe the destination",
-                "Reflect on the journey"
+                "Name a detail of the destination or shelter.",
+                "Reflect on a promise or relationship.",
+                "Give one sentence or gesture, or pass."
               ],
-              "resolution": "Give each player one short final reflection and close the adventure.",
+              "resolution": "Summarize material consequences. Invite each player to add a personal consequence or pass. Distinguish unresolved future questions from the resolved central situation. Stop the clock; request optional anonymous feedback after play.",
               "outcomes": [
                 {
                   "label": "Story concluded",
@@ -507,17 +629,26 @@ const lastTrain = {
                   "id": "brief",
                   "label": "Brief",
                   "minutes": 4,
-                  "procedure": "Summarize the outcome and invite one brief reflection per player."
+                  "procedure": "State the actual material outcome; invite one brief reflection per player or pass."
                 },
                 {
                   "id": "standard",
                   "label": "Standard",
                   "minutes": 10,
-                  "procedure": "Summarize the fate of the passengers and invite each character's final reflection."
+                  "procedure": "Describe actual arrival or shelter and consequences of commitments; invite short personal epilogues without adding a mandatory conflict."
                 }
               ]
             }
-          ]
+          ],
+          "production": {
+            "npcs": [],
+            "handouts": [
+              {
+                "title": "One last ticket",
+                "text": "ARRIVAL: __________________\nWhat I carry forward: __________________\nWhat I choose to leave behind (optional): __________________"
+              }
+            ]
+          }
         }
       ]
     }
@@ -594,7 +725,7 @@ const lastTrain = {
           "culmination"
         ],
         "essential": "Establish viable options and stakes; resolve the defining choice.",
-        "alternative": "Frame the crisis directly and explain baseline options.",
+        "alternative": "State all three essential facts; offer amber arrival and white siding, review earned opportunities, and invite actual choices.",
         "protected": "All earned resources, relationships, facts and intentions."
       },
       {
@@ -610,12 +741,12 @@ const lastTrain = {
     "opportunities": [
       {
         "title": "Accept the offered route",
-        "detail": "Describe destination and risks before players decide.",
+        "detail": "Amber reaches a safe unnamed destination; no guaranteed restoration. White emergency siding is also available without earned assistance.",
         "requires": []
       },
       {
         "title": "Restore a named destination",
-        "detail": "Use the recovered ledger.",
+        "detail": "Use a complete recovered record; respect restrictions and consent.",
         "requires": [
           {
             "encounter": "tickets",
@@ -625,7 +756,7 @@ const lastTrain = {
       },
       {
         "title": "Controlled diversion",
-        "detail": "Use earned technical assistance.",
+        "detail": "Bess operates the points under the actual safety plan.",
         "requires": [
           {
             "encounter": "driver",
@@ -635,7 +766,7 @@ const lastTrain = {
       },
       {
         "title": "Collective alternative",
-        "detail": "Respect dissent and commitments.",
+        "detail": "Organize consenting passengers; preserve dissent.",
         "requires": [
           {
             "encounter": "coalition",
@@ -645,7 +776,7 @@ const lastTrain = {
       },
       {
         "title": "Route using recovered memories",
-        "detail": "Use the fragment as evidence, not automatic success.",
+        "detail": "The fragment is evidence, not a complete record.",
         "requires": [
           {
             "encounter": "luggage-choice",
@@ -655,7 +786,7 @@ const lastTrain = {
       },
       {
         "title": "Conductor's alternative",
-        "detail": "Offer the earned route; players may refuse.",
+        "detail": "Ione can sign a specified destination if she accepts responsibility and passengers consent.",
         "requires": [
           {
             "encounter": "conductor-choice",
@@ -664,7 +795,7 @@ const lastTrain = {
         ]
       }
     ],
-    "terminal": "State the remaining conflict and visible stakes. Invite each player to declare one final intention or abstain. Resolve uncertainty with agreed rules or explicitly agreed abbreviated procedures. Preserve facts, resources and commitments. Record the actual result and invite one brief epilogue per player. Never silently award success or advance fictional time.",
+    "terminal": "State remaining conflict, visible stakes and safe baseline routes where still available. Invite each player to state one final intention or abstain. Resolve genuine uncertainty under agreed rules. Preserve facts, assets, promises and dissent. Record actual fates and invite brief epilogues or pass. Never silently award success or advance fictional time.",
     "state": {
       "version": 1,
       "variables": [
