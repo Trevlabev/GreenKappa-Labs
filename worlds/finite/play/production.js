@@ -1,0 +1,26 @@
+/* Optional production data; existing v1 adventures remain valid. */
+"use strict";
+const FiniteProduction=(()=>{
+ const str=(v,n=10000)=>typeof v==="string"&&v.length<=n;
+ const nonempty=(v,n)=>str(v,n)&&v.trim().length>0;
+ const asset=(v,kind)=>typeof v==="string"&&/^assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|svg|mp3|ogg|wav|m4a)$/i.test(v)&&(kind==="audio"?/\.(mp3|ogg|wav|m4a)$/i.test(v):/\.(png|jpe?g|webp|svg)$/i.test(v));
+ function validateScene(p){if(p===undefined)return;if(!p||typeof p!=="object"||Array.isArray(p))throw Error("Invalid production packet.");for(const k of ["art","map","audio"])if(p[k]!==undefined&&p[k]!==""&&!asset(p[k],k))throw Error("Invalid local "+k+" path; use assets/... with a supported extension.");for(const [k,fields] of [["npcs",["name","role","motivation","secret"]],["handouts",["title","text"]]]){if(p[k]===undefined)continue;if(!Array.isArray(p[k])||p[k].length>30)throw Error("Invalid "+k+" list.");for(const row of p[k])if(!row||typeof row!=="object"||!nonempty(row[fields[0]],200)||fields.some((field,i)=>!str(row[field],i===0?200:10000)))throw Error("Invalid "+k+" entry.")}}
+ function ensure(st){if(!st.production)st.production={party:[],media:{},round:1,turn:null,dice:[]};return st.production}
+ function partyMember(name,maxHP,initiative,id){if(!nonempty(name,100)||!Number.isInteger(maxHP)||maxHP<1||maxHP>9999||!Number.isInteger(initiative)||initiative< -99||initiative>999||!nonempty(id,100))throw Error("Enter a name, HP 1–9999 and initiative −99–999.");return {id,name:name.trim(),maxHP,hp:maxHP,initiative,condition:""}}
+ function changeHP(member,delta){if(!Number.isInteger(delta))throw Error("HP change must be a whole number.");member.hp=Math.max(0,Math.min(member.maxHP,member.hp+delta));return member.hp}
+ function sorted(p){return [...p.party].sort((a,b)=>b.initiative-a.initiative||a.name.localeCompare(b.name)||a.id.localeCompare(b.id))}
+ function advance(p){const list=sorted(p);if(!list.length){p.turn=null;return null}const i=list.findIndex(x=>x.id===p.turn);if(i===list.length-1)p.round++;p.turn=list[(i+1)%list.length].id;return p.turn}
+ function roll(sides,count,modifier,rng=Math.random){if(![4,6,8,10,12,20,100].includes(sides)||!Number.isInteger(count)||count<1||count>20||!Number.isInteger(modifier)||Math.abs(modifier)>100)throw Error("Invalid dice expression.");const rolls=Array.from({length:count},()=>1+Math.floor(rng()*sides));return {sides,count,modifier,rolls,total:rolls.reduce((n,v)=>n+v,modifier)}}
+ function descriptor(p,scene,kind){const local=p.media?.[scene.id]?.[kind];if(local&&nonempty(local.key,200))return {type:"local",key:local.key};const path=scene.production?.[kind];return asset(path,kind)?{type:"asset",path}:null}
+ function publicPacket(scene,mode,media=null,handout=null){if(mode==="handout"){if(!handout||!nonempty(handout.title,200)||!str(handout.text))throw Error("Invalid handout");return {title:handout.title,location:"Handout",narration:handout.text,mode}}if(!["scene","map","art"].includes(mode))throw Error("Unknown display mode");const result={title:scene.title,location:scene.location,narration:mode==="scene"?scene.readAloud:"",mode};if(mode!=="scene"&&media){if(media.type==="asset"&&asset(media.path,mode))result.media={type:"asset",path:media.path};else if(media.type==="local"&&nonempty(media.key,200))result.media={type:"local",key:media.key}}return result}
+ return {asset,validateScene,ensure,partyMember,changeHP,sorted,advance,roll,descriptor,publicPacket}
+})();
+const FiniteMedia=(()=>{
+ const name="finite-media-v1",table="files";
+ function db(){return new Promise((resolve,reject)=>{if(typeof indexedDB==="undefined")return reject(Error("Local media storage unavailable."));const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore(table);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error("Media database unavailable."))})}
+ async function transact(mode,fn){const d=await db();return new Promise((resolve,reject)=>{let tx,req;try{tx=d.transaction(table,mode);req=fn(tx.objectStore(table))}catch(e){d.close();reject(e);return}tx.oncomplete=()=>{d.close();resolve(req.result)};tx.onerror=tx.onabort=()=>{d.close();reject(tx.error||Error("Media storage failed."))}})}
+ function checkFile(file,kind){const audio=kind==="audio",allowed=audio?["audio/mpeg","audio/ogg","audio/wav","audio/x-wav","audio/mp4","audio/aac"]:["image/png","image/jpeg","image/webp"];if(!file||!allowed.includes(file.type)||!file.size||file.size>(audio?40:15)*1024*1024)throw Error("Choose a supported "+(audio?"MP3, WAV, OGG or M4A up to 40 MB.":"PNG, JPEG or WebP up to 15 MB."));return true}
+ async function put(key,file,kind){checkFile(file,kind);await transact("readwrite",s=>s.put(file,key));return key}
+ async function url(ref,kind){if(!ref)return null;if(ref.type==="asset"&&FiniteProduction.asset(ref.path,kind))return {url:ref.path,revoke:false};if(ref.type!=="local"||typeof ref.key!=="string"||ref.key.length>200)throw Error("Invalid media reference.");const blob=await transact("readonly",s=>s.get(ref.key));if(!blob)throw Error("Local media is missing on this browser.");checkFile(blob,kind);return {url:URL.createObjectURL(blob),revoke:true}}
+ return {checkFile,put,url}
+})();

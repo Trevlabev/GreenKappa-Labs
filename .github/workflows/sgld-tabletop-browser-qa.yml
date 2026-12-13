@@ -16,12 +16,46 @@ jobs:
           node-version: '22'
       - name: Run native engine and integration regressions
         run: node --test card-games/small-gods-large-debts/awakening-table/qa/*.test.cjs
+      - name: Audit public site and build curated output
+        run: |
+          node --check scripts/build-cloudflare-pages.mjs
+          node --check card-games/small-gods-large-debts/awakening-table/qa/browser-tabletop.mjs
+          node tests/site-integrity.mjs
+          node scripts/build-cloudflare-pages.mjs
+          test -f dist/index.html
+          test -f dist/tools/index.html
+          test -f dist/card-games/agent-fault/index.html
+          test ! -e dist/.github
+          test ! -e dist/CNAME
+          test ! -e dist/tests
+          test ! -e dist/card-games/agent-fault/game-app
+          test ! -e dist/card-games/agent-fault/benchmark
+          if find dist -type f \( -name '*.sql' -o -name '*.mts' -o -name '*.ps1' -o -name '.env*' \) | grep -q .; then
+            echo "::error::Unexpected backend/development file in output"
+            exit 1
+          fi
       - name: Install pinned browser QA dependencies
         run: |
           npm install --no-save --ignore-scripts --package-lock=false playwright@1.51.1 three@0.170.0
           npx playwright install --with-deps chromium
-      - name: Run real Chromium tabletop and asset checks
+      - name: Run real Chromium tabletop and asset checks against curated dist
+        env:
+          SGLD_PUBLIC_DIST: '1'
         run: node card-games/small-gods-large-debts/awakening-table/qa/browser-tabletop.mjs
+      - name: Verify FINITE in Chromium against curated build
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/finite-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          sleep 2
+          node tests/finite-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sgld-integrated-finite-browser-evidence
+          path: artifacts/finite-browser/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Archive QA evidence
         if: always()
         uses: actions/upload-artifact@v4

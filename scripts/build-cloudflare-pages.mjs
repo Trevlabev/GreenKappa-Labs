@@ -6,9 +6,10 @@
  *
  * Usage: node scripts/build-cloudflare-pages.mjs
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const output = join(root, 'dist');
@@ -38,6 +39,41 @@ const extensions = new Set([
   '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf',
   '.mp4', '.webm', '.pdf', '.webmanifest'
 ]);
+// Scoped release-candidate policy: only named player-facing files and
+// models declared in the checked-in SGLD runtime manifest. The source
+// manifest is not an approval register; publishing this revision requires
+// separate release authorization. Other studio paths keep their old policy.
+const sgld = 'card-games/small-gods-large-debts/awakening-table';
+const sgldPublic = new Set([
+  'index.html', 'play.html', 'cinematic.html', 'cinematic-v02.html',
+  'divine-economy.html', 'tabletop-v04.html', 'tabletop-v05.html',
+  'walkthrough-v03.html', 'cards3d.js', 'table3d.js', 'visuals.js',
+  'tabletop-v09.js', 'reference-cards.js', 'card-library-v07.js', 'assets.json'
+]);
+const sgldModels = new Map();
+const manifestPath = join(root, sgld, 'assets.json');
+if (!lstatSync(manifestPath).isFile()) throw new Error('SGLD runtime manifest must be a regular file');
+const sgldManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+if (!sgldManifest.assets || typeof sgldManifest.assets !== 'object' || Array.isArray(sgldManifest.assets)) {
+  throw new Error('Invalid SGLD assets manifest');
+}
+for (const rows of Object.values(sgldManifest.assets)) {
+  if (!Array.isArray(rows)) throw new Error('Invalid SGLD manifest group');
+  for (const row of rows) {
+    // Each path segment is deliberately restricted to portable, non-hidden
+    // characters. No traversal, absolute paths, backslashes, URLs or symlinks.
+    if (!row || typeof row.file !== 'string' ||
+        !/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.glb$/.test(row.file) ||
+        !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > fileLimit ||
+        typeof row.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(row.sha256) ||
+        sgldModels.has(row.file)) throw new Error('Unsafe or duplicate SGLD model record: ' + row?.file);
+    sgldModels.set(row.file, row);
+  }
+}
+// The two recovered source revisions have exactly these inventories.
+// Any future inventory change requires an intentional policy review.
+if (![36, 120].includes(sgldModels.size)) throw new Error('Unexpected SGLD model inventory size: ' + sgldModels.size);
+const copiedSgldModels = new Set();
 let filesCopied = 0;
 let bytesCopied = 0;
 
@@ -61,7 +97,27 @@ function copyDirectory(relativeDirectory) {
     if (entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
     const relativePath = join(relativeDirectory, entry.name);
     if (entry.isDirectory()) {
+      const normalized = relativePath.split(sep).join('/');
+      if (normalized.startsWith(sgld + '/') && normalized !== sgld + '/assets' && !normalized.startsWith(sgld + '/assets/')) continue;
       if (!excludedDirectories.has(entry.name)) copyDirectory(relativePath);
+      continue;
+    }
+    const normalized = relativePath.split(sep).join('/');
+    if (normalized.startsWith(sgld + '/')) {
+      if (!entry.isFile()) continue;
+      const name = normalized.slice(sgld.length + 1);
+      if (sgldModels.has(name)) {
+        const row = sgldModels.get(name);
+        const file = join(root, relativePath);
+        if (statSync(file).size !== row.bytes ||
+            createHash('sha256').update(readFileSync(file)).digest('hex') !== row.sha256) {
+          throw new Error('SGLD model integrity mismatch: ' + name);
+        }
+        copyPublicFile(relativePath);
+        copiedSgldModels.add(name);
+      } else if (sgldPublic.has(name)) {
+        copyPublicFile(relativePath);
+      }
       continue;
     }
     const approvedShowcaseMedia = relativePath.split(sep).join('/').startsWith('card-games/agent-fault/showcase/') && ['.mp3', '.vtt'].includes(extname(entry.name).toLowerCase());
@@ -75,11 +131,18 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 for (const file of rootFiles) copyPublicFile(file);
 for (const dir of publicDirectories) copyDirectory(dir);
+if (copiedSgldModels.size !== sgldModels.size) throw new Error('Missing or inaccessible SGLD model(s): ' + [...sgldModels.keys()].filter(x => !copiedSgldModels.has(x)).join(', '));
+for (const page of ['index.html', 'play.html', 'cinematic.html', 'assets.json']) {
+  if (!existsSync(join(output, sgld, page))) throw new Error('Missing SGLD public runtime file: ' + page);
+}
 
 for (const required of [
   'index.html', 'assets/greenkappa-logo.png',
   'card-games/agent-fault/index.html', 'tools/index.html', 'journal/feed.xml',
-  'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css'
+  'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css',
+  'worlds/finite/play/index.html', 'worlds/finite/play/director.html', 'worlds/finite/play/architect.html',
+  'worlds/finite/play/retrospective.html', 'worlds/finite/play/player.html', 'worlds/finite/play/finite-core.js',
+  'worlds/finite/play/production.js', 'worlds/finite/play/assets/identity/logo-white.png'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }

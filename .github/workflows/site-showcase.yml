@@ -41,6 +41,8 @@ on:
       - 'tests/site-navigation.mjs'
       - 'tests/marketing-responsive.mjs'
       - 'tests/site-integrity.mjs'
+      - 'tests/motion-integrity.mjs'
+      - 'tests/subpage-arrival-browser.mjs'
       - '.github/workflows/site-showcase.yml'
   pull_request:
     branches: [main]
@@ -83,6 +85,8 @@ on:
       - 'tests/site-navigation.mjs'
       - 'tests/marketing-responsive.mjs'
       - 'tests/site-integrity.mjs'
+      - 'tests/motion-integrity.mjs'
+      - 'tests/subpage-arrival-browser.mjs'
       - '.github/workflows/site-showcase.yml'
   workflow_dispatch:
 
