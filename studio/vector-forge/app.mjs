@@ -1311,13 +1311,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function resizeCanvas(){if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;fit();drawNodes();});}
  function isPhone(){return typeof matchMedia==="function"&&matchMedia("(max-width: 600px)").matches;}
  // Mobile controls are independent of desktop inspector/focus state.
+ function syncInspectorToggle(expanded){
+  const toggle=$("inspector-toggle"),label=expanded?"Hide":"Show";
+  toggle.setAttribute("aria-expanded",String(expanded));toggle.textContent=label;toggle.setAttribute("aria-label",label+" inspector");
+ }
  function mobileChrome(w,tab,route=false){
   if(typeof matchMedia!=="function")return;
   const mobile=matchMedia("(max-width: 900px)").matches,body=document.body;
-  if(route){body.classList.toggle("mobile-controls-closed",w==="studio"&&tab==="layers");body.classList.toggle("mobile-tools-closed",w!=="studio");}
+  if(route){body.classList.toggle("mobile-controls-closed",(w==="studio"&&tab==="layers")||(body.classList.contains("experience")&&tab==="project"));body.classList.toggle("mobile-tools-closed",w!=="studio");}
   phoneRoute(w,tab,route);
   const closed=body.classList.contains("mobile-controls-closed"),toolsClosed=body.classList.contains("mobile-tools-closed"),hasTools=WORKSPACES[w].tools.length>0&&stageFor(tab)==="artwork";
-  $("mobile-controls").setAttribute("aria-expanded",String(!closed));if(mobile){$("inspector-toggle").setAttribute("aria-expanded",String(!closed));$("focus-mode").setAttribute("aria-pressed",String(closed&&toolsClosed));}$("mobile-controls").textContent=closed?"Controls":"Canvas";$("mobile-controls").setAttribute("aria-label",closed?"Show workspace controls":"Hide controls and expand canvas");
+  $("mobile-controls").setAttribute("aria-expanded",String(!closed));syncInspectorToggle(mobile?!closed:!body.classList.contains("inspector-collapsed")&&!body.classList.contains("focus"));if(mobile){$("focus-mode").setAttribute("aria-pressed",String(closed&&toolsClosed));}$("mobile-controls").textContent=closed?"Controls":"Canvas";$("mobile-controls").setAttribute("aria-label",closed?"Show workspace controls":"Hide controls and expand canvas");
   $("mobile-tools").hidden=!hasTools;$("mobile-tools").setAttribute("aria-expanded",String(!toolsClosed));$("mobile-tools").textContent=toolsClosed?"Tools":"Hide tools";$("mobile-tools").setAttribute("aria-label",toolsClosed?"Show drawing tools":"Hide drawing tools");
   syncPhoneChrome();
   if(mobile&&route){const nav=document.querySelector(".workspaces"),active=nav?.querySelector('button[data-workspace="'+w+'"]');if(active&&nav){const n=nav.getBoundingClientRect(),b=active.getBoundingClientRect();if(b.left<n.left||b.right>n.right)nav.scrollLeft+=b.left-n.left;}}
@@ -1333,7 +1337,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.setAttribute("aria-pressed",String(b.dataset.workspace===w));
   $("ai-action-dock").hidden=tab!=="ai";$("panel-scroll").scrollTop=0;
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d"){compositionButtons();nativeLoad().catch(e=>nativeStatus(e.message));}else{$("undo").disabled=!history.length;$("redo").disabled=!future.length;}
-  workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);$("inspector-toggle").setAttribute("aria-expanded","true");$("inspector-toggle").textContent="Hide";mobileChrome(w,tab,workspaceChanged||(isPhone()&&panelChanged));resizeCanvas();
+  workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);syncInspectorToggle(true);mobileChrome(w,tab,workspaceChanged||(isPhone()&&panelChanged));resizeCanvas();
  }
  for(const tab of document.querySelectorAll(".tabs button[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
  for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab){const same=activeWorkspace===w;tab.click();if(same&&mobileMedia.matches&&document.body.classList.contains("mobile-controls-closed")){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}}};
@@ -1363,7 +1367,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function toggleMobileControls(){if(isPhone()&&$("phone-sheet")){setPhoneSheet(document.body.dataset.phoneSheet==="canvas"?"split":"canvas");return;}const body=document.body;body.classList.remove("focus","inspector-collapsed");$("focus-mode").setAttribute("aria-pressed","false");body.classList.toggle("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}
  $("mobile-controls").onclick=toggleMobileControls;$("mobile-tools").onclick=()=>{document.body.classList.toggle("mobile-tools-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();};
  const mobileMedia=matchMedia("(max-width: 900px)");mobileMedia.addEventListener?.("change",()=>{document.body.classList.remove("focus","inspector-collapsed");$("focus-mode").setAttribute("aria-pressed","false");mobileChrome(activeWorkspace,activeTabs[activeWorkspace],true);resizeCanvas();});
- $("inspector-toggle").onclick=()=>{if(mobileMedia.matches)return toggleMobileControls();const collapsed=document.body.classList.toggle("inspector-collapsed");$("inspector-toggle").setAttribute("aria-expanded",String(!collapsed));$("inspector-toggle").textContent=collapsed?"Show":"Hide";resizeCanvas();};
+ $("inspector-toggle").onclick=()=>{if(mobileMedia.matches)return toggleMobileControls();const collapsed=document.body.classList.toggle("inspector-collapsed");syncInspectorToggle(!collapsed);resizeCanvas();};
  $("focus-mode").onclick=()=>{if(mobileMedia.matches){document.body.classList.toggle("mobile-controls-closed");document.body.classList.toggle("mobile-tools-closed",document.body.classList.contains("mobile-controls-closed"));mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();return;}const focus=document.body.classList.toggle("focus");$("focus-mode").setAttribute("aria-pressed",String(focus));resizeCanvas();};
  const theme=$("theme");try{const saved=localStorage.getItem("vf-theme");if(["dark","light","neutral"].includes(saved))theme.value=saved;}catch{}
  document.documentElement.dataset.theme=theme.value;
@@ -3706,7 +3710,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const panel of ["color","geometry","linework"]){const section=document.querySelector('[data-panel="'+panel+'"]');for(const heading of [...section.children].filter(el=>el.tagName==="H3")){const title=heading.textContent,details=document.createElement("details"),summary=document.createElement("summary");details.className="inspector-module";details.open=["Sculptural ramp","Lineweight Sculptor","Lineweight architecture"].includes(title);summary.textContent=title;heading.replaceWith(details);details.append(summary);while(details.nextSibling&&!(details.nextSibling.nodeType===1&&["H3","DETAILS"].includes(details.nextSibling.tagName)))details.append(details.nextSibling);}}
 
  // Phone shell: no cloned form state, no extra API calls, no change to the artwork document.
- function defaultPhoneSheet(w,tab){return w==="ai"?"controls":w==="studio"&&tab==="layers"?"canvas":"split";}
+ function defaultPhoneSheet(w,tab){return w==="ai"?"controls":((w==="studio"&&tab==="layers")||(document.body.classList.contains("experience")&&tab==="project"))?"canvas":"split";}
  function phoneRoute(w,tab,route){if(!phoneShellReady||!isPhone()||!$("phone-sheet"))return;const b=document.body;
   if(route||!b.dataset.phoneSheet){const next=defaultPhoneSheet(w,tab);b.dataset.phoneSheet=next;b.classList.toggle("mobile-controls-closed",next==="canvas");}
  }

@@ -437,7 +437,7 @@ export function installExperience(doc=document){
   const card=button("",()=>route(panel,show,full),"experience-home-workspace-card");
   card.dataset.homeWorkspace=panel;card.append(make("strong","",name),make("span","",description));homeCards.append(card);
  }
- homeWorkspaces.append(homeCards);galleryCount.before(homeWorkspaces);
+ homeWorkspaces.append(homeCards);$("library").after(homeWorkspaces);
  // Reuse the original asset controls and previews. The classic shell restores
  // their original locations. Collection administration stays in its original panel.
  const assetStage=$("assets-stage"),assetHeader=assetStage.querySelector(".task-stage-header"),assetHeading=assetHeader.querySelector("h1"),assetHint=assetHeader.querySelector("p"),assetKicker=assetHeader.querySelector("small");
@@ -732,7 +732,7 @@ export function installExperience(doc=document){
   if(!enabled)doc.dispatchEvent(new Event("inklith-exit-layer-isolation"));
   body.classList.toggle("experience",enabled);bar.hidden=!enabled;toggle.textContent=enabled?"Return to classic interface":"Try canvas-first interface";
   foldBatch(enabled);syncLayerViews(enabled);
-  if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
+  if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate"||body.dataset.activePanel==="project")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls","experience-distraction-free");focusExit.hidden=true;}
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();
   window.dispatchEvent(new Event("resize"));
@@ -752,7 +752,7 @@ export function installExperience(doc=document){
  for(const id of ["zoom","pen-width","pen-color","brush-size","brush-opacity","brush-color"])for(const event of ["input","change"])$(id)?.addEventListener(event,sync);
  for(const m of menus)m.addEventListener("toggle",sync);
  // A compact overlay must not conceal the source controls on viewport change.
- for(const query of ["(max-width:600px)","(max-width:900px)"])matchMedia(query).addEventListener?.("change",()=>{if(body.classList.contains("experience")){closeMenus();if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}});
+ for(const query of ["(max-width:600px)","(max-width:900px)"])matchMedia(query).addEventListener?.("change",()=>{if(body.classList.contains("experience")){closeMenus();if(currentDestination(body.dataset.activeWorkspace)==="illustrate"||body.dataset.activePanel==="project")inspector(false);sync();}});
  // New installations use the accepted canvas-first experience; explicit classic preference survives.
  let enabled=true;try{enabled=localStorage.getItem(pref)!=="0";}catch{}
  const query=new URLSearchParams(location.search).get("experience");if(query==="1"||query==="0")enabled=query==="1";

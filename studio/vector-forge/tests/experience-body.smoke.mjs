@@ -30,6 +30,18 @@ try{
   await page.locator("#native-uv-width").fill("3.5");await page.locator("#native-uv-width").press("Tab");
   assert.ok(Math.abs(Number(await page.locator("#native-uv-width").inputValue())-3.5)<.02);
   await page.locator("#native-rotate-cw").click();
+  // Audit IKX-06: rotate placed artwork with controls open; keep the preview and controls side by side.
+  if(width===390){
+   const selected=await page.locator("#native-uv-list").inputValue(),size=await page.locator("#native-uv-width").inputValue();
+   await page.setViewportSize({width:844,height:390});await page.locator("#studio-inspector").waitFor({state:"visible"});
+   await page.waitForFunction(()=>{const w=document.querySelector(".workspace").getBoundingClientRect(),p=document.querySelector("#studio-inspector").getBoundingClientRect();return w.right<=p.left+1&&p.width>0;});
+   const inspector=await page.locator("#studio-inspector").boundingBox(),preview=await page.locator("#native-uv-preview").boundingBox(),workspace=await page.locator(".workspace").boundingBox();
+   assert.ok(inspector&&preview&&workspace&&preview.height>80&&workspace.x+workspace.width<=inspector.x+1,"short landscape must dock controls without obscuring the anatomy preview");
+   assert.ok(await page.locator("#native-uv-preview").evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;}),"preview center is reachable");
+   await page.locator("#inspector-toggle").click();await page.locator("#studio-inspector").waitFor({state:"hidden"});assert.ok((await page.locator(".workspace").boundingBox()).width>=workspace.width);
+   await page.locator("#experience-body-layers").click();await page.setViewportSize({width,height});
+   assert.equal(await page.locator("#native-uv-list").inputValue(),selected);assert.equal(await page.locator("#native-uv-width").inputValue(),size);
+  }
   await open("experience-body-more");const download=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
   const layout=JSON.parse(await readFile(await (await download).path(),"utf8"));assert.equal(layout.format,"inklith.anatomy-layout");assert.equal(layout.placements.length,2);
   await open("experience-body-more");await page.locator("#experience-body-more button").filter({hasText:"Photo mockup"}).click();

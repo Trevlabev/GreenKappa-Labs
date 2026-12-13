@@ -134,6 +134,19 @@ try{
   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"asset browsing leaves source unchanged");
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());
+  // Audit IKX-01/02: project gallery owns the viewport after breakpoint changes.
+  if(width===1366){
+   const search=page.locator("#project-search"),imports=page.locator(".experience-gallery-imports"),settings=page.getByRole("button",{name:"Project settings",exact:true}),toggle=page.locator("#inspector-toggle");
+   await search.fill("ICE named");
+   for(const [w,h] of [[390,844],[844,390],[1366,900]]){
+    await page.setViewportSize({width:w,height:h});await page.locator("#studio-inspector").waitFor({state:"hidden"});
+    assert.equal(await search.inputValue(),"ICE named");assert.equal(await imports.evaluate(el=>el.open),true);assert.ok(await page.locator("#project-stage").isVisible());
+    await search.scrollIntoViewIfNeeded();await search.click({trial:true});
+    await settings.click();await toggle.waitFor({state:"visible"});assert.equal(await toggle.textContent(),"Hide");assert.equal(await toggle.getAttribute("aria-expanded"),"true");assert.equal(await toggle.getAttribute("aria-label"),"Hide inspector");
+    await toggle.press("Enter");await page.locator("#studio-inspector").waitFor({state:"hidden"});assert.equal(await toggle.textContent(),"Show");assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+   }
+   await search.fill("");
+  }
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();
   await page.locator('[data-panel="project"] #import-svg').waitFor({state:"attached"});
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");

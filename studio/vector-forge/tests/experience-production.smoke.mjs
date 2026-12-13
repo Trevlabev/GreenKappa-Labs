@@ -13,6 +13,17 @@ try{
   const choose=async id=>page.locator('[data-production-intent="'+id+'"]').click();
   assert.ok(await page.locator('[data-production-section=share] #export-svg').isVisible());
   await page.locator('[data-production-section=share] #export-svg').click({trial:true});
+  // Audit IKX-05: actual computed selected text contrast across every theme.
+  const contrast=async target=>target.evaluate(el=>{
+   const s=getComputedStyle(el),luminance=rgb=>rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+   const a=luminance(s.color),b=luminance(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  });
+  const theme=async value=>page.locator("#theme").evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event("change",{bubbles:true}));},value);
+  for(const scheme of ["dark","light","neutral"]){await theme(scheme);for(const id of ["back","print","check"]){
+   const target=page.locator("#experience-production-"+id);await target.click();assert.equal(await target.getAttribute("aria-pressed"),"true");assert.ok(await contrast(target)>=4.5,scheme+" selected "+id);
+   if(width>600){await target.hover();assert.ok(await contrast(target)>=4.5,scheme+" hovered "+id);await target.focus();assert.ok(await contrast(target)>=4.5,scheme+" focused "+id);}
+  }}
+  await theme("dark");await page.locator("#experience-production-back").click();await choose("share");
   await choose("edit");assert.ok(await page.locator("#psd-layer-mode").isVisible());
   await choose("archive");const pending=page.waitForEvent("download");await page.locator("#export-complete").click();
   const file=await pending,doc=JSON.parse(await readFile(await file.path(),"utf8"));assert.equal(doc.format,"inklith.document");assert.ok(doc.artwork);
