@@ -181,6 +181,65 @@ export function measureSemanticSources(svg,elements,owners=new Map(),materials={
  return {records,excluded};
 }
 
+// Read-only source-fill evidence. Sample each operand in its own artboard envelope;
+// zero hits are not proof of disjoint contours or visibility. No stroke/alpha/compositing inference.
+export const SEMANTIC_FILL_GRID=16,SEMANTIC_FILL_NEIGHBORS=16,SEMANTIC_FILL_COMPLEXITY=4000;
+export function sampleSemanticFillPair(a,b){
+ const A=spatialBox(a?.bounds),B=spatialBox(b?.bounds);
+ if(typeof a?.contains!=="function"||typeof b?.contains!=="function"||!A.width||!A.height||!B.width||!B.height)throw Error("Positive fill envelopes required.");
+ const n=SEMANTIC_FILL_GRID;
+ function direction(box,own,other,otherBox){
+  let inside=0,shared=0,calls=0;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const p={x:box.x+(x+.5)*box.width/n,y:box.y+(y+.5)*box.height/n};
+   calls++;if(!own(p))continue;inside++;
+   if(p.x>=otherBox.x&&p.x<=otherBox.x+otherBox.width&&p.y>=otherBox.y&&p.y<=otherBox.y+otherBox.height){calls++;if(other(p))shared++;}
+  }
+  return {inside,shared,coverage:inside?shared/inside:null,calls};
+ }
+ return {method:"sampled-source-fill",grid:n,anchor:direction(A,a.contains,b.contains,B),neighbor:direction(B,b.contains,a.contains,A)};
+}
+// Reuse the existing measured source list and affine convention; never measure excluded sources.
+export function measureSemanticFillEvidence(svg,elements,neighborhood,shapePath){
+ if(!svg?.isConnected||typeof shapePath!=="function"||!Array.isArray(elements)||elements.length>4096||!Array.isArray(neighborhood?.neighbors)||neighborhood.neighbors.length>SEMANTIC_FILL_NEIGHBORS)throw Error("Source-fill evidence budget or adapter unavailable.");
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=1;const context=canvas.getContext("2d");if(!context)throw Error("Source-fill canvas unavailable.");
+ const root=svg.getScreenCTM(),arr=m=>[m.a,m.b,m.c,m.d,m.e,m.f];
+ if(!root)throw Error("Source coordinate system unavailable.");
+ const base=inverse(arr(root)),byId=new Map(elements.map(el=>[el.id,el])),cache=new Map();
+ function operand(record){
+  if(cache.has(record.id))return cache.get(record.id);
+  let out={reason:"unsupported-source-fill"};
+  try{
+   const el=byId.get(record.id);
+   if(!el||!svg.contains(el)||!["path","rect","circle","ellipse","polygon"].includes(el.localName))throw Error("unsupported-geometry");
+   if(!record.bounds.width||!record.bounds.height)throw Error("degenerate-envelope");
+   if((el.getAttribute("d")||"").length>SEMANTIC_FILL_COMPLEXITY||(el.getAttribute("points")||"").length>SEMANTIC_FILL_COMPLEXITY)throw Error("complexity-budget");
+   let fill=null,fillOpacity=null,fillRule=null;
+   for(let p=el;p;p=p.parentElement){
+    if(p.hasAttribute("mask")||p.hasAttribute("clip-path")||p.hasAttribute("filter")||p.hasAttribute("data-vf-owner")||p.getAttribute("display")==="none"||["hidden","collapse"].includes(p.getAttribute("visibility"))||Number(p.getAttribute("opacity")??1)<=0)throw Error("excluded-source");
+    if(fill===null&&p.hasAttribute("fill"))fill=p.getAttribute("fill").trim();
+    if(fillOpacity===null&&p.hasAttribute("fill-opacity"))fillOpacity=Number(p.getAttribute("fill-opacity"));
+    if(fillRule===null&&p.hasAttribute("fill-rule"))fillRule=p.getAttribute("fill-rule").trim();
+    if(p===svg)break;
+   }
+   if(!rgb(fill??"#000000")||fillOpacity!==null&&(!Number.isFinite(fillOpacity)||fillOpacity<=0))throw Error("non-solid-or-invisible-fill");
+   const screen=el.getScreenCTM();if(!screen)throw Error("unmeasurable-transform");
+   const local=inverse(multiply(base,arr(screen)));
+   if(!local.every(Number.isFinite))throw Error("unmeasurable-transform");
+   if(fillRule!==null&&!["nonzero","evenodd"].includes(fillRule))throw Error("unsupported-fill-rule");
+   let path;try{path=new Path2D(shapePath(el));}catch{throw Error("unsupported-source-path");}
+   out={bounds:record.bounds,contains:p=>{const q=apply(local,p);return context.isPointInPath(path,q.x,q.y,fillRule??"nonzero");}};
+  }catch(e){out={reason:e.message||"unsupported-source-fill"};}
+  cache.set(record.id,out);return out;
+ }
+ const anchor=operand(neighborhood.anchor);
+ return neighborhood.neighbors.map(item=>{
+  const other=operand(item);
+  if(anchor.reason||other.reason)return {id:item.id,reason:anchor.reason?"anchor: "+anchor.reason:"neighbor: "+other.reason};
+  try{return {id:item.id,...sampleSemanticFillPair(anchor,other)};}catch(e){return {id:item.id,reason:"fill-sampling-unavailable: "+String(e?.name||"Error").slice(0,60)};}
+ });
+}
+
 // SOI-04 v1: conservative complete-link proposals. Scores are heuristic affinities, not probabilities.
 export const SEMANTIC_GROUPING_VERSION=1;
 export function semanticAffinity(a,b){

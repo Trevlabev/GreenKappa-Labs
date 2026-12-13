@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import {verifyUnifiedRoundtrip} from "./unified-roundtrip-browser.mjs";
 const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
  const context=await browser.newContext({viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true});
@@ -50,5 +51,6 @@ try{
  assert.notEqual(doc.placements[0].rotation,doc.placements[1].rotation);
  await mkdir("/tmp/inklith-body-touch",{recursive:true});
  await page.screenshot({path:"/tmp/inklith-body-touch/tablet.png",fullPage:true});
+ await verifyUnifiedRoundtrip(page);
  assert.deepEqual(errors,[]);console.log("Body Studio tablet import, independent duplicate, inch width/height, rotation and layout export PASS");
 }finally{await browser.close();}

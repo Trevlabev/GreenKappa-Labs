@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -902,12 +902,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const owners=new Map(logicalRegistry(svg).groups.flatMap(g=>g.members.map(id=>[id,g.id])));
    const measured=measureSemanticSources(svg,regions(svg),owners,state.effects);
    const result=analyzeSemanticNeighborhood(measured.records,selected),names=new Map(regions(svg).map(el=>[el.id,label(el)]));
+   let fillEvidence;try{fillEvidence=new Map(measureSemanticFillEvidence(svg,regions(svg),result,shapePath).map(x=>[x.id,x]));}catch{fillEvidence=new Map();}
    spatialSnapshot={svg:state.svg,effects:state.effects,id:selected,project:state.id};
    $("logical-spatial-status").textContent="Envelope evidence for "+(names.get(selected)||selected)+" · "+result.sourceCount+" measured, "+measured.excluded.length+" excluded · "+result.neighbors.length+" of "+result.relationshipCount+" neighbors. Not a grouping decision.";
    for(const item of result.neighbors){
     const line=document.createElement("div"),name=document.createElement("strong"),details=document.createElement("div");name.textContent=names.get(item.id)||item.id;
     details.textContent=item.relativePaintOrder+" in paint order · envelope overlap "+Math.round(item.envelopeOverlap*100)+"% · gap "+item.gap.toFixed(2)+" artboard units · "+item.envelopeContainment+(item.solidColorSimilarity===null?" · solid color unavailable":" · RGB similarity "+Math.round(item.solidColorSimilarity*100)+"%")+(item.owner?" · assigned logical member":" · unassigned");
-    details.className="hint";line.append(name,details);$("logical-spatial-results").append(line);
+    const fill=fillEvidence.get(item.id),sample=document.createElement("div");sample.className="hint";sample.dataset.semanticFill="true";
+    const pct=x=>x.coverage===null?"unresolved":Math.round(x.coverage*100)+"% ("+x.shared+"/"+x.inside+" samples)";
+    sample.textContent=fill&&!fill.reason?"Sampled source-fill coverage · selected "+pct(fill.anchor)+" · neighbor "+pct(fill.neighbor)+" · "+fill.grid+"×"+fill.grid+" per envelope; not rendered overlap or occlusion.":"Sampled source-fill unavailable · "+(fill?.reason||"measurement unavailable");
+    details.className="hint";line.append(name,details,sample);$("logical-spatial-results").append(line);
    }
   }catch(e){$("logical-spatial-status").textContent=e.message;}finally{host.remove();}
  };

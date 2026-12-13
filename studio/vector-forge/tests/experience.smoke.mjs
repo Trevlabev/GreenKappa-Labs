@@ -2,6 +2,8 @@ import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {verifyDocumentAtomicity} from "./document-atomicity-browser.mjs";
 import {verifyIndependentCopy} from "./independent-copy-browser.mjs";
+import {verifySemanticSyntheticBenchmark} from "./semantic-synthetic-browser.mjs";
+import {verifySemanticFill} from "./semantic-fill-browser.mjs";
 const browser=await chromium.launch({headless:true});
 try{
  for(const [width,height] of [[1366,900],[820,1180],[390,844],[320,568],[844,390]]){
@@ -12,7 +14,7 @@ try{
   if(width===1366)await page.addInitScript(()=>{const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),blobs=new Map();window.__testPreviewBlobs=blobs;URL.createObjectURL=blob=>{const url=create(blob);if(blob.type==="image/svg+xml")blobs.set(url,blob);return url;};URL.revokeObjectURL=url=>{blobs.delete(url);return revoke(url);};});
   await page.goto("http://127.0.0.1:8765/index.html");
   await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
-  if(width===1366)await verifyDocumentAtomicity(page);
+  if(width===1366){await verifyDocumentAtomicity(page);await verifySemanticSyntheticBenchmark(page);await verifySemanticFill(page);}
   assert.equal(await page.locator(".workspaces").isVisible(),false);
   assert.equal(await page.locator("#studio-inspector").isVisible(),false);
   const canvas=await page.locator("#viewport").boundingBox();
