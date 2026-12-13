@@ -546,3 +546,24 @@ body.experience[data-active-panel=ai] .experience-director-intro[hidden]{display
  body.experience[data-active-panel=ai] .inspector section[data-panel=ai]>.experience-director-workflow{grid-column:2;margin:0}
  body.experience[data-active-panel=ai] .task-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* Home dashboard and asset catalog reuse the current project and asset engines. */
+body.experience .experience-home-tabs:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
+body.experience .experience-home-workspaces:not([hidden]){margin:18px 0}
+body.experience .experience-home-workspaces h2{font-size:15px;margin:0 0 8px}
+body.experience .experience-home-workspace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+body.experience .experience-home-workspace-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:flex-start;gap:5px;min-height:76px;padding:12px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;white-space:normal}
+body.experience .experience-home-workspace-card span{font-size:12px;font-weight:400;line-height:1.35;color:var(--muted)}
+body.experience .experience-home-workspace-card:hover{border-color:var(--experience-accent)}
+body.experience #assets-stage{background:var(--bg);padding:clamp(12px,3vw,32px)}
+body.experience #assets-stage .asset-stage-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+body.experience #assets-stage .asset-stage-grid article{display:flex;flex-direction:column;gap:8px}
+body.experience #assets-stage .asset-stage-grid article h2{margin:0;font-size:16px}
+body.experience #assets-stage .asset-preview:empty::after{content:"Choose a resource above to preview it"}
+body.experience .experience-asset-controls:not([hidden]){display:grid;gap:6px;min-width:0}
+body.experience .experience-asset-controls label{display:grid;gap:4px;min-width:0;font-size:12px}
+body.experience .experience-asset-controls select,body.experience .experience-asset-controls input,body.experience .experience-asset-controls button{min-height:44px;min-width:0;max-width:100%}
+body.experience .experience-asset-controls .hint{overflow-wrap:anywhere;margin:3px 0}
+body.experience .experience-assets-manage{min-height:44px}
+body.experience .experience-home-workspaces[hidden],body.experience .experience-asset-controls[hidden],body.experience .experience-assets-manage[hidden]{display:none!important}
+@media screen and (max-width:600px){body.experience .experience-home-tabs button{font-size:11px;padding:3px}body.experience .experience-home-workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -11,11 +11,13 @@ test("experience shell reaches all existing routes and illustration commands",()
  assert.equal(currentDestination("color"),"illustrate");assert.equal(currentDestination("materials"),"illustrate");
  assert.ok(!DESTINATIONS.some(d=>d.id==="motion"));
  assert.deepEqual(DESTINATIONS.map(d=>d.label),["Home","Illustrate"]);
- assert.deepEqual(HOME_TABS.map(t=>t.id),["projects","director","body"]);
- for(const [panel,tab] of [["project","projects"],["shared","projects"],["ai","director"],["body3d","body"],["placement","body"],["layers",null],["export",null]])assert.equal(homeTabForPanel(panel),tab,panel);
+ assert.deepEqual(HOME_TABS.map(t=>t.id),["projects","director","body","assets"]);
+ for(const [panel,tab] of [["project","projects"],["shared","projects"],["ai","director"],["body3d","body"],["placement","body"],["assets","assets"],["styles",null],["layers",null],["export",null]])assert.equal(homeTabForPanel(panel),tab,panel);
  for(const workspace of ["library","ai","body"])assert.equal(primaryDestination(workspace),"gallery");
  for(const workspace of ["studio","color","materials"])assert.equal(primaryDestination(workspace),"illustrate");
  assert.equal(primaryDestination("production"),"export");
+ assert.equal(primaryDestination("materials","assets"),"gallery");assert.equal(primaryDestination("materials","styles"),"illustrate");
+ for(const tab of HOME_TABS)for(const panel of tab.panels)assert.equal(primaryDestination(Object.keys(WORKSPACES).find(w=>WORKSPACES[w].panels.includes(panel)),panel),"gallery");
 });
 test("candidate is packaged, explicit and reversible",()=>{
  const prepare=readFileSync(new URL("../worker/prepare.mjs",import.meta.url),"utf8");

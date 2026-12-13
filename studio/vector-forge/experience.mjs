@@ -7,10 +7,11 @@ export const DESTINATIONS=Object.freeze([
 export const HOME_TABS=Object.freeze([
  {id:"projects",label:"Projects",panel:"project",panels:["project","shared"]},
  {id:"director",label:"Director",panel:"ai",panels:["ai"]},
- {id:"body",label:"Body Studio",panel:"body3d",panels:["body3d","placement"]}
+ {id:"body",label:"Body Studio",panel:"body3d",panels:["body3d","placement"]},
+ {id:"assets",label:"Assets",panel:"assets",panels:["assets"]}
 ]);
 export function homeTabForPanel(panel){return HOME_TABS.find(tab=>tab.panels.includes(panel))?.id||null;}
-export function primaryDestination(workspace){const dest=currentDestination(workspace);return ["gallery","director","body"].includes(dest)?"gallery":dest;}
+export function primaryDestination(workspace,panel){if(homeTabForPanel(panel))return "gallery";const dest=currentDestination(workspace);return ["gallery","director","body"].includes(dest)?"gallery":dest;}
 // Motion is intentionally not exposed before an integrated engine exists.
 export const TOOL_GROUPS=Object.freeze([
  {label:"Select & transform",items:[["Select","select-mode"],["Transform","move-mode"],["Edit nodes","nodes-mode"]]},
@@ -18,8 +19,8 @@ export const TOOL_GROUPS=Object.freeze([
  {label:"Construct & navigate",items:[["Add shape","add-shape"],["Pan canvas","pan-mode"]]}
 ]);
 export const PANEL_GROUPS=Object.freeze([
- {label:"Artwork",items:[["Layers & objects","layers"],["Brush library","brush"],["Color","color"],["Materials","styles"],["Linework","linework"],["Geometry","geometry"],["Trace image","trace"],["Assets","assets"]]},
- {label:"Home",items:[["Projects","project"],["Shared library","shared"],["Send to Director","ai"],["Body Studio","body3d"],["Photo mockup","placement"]]},
+ {label:"Artwork",items:[["Layers & objects","layers"],["Brush library","brush"],["Color","color"],["Materials","styles"],["Linework","linework"],["Geometry","geometry"],["Trace image","trace"]]},
+ {label:"Home",items:[["Projects","project"],["Shared library","shared"],["Send to Director","ai"],["Body Studio","body3d"],["Photo mockup","placement"],["Asset library","assets"]]},
  {label:"Prepare & export",items:[["Export formats","export"],["Print size","print"],["Tattoo preflight","preflight"]]}
 ]);
 export function currentDestination(workspace){
@@ -169,14 +170,14 @@ export function installExperience(doc=document){
  for(const tab of HOME_TABS){const b=button(tab.label,()=>route(tab.panel,tab.id==="director",tab.id==="director"));b.dataset.homeTab=tab.id;b.setAttribute("aria-pressed","false");homeButtons.set(tab.id,b);homeNav.append(b);}
  function syncHomeNavigation(){
   const enabled=body.classList.contains("experience"),tab=enabled?homeTabForPanel(body.dataset.activePanel):null;
-  homeNav.hidden=!tab;bar.classList.toggle("experience-home-bar",!!tab);bar.classList.toggle("experience-home-projects",tab==="projects");
+  homeNav.hidden=!tab;bar.classList.toggle("experience-home-bar",!!tab);bar.classList.toggle("experience-home-projects",tab==="projects"||tab==="assets");
   for(const [id,b] of homeButtons){b.setAttribute("aria-pressed",String(id===tab));b.setAttribute("aria-current",id===tab?"page":"false");}
  }
  const tools=menu("experience-tools","Tools");
  for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
- for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,true,["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
+ for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
  function chooseActions(id){if(!actionGroups.has(id))return;for(const [key,group] of actionGroups){group.hidden=key!==id;actionButtons.get(key).setAttribute("aria-pressed",String(key===id));}}
@@ -422,7 +423,41 @@ export function installExperience(doc=document){
   activeName.textContent=$("project-heading").textContent;activeStatus.textContent=$("save-state").textContent;
   const records=[...$("library").querySelectorAll("[data-project-name]")],shown=records.filter(row=>!row.hidden).length;
   galleryCount.textContent=shown+" saved "+(shown===1?"project":"projects")+(shown!==records.length?" of "+records.length:"");
+  homeWorkspaces.hidden=!enabled;
  }
+ const homeWorkspaces=make("section","experience-home-workspaces");homeWorkspaces.id="experience-home-workspaces";homeWorkspaces.hidden=true;
+ homeWorkspaces.append(make("h2","","Creative workspaces"));
+ const homeCards=make("div","experience-home-workspace-grid");
+ for(const [name,description,panel,show,full] of [
+  ["Director","Develop briefs and review creative proposals.","ai",true,true],
+  ["Body Studio","Place artwork on anatomy or a private photo.","body3d",false,false],
+  ["Asset library","Browse and apply reusable creative resources.","assets",false,false],
+  ["Production","Inspect, print and export the current artwork.","export",true,true]
+ ]){
+  const card=button("",()=>route(panel,show,full),"experience-home-workspace-card");
+  card.dataset.homeWorkspace=panel;card.append(make("strong","",name),make("span","",description));homeCards.append(card);
+ }
+ homeWorkspaces.append(homeCards);galleryCount.before(homeWorkspaces);
+ // Reuse the original asset controls and previews. The classic shell restores
+ // their original locations. Collection administration stays in its original panel.
+ const assetStage=$("assets-stage"),assetHeader=assetStage.querySelector(".task-stage-header"),assetHeading=assetHeader.querySelector("h1"),assetHint=assetHeader.querySelector("p"),assetKicker=assetHeader.querySelector("small");
+ const assetCards=[...assetStage.querySelectorAll(".asset-stage-grid>article")];
+ const assetHosts=assetCards.map(card=>{const host=make("div","experience-asset-controls");host.hidden=true;card.querySelector(".asset-preview").before(host);return host;});
+ const assetManage=button("Manage collections",()=>{closeMenus();inspector(true);},"experience-assets-manage");assetManage.id="experience-assets-manage";assetManage.hidden=true;assetHeader.append(assetManage);
+ const assetSlots=[];
+ function assetSlot(node,host){if(!node)throw Error("Missing asset browser control");const marker=doc.createComment("asset browser control origin");node.before(marker);assetSlots.push({node,marker,host});}
+ const assetField=id=>$(id).closest("label");
+ for(const node of [$("asset-counts"),assetField("asset-search"),assetField("asset-kind"),assetField("asset-library"),$("asset-info"),$("asset-open"),$("asset-status")])assetSlot(node,assetHosts[0]);
+ for(const node of [assetField("core-pack"),$("core-load"),assetField("core-search"),assetField("core-item"),$("core-info"),$("core-use").parentElement,$("core-status")])assetSlot(node,assetHosts[1]);
+ function syncAssetHome(){
+  const enabled=body.classList.contains("experience"),active=enabled&&body.dataset.activePanel==="assets";
+  assetManage.hidden=!enabled;
+  for(const host of assetHosts)host.hidden=!active;
+  const words=enabled?["HOME / ASSETS","Asset library","Browse the studio collection or load a Core pack, preview a resource, then apply it to its workspace."]:["MATERIALS / ASSETS","Asset browser","Select an asset or load an Asset Core pack using the inspector."];
+  for(const [el,value] of [[assetKicker,words[0]],[assetHeading,words[1]],[assetHint,words[2]]])if(el.textContent!==value)el.textContent=value;
+  for(const {node,marker,host} of assetSlots){if(active){if(node.parentNode!==host)host.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
+ }
+
  // Six configurable shortcuts; every action is an allowlisted existing command.
  const quickHost=make("div","experience-shortcut-host");quickHost.hidden=true;doc.querySelector(".workspace").append(quickHost);
  const shortcut=menu("experience-shortcuts","Quick",quickHost);shortcut.s.setAttribute("aria-label","QuickMenu shortcuts (Q)");
@@ -518,7 +553,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience");
   for(const el of [directorIntro,brief,refPanel,artistic,workflowBox])el.hidden=!active;
   for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
-  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["project","shared","body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
+  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["project","shared","assets","body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
   if(active){
    if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
    for(const {node,host} of slots)if(node.parentNode!==host)host.append(node);
@@ -676,7 +711,7 @@ export function installExperience(doc=document){
  const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";account.append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
-  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace);
+  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace,body.dataset.activePanel);
   for(const b of bar.querySelectorAll("[data-destination]"))b.setAttribute("aria-current",b.dataset.destination===primary?"page":"false");
   for(const b of bar.querySelectorAll("[data-command]")){const src=$(b.dataset.command);b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",src?.getAttribute("aria-pressed")==="true"?"true":"false");}
   const active=Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true");
@@ -690,7 +725,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   syncArtTools(artwork,active);
   layers.setAttribute("aria-expanded",String(layersVisible()));
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -699,7 +734,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls","experience-distraction-free");focusExit.hidden=true;}
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});

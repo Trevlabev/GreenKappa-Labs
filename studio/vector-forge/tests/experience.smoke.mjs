@@ -109,9 +109,22 @@ try{
   assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await illustrate.getAttribute("aria-current"),"false");assert.ok(await page.locator("#experience-home-tabs").isVisible());
   assert.equal(await page.locator('[data-home-tab="projects"]').getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#experience-layers").isVisible(),false);
-  assert.equal(await page.locator("#experience-home-tabs button").count(),3);
+  assert.equal(await page.locator("#experience-home-tabs button").count(),4);
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);assert.equal(await direct.isVisible(),false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
+  assert.ok(await page.locator("#experience-home-workspaces").isVisible());
+  assert.equal(await page.locator("#experience-home-workspaces [data-home-workspace]").count(),4);
+  await page.locator('#experience-home-workspaces [data-home-workspace="assets"]').click();
+  assert.equal(await page.locator("body").getAttribute("data-active-panel"),"assets");
+  assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await page.locator('[data-home-tab="assets"]').getAttribute("aria-pressed"),"true");
+  assert.ok(await page.locator("#assets-stage").isVisible());assert.equal(await page.locator("#experience-layers").isVisible(),false);
+  for(const id of ["asset-search","asset-kind","asset-library","core-pack","core-load","core-search","core-item","core-use","core-download"]){assert.equal(await page.locator("#"+id).count(),1,"single source control "+id);assert.ok(await page.locator("#assets-stage #"+id).isVisible(),"visible asset control "+id);}
+  await page.locator("#asset-search").fill("unlikely-test-asset-name");assert.equal(await page.locator("#asset-library option").count(),1,"search filters existing asset selector");
+  await page.locator("#asset-search").fill("");
+  await page.locator('[data-home-tab="projects"]').click();
+  assert.equal(await page.locator('[data-panel="assets"] #asset-search').count(),1,"asset controls restore to original panel");
+  assert.ok(await page.locator("#experience-home-workspaces").isVisible());
+  assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"asset browsing leaves source unchanged");
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();
