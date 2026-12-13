@@ -82,6 +82,19 @@ test("password auth, same-origin login, expiry generation, logout and protected 
  assert.equal((await worker.fetch(motionPost("https://other.example.test"),env)).status,403);
  assert.equal((await worker.fetch(motionPost(),env)).status,503);
  assert.equal((await worker.fetch(motionPost(),{...env,OPENAI_API_KEY:"test-only-not-a-real-key"})).status,400);
+ // New organization route inherits exactly the same authentication/origin and provider configuration gates.
+ const organize=(body={},origin=site,sessionCookie=cookie)=>new Request(site+"/api/ai/motion-organize",{method:"POST",headers:{origin,cookie:sessionCookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ assert.equal((await worker.fetch(organize({},site,""),env)).status,401);
+ assert.equal((await worker.fetch(organize({},"https://other.example.test"),env)).status,403);
+ assert.equal((await worker.fetch(organize(),env)).status,503);
+ const aiEnv={...env,OPENAI_API_KEY:"test-only-not-a-real-key"};
+ assert.equal((await worker.fetch(organize(),aiEnv)).status,400);
+ const input={durationMs:4000,width:800,height:600,metadataConsent:true,includePreview:false,image:null,objects:[{id:"layer-00001",name:"Emblem",bounds:[0,0,100,100],pose:{x:0,y:0,rotation:0,scaleX:1,scaleY:1,opacity:1},role:"unknown",suggestion:"focal",family:"",policy:"free",visible:true,possibleWhiteField:false,eligible:true}]};
+ const response={summary:"Fixture",rows:[{id:"layer-00001",name:"Emblem",role:"focal",family:"Insignia",note:"Name evidence"}],suggestions:[]};const oldFetch=globalThis.fetch;let calls=0;
+ try{globalThis.fetch=async(url,opts)=>{calls++;assert.equal(url,"https://api.openai.com/v1/responses");const request=JSON.parse(opts.body);assert.equal(request.store,false);assert.equal(request.text.format.name,"inklith_motion_organization");assert.equal(request.input[1].content.length,1);return new Response(JSON.stringify({status:"completed",model:"mock",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(response)}]}]}),{headers:{"Content-Type":"application/json"}});};
+  assert.equal((await worker.fetch(organize({...input,metadataConsent:false}),aiEnv)).status,400);assert.equal(calls,0);
+  const result=await worker.fetch(organize(input),aiEnv);assert.equal(result.status,200);assert.deepEqual((await result.json()).proposal,response);assert.equal(calls,1);
+ }finally{globalThis.fetch=oldFetch;}
  assert.equal(await authorize(get("/",cookie),{...env,STUDIO_OWNER_PASSWORD:"test-only-rotated-owner-password"}),null);
  assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);

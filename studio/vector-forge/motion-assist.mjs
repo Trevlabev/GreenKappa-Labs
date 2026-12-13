@@ -10,7 +10,7 @@ import {BLOCK_EFFECTS,blockEffect,ownedTrackIds,PERSONALITIES,effectCategory} fr
 import {RECIPES,RECIPE_MAX_BYTES,validateRecipe,builtinRecipe,captureRecipe,applyRecipe} from "./motion-recipes.mjs";
 import {programEdit,programTarget,retimeProgram} from "./motion-program.mjs";
 import {detachProgram} from "./motion-scene.mjs";
-import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene} from "./motion-director.mjs";
+import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene,localMotionOrganization,canOrganizeMotionGroups,prepareOrganizationInput,validateOrganizationProposal,applyMotionOrganization,previewMotionOrganization} from "./motion-director.mjs";
 import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
 import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
@@ -26,6 +26,7 @@ const workspace=mountMotionWorkspace();
 const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage});
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
+let orgDraft=null,orgSuggestions=null,orgAbort=null;
 const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
@@ -36,6 +37,7 @@ const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwo
 function availability(){
  for(const b of document.querySelectorAll("#motion-workspaces button"))b.disabled=busy;
  for(const id of controls)$(id).disabled=busy||!session;
+ organizationAvailability();
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
  $("export-download").setAttribute("aria-disabled",String(busy||!exportedAnimation));$("export-share").disabled=busy||!exportedAnimation;
@@ -163,7 +165,7 @@ function refresh(){
 function install(next,initial,name){
  const probe=document.createElement("canvas");probe.width=probe.height=128;
  try{next.renderer(initial).render(probe,0);}finally{probe.width=probe.height=1;}
- stop();selectedBlock=null;artTarget="";discardRoute();clearMotionProposal("Ready for a new creative brief.");$("motion-ai-image").checked=false;for(const id of ["motion-ai-links","motion-ai-paths","motion-ai-camera"])$(id).checked=false;const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
+ stop();selectedBlock=null;artTarget="";clearOrganization("Ready to analyze the registered artwork.");$("org-ai-consent").checked=$("org-ai-image").checked=false;discardRoute();clearMotionProposal("Ready for a new creative brief.");$("motion-ai-image").checked=false;for(const id of ["motion-ai-links","motion-ai-paths","motion-ai-camera"])$(id).checked=false;const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
  $("source-name").textContent=filename;$("empty").hidden=true;canvas.hidden=false;
  playbackMessage("ready","Scene loaded. Diagnose playback to check source and displayed frames.");
  refresh();if(old&&old!==next)old.dispose();
@@ -206,6 +208,68 @@ function renderArtworkIntelligence(){
  const families=new Map();for(const a of analysis)if(a.family)families.set(a.family,(families.get(a.family)||0)+1);
  $("art-families").textContent=families.size?"Approved families: "+[...families].map(([f,n])=>f+" ("+n+")").join(" · "):"No approved semantic families yet.";
 }
+
+function clearOrganization(message){
+ orgDraft=null;orgSuggestions=null;$("org-review").hidden=true;$("org-rows").replaceChildren();$("org-suggestions").hidden=true;$("org-suggestion-list").replaceChildren();$("org-groups").checked=false;if(message)$("org-status").textContent=message;
+}
+function organizationAvailability(){
+ if((orgDraft&&(orgDraft.session!==session||orgDraft.before!==serialize()))||(orgSuggestions&&(orgSuggestions.session!==session||orgSuggestions.before!==serialize())))clearOrganization("Artwork or animation changed. Analyze again.");
+ const unavailable=busy||!session||!!aiPending;
+ $("org-local").disabled=$("org-ai-consent").disabled=unavailable;
+ $("org-ai-image").disabled=unavailable||!$("org-ai-consent").checked;
+ $("org-ai").disabled=unavailable||!$("org-ai-consent").checked||!!scene&&(scene.objects.filter(o=>o.kind==="layer").length>64||scene.durationMs<1000||scene.durationMs>30000);
+ $("org-apply").disabled=$("org-discard").disabled=unavailable||!orgDraft;
+ $("org-groups").disabled=unavailable||!orgDraft?.canGroup;
+ for(const el of $("org-rows").querySelectorAll("input,select"))el.disabled=unavailable;
+ for(const el of $("org-suggestion-list").querySelectorAll("button"))el.disabled=unavailable||!orgSuggestions;
+}
+function renderOrgSuggestions(items){
+ const list=$("org-suggestion-list");list.replaceChildren();$("org-suggestions").hidden=false;
+ if(!items.length){const p=document.createElement("p");p.className="hint";p.textContent="No eligible new motion suggestions. Existing motion, protection, visibility or clip duration may limit suggestions.";list.append(p);return;}
+ for(const item of items){const row=document.createElement("div"),title=document.createElement("strong"),desc=document.createElement("p"),button=document.createElement("button");
+  title.textContent=item.title;desc.className="hint";desc.textContent=item.summary+" · "+item.blocks.length+" editable blocks";button.type="button";button.textContent="Preview "+item.title;button.dataset.orgPreview="true";
+  button.onclick=()=>{if(!orgSuggestions||orgSuggestions.session!==session||orgSuggestions.before!==serialize()||busy||aiPending)return;try{const candidate=previewMotionOrganization(scene,item,session.whiteFields);session.validate(candidate.scene);stop();showMotionProposal({model:"organization"},{...candidate,localSuggestion:true},serialize(),session);workspace.activate("direct");motionAIStatus("Suggestion ready for preview. Apply to keep editable motion blocks.");availability();$("play").click();}catch(e){clearMotionProposal(e.message);availability();}};
+  row.append(title,desc,button);list.append(row);
+ }
+}
+function showOrganization(proposal,before,requestSession,source){
+ if(session!==requestSession||before!==serialize())throw Error("Artwork or animation changed. Analyze again.");
+ clearOrganization();orgDraft={session,before,proposal,local:source==="Local analysis",canGroup:canOrganizeMotionGroups(scene),fields:[]};
+ const root=$("org-rows"),byId=new Map(scene.objects.map(o=>[o.id,o]));
+ for(const item of proposal.rows){const o=byId.get(item.id),field=document.createElement("fieldset"),legend=document.createElement("legend"),include=document.createElement("input"),name=document.createElement("input"),role=document.createElement("select"),family=document.createElement("input"),note=document.createElement("p");
+  legend.textContent=o.name+" · "+o.id;include.type="checkbox";include.checked=true;name.type=family.type="text";name.maxLength=150;family.maxLength=60;name.value=item.name;family.value=item.family;role.replaceChildren(...ART_ROLES.map(r=>new Option(r,r)));role.value=item.role;
+  const label=(text,control)=>{const l=document.createElement("label");l.append(document.createTextNode(text+" "),control);return l;};
+  const includeLabel=label("Include reviewed changes",include);includeLabel.className="director-consent";note.className="hint";note.textContent=item.note;
+  field.append(legend,includeLabel,label("Name",name),label("Visual role",role),label("Semantic family",family),note);root.append(field);orgDraft.fields.push({id:item.id,include,name,role,family});
+ }
+ $("org-review").hidden=false;$("org-status").textContent=source+" · "+proposal.summary+" Review all proposed metadata. "+(orgDraft.canGroup?"Optional motion groups can be created.":"Existing motion hierarchy is preserved; families remain labels.");renderOrgSuggestions(proposal.suggestions);availability();
+}
+$("org-ai-consent").onchange=()=>{if(!$("org-ai-consent").checked)$("org-ai-image").checked=false;organizationAvailability();};
+$("org-local").onclick=()=>{if(!session||busy||aiPending)return;try{showOrganization(localMotionOrganization(scene,session.whiteFields),serialize(),session,"Local analysis");}catch(e){$("org-status").textContent=e.message;}};
+$("org-discard").onclick=()=>{clearOrganization("Organization discarded. Source and motion scene unchanged.");availability();};
+$("org-apply").onclick=()=>{if(!orgDraft||busy||aiPending)return;try{
+ const draft=orgDraft;if(draft.session!==session||draft.before!==serialize())throw Error("Artwork or animation changed. Analyze again.");
+ const rows=draft.fields.filter(f=>f.include.checked).map(f=>({id:f.id,name:f.name.value,role:f.role.value,family:f.family.value}));
+ const next=session.validate(applyMotionOrganization(scene,draft.before,rows,{createGroups:$("org-groups").checked})),proposed=draft.local?localMotionOrganization(next,session.whiteFields).suggestions:draft.proposal.suggestions;
+ const suggestions=[],blocked=[];for(const item of proposed){try{previewMotionOrganization(next,item,session.whiteFields);suggestions.push(item);}catch(e){blocked.push(item.title+": "+e.message);}}
+ clearOrganization();commitScene(next,"Reviewed organization applied. Source artwork and existing animation unchanged.");orgSuggestions={session,before:serialize(),items:suggestions};$("org-status").textContent=rows.length+" reviewed layers applied. "+(blocked.length?blocked.length+" suggestions no longer fit the approved scene: "+blocked.join(" · ")+". ":"")+"Preview a suggestion, or analyze again.";renderOrgSuggestions(suggestions);availability();
+ }catch(e){$("org-status").textContent=e.message;}};
+$("org-cancel").onclick=()=>orgAbort?.abort();
+$("org-ai").onclick=async()=>{
+ if(!session||busy||aiPending||!$("org-ai-consent").checked)return;
+ let sent=false;const before=serialize(),requestSession=session;stop();clearOrganization();busy=true;orgAbort=new AbortController();$("org-cancel").hidden=false;availability();
+ const timer=setTimeout(()=>orgAbort?.abort(),DIRECTOR_LIMITS.timeoutMs+15000);
+ try{
+  const includePreview=$("org-ai-image").checked,input=prepareOrganizationInput(scene,session.whiteFields,{metadataConsent:true,includePreview,image:includePreview?directorPreviewImage():null});
+  $("org-status").textContent="Requesting one reviewed organization proposal. Source artwork unchanged.";sent=true;
+  const response=await fetch("/api/ai/motion-organize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:orgAbort.signal}),data=await response.json();
+  if(!response.ok)throw Error(String(data.error||"Organization request failed.").slice(0,300));
+  if(orgAbort.signal.aborted)throw Error("Organization canceled.");
+  const proposal=validateOrganizationProposal(data.proposal,input);showOrganization(proposal,before,requestSession,"AI proposal · "+String(data.model||"configured model").slice(0,80));
+ }catch(e){clearOrganization((e.name==="AbortError"?"Stopped waiting for organization.":e.message)+(sent?" Provider may have billed the attempt. No automatic retry.":" No request sent."));}
+ finally{clearTimeout(timer);orgAbort=null;busy=false;$("org-cancel").hidden=true;$("org-ai-consent").checked=$("org-ai-image").checked=false;availability();}
+};
+
 $("art-target").onchange=()=>{artTarget=$("art-target").value;renderArtworkIntelligence();};
 $("art-use-suggestion").onclick=()=>{if(!session||busy)return;const a=analyzeArtwork(scene,session.whiteFields).find(x=>x.id===artTarget);if(!a)return;$("art-role").value=a.suggestion;if(!$("art-family").value&&a.suggestedFamily)$("art-family").value=a.suggestedFamily;};
 $("art-save").onclick=()=>{if(!session||busy)return;try{commitScene(setArtworkAnnotation(scene,{id:artTarget,role:$("art-role").value,policy:$("art-policy").value,family:$("art-family").value}),"Artwork guidance saved. AI protection applies to future proposals.");}catch(e){notice(e.message,true);}};
@@ -355,7 +419,7 @@ function showMotionProposal(data,candidate,before,requestSession){
  for(const l of candidate.links)detail(names.get(l.leader)+" → "+names.get(l.follower)+" · "+LINK_MODES.find(([id])=>id===l.mode)[1]+(l.mode==="spring"?" · weight "+l.weight+" / damping "+l.damping:l.mode==="lag"?" · "+l.delayMs+" ms":""));
  for(const r of candidate.paths)detail(names.get(r.target)+" · "+r.points.length+" route points · "+(r.closed?"return to start":"open path")+" · full clip");
  if(candidate.camera){const c=candidate.camera;detail("Camera · "+CAMERA_MOVES.find(([id])=>id===c.move)[1]+" · "+CAMERA_FRAMES.find(([id])=>id===c.frame)[1]+" · strength "+c.strength+"% · focus "+(names.get(c.focus)||"artboard center")+" · "+c.depth.length+" depth changes");}
- $("motion-ai-usage").textContent=candidate.localTest?"Local test · no API request":"Model: "+String(data.model||"configured model").slice(0,120)+(Number.isInteger(data.usage?.input_tokens)&&Number.isInteger(data.usage?.output_tokens)?" · "+data.usage.input_tokens+" input / "+data.usage.output_tokens+" output tokens.":" · Token usage unavailable.");
+ $("motion-ai-usage").textContent=candidate.localTest?"Local test · no API request":candidate.localSuggestion?"Editable suggestion · no additional API request":"Model: "+String(data.model||"configured model").slice(0,120)+(Number.isInteger(data.usage?.input_tokens)&&Number.isInteger(data.usage?.output_tokens)?" · "+data.usage.input_tokens+" input / "+data.usage.output_tokens+" output tokens.":" · Token usage unavailable.");
  $("motion-ai-scrub").max=scene.durationMs;$("motion-ai-view").value="candidate";$("motion-ai-review").hidden=false;seek(0);
 }
 $("motion-ai-brief").addEventListener("input",availability);
@@ -397,7 +461,7 @@ $("motion-ai-generate").onclick=async()=>{
  }catch(e){clearMotionProposal((e.name==="AbortError"?"Stopped waiting for the proposal.":e.message)+(sent?" The provider may have billed the attempt. No automatic retry.":" Original animation unchanged."));}
  finally{clearTimeout(timer);aiAbort=null;busy=false;$("motion-ai-cancel").hidden=true;availability();if(aiPending)$("play").click();}
 };
-$("motion-ai-accept").onclick=()=>{if(!aiPending||busy||aiPending.localTest)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;if((!p.visual.visible||!p.visual.motion||!p.visual.different)&&!confirm("The sampled preview shows no visible new animation. Apply this proposal anyway?"))return;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
+$("motion-ai-accept").onclick=()=>{if(!aiPending||busy||aiPending.localTest)return;if(aiPending.session!==session||aiPending.before!==serialize()){clearMotionProposal("Animation changed; generate a new proposal.");availability();return;}const p=aiPending;if((!p.visual.visible||!p.visual.motion||!p.visual.different)&&!confirm("The sampled preview shows no visible new animation. Apply this proposal anyway?"))return;clearMotionProposal("Applied to editable motion blocks.");try{selectedBlock=null;activeObject=p.targets[0]||activeObject;let next=p.scene;if($("motion-ai-adopt-roles").checked){for(const r of p.roles){if(next.objects.some(o=>o.id===r.target&&o.kind==="layer")&&artworkAnnotation(next,r.target).role==="unknown"){next=setArtworkAnnotation(next,{...artworkAnnotation(next,r.target),role:r.role});}}}commitScene(next,p.localSuggestion?"Suggested choreography applied. Undo restores previous animation.":"AI choreography applied. Undo restores previous animation.",true);}catch(e){motionAIStatus(e.message);}availability();};
 $("motion-ai-discard").onclick=()=>{clearMotionProposal("Proposal discarded. Original animation unchanged.");availability();};
 for(const [id,opts,initial] of [["compose-in",ENTRANCES,"fade"],["compose-mid",MOVEMENTS,"living"],["compose-out",EXITS,"fade"]]){$(id).replaceChildren(...opts.map(([key,label])=>new Option(label,key)));$(id).value=initial;}
 function composerOptions(){const target=$("composer-target").value;return {target:target==="selected"?($("preset-target").value||"whole"):target,entrance:$("compose-in").value,movement:$("compose-mid").value,exit:$("compose-out").value,pacing:$("compose-pace").value,repeats:Number($("compose-repeat").value),direction:$("compose-direction").value,strength:Number($("preset-strength").value),stagger:$("compose-stagger").checked};}
