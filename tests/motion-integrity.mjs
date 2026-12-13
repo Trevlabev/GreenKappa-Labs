@@ -45,11 +45,28 @@ for(const [file,hash] of [['assets/motion/TA_D20_Concept.glb','d70393455576f3963
 new Function(fs.readFileSync('assets/motion/d20-viewer.js','utf8'));
 
 // Short product arrivals: verify exact media and early-loading markup.
-for(const [id,hash] of Object.entries({"agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
-const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/worlds/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/"];
-for(const route of arrivalRoutes){const html=fs.readFileSync(route.slice(1)+'index.html','utf8');assert.equal((html.match(/data-arrival="/g)||[]).length,1,route+' arrival markup');assert.match(html,/<body\b[^>]*>\s*<script src="\/assets\/motion\/arrival\/arrival\.js\?v=4"/);assert.ok(/\/assets\/motion\/arrival\/arrival\.css\?v=[12]/.test(html));}
+for(const [id,hash] of Object.entries({"finite":"d9f587fa1610bda1d2cb9a17c724d697de7a7ddd32edad3ceaba53a26f47dc98","agent-fault":"c09eb516d2a37f0570afc025c91ac9ff8f1e02d08506f40774d434d6c154dd1b","inklith":"2bd85b47a1b0ff699e1e9379ff7a3f454084686bbef224c0524cb649f35ffeba","kappadex":"d9ec25813870f4484c8170a58a7895af2905edb79d2eb9a340cd2be27a1b918e","tablearc":"4b49466479069357987f1f0bc2ed9619275555b698805c0cb024207759429e30"})){const media=fs.readFileSync('assets/motion/arrival/'+id+'-arrival.mp4');assert.equal(createHash('sha256').update(media).digest('hex'),hash,id+' arrival checksum');assert.equal(media.toString('ascii',4,8),'ftyp');assert.ok(media.length<250000);}
+const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/tools/kappadex/","/card-games/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/"];
+const v5Routes=new Set(["/worlds/sourcebooks/","/worlds/adventures/","/worlds/finite/"]);
+for(const route of arrivalRoutes){
+  const html=fs.readFileSync(route.slice(1)+'index.html','utf8');
+  assert.equal((html.match(/data-arrival="/g)||[]).length,1,route+' arrival markup');
+  assert.equal((html.match(/data-intro="/g)||[]).length,0,route+' unexpected competing intro');
+  const firstScript=html.match(/<body\b[^>]*>\s*(<script\b[^>]*>)/)?.[1]||'';
+  assert.ok(firstScript.includes('src="/assets/motion/arrival/arrival.js?v='+(v5Routes.has(route)?5:4)+'"'),route+' early shared controller');
+  assert.ok(/\/assets\/motion\/arrival\/arrival\.css\?v=[12]/.test(html),route+' shared stylesheet');
+  if(route==='/worlds/finite/'){assert.ok(firstScript.includes('data-arrival="finite"')&&firstScript.includes('data-clip="finite"'));assert.ok(!firstScript.includes('data-rate='));}
+}
+const worlds=fs.readFileSync('worlds/index.html','utf8');
+assert.equal((worlds.match(/data-arrival="/g)||[]).length,0);
+assert.equal((worlds.match(/data-intro="/g)||[]).length,1);
+const worldsIntro=worlds.match(/<body\b[^>]*>\s*(<script\b[^>]*>)/)?.[1]||'';
+for(const value of ['src="/assets/motion/arrival/branded-intro.js?v=3"','data-intro="worlds"','data-src="/assets/motion/arrival/worlds-the-first-page-v0.4.mp4"','data-seconds="9.6"','data-rate="3"','data-max-ms="3500"'])assert.ok(worldsIntro.includes(value),'Worlds branded intro: '+value);
+assert.ok(worlds.includes('/assets/motion/arrival/branded-intro.css?v=3'));
+assert.equal(fs.readFileSync('assets/motion/arrival/worlds-the-first-page-v0.4.mp4').toString('ascii',4,8),'ftyp');
+new Function(fs.readFileSync('assets/motion/arrival/branded-intro.js','utf8'));
 new Function(fs.readFileSync('assets/motion/arrival/arrival.js','utf8'));
-console.log('PASS: 24 curated subpage arrival integrations and four exact MP4 hashes.');
+console.log('PASS: 24 shared arrival integrations, one Worlds branded-film integration and five exact MP4 hashes.');
 
 for(const file of ["card-games/small-gods-large-debts/index.html","card-games/bi-panic/index.html","card-games/not-to-scale/index.html"]){const html=fs.readFileSync(file,'utf8');assert.ok(html.includes('/arrival/arrival.js?v=4'));}
 for(const [name,sha,size] of [['space-grotesk-latin.woff2','0f3474ee8af2f8253225f3b41bf79be986a1ae13',22288],['manrope-latin.woff2','f3122c17df2a36e4971193cc53c1ed8dba44f22f',24532]]){const data=fs.readFileSync('assets/brand/fonts/'+name);assert.equal(data.length,size);assert.equal(data.toString('ascii',0,4),'wOF2');assert.equal(createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex'),sha);}
@@ -58,7 +75,7 @@ console.log('PASS: original font blobs and license notices; three native game ar
 
 assert.ok(home.includes("refresh=navigationType==='reload'"));
 assert.ok(fs.readFileSync('assets/motion/arrival/arrival.js','utf8').includes("refresh=navigationType==='reload'"));
-console.log('PASS: refresh replay enabled on homepage and all 24 subpage integrations.');
+console.log('PASS: refresh replay enabled on homepage and shared subpage integrations.');
 
 assert.ok(fs.readFileSync('assets/motion/arrival/arrival.js','utf8').includes('!refresh&&!sectionEntry&&sessionStorage.getItem(key)'));
 console.log('PASS: cross-document section entries replay and preserve the fragment.');
