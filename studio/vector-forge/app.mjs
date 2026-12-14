@@ -18,7 +18,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
 import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
-import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers,applyReviewedLogicalGroups} from "./artistic-scene.mjs";
+import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers,logicalReferenceIndex,applyReviewedLogicalGroups} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
@@ -974,15 +974,23 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function refreshLogicalGroups(svg,preferred){
   refreshSemanticSpatial();
-  const registry=logicalRegistry(svg),picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalGroupRows(registry);
-  logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option("— ".repeat(g.depth)+g.name+" · "+g.kind,g.id)));
+  const registry=logicalRegistry(svg),picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalGroupRows(registry),refs=logicalReferenceIndex(registry),nameCounts=new Map();
+  for(const g of groups)nameCounts.set(g.name,(nameCounts.get(g.name)||0)+1);
+  const displayName=g=>g.name+(nameCounts.get(g.name)>1?" ["+g.id+"]":"");
+  logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option("— ".repeat(g.depth)+displayName(g)+" · "+g.kind,g.id)));
   picker.value=groups.some(g=>g.id===prior)?prior:"";renderLogicalTree(groups,picker.value);
   const group=groups.find(g=>g.id===picker.value),key=group?JSON.stringify([state.id,group.id,group.name,group.kind,group.parentId??null]):null;
-  const members=group?logicalDescendantMembers(registry,group.id):[],parent=$("logical-parent"),currentParent=group?.parentId??"",oldParent=parent.value;
-  parent.replaceChildren(new Option("Top level / no parent",""),...groups.filter(g=>g.id!==group?.id).map(g=>new Option("— ".repeat(g.depth)+g.name,g.id)));
+  const ref=group?refs.object(group.id):null,members=ref?.descendantMembers??[],parent=$("logical-parent"),currentParent=group?.parentId??"",oldParent=parent.value;
+  parent.replaceChildren(new Option("Top level / no parent",""),...groups.filter(g=>g.id!==group?.id).map(g=>new Option("— ".repeat(g.depth)+displayName(g),g.id)));
   parent.value=preferred!==undefined||logicalDisplayKey!==key?currentParent:groups.some(g=>g.id===oldParent&&g.id!==group?.id)?oldParent:"";
   $("logical-status").textContent=group?members.length+" source regions ("+group.members.length+" direct) · paint order unchanged"+(members.length>48?" · showing first 48":""):groups.length+" logical objects · use Layers batch selection to create one.";
-  $("logical-members").replaceChildren(...members.slice(0,48).map(id=>{const item=document.createElement("div"),el=lookup(svg,id);item.textContent=el?label(el):id;return item;}));
+  $("logical-members").replaceChildren(...members.slice(0,48).map(id=>{const item=document.createElement("div"),el=lookup(svg,id),owner=refs.owner(id);item.textContent=(el?label(el):id)+" ["+id+"] · "+(owner?.object.id===group?.id?"direct":"descendant of "+(owner?displayName(owner.object):"unknown"));return item;}));
+  const owner=refs.owner(selected),ownerButton=$("logical-open-owner");ownerButton.disabled=!owner;
+  $("logical-owner-status").textContent=owner?"Selected region belongs to "+owner.path.map(displayName).join(" / ")+" ["+owner.object.id+"]":selected?"Selected region has no logical owner.":"Select a source region to locate its logical owner.";
+  $("logical-reference-status").textContent=ref?"Object ID: "+ref.object.id+" · "+ref.directMembers.length+" direct / "+ref.descendantMembers.length+" total regions · "+ref.children.length+" children. Artist-defined hierarchy, not paint order or motion parenting.":"Select a logical object to inspect its stable reference.";
+  const path=$("logical-reference-path");path.replaceChildren();
+  if(ref)for(const part of ref.path){const button=document.createElement("button");button.type="button";button.textContent=displayName(part);button.setAttribute("aria-label","Open semantic reference "+part.name+" ["+part.id+"]");button.dataset.semanticReference=part.id;button.disabled=part.id===ref.object.id;button.onclick=()=>{const current=parse(state.svg);try{logicalReferenceIndex(logicalRegistry(current)).object(part.id);refreshLogicalGroups(current,part.id);}catch(e){status(e.message);}};path.append(button);}
+  $("logical-select-direct").disabled=!ref?.directMembers.length;
   for(const id of ["logical-update","logical-replace","logical-delete","logical-select","logical-reparent","logical-wrap","logical-parent","logical-parent-name"])$(id).disabled=!group;
   if(group&&(preferred!==undefined||logicalDisplayKey!==key)){$("logical-name").value=group.name;$("logical-kind").value=group.kind;}logicalDisplayKey=key;
  }
@@ -1000,7 +1008,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("logical-update").onclick=()=>logicalAction("update");
  $("logical-replace").onclick=()=>logicalAction("update",true);
  $("logical-delete").onclick=()=>logicalAction("delete");
- $("logical-select").onclick=()=>{try{const svg=parse(state.svg),members=logicalDescendantMembers(logicalRegistry(svg),$("logical-group").value);if(!members.length)throw Error("Choose a logical object.");layerSet.clear();for(const id of members)layerSet.add(id);select(members[0]);drawTransforms();status(members.length+" logical member regions selected.");}catch(e){status(e.message);}};
+ $("logical-open-owner").onclick=()=>{try{const svg=parse(state.svg),owner=logicalReferenceIndex(logicalRegistry(svg)).owner(selected);if(!owner)throw Error("Selected region has no logical owner.");refreshLogicalGroups(svg,owner.object.id);}catch(e){status(e.message);}};
+ function selectLogicalReference(direct){try{const svg=parse(state.svg),ref=logicalReferenceIndex(logicalRegistry(svg)).object($("logical-group").value),members=direct?ref.directMembers:ref.descendantMembers;if(!members.length)throw Error("No source regions in this semantic scope.");layerSet.clear();for(const id of members)layerSet.add(id);select(members[0]);drawTransforms();status(members.length+(direct?" direct":" logical member")+" regions selected.");}catch(e){status(e.message);}}
+ $("logical-select").onclick=()=>selectLogicalReference(false);
+ $("logical-select-direct").onclick=()=>selectLogicalReference(true);
  function logicalHierarchyAction(wrap){
   try{
    const svg=parse(state.svg),registry=logicalRegistry(svg),id=$("logical-group").value,parentId=wrap?"soi-"+uid().slice(3):$("logical-parent").value||null;

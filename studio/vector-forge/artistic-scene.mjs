@@ -113,6 +113,19 @@ export function logicalDescendantMembers(value,id){
  visit(byId.get(id));return out;
 }
 
+// Exact references to existing artist-confirmed registry relationships. No inferred links or geometry changes.
+export function logicalReferenceIndex(value){
+ const v=validateLogicalGroups(value),{byId,children}=graph(v.groups),ownerByRegion=new Map();
+ for(const g of v.groups)for(const id of g.members)ownerByRegion.set(id,g.id);
+ const describe=id=>{const g=byId.get(id);return {id:g.id,name:g.name,kind:g.kind};};
+ const path=id=>{const out=[];for(let current=id;current!==null;current=byId.get(current).parentId??null)out.push(describe(current));return out.reverse();};
+ const descend=id=>{const out=[];const visit=g=>{out.push(...g.members);for(const child of children.get(g.id)||[])visit(child);};visit(byId.get(id));return out;};
+ return Object.freeze({
+  owner(region){if(!regionId(region))return null;const id=ownerByRegion.get(region);return id?{object:describe(id),path:path(id)}:null;},
+  object(id){if(!byId.has(id))throw Error("Unknown semantic object.");const g=byId.get(id);return {object:describe(id),path:path(id),parent:g.parentId??null,children:(children.get(id)||[]).map(c=>describe(c.id)),directMembers:[...g.members],descendantMembers:descend(id)};}
+ });
+}
+
 // Apply only reviewed new groups, atomically through existing registry validation.
 export function applyReviewedLogicalGroups(value,groups,available,proposed){
  let next=validateLogicalGroups(value);
