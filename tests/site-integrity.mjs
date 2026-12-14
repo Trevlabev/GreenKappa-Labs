@@ -114,6 +114,16 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(live.includes('Hark is going live.')||!live.includes('Previously announced')||!live.includes('Broadcast unverified'))fail('live/index.html','stale live programming label');
 }
 
+// Distinct editorial and library landing pages retain catalog entries and access boundaries.
+{
+ const work=html.get('work/index.html')||'',explore=html.get('discover/index.html')||'',journal=html.get('journal/index.html')||'';
+ if([...work.matchAll(/data-work-feature="([^"]+)"/g)].map(m=>m[1]).join(',')!=='inklith,agent-fault,tablearc')fail('work/index.html','case study hierarchy mismatch');
+ if((work.match(/<article hidden data-unlisted/g)||[]).length!==4||work.includes('tablearc-lite-candidate.grenkappa459.workers.dev')||work.includes('vector-forge-private.grenkappa459.workers.dev'))fail('work/index.html','work access scope changed');
+ if((explore.match(/data-product-id="/g)||[]).length!==12||!explore.includes('name="directory-layout" value="gallery" checked')||!explore.includes('name="directory-layout" value="list"'))fail('discover/index.html','directory inventory or layout selector missing');
+ if((journal.match(/data-note-type="/g)||[]).length!==5)fail('journal/index.html','editorial note inventory mismatch');
+ for(const [page,count] of [['worlds/sourcebooks/index.html',5],['worlds/adventures/index.html',4]]){const s=html.get(page)||'';if(!s.includes('gkl-library-world-library')||!s.includes('PUBLICATION & RIGHTS')||(s.match(/<article id="/g)||[]).length!==count)fail(page,'library inventory or rights notice mismatch');}
+}
+
 // Homepage hero carousel — keep ordered slide labels and tab controls synchronized.
 {
  const home=html.get('index.html')||'';
