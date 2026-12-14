@@ -24,6 +24,7 @@ try{
   await page.locator("#native-uv-list option").nth(1).waitFor({state:"attached",timeout:30000});
   await page.locator("#native-uv-duplicate").click();
   await page.locator("#native-uv-list option").nth(2).waitFor({state:"attached",timeout:30000});
+  await open("experience-body-tattoo");const resize=page.locator('[data-body-command="native-mode-stretch"]');assert.equal((await resize.textContent()).trim(),"Resize");assert.equal((await page.locator("#native-mode-stretch").textContent()).trim(),"Resize");await resize.click();assert.equal(await page.locator("#native-mode-stretch").getAttribute("aria-pressed"),"true");
   await open("experience-body-tattoo");await page.locator('[data-body-command="native-mode-rotate"]').click();
   assert.equal(await page.locator("#native-mode-rotate").getAttribute("aria-pressed"),"true");
   await open("experience-body-tattoo");await page.locator("#experience-body-tattoo button").filter({hasText:"Size & rotation"}).click();

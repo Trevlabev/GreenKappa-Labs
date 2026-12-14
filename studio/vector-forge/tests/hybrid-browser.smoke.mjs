@@ -44,7 +44,13 @@ try{
  await page.locator('[data-tab="layers"]').click();await rasterRow.click();const lock=rasterRow.locator("..").locator(".object-lock");await lock.click();
  await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  assert.equal(await lock.getAttribute("aria-pressed"),"true","local lock persists after reload");
- await rasterRow.click();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);await lock.click();
+ await rasterRow.click();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);
+ for(const id of ["layer-raster-opacity-slider","layer-raster-opacity","layer-raster-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),true,"locked raster opacity control "+id);
+ const lockedOpacity=await layer.getAttribute("opacity"),lockedPixels=await layer.getAttribute("href");
+ await page.evaluate(()=>{const field=document.getElementById("layer-raster-opacity");field.value=String(Number(field.value)===20?30:20);document.getElementById("layer-raster-opacity-apply").dispatchEvent(new MouseEvent("click",{bubbles:true}));});
+ assert.equal(await layer.getAttribute("opacity"),lockedOpacity,"locked raster opacity rejects dispatched action");assert.equal(await layer.getAttribute("href"),lockedPixels);
+ await lock.click();
+ for(const id of ["layer-raster-opacity-slider","layer-raster-opacity","layer-raster-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),false,"unlocked raster opacity control "+id);
  await page.locator('[data-workspace="production"]').click();await page.locator('[data-tab="export"]').click();
  const dl=page.waitForEvent("download");await page.locator("#export-transparent").click();const download=await dl;assert.match(download.suggestedFilename(),/transparent\.png$/);
  assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed.");

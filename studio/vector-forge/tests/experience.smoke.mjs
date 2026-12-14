@@ -81,12 +81,15 @@ try{
   await page.locator("#layer-opacity-value").fill("64");await page.locator("#layer-opacity-apply").click();assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64");
   const lockedRow=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')});
   await lockedRow.locator(".object-lock").click();assert.equal(await lockedRow.locator(".object-lock").getAttribute("aria-pressed"),"true");
-  await page.locator("#layer-opacity-value").fill("20");await page.locator("#layer-opacity-apply").click();assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","locked opacity cannot change");
+  for(const id of ["layer-opacity-slider","layer-opacity-value","layer-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),true,"locked vector opacity control "+id);
+  // Direct event dispatch deliberately bypasses disabled UI to retain commit-guard coverage.
+  await page.evaluate(()=>{document.getElementById("layer-opacity-value").value="20";document.getElementById("layer-opacity-apply").dispatchEvent(new MouseEvent("click",{bubbles:true}));});
+  assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","locked opacity cannot change even through a dispatched action");
   await page.evaluate(()=>document.getElementById("remove").click());assert.equal(await lockedRow.count(),1,"locked layer cannot be deleted");
   await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","history cannot mutate locked content");
   await lockedRow.locator(".object-lock").click();assert.equal(await lockedRow.locator(".object-lock").getAttribute("aria-pressed"),"false");
   const selectedLayerId=await page.locator('#object-list .object-row[aria-pressed="true"]').getAttribute("data-object-id"),live=page.locator('#stage [id="'+selectedLayerId+'"]'),opacitySlider=page.locator("#layer-opacity-slider");
-  assert.equal(await opacitySlider.isDisabled(),false);
+  for(const id of ["layer-opacity-slider","layer-opacity-value","layer-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),false,"unlocked vector opacity control "+id);
   await opacitySlider.evaluate(el=>{el.value="51";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="38";el.dispatchEvent(new Event("input",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.38");
   await opacitySlider.dispatchEvent("pointercancel");assert.equal(await live.getAttribute("opacity"),"0.64");
   await opacitySlider.evaluate(el=>{el.value="49";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="36";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.36");

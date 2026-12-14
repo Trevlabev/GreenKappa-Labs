@@ -11,6 +11,8 @@ try{
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="director"]').click();assert.equal(await page.locator('[data-home-tab="director"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
   await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
+  const creativeDirection=page.getByRole("textbox",{name:"Creative direction",exact:true});assert.equal(await creativeDirection.count(),1,"brief has a concise accessible name");assert.ok(await creativeDirection.isVisible());
+  assert.equal(await creativeDirection.getAttribute("aria-describedby"),"ai-budget ai-prompt-budget-note");assert.equal(await page.locator("#ai-prompt-budget-note").count(),1);assert.match(await page.locator("#ai-prompt-budget-note").textContent(),/8,000-character budget/);
   assert.equal(await page.locator("#experience-director-review-button").isDisabled(),true);
   assert.ok(await page.locator("#experience-director-intro").isVisible(),"dedicated creative workspace");
   assert.equal(await page.locator("#viewport").isVisible(),false,"brief preparation does not compete with artwork canvas");
