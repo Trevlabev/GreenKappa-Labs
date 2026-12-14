@@ -52,7 +52,22 @@ try{
   await open("experience-shortcuts");
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
-  await page.locator('#experience-shortcuts [data-slot="1"]').click();
+  // IKX-04: opening or cancelling the chooser is view-only; each choice is one command.
+  const shapeDialog=page.getByRole("dialog",{name:"Add shape",exact:true});
+  const sourceWithoutUI=()=>page.locator("#stage svg").evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll("[data-vf-transform-overlay],[data-vf-node-overlay]").forEach(n=>n.remove());copy.querySelectorAll(".vf-selected").forEach(n=>{n.classList.remove("vf-selected");if(!n.getAttribute("class"))n.removeAttribute("class");});return copy.outerHTML;});
+  const shapeSource=await sourceWithoutUI(),shapeCount=await page.locator("#object-list .object-row").count();
+  await page.locator('#experience-shortcuts [data-slot="1"]').click();await shapeDialog.waitFor({state:"visible"});assert.equal(await sourceWithoutUI(),shapeSource,"opening chooser is view-only");
+  const shapeBounds=await shapeDialog.boundingBox();assert.ok(shapeBounds&&shapeBounds.x>=0&&shapeBounds.y>=0&&shapeBounds.x+shapeBounds.width<=width+1&&shapeBounds.y+shapeBounds.height<=height+1,"shape chooser fits viewport");
+  await page.keyboard.press("d");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","modal owns keyboard input");
+  await page.keyboard.press("Escape");await shapeDialog.waitFor({state:"hidden"});assert.equal(await sourceWithoutUI(),shapeSource,"Escape leaves artwork unchanged");
+  await page.evaluate(()=>document.getElementById("add-shape").click());await shapeDialog.getByRole("button",{name:"Cancel",exact:true}).click();assert.equal(await sourceWithoutUI(),shapeSource,"Cancel leaves artwork unchanged");
+  if(width===1366){for(const [name,tag] of [["Circle","circle"],["Rectangle","rect"],["Triangle","polygon"]]){
+   await page.evaluate(()=>document.getElementById("add-shape").click());await shapeDialog.getByRole("button",{name,exact:true}).click();assert.equal(await page.locator("#object-list .object-row").count(),shapeCount+1);
+   const added=await page.locator("#regions").inputValue();assert.match(added,/^vf-/);assert.equal(await page.locator('#stage [id="'+added+'"]').evaluate(el=>el.localName),tag);
+   await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await sourceWithoutUI(),shapeSource,"one undo restores pre-insertion source");
+   await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await page.locator('#stage [id="'+added+'"]').count(),1,"redo retains identity");await page.evaluate(()=>document.getElementById("undo").click());
+  }}
+  await page.evaluate(()=>document.getElementById("add-shape").click());await shapeDialog.getByRole("button",{name:"Ellipse",exact:true}).click();assert.equal(await page.locator("#object-list .object-row").count(),shapeCount+1);
   assert.ok(await page.locator("#selection-bar").isVisible());await page.locator("#selection-all").click();assert.ok(parseInt(await page.locator("#selection-count").textContent())>0);await page.locator("#selection-transform").click();assert.ok(await page.locator("#transform-bar").isVisible());assert.equal(await page.locator("#selection-bar").isVisible(),false);
   // IKX-11: Transform and rail have separate layout tracks; Fit remains a view-only operation.
   const beforeFit=await page.locator("#stage svg").evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll("[data-vf-transform-overlay],[data-vf-node-overlay]").forEach(n=>n.remove());return copy.outerHTML;});

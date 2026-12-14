@@ -12,7 +12,8 @@ try{
  // Poll through locators rather than CSP-blocked string evaluation.
  const untilCount=async predicate=>{const deadline=Date.now()+8000;while(Date.now()<deadline){if(predicate(await count()))return;await page.waitForTimeout(50);}assert.fail("Continuous gesture did not reach expected layer count; actual "+await count());};
  const initial=await count();
- await page.evaluate(()=>document.getElementById("add-shape").click());
+ const addEllipse=async()=>{await page.evaluate(()=>document.getElementById("add-shape").click());await page.getByRole("dialog",{name:"Add shape",exact:true}).getByRole("button",{name:"Ellipse",exact:true}).tap();};
+ await addEllipse();
  assert.equal(await count(),initial+1);
  await page.keyboard.press("d");assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
  const cdp=await context.newCDPSession(page);
@@ -25,7 +26,7 @@ try{
  await tap([[-24,0],[24,0]]);assert.equal(await count(),initial,"two-finger undo");assert.match(await page.locator("#status").textContent(),/two-finger tap/);
  await tap([[-30,0],[0,0],[30,0]]);assert.equal(await count(),initial+1,"three-finger redo");assert.match(await page.locator("#status").textContent(),/three-finger tap/);
  // Hold twice, release without an extra transaction, then repeat redo.
- await page.evaluate(()=>{document.getElementById("add-shape").click();document.getElementById("add-shape").click();});assert.equal(await count(),initial+3);
+ await addEllipse();await addEllipse();assert.equal(await count(),initial+3);
  await touch("touchStart",await pts([[-24,0],[24,0]]));
  await untilCount(n=>n<=initial+1);
  await touch("touchEnd",[]);const heldUndoCount=await count();assert.ok(heldUndoCount<=initial+1);await page.waitForTimeout(350);assert.equal(await count(),heldUndoCount,"release stops undo repetition");

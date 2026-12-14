@@ -738,7 +738,7 @@ export function installExperience(doc=document){
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});
- doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&body.classList.contains("experience-distraction-free")){setDistractionFree(false);e.preventDefault();return;}if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
+ doc.addEventListener("keydown",e=>{if($("shape-picker-dialog").open)return;if(e.key==="Escape"&&body.classList.contains("experience-distraction-free")){setDistractionFree(false);e.preventDefault();return;}if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
   const key=e.key.toLowerCase();
   if(key==="q"){e.preventDefault();const wasOpen=shortcut.d.open;closeMenus();shortcut.d.open=!wasOpen;if(!wasOpen)shortcut.s.focus();return;}
   const keys={v:"select-mode",d:"draw-mode",b:"brush-mode",e:"erase-mode",t:"move-mode",n:"nodes-mode",h:"pan-mode"};
