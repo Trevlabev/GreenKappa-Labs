@@ -68,5 +68,51 @@ export async function verifyUnifiedRoundtrip(page){
  assert.deepEqual(await downloadJSON("native-uv-save"),anatomy,"rendered Body Studio restores exact placement data and artwork bytes");
  await route("production","export");
  assert.deepEqual(await downloadJSON("export-complete"),restored,"reload preserves the full envelope");
+ // CI-01D: a delayed local layout file belongs to the project that started the import.
+ await route("body","body3d");
+ await page.locator("#native-save-state").filter({hasText:/Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});
+ const subset={...anatomy,placements:anatomy.placements.slice(0,1)};
+ await page.evaluate(()=>{
+  const originalText=File.prototype.text;
+  window.__layoutReadStarted=false;
+  File.prototype.text=function(){
+   if(this.name!=="delayed-layout.json")return originalText.call(this);
+   window.__layoutReadStarted=true;
+   return new Promise((resolve,reject)=>{window.__releaseLayoutRead=()=>{File.prototype.text=originalText;originalText.call(this).then(resolve,reject);};});
+  };
+ });
+ await page.locator("#native-uv-import").setInputFiles({name:"delayed-layout.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(subset))});
+ const deadline=Date.now()+10000;
+ while(!await page.evaluate(()=>window.__layoutReadStarted)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,50));
+ assert.equal(await page.evaluate(()=>window.__layoutReadStarted),true,"layout import is suspended during file read");
+ await route("library","project");
+ page.once("dialog",dialog=>dialog.accept());
+ await page.locator("#import-complete").setInputFiles({name:"layout-race-target.inklith.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(restored))});
+ await page.locator("#status").filter({hasText:"Unified project restored as a new local project."}).waitFor({state:"attached",timeout:30000});
+ await ready();await saved();
+ await route("production","export");
+ const target=await downloadJSON("export-complete");assert.notEqual(target.id,restored.id);assert.deepEqual(target.anatomy,anatomy);
+ let unexpectedConfirmation=false;
+ const onUnexpected=dialog=>{unexpectedConfirmation=true;return dialog.dismiss();};
+ page.on("dialog",onUnexpected);
+ try{
+  await page.evaluate(()=>{window.__releaseLayoutRead();});
+  await page.locator("#status").filter({hasText:"Project changed during layout import."}).waitFor({state:"attached",timeout:10000});
+ }finally{page.off("dialog",onUnexpected);}
+ assert.equal(unexpectedConfirmation,false,"stale import must not ask to replace the new project");
+ assert.deepEqual(await downloadJSON("export-complete"),target,"stale import leaves the new document unchanged");
+ assert.deepEqual(await readStored(restored.id),restored,"source project remains unchanged");
+ await route("body","body3d");
+ await page.locator("#native-save-state").filter({hasText:/Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});
+ assert.deepEqual(await downloadJSON("native-uv-save"),anatomy);
+ page.once("dialog",dialog=>dialog.accept());
+ await page.locator("#native-uv-import").setInputFiles({name:"valid-layout.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(subset))});
+ await page.locator("#status").filter({hasText:"Surface layout restored."}).waitFor({state:"attached",timeout:30000});
+ assert.deepEqual(await downloadJSON("native-uv-save"),subset,"fresh import succeeds after stale rejection");
+ await page.locator("#native-undo").evaluate(el=>el.click());
+ await page.locator("#native-uv-list option").nth(3).waitFor({state:"attached",timeout:30000});
+ assert.deepEqual(await downloadJSON("native-uv-save"),anatomy,"successful layout import is one undo transaction");
+ console.log("CI-01D layout file-read project-switch isolation, fresh import and undo PASS");
+
  console.log("CI-01C unified cross-workspace roundtrip: captured artwork, three placements, metric production settings, independent restore identity, original stored record and reload verified.");
 }
