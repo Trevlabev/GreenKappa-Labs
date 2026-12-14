@@ -29,3 +29,44 @@ export function darkThickness(rgba,w,h,dx,dy,threshold,black=45){
   const width=Math.max(step,2*v-step);ridges++;if(width<threshold)narrow++;min=Math.min(min,width);}
  return {dark,ridges,narrow,min:Number.isFinite(min)?min:null,border,step,thresholdBelowSample:threshold<Math.max(dx,dy)};
 }
+
+// Local graphic composition: bounded, artist-authored text and independent shapes.
+// A plan is transient, not another persisted artwork schema.
+export function planGraphicCard(input,measure){
+ if(!input||typeof measure!=="function"||!Array.isArray(input.sections)||input.sections.length!==3)throw Error("A card requires exactly three sections.");
+ const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+ for(const k of ["ink","paper","accent"])if(!hex(input[k]))throw Error("Choose solid six-digit card colors.");
+ const text=(value,max)=>{if(typeof value!=="string"||!value.trim()||value.length>max||!/^[\x20-\x7e]+$/.test(value))throw Error("Enter nonempty printable ASCII wording within the field limit.");return value;};
+ const brand=text(input.brand,42),title=text(input.title,76),sections=input.sections.map(s=>({heading:text(s?.heading,38),body:text(s?.body,200)}));
+ const rects=[],blocks=[],{ink,paper,accent}=input;
+ const rect=(label,x,y,w,h,r,fill,stroke="none",sw=0)=>rects.push({label,x,y,w,h,r,fill,stroke,sw});
+ function block(label,wording,x,y,w,h,maxSize,minSize,weight,fill){
+  for(let size=maxSize;size>=minSize;size--){
+   const lines=[];let line="",valid=true;
+   for(const word of wording.trim().split(/ +/)){
+    const width=t=>{const v=measure(t,size,weight);if(!Number.isFinite(v)||v<=0)throw Error("Text measurement unavailable.");return v;};
+    if(width(word)>w){valid=false;break;}
+    const joined=line?line+" "+word:word;
+    if(width(joined)>w){lines.push(line);line=word;}else line=joined;
+   }
+   if(line)lines.push(line);
+   const step=size*1.25;
+   if(valid&&lines.length&&lines.length*step<=h){blocks.push({label,wording,x,y,w,h,size,weight,fill,lines,step});return;}
+  }
+  throw Error(label+" does not fit at a readable size. Shorten the wording; no text was truncated.");
+ }
+ rect("Card outer border",4,4,492,692,32,ink);
+ rect("Card paper",12,12,476,676,24,paper);
+ rect("Card header",24,24,452,54,12,ink);
+ rect("Title accent",28,175,444,5,2,accent);
+ block("Card header",brand,38,30,424,42,25,16,"bold",paper);
+ block("Card title",title,28,88,444,80,34,22,"bold",ink);
+ for(let i=0;i<3;i++){
+  const y=194+i*158,s=sections[i],n="Section "+(i+1);
+  rect(n+" panel",24,y,452,146,12,paper,ink,2);
+  rect(n+" heading band",24,y,452,36,10,accent);
+  block(n+" heading",s.heading,38,y+4,424,28,20,14,"bold",ink);
+  block(n+" body",s.body,38,y+43,424,94,20,14,"normal",ink);
+ }
+ return {viewBox:[0,0,500,700],rects,blocks};
+}

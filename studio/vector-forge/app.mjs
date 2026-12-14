@@ -11,7 +11,7 @@ import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillim
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
-import {LIMITS,documentBudget,budgetMessage,composeBrief,printResolution,darkThickness} from "./quality.mjs";
+import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
@@ -3309,6 +3309,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
 
 
+
+
+ // Deterministic card composition: create a separate reviewed study; never overwrite current artwork.
+ if($("graphic-card-preview")){
+  const message=s=>{$("graphic-card-status").textContent=s;status(s);};
+  $("graphic-card-preview").onclick=()=>{
+   if(localBusy||directorBusy||!state)return;
+   localBusy=true;$("graphic-card-preview").disabled=true;
+   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+   try{
+    if(!ctx)throw Error("Local text rendering unavailable.");
+    const base=JSON.stringify(state),font=(size,weight)=>weight+" "+size+"px sans-serif";
+    const measure=(text,size,weight)=>{ctx.font=font(size,weight);const m=ctx.measureText(text);return Math.max(m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight);};
+    const plan=planGraphicCard({brand:$("graphic-card-brand").value,title:$("graphic-card-title").value,ink:$("graphic-card-ink").value,paper:$("graphic-card-paper").value,accent:$("graphic-card-accent").value,sections:[1,2,3].map(i=>({heading:$("graphic-card-heading-"+i).value,body:$("graphic-card-body-"+i).value}))},measure);
+    const svg=node("svg",{viewBox:plan.viewBox.join(" ")}),groups=[],root="soi-"+uid().slice(3),surface=[];
+    const title=node("title");title.textContent=$("graphic-card-title").value;svg.append(title);
+    for(const r of plan.rects){const id=uid();svg.append(node("rect",{id,x:r.x,y:r.y,width:r.w,height:r.h,rx:r.r,fill:r.fill,stroke:r.stroke,"stroke-width":r.sw,"data-vf-label":r.label,"data-vf-art-role":"base"}));surface.push(id);}
+    groups.push({id:"soi-"+uid().slice(3),parentId:root,name:"Card panels and border",kind:"background",members:surface});
+    for(const b of plan.blocks){
+     const g=node("g",{id:uid(),"data-vf-label":b.label}),sourceText=node("title"),members=[];
+     sourceText.textContent=b.wording;g.append(sourceText);
+     for(let i=0;i<b.lines.length;i++){
+      const line=b.lines[i];ctx.font=font(b.size,b.weight);const m=ctx.measureText(line),left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight,ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,tw=left+right,th=ascent+descent;
+      if(![left,right,ascent,descent,tw,th].every(Number.isFinite)||tw<=0||th<=0||tw>b.w+.001||th>b.step+.001)throw Error(b.label+" cannot be outlined within its measured box.");
+      const scale=Math.min(3,508/tw,508/th),pad=2;
+      canvas.width=Math.ceil(tw*scale)+2*pad;canvas.height=Math.ceil(th*scale)+2*pad;
+      ctx.font=font(b.size,b.weight);ctx.fillStyle=b.fill;ctx.setTransform(scale,0,0,scale,pad+left*scale,pad+ascent*scale);ctx.fillText(line,0,0);
+      const traced=traceRaster(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{extended:true,colors:2,minArea:1,smoothing:false});
+      const d=regions(parse(traced.svg)).map(el=>el.getAttribute("d")).join(" ");if(!d||!isValidPathData(d))throw Error("Could not outline "+b.label+".");
+      const id=uid(),x=b.x-pad/scale,y=b.y+i*b.step+(b.step-th)/2-pad/scale;
+      g.append(node("path",{id,d,fill:b.fill,"fill-rule":"evenodd",stroke:"none",transform:"translate("+x+" "+y+") scale("+(1/scale)+")","data-vf-label":b.label+" / line "+(i+1),"data-vf-art-role":"detail"}));members.push(id);
+     }
+     svg.append(g);groups.push({id:"soi-"+uid().slice(3),parentId:root,name:b.label,kind:"other",members});
+    }
+    writeLogicalRegistry(svg,{version:2,groups:[{id:root,parentId:null,name:"Graphic card",kind:"other",members:[]},...groups]});
+    const next={...state,name:$("graphic-card-title").value.slice(0,100),svg:serial(parse(serial(svg))),effects:{}};
+    if(!documentBudget(next).local)throw Error("Card exceeds local artwork budget.");
+    showLocalFinish(next,base,"geometry","Local graphic card · "+plan.rects.length+" panels/borders · "+plan.blocks.length+" wording blocks · outlined sans-serif");
+    document.querySelector(".review-toolbar>strong").textContent="Graphic card review";
+    message("Preview ready. Apply creates a separate editable draft; original unchanged. Lettering is traced local sans-serif geometry, not live font text. Exact entered wording is retained in block titles.");
+   }catch(e){message(e.message);}finally{canvas.width=canvas.height=1;localBusy=false;$("graphic-card-preview").disabled=false;}
+  };
+ }
 
  // Artist-guided planar completion. Guides and overlays are transient, never serialized into the master.
  if($("planar-load")){
