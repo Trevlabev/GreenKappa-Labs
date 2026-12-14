@@ -572,7 +572,7 @@ export function installExperience(doc=document){
   refStatus.textContent=loaded?($("ai-reference").checked?"Loaded image enabled for the next request. It is excluded from artwork exports.":"Loaded image is local only — not included in the next request."):"No image loaded. Optional: PNG, JPEG or WebP up to 20 MB.";
  canvasHint.textContent=task==="create"?"Optional: use the drawing already on your INKLITH canvas, not the uploaded image. Leave off for an independent design.":"This task automatically includes the current drawing and canvas preview.";
 
-  const imageNative=task==="create"&&$("ai-workflow").value==="advanced"&&$("ai-engine").value==="image";
+  const imageNative=task==="create"&&$("ai-engine").value==="image";
   const inputs=directorInputs({task,canvas:$("ai-include-canvas").checked,reference:$("ai-reference").checked,referenceLoaded:loaded,portfolio:$("ai-portfolio").checked,imageNative});
   const included=[inputs.reference?"loaded reference preview":null,inputs.canvas?"current artwork (canvas)":null,inputs.portfolio?"approved portfolio references":null].filter(Boolean);
   inputSummary.textContent="Paid request: brief and settings"+(included.length?"; also "+included.join(", "):"; no artwork/reference inputs enabled")+". "+(imageNative&&$("ai-portfolio").checked?"Disable private portfolio for the image engine before generating.":imageNative&&(inputs.canvas||inputs.reference)&&!$("ai-image-allow-inputs").checked?"Image-input permission required before generation.":"Review enabled inputs before submitting.");

@@ -39,6 +39,12 @@ try{
   const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=16;const g=c.getContext("2d");g.fillStyle="#7654aa";g.fillRect(0,0,16,16);return c.toDataURL("image/png").split(",")[1];});
   await page.locator("#experience-director-reference #import-reference").setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
   await page.locator(".experience-reference-image").waitFor({state:"visible"});
+  // Upload is local-only until the artist explicitly enables transmission.
+  assert.equal(await page.locator("#ai-reference").isChecked(),false);
+  assert.match(await page.locator(".experience-input-summary").textContent(),/no artwork\/reference inputs enabled/);
+  assert.match(await page.locator(".experience-reference-body").textContent(),/local only/);
+  assert.equal(paid.length,0);
+  await page.locator("#ai-reference").check();
   assert.match(await page.locator(".experience-input-summary").textContent(),/loaded reference preview/);
   assert.equal(await page.locator("#experience-uploaded-reference #ai-reference").count(),1);
   assert.equal(await page.locator("#experience-canvas-reference #ai-include-canvas").count(),1);
@@ -49,7 +55,21 @@ try{
   await page.locator("#ai-include-canvas").uncheck();await page.locator("#ai-reference").check();
   assert.match(await page.locator(".experience-input-summary").textContent(),/loaded reference preview/);
   assert.doesNotMatch(await page.locator(".experience-input-summary").textContent(),/current artwork/);
+  // Simple image creation uses the same consent policy as Advanced; the summary must reflect the selected engine.
+  await page.locator("#ai-engine").selectOption("image");
+  assert.equal(await page.locator("#ai-plan-panel").isVisible(),false);
+  assert.match(await page.locator(".experience-input-summary").textContent(),/Image-input permission required/);
+  await page.locator("#ai-image-allow-inputs").check();
+  assert.doesNotMatch(await page.locator(".experience-input-summary").textContent(),/Image-input permission required/);
+  await page.locator("#ai-image-allow-inputs").uncheck();
+  assert.match(await page.locator(".experience-input-summary").textContent(),/Image-input permission required/);
+  await page.locator("#ai-workflow").selectOption("advanced");
+  assert.match(await page.locator(".experience-input-summary").textContent(),/Image-input permission required/);
+  await page.locator("#ai-workflow").selectOption("simple");
+  await page.locator("#ai-engine").selectOption("vector");
+  assert.doesNotMatch(await page.locator(".experience-input-summary").textContent(),/Image-input permission required/);
   assert.equal(paid.length,0);
+  await page.locator("#reference").evaluate(el=>el.decode());
   await page.locator("#ai-prompt").fill("Create a geometric design.");
   await page.locator("#ai-submit").click();
   await page.locator("#review-board").waitFor({state:"visible"});

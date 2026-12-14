@@ -64,3 +64,5 @@ Newly generated SVGs are checked against the full command grammar, including rep
 ## v0.34.2.7 — uncapped generation and phone interface
 - The shared daily generation counter no longer gates either AI endpoint. The existing StudioQuota Durable Object and migrations remain because authentication depends on them. Old DAILY_REQUEST_LIMIT values are ignored. Provider billing, authentication and login rate limits, per-request boundaries and explicit user approval remain unchanged.
 - Phone layouts at 600 CSS pixels and below use a compact header, horizontally scrollable tool rows, larger touch targets and form controls, stacked candidate previews, and workspace-specific inspector heights. The existing wider layout is retained. Device testing is required before declaring phone compatibility.
+
+0.63.0 candidate: Simple Create also exposes image-native generation. Optional designIntent general or tattoo (legacy omission retains tattoo). Reference and current canvas inputs remain explicitly enabled and approved; no automatic fallback or paid retry. General graphic-design prompt direction is not a guarantee of typography fidelity or editable text. See release record.

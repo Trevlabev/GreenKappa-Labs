@@ -201,3 +201,19 @@ test("Director outlined text replacement uses exact registry IDs and isolated op
  assert.throws(()=>validateProposal({...candidate,operations:[d,{...op,target:d.target}]},b));
  assert.match(buildRequest(b,{}).input[0].content,/verbatim/);
 });
+
+import {validateImageInput as validateIntentImageInput,imageProviderRequest as intentImageProviderRequest} from "./worker.mjs";
+
+// General-purpose routing retains the legacy explicit tattoo contract, and rejects unknown intent.
+test("general vector creation uses medium-aware direction and retains strict SVG constraints",()=>{
+ const b=validateInput({...base,mode:"create",selected:"",selectedOnly:false,designIntent:"general"});
+ const req=buildRequest(b,{}),direction=req.input[0].content;
+ assert.equal(b.designIntent,"general");assert.match(direction,/cards, posters, interfaces/);assert.match(direction,/exact supplied wording/);assert.match(direction,/no CSS, images, filters, text elements/);assert.doesNotMatch(direction,/Develop original, expressive New School tattoo art/);
+ assert.match(buildRequest({...b,designIntent:"tattoo"},{}).input[0].content,/New School tattoo art/);
+ assert.throws(()=>validateInput({...b,designIntent:"unknown"}),/Invalid design intent/);
+});
+test("general image creation and edits avoid mandatory tattoo styling",()=>{
+ const b=validateIntentImageInput({prompt:"Create a label with the exact wording TEST PANEL",finish:"none",aspect:"portrait",background:"opaque",designIntent:"general"});
+ const r=intentImageProviderRequest(b,{});assert.match(r.prompt,/exact supplied wording/);assert.match(r.prompt,/TEST PANEL/);assert.doesNotMatch(r.prompt,/Create an original artist-directed New School tattoo illustration/);assert.equal(r.size,"1024x1536");
+ assert.match(intentImageProviderRequest({...b,designIntent:"tattoo"},{}).prompt,/New School tattoo illustration/);assert.throws(()=>validateIntentImageInput({...b,designIntent:"unknown"}),/Invalid design intent/);
+});
