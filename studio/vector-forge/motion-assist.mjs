@@ -16,13 +16,15 @@ import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCamer
 import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
-import {mountMotionWorkspace} from "./motion-workspace.mjs";
+import {mountMotionWorkspace,motionTargetLabels,mountPreviewBackgrounds} from "./motion-workspace.mjs";
 import {mountTransformWorkspace} from "./motion-transform-workspace.mjs";
 import {auditRenderedMotion,auditTimes,changedPixels} from "./motion-visibility.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
 const workspace=mountMotionWorkspace();
+mountPreviewBackgrounds();
+let displayLabels=new Map();const targetLabel=o=>displayLabels.get(o.id)||o.name;
 const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage});
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
@@ -153,10 +155,10 @@ function renderKeyList(){
  if(keys.length>MARKER_LIMIT){const p=document.createElement("p");p.className="hint";p.textContent="Dense timeline: some diamonds are omitted. All keys remain accessible in the paginated list or by exact time.";list.append(p);}
 }
 function refresh(){
- renderer=session.renderer(scene);compiled=compileMotion(scene);
+ renderer=session.renderer(scene);compiled=compileMotion(scene);displayLabels=motionTargetLabels(scene.objects);
  if(!scene.objects.some(o=>o.id===activeObject))activeObject=scene.objects[0].id;
- $("object").replaceChildren(...scene.objects.map(o=>new Option(o.name+(o.kind==="group"?" (group)":""),o.id)));$("object").value=activeObject;
- const target=$("preset-target").value||"whole";$("preset-target").replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(o.name,o.id)));$("preset-target").value=[...$("preset-target").options].some(o=>o.value===target)?target:"whole";
+ $("object").replaceChildren(...scene.objects.map(o=>new Option(targetLabel(o),o.id)));$("object").value=activeObject;
+ const target=$("preset-target").value||"whole";$("preset-target").replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(targetLabel(o),o.id)));$("preset-target").value=[...$("preset-target").options].some(o=>o.value===target)?target:"whole";
  const o=scene.objects.find(o=>o.id===activeObject);$("object-info").textContent=o.kind==="layer"?o.asset.width+" × "+o.asset.height+" px · pivot "+o.pivot.map(v=>v.toFixed(1)).join(", "):"Group transform";
  const duration=$("clip-duration");for(const o of [...duration.options])if(o.dataset.custom)o.remove();if(![...duration.options].some(o=>Number(o.value)===scene.durationMs)){const o=new Option((scene.durationMs/1000)+" s (imported)",String(scene.durationMs));o.dataset.custom="1";duration.append(o);}duration.value=String(scene.durationMs);
  $("scrub").max=$("key-time").max=scene.durationMs;$("duration-label").textContent=(scene.durationMs/1000)+" s";
@@ -197,10 +199,10 @@ function renderArtworkIntelligence(){
  const analysis=analyzeArtwork(scene,session.whiteFields),selected=analysis.find(a=>a.id===artTarget)||analysis[0];
  if(!selected)return;
  artTarget=selected.id;const obj=scene.objects.find(o=>o.id===artTarget);
- $("art-target").replaceChildren(...analysis.map(a=>new Option(a.name+(a.policy==="static"?" · protected":""),a.id)));$("art-target").value=artTarget;
+ $("art-target").replaceChildren(...analysis.map(a=>new Option(targetLabel(a)+(a.policy==="static"?" · protected":""),a.id)));$("art-target").value=artTarget;
  $("art-role").value=selected.role;$("art-policy").value=selected.policy;$("art-family").value=selected.family;
  $("art-count").textContent=analysis.length+" layers · "+analysis.filter(a=>a.policy==="static").length+" protected";
- const names=new Map(analysis.map(a=>[a.id,a.name]));
+ const names=displayLabels;
  $("art-facts").textContent=selected.position+" · crop covers "+selected.coverage+"% of artboard · stack "+selected.stackIndex+"/"+selected.stackCount+". Registered bounds overlap: "+(selected.overlap.map(a=>names.get(a.id)+" ("+a.percent+"% of smaller crop)").join(", ")||"none")+". Overlap is not confirmed occlusion.";
  $("art-suggestion").textContent="Suggested role: "+selected.suggestion+". "+selected.evidence+(selected.suggestedFamily?" Suggested family: "+selected.suggestedFamily+".":"");
  $("art-pivot").value=selected.suggestedPivot;$("art-pivot-hint").textContent="Suggested anchor: "+selected.suggestedPivot+" (crop geometry only). Current local pivot: "+obj.pivot.map(v=>v.toFixed(1)).join(", ")+" px.";
@@ -286,10 +288,10 @@ function renderCamera(){
  if(!scene)return;
  const c=scene.camera||defaultCamera(),layers=scene.objects.filter(o=>o.kind==="layer"),old=$("camera-depth-target").value;
  $("camera-frame").value=c.frame;$("camera-move").value=c.move;$("camera-strength").value=c.strength;$("camera-direction").value=c.direction;
- $("camera-focus").replaceChildren(new Option("Artboard center","center"),...layers.map(o=>new Option(o.name,o.id)));
+ $("camera-focus").replaceChildren(new Option("Artboard center","center"),...layers.map(o=>new Option(targetLabel(o),o.id)));
  const chosen=layers.find(o=>Math.abs((o.origin[0]+o.asset.width/2)/scene.source.width-c.focus[0])<1e-9&&Math.abs((o.origin[1]+o.asset.height/2)/scene.source.height-c.focus[1])<1e-9);
  if(c.focus[0]!==.5||c.focus[1]!==.5){if(chosen)$("camera-focus").value=chosen.id;else{$("camera-focus").append(new Option("Saved focal point","saved"));$("camera-focus").value="saved";}}
- $("camera-depth-target").replaceChildren(...layers.map(o=>new Option(o.name,o.id)));if(layers.some(o=>o.id===old))$("camera-depth-target").value=old;
+ $("camera-depth-target").replaceChildren(...layers.map(o=>new Option(targetLabel(o),o.id)));if(layers.some(o=>o.id===old))$("camera-depth-target").value=old;
  syncDepth();cameraGuide();const [w,h]=cameraFrameDimensions(scene);$("camera-size").textContent="Applied output: "+w+" × "+h+" px (PNG). Video uses browser resolution cap.";
  $("camera-active").textContent=CAMERA_MOVES.find(a=>a[0]===c.move)[1]+" · "+CAMERA_FRAMES.find(a=>a[0]===c.frame)[1];
  $("camera-depth-summary").textContent=c.depth.length?c.depth.length+" layer(s) assigned non-neutral depth.":"All layers have neutral depth.";
@@ -304,15 +306,15 @@ function linkModeChanged(){const mode=$("link-mode").value;$("link-description")
 function linkFollowerChanged(){
  if(!scene)return;const f=scene.objects.find(o=>o.id===$("link-follower").value),l=scene.links?.items.find(l=>l.follower===f?.id),old=$("link-leader").value;
  const leaders=scene.objects.filter(o=>o.kind==="layer"&&o.id!==f?.id&&o.parentId===f?.parentId);
- $("link-leader").replaceChildren(...leaders.map(o=>new Option(o.name,o.id)));
+ $("link-leader").replaceChildren(...leaders.map(o=>new Option(targetLabel(o),o.id)));
  if(l)$("link-leader").value=l.leader;else if(leaders.some(o=>o.id===old))$("link-leader").value=old;
  $("link-mode").value=l?.mode||"follow";$("link-delay").value=l?.mode==="lag"?l.delayMs:250;$("link-direction").value=l?.direction||"right";$("spring-weight").value=l?.weight??50;$("spring-damping").value=l?.damping??50;linkModeChanged();
 }
 function renderLinks(){
  if(!scene)return;const layers=scene.objects.filter(o=>o.kind==="layer"),old=$("link-follower").value,items=scene.links?.items||[];
- $("link-follower").replaceChildren(...layers.map(o=>new Option(o.name,o.id)));if(layers.some(o=>o.id===old))$("link-follower").value=old;else if(layers.length>1)$("link-follower").value=layers[1].id;
+ $("link-follower").replaceChildren(...layers.map(o=>new Option(targetLabel(o),o.id)));if(layers.some(o=>o.id===old))$("link-follower").value=old;else if(layers.length>1)$("link-follower").value=layers[1].id;
  linkFollowerChanged();$("link-count").textContent=items.length?items.length+" relationship(s)":"No relationships";
- const host=$("link-list"),names=new Map(layers.map(o=>[o.id,o.name]));host.replaceChildren();
+ const host=$("link-list"),names=displayLabels;host.replaceChildren();
  for(const l of items){const b=document.createElement("button");b.type="button";b.textContent=names.get(l.leader)+" → "+names.get(l.follower)+" · "+LINK_MODES.find(([id])=>id===l.mode)[1];b.onclick=()=>{$("link-follower").value=l.follower;linkFollowerChanged();availability();};host.append(b);}
 }
 $("link-follower").onchange=()=>{linkFollowerChanged();availability();};$("link-leader").onchange=availability;$("link-mode").onchange=linkModeChanged;$("link-delay").oninput=linkModeChanged;$("spring-weight").oninput=linkModeChanged;$("spring-damping").oninput=linkModeChanged;
@@ -323,7 +325,7 @@ $("link-family").onclick=()=>{if(!scene||busy)return;const leader=$("link-leader
 linkModeChanged();
 function renderPerformTargets(){
  if(!scene)return;const old=$("perform-target").value,targets=scene.objects.filter(o=>o.kind==="layer"&&o.visible&&!scene.links?.items.some(l=>l.follower===o.id));
- $("perform-target").replaceChildren(...targets.map(o=>new Option(o.name,o.id)));if(targets.some(o=>o.id===old))$("perform-target").value=old;
+ $("perform-target").replaceChildren(...targets.map(o=>new Option(targetLabel(o),o.id)));if(targets.some(o=>o.id===old))$("perform-target").value=old;
 }
 function captureStatus(s){$("perform-status").textContent=s;}
 function discardRoute(message=""){routeDraft=null;$("route-draft").hidden=true;if(message)captureStatus(message);}
@@ -410,7 +412,7 @@ function showMotionProposal(data,candidate,before,requestSession){
  $("motion-ai-summary").textContent=candidate.summary;
  $("motion-ai-accept").hidden=!!candidate.localTest;
  $("motion-ai-impact").textContent=candidate.localTest?"Temporary renderer check. No changes can be applied.":candidate.blocks.length+" blocks · "+candidate.targets.length+" targets · replaces "+candidate.replacedBlocks+" previous motion blocks and "+candidate.manualReplacements+" overlapping manual tracks · "+candidate.links.length+" new relationships · "+candidate.paths.length+" routes · "+(candidate.camera?"camera changes entire view":"camera unchanged")+".";
- const names=new Map(candidate.scene.objects.map(o=>[o.id,o.name]));
+ const names=motionTargetLabels(candidate.scene.objects);
  const roles=$("motion-ai-roles"),blocks=$("motion-ai-blocks");roles.replaceChildren();blocks.replaceChildren();
  for(const r of candidate.roles){const p=document.createElement("p");p.className="hint";p.textContent=names.get(r.target)+" · suggested "+r.role+" — "+r.note;roles.append(p);}
  for(const b of candidate.blocks){const p=document.createElement("p");p.textContent=names.get(b.target)+" · "+blockEffect(b.effect).label+" · "+(b.startMs/1000).toFixed(2)+"–"+((b.startMs+b.durationMs)/1000).toFixed(2)+" s";blocks.append(p);}
@@ -497,13 +499,13 @@ $("block-preview").onclick=()=>{if(!scene||busy)return;seek(0);$("play").click()
 function renderBlocks(){
  if(!scene)return;
  const target=$("block-target"),old=target.value||"whole";
- target.replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(o.name,o.id)));target.value=[...target.options].some(o=>o.value===old)?old:"whole";
+ target.replaceChildren(new Option("Whole artwork","whole"),...scene.objects.filter(o=>o.id!=="artwork-motion-root").map(o=>new Option(targetLabel(o),o.id)));target.value=[...target.options].some(o=>o.value===old)?old:"whole";
  $("block-start").max=scene.durationMs/1000;$("block-length").max=scene.durationMs/1000;
  const blocks=scene.program?.blocks||[],host=$("block-lanes");host.replaceChildren();
  if(!blocks.some(b=>b.id===selectedBlock))selectedBlock=null;
  if(!blocks.length){const p=document.createElement("p");p.className="hint";p.textContent="No applied blocks. Add one below.";host.append(p);}
  for(const targetId of [...new Set(blocks.map(b=>b.target))]){
-  const row=document.createElement("div"),name=document.createElement("div"),lane=document.createElement("div");row.className="block-row";name.className="block-label";name.textContent=scene.objects.find(o=>o.id===targetId).name;lane.className="block-lane";
+  const row=document.createElement("div"),name=document.createElement("div"),lane=document.createElement("div");row.className="block-row";name.className="block-label";name.textContent=displayLabels.get(targetId)||targetId;name.title=name.textContent;lane.className="block-lane";
   // A separate lane for each block preserves selection even when compatible movements overlap.
   for(const b of blocks.filter(b=>b.target===targetId)){
    const strip=document.createElement("div"),button=document.createElement("button");strip.className="block-strip";button.className="motion-block";button.dataset.blockId=b.id;button.style.left=(100*b.startMs/scene.durationMs)+"%";button.style.width=(100*b.durationMs/scene.durationMs)+"%";button.textContent=blockEffect(b.effect).label;button.dataset.category=effectCategory(b.effect);button.title=button.textContent+" · "+b.startMs/1000+"–"+(b.startMs+b.durationMs)/1000+" s"+(b.personality?" · "+b.personality:"");button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed",String(b.id===selectedBlock));button.onclick=()=>selectBlock(b.id);strip.append(button);lane.append(strip);

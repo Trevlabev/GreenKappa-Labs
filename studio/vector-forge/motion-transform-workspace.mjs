@@ -1,5 +1,6 @@
 // Transform is a sibling workspace in Motion Studio, with a separate two-source plan.
 import {openMotionPackage} from "./motion-preview.mjs";
+import {motionTargetLabels} from "./motion-workspace.mjs";
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {validateTransformPlan} from "./motion-transform.mjs";
 import {compileTransformRenderer,registeredBounds,containFit,TRANSFORM_DECODE_BUDGET} from "./motion-transform-render.mjs";
@@ -7,7 +8,7 @@ import {exportMotionAnimation,verifyExport} from "./motion-frame-export.mjs";
 const $=id=>document.getElementById(id);
 export function mountTransformWorkspace({currentFile=()=>null}={}){
  const stage=$("transform-preview"),panel=$("workspace-transform"),canvas=$("transform-canvas");
- let sessions=[null,null],names=["",""],plan=null,renderer=null,busy=false,raf=0,abort=null,dirty=false,selected=null,selectedEvent=null,url=null,previous=null;
+ let sessions=[null,null],layerLabels=[new Map(),new Map()],names=["",""],plan=null,renderer=null,busy=false,raf=0,abort=null,dirty=false,selected=null,selectedEvent=null,url=null,previous=null;
  const status=(msg,error=false)=>{$("transform-status").textContent=msg;$("transform-status").dataset.error=String(error);};
  const controls=()=>{for(const el of panel.querySelectorAll("input,button,select"))if(el.id!=="transform-cancel")el.disabled=busy;
   for(const el of panel.querySelectorAll(".transform-layer input")){const side=el.closest("#transform-target-layers")?"target":"source",key=side+"Ids";el.disabled=busy||(plan?.clips||[]).some(c=>c.id!==selected&&c[key].includes(el.value))||(plan?.events||[]).some(e=>e.side===side&&e.layerId===el.value);}
@@ -41,13 +42,13 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
    const row=document.createElement("div"),label=document.createElement("span"),track=document.createElement("div"),bar=document.createElement("button");row.className="transform-time-row";label.textContent=r.label;label.title=r.label;track.className="transform-time-track";bar.type="button";bar.className="transform-time-bar "+r.kind;bar.style.left=100*r.start/plan.durationMs+"%";bar.style.width=100*(r.end-r.start)/plan.durationMs+"%";bar.title=r.label+" · "+r.start/1000+"–"+r.end/1000+" s";bar.setAttribute("aria-label",bar.title);bar.onclick=()=>{if(busy)return;stop();paint(r.start);};track.append(bar);row.append(label,track);host.append(row);
   }
  }
- function layerName(side,id){return sessions[side==="source"?0:1]?.initial().objects.find(o=>o.id===id)?.name||id;}
+ function layerName(side,id){return layerLabels[side==="source"?0:1].get(id)||id;}
  function eventLists(){
   const side=$("transform-event-side").value,session=sessions[side==="source"?0:1],host=$("transform-event-layers"),list=$("transform-events");host.replaceChildren();list.replaceChildren();
   const current=(plan?.events||[]).find(e=>e.id===selectedEvent);
   if(session)for(const o of session.initial().objects){
    const label=document.createElement("label"),input=document.createElement("input");label.className="transform-event-layer";input.type="checkbox";input.dataset.eventLayer="1";input.value=o.id;input.checked=current?.side===side&&current.layerId===o.id;
-   label.append(input,document.createTextNode(o.name));host.append(label);
+   label.append(input,document.createTextNode(layerName(side,o.id)));host.append(label);
   }
   for(const e of plan?.events||[]){
    const row=document.createElement("div"),edit=document.createElement("button"),del=document.createElement("button");row.className="pair";edit.type=del.type="button";
@@ -66,7 +67,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
    const chosen=new Set(plan?.clips.find(c=>c.id===selected)?.[key]||[]);
    for(const o of sessions[side].initial().objects){
     const label=document.createElement("label"),input=document.createElement("input");label.className="transform-layer";input.type="checkbox";input.value=o.id;input.checked=chosen.has(o.id);input.disabled=busy||used.has(o.id);
-    const thumb=thumbnail(sessions[side],[o.id],48,48);label.append(input,thumb,document.createTextNode(o.name+" · "+o.id));host.append(label);
+    const thumb=thumbnail(sessions[side],[o.id],48,48);label.append(input,thumb,document.createTextNode(layerLabels[side].get(o.id)||o.id));host.append(label);
    }
   }
   const list=$("transform-mappings");list.replaceChildren();
@@ -95,7 +96,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
    if(file.size>MOTION_MAX_BYTES)throw Error("Artwork ZIP exceeds import budget.");
    const budget=TRANSFORM_DECODE_BUDGET-(sessions[1-side]?.decodedPixels||0);
    candidate=await openMotionPackage(new Uint8Array(await file.arrayBuffer()),{maxDecodePixels:budget});
-   renderer?.dispose();renderer=null;plan=null;previous=null;selected=null;selectedEvent=null;dirty=false;clearOutput();sessions[side]?.dispose();sessions[side]=candidate;candidate=null;names[side]=file.name;drawArtworkSummary(side);empty();status("Artwork verified. Select source and destination component groups.");
+   renderer?.dispose();renderer=null;plan=null;previous=null;selected=null;selectedEvent=null;dirty=false;clearOutput();sessions[side]?.dispose();sessions[side]=candidate;layerLabels[side]=motionTargetLabels(candidate.initial().objects);candidate=null;names[side]=file.name;drawArtworkSummary(side);empty();status("Artwork verified. Select source and destination component groups.");
   }catch(e){status(e.message,true);}finally{candidate?.dispose();busy=false;lists();}
  }
  $("transform-source-file").onchange=e=>{const f=e.target.files[0];e.target.value="";load(0,f);};

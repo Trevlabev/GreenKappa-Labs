@@ -12,7 +12,7 @@ export const HOME_TABS=Object.freeze([
 ]);
 export function homeTabForPanel(panel){return HOME_TABS.find(tab=>tab.panels.includes(panel))?.id||null;}
 export function primaryDestination(workspace,panel){if(homeTabForPanel(panel))return "gallery";const dest=currentDestination(workspace);return ["gallery","director","body"].includes(dest)?"gallery":dest;}
-// Motion is intentionally not exposed before an integrated engine exists.
+// Motion uses the registered local artwork handoff; no second export engine.
 export const TOOL_GROUPS=Object.freeze([
  {label:"Select & transform",items:[["Select","select-mode"],["Transform","move-mode"],["Edit nodes","nodes-mode"]]},
  {label:"Draw & paint",items:[["Draw contour","draw-mode"],["Textured brush","brush-mode"],["Erase brush","erase-mode"],["Pixel paint","raster-paint-mode"],["Pixel erase","raster-erase-mode"],["Width sculpt","sculpt-mode"]]},
@@ -175,6 +175,7 @@ export function installExperience(doc=document){
  }
  const tools=menu("experience-tools","Tools");
  for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
+ const animateDirect=button("Animate this artwork",()=>{closeMenus();invoke("open-motion-assist");},"experience-choice");animateDirect.id="experience-animate-artwork";animateDirect.dataset.command="open-motion-assist";tools.content.append(animateDirect);
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
  for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
@@ -717,6 +718,7 @@ export function installExperience(doc=document){
   const active=Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true");
   const artwork=dest==="illustrate"&&!body.classList.contains("task-workspace");const ids=artwork?(PAINT_FIELDS[active]||[null,null,null]):[null,null,null];
   fields.forEach(({l,i},n)=>{const src=ids[n]?$(ids[n]):null;l.hidden=!src;i.dataset.source=src?.id||"";if(src){if(i.type==="range"){i.min=src.min;i.max=src.max;i.step=src.step||"1";}if(doc.activeElement!==i)i.value=src.value;}});
+  animateDirect.hidden=!artwork;
   quick.hidden=!ids.some(Boolean);
   rail.hidden=!artwork;syncRailHistory();
   railFields.forEach(({l,i,out},n)=>{const src=ids[n]?$(ids[n]):null;l.hidden=!src;i.dataset.source=src?.id||"";if(src){i.min=src.min;i.max=src.max;i.step=src.step||"1";if(doc.activeElement!==i)i.value=src.value;out.textContent=i.value+(n===1?"%":"");}});
@@ -747,7 +749,7 @@ export function installExperience(doc=document){
  const layerObserver=new MutationObserver(()=>{syncLayerActions();syncShortcuts();syncRailHistory();const source=body.classList.contains("experience")&&currentDestination(body.dataset.activeWorkspace)==="illustrate";if(source&&!PAINT_FIELDS[Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true")]?.[2])sync();});layerObserver.observe($("object-list"),{childList:true,subtree:true});layerObserver.observe($("layer-visibility"),{childList:true,attributes:true,attributeFilter:["disabled"]});
  for(const id of ["undo","redo"])layerObserver.observe($(id),{attributes:true,attributeFilter:["disabled"]});
  const galleryObserver=new MutationObserver(syncGallery);for(const id of ["project-heading","save-state"])galleryObserver.observe($(id),{childList:true,characterData:true,subtree:true});galleryObserver.observe($("library"),{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
- const observer=new MutationObserver(sync);observer.observe(body,{attributes:true,attributeFilter:["data-active-workspace","data-active-panel","class"]});
+ const observer=new MutationObserver(sync);observer.observe($("open-motion-assist"),{attributes:true,attributeFilter:["disabled"]});observer.observe(body,{attributes:true,attributeFilter:["data-active-workspace","data-active-panel","class"]});
  for(const g of TOOL_GROUPS)for(const [,id] of g.items){const el=$(id);if(el)observer.observe(el,{attributes:true,attributeFilter:["aria-pressed","disabled"]});}
  for(const id of ["zoom","pen-width","pen-color","brush-size","brush-opacity","brush-color"])for(const event of ["input","change"])$(id)?.addEventListener(event,sync);
  for(const m of menus)m.addEventListener("toggle",sync);

@@ -21,7 +21,7 @@ try{
  await page.goto("http://127.0.0.1:8765/?experience=0");
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await page.locator('.workspaces button[data-workspace="library"]').click();
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="vf-motion-a" data-vf-label="First" x="10" y="20" width="30" height="40" fill="#ff0000"/><rect id="vf-motion-b" data-vf-label="Second" x="30" y="40" width="40" height="40" fill="#0000ff"/></svg>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="vf-motion-a" data-vf-label="Freehand contour" x="10" y="20" width="30" height="40" fill="#ff0000"/><rect id="vf-motion-b" data-vf-label="Freehand contour" x="30" y="40" width="40" height="40" fill="#0000ff"/></svg>';
  await page.locator("#import-svg").setInputFiles({name:"motion-fixture.svg",mimeType:"image/svg+xml",buffer:Buffer.from(svg)});
  await page.locator("#status").filter({hasText:"SVG imported locally."}).waitFor({state:"attached"});
  await page.locator('.workspaces button[data-workspace="production"]').click();
@@ -92,6 +92,21 @@ try{
  await editor.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});
  await editor.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:30000});
  assert.equal(await editor.locator("#object option").count(),2);
+ const identityLabels=await editor.locator("#object option").evaluateAll(os=>os.map(o=>[o.value,o.textContent]));
+ assert.deepEqual(identityLabels.map(o=>o[0]),["layer-00001","layer-00002"]);assert.equal(new Set(identityLabels.map(o=>o[1])).size,2);assert.ok(identityLabels.every(o=>o[1].startsWith("Freehand contour")));
+ for(const id of ["preset-target","block-target","perform-target","art-target","camera-focus","camera-depth-target","link-follower"]){
+  const actual=await editor.locator("#"+id+" option").evaluateAll(os=>os.filter(o=>o.value.startsWith("layer-")).map(o=>[o.value,o.textContent]));
+  assert.deepEqual(actual,identityLabels,"consistent display labels for "+id);
+ }
+ const previewPixels=await editor.locator("#motion-canvas").evaluate(c=>c.toDataURL()),previewDirty=await editor.locator("#dirty-state").textContent(),previewExport=await editor.locator("#video-background").inputValue();
+ for(const [value,rgb] of [["light","rgb(243, 239, 232)"],["neutral","rgb(119, 119, 125)"],["dark","rgb(20, 20, 23)"]]){
+  await editor.locator("#motion-preview-background").selectOption(value);
+  assert.equal(await editor.locator("#motion-preview-stage").evaluate(el=>getComputedStyle(el).backgroundColor),rgb);
+  assert.equal(await editor.locator("#motion-preview-stage").evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+  assert.equal(await editor.locator("#motion-canvas").evaluate(c=>c.toDataURL()),previewPixels,"preview backing does not alter artwork pixels");
+  assert.equal(await editor.locator("#dirty-state").textContent(),previewDirty);assert.equal(await editor.locator("#video-background").inputValue(),previewExport);
+ }
+ await editor.locator("#motion-preview-background").selectOption("checker");assert.notEqual(await editor.locator("#motion-preview-stage").evaluate(el=>getComputedStyle(el).backgroundImage),"none");
  assert.equal(await editor.locator("#advanced-motion").getAttribute("open"),null);
  const localStart=await editor.locator("#dirty-state").textContent();
  await editor.locator("#motion-test-local").click();await editor.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await editor.locator("#proposal-stage-label").textContent(),/LOCAL PLAYBACK TEST/);
@@ -185,7 +200,11 @@ try{
  assert.deepEqual(exportFailures,[],"Each available export format must qualify");
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
- const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;direct.on("dialog",d=>d.accept());
+ // Route through the new Illustration shortcut, retaining the original registered transfer.
+ await page.locator('.workspaces button[data-workspace="studio"]').click();
+ await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();await page.locator("#experience-tools > summary").click();
+ assert.equal(await page.locator("body").getAttribute("data-active-workspace"),"studio");
+ const opened=context.waitForEvent("page");await page.locator("#experience-animate-artwork").click();const direct=await opened;direct.on("dialog",d=>d.accept());
  await direct.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:45000});
  assert.equal(await direct.locator("#object option").count(),2);assert.equal(await direct.locator("#save-package").isEnabled(),true);
  // Motion Intelligence: whole-artwork review, explicit identity grouping, editable preview, undo, mocked AI.
@@ -301,6 +320,7 @@ try{
  await transform.locator("#transform-source-layers input").first().check();await transform.locator("#transform-target-layers input").nth(1).check();
  await transform.locator("#transform-add").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
  const startTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());
+ await transform.locator("#transform-preview-background").selectOption("light");assert.equal(await transform.locator("#transform-preview-stage").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(243, 239, 232)");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);assert.equal(await transform.locator("#motion-preview-background").inputValue(),"checker");
  await transform.locator("#transform-scrub").fill("1500");
  const midTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(midTransform,startTransform);
  await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);

@@ -32,3 +32,30 @@ export function mountMotionWorkspace(root=document){
  activate(current);
  return {activate,get current(){return current;}};
 }
+
+// Display labels only: retain exact IDs, source names and scene ordering.
+export function motionTargetLabels(objects){
+ const base=o=>o.name+(o.kind==="group"?" (group)":"");
+ const counts=new Map(),reserved=new Set(["Whole artwork","Artboard center","Saved focal point"]),used=new Set(reserved),result=new Map();
+ for(const o of objects){const name=base(o);counts.set(name,(counts.get(name)||0)+1);}
+ const originals=new Set(counts.keys());
+ for(const o of objects){
+  const name=base(o);
+  let label=name;
+  if(counts.get(name)>1||reserved.has(name)){
+   label=name+" · "+o.id;
+   while(originals.has(label)||used.has(label))label+=" · "+o.id;
+  }
+  used.add(label);result.set(o.id,label);
+ }
+ return result;
+}
+// A preview background is presentation state, not a renderer or export parameter.
+export function mountPreviewBackgrounds(root=document){
+ for(const select of root.querySelectorAll("select[data-preview-stage]")){
+  const stage=root.getElementById(select.dataset.previewStage);
+  if(!stage)continue;
+  const sync=()=>{stage.dataset.previewBackground=["checker","light","neutral","dark"].includes(select.value)?select.value:"checker";};
+  select.addEventListener("change",sync);sync();
+ }
+}
