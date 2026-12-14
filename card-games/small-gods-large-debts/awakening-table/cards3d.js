@@ -1,12 +1,17 @@
-/* SGLD animated cards v0.5-P — ORIGINAL GLB objects, shared renderer, DOM-based game UI.
-   No 3D board, camera controls or modifications to source GLBs. */
+import {cardModel,backModel,titanModel,boonModel,receiptModel,miracleModel} from './card-library-v07.js';
+/* SGLD animated artifacts v0.8-P — original GLBs, shared renderer, DOM-based game UI. Ledger, seals and D8 are state-driven, not rule authorities. */
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import {GLTFLoader} from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 const N=['The Gap That Hungers','The First Unpaid Cause','The Future That Refused','The Wound Before Light','The Last Witness','The Geometry That Cannot Close','The Choir Without Voices','The Unfinished Constant'];
-const DEITY=n=>'assets/deities/SGLD_'+n.toUpperCase()+'_TACTILE_TAROT_CARD_3D_v1.2-P.glb';
-const TITAN=n=>'assets/titans/SGLD_OG'+String(n+1).padStart(2,'0')+'_'+N[n].replaceAll(' ','_')+'_3D_Card_v0.1-P_UNAPPROVED.glb';
-const MIRACLE=n=>'assets/miracles/SGLD_'+n+'_MIRACLE_POKER_CARD_3D_v0.2-P.glb';
-const HAVE=new Set(['M01','M02','M03','M04','M05','M07','M08','M09','M10']);
+const DEITY=cardModel;
+const TITAN=titanModel;
+const MIRACLE=cardModel;
+const LEDGER='assets/ledger/SGLD_DIVINE_LEDGER_PREMIUM_PHYSICAL_BOARD_v0.3-P.glb';
+const DIE='assets/die/SGLD_D8_DIE_OF_UNMAKING_v0.2-P_UNAPPROVED.glb';
+const SEAL=n=>'assets/seals/SGLD_'+n.toUpperCase()+'_PREMIUM_DIE_STRUCK_3D_v0.3-P.glb';
+// Existing table3d.js source maps these normals to named D8 triangular faces.
+const DIE_NORMALS=[[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+const HAVE=new Set(Array.from({length:18},(_,i)=>'M'+String(i+1).padStart(2,'0')));
 const $=id=>document.getElementById(id);
 const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const loader=new GLTFLoader(), modelCache=new Map(), entries=new Map(), events=[];
@@ -15,10 +20,13 @@ const CSS="#setup{position:relative;min-height:380px;overflow:hidden;padding-rig
 
 function load(url){if(!modelCache.has(url)){const p=loader.loadAsync(url).catch(e=>{modelCache.delete(url);throw e});modelCache.set(url,p)}return modelCache.get(url)}
 const descriptors={
+ ledger:()=>({url:LEDGER,face:'front',alt:'Divine Ledger original model',artifact:'ledger'}),
+ seal:name=>({url:SEAL(name),face:'front',alt:name+' debt seal',artifact:'seal'}),
+ die:roll=>({url:DIE,face:'front',alt:roll?'Die of Unmaking · natural '+roll:'Die of Unmaking · not rolled',artifact:'die',roll:roll||0}),
  deity:name=>({url:DEITY(name),face:'front',alt:name+' deity card'}),
- titan:(id,awake)=>({url:TITAN(awake?id:0),face:awake?'front':'back',alt:awake?N[id]:'Sealed Titan card',neverReveal:!awake}),
- miracle:(card,hidden=false)=>({url:MIRACLE(hidden||!HAVE.has(card.id)?'M01':card.id),face:hidden?'back':HAVE.has(card.id)?'front':'proxy',alt:hidden?'Concealed Miracle':card.name,neverReveal:hidden,proxy:!hidden&&!HAVE.has(card.id),label:hidden?'':card.id}),
- generic:(category,title)=>({url:MIRACLE('M01'),face:'proxy',alt:category+' — '+title,proxy:true,label:category})
+ titan:(id,awake)=>({url:awake?TITAN(id):backModel('titans'),face:awake?'front':'back',alt:awake?N[id]:'Sealed Titan card',neverReveal:!awake}),
+ miracle:(card,hidden=false)=>({url:hidden||!HAVE.has(card.id)?backModel('miracles'):MIRACLE(card.id),face:hidden?'back':HAVE.has(card.id)?'front':'proxy',alt:hidden?'Concealed Miracle':card.name,neverReveal:hidden,proxy:!hidden&&!HAVE.has(card.id),label:hidden?'':card.id}),
+ generic:(category,title)=>({url:category==='COVENANT'?receiptModel():boonModel(title,category==='GOOD BOON')||backModel(category==='GOOD BOON'?'goodBoons':'badBoons'),face:category==='COVENANT'||boonModel(title,category==='GOOD BOON')?'front':'proxy',alt:category+' — '+title,proxy:category!=='COVENANT'&&!boonModel(title,category==='GOOD BOON'),label:category})
 };
 function makeObject(gltf,d){
  const obj=gltf.scene.clone(true),front=[],back=[],ownedMaterials=[];
@@ -32,12 +40,13 @@ function makeObject(gltf,d){
  }
  // Fail closed: never render an unrecognized hidden/proxy object.
  if((d.neverReveal||d.face==='proxy')&&!front.length)throw Error('Expected named front mesh is missing');
+ if(d.artifact==='die'&&d.roll&&!obj.getObjectByName('FACE_'+String(d.roll).padStart(2,'0')+'_TEXTURED'))throw Error('Expected D8 face geometry missing');
  const b=new THREE.Box3().setFromObject(obj),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3()),pivot=new THREE.Group(),base=new THREE.Group();
- base.add(obj);obj.position.sub(center);base.scale.setScalar(2.6/Math.max(size.y,.00001));pivot.add(base);
+ base.add(obj);obj.position.sub(center);base.scale.setScalar(2.6/Math.max(d.artifact?Math.max(size.x,size.y,size.z):size.y,.00001));pivot.add(base);
  return {pivot,aspect:size.x/Math.max(size.y,.00001),ownedMaterials};
 }
 function disposeEntry(e){for(const m of e?.ownedMaterials||[])m.dispose();e?.slot?.remove()}
-function descKey(d){return d.url+'|'+d.face+'|'+(d.label||'')}
+function descKey(d){return d.url+'|'+d.face+'|'+(d.label||'')+'|'+(d.roll||0)}
 function ensure(key,host,d,opts={}){
  if(!host)return null;const dk=descKey(d);let e=entries.get(key),old=e;
  if(e&&e.dk!==dk){disposeEntry(e);entries.delete(key);e=null}
@@ -84,6 +93,16 @@ function drawCard(e,now){
  if(e.hover){ry+=e.hoverX*.22;rx=e.hoverY*.14}
  if(e.selected){y+=.05;ry+=.06}
  e.object.rotation.set(rx,ry,rz);e.object.position.set(0,y,0);e.object.scale.setScalar(scale);
+ // Show the actual natural face to the camera; Keth's resolved value remains separate text.
+ if(e.d.artifact==='die'){
+  const face=e.d.roll;
+  if(face>=1&&face<=8){
+   const normal=new THREE.Vector3(...DIE_NORMALS[face-1]).normalize();
+   const targetQ=new THREE.Quaternion().setFromUnitVectors(normal,new THREE.Vector3(0,0,1));
+   if(t<1){const spin=new THREE.Quaternion().setFromEuler(new THREE.Euler(t*12,t*16,t*9));e.object.quaternion.copy(spin).slerp(targetQ,ease(t));}else e.object.quaternion.copy(targetQ);
+  }else e.object.rotation.set(.25,.45,.15);
+  e.object.position.set(0,0,0);e.object.scale.setScalar(1);
+ }
  const a=pw/ph,halfY=Math.max(1.54,1.5*(e.aspect||.72)/a),halfX=halfY*a;
  camera.left=-halfX;camera.right=halfX;camera.top=halfY;camera.bottom=-halfY;camera.updateProjectionMatrix();
  if(e.canvas.width!==pw)e.canvas.width=pw;if(e.canvas.height!==ph)e.canvas.height=ph;
@@ -116,7 +135,7 @@ export function played(actor,card,hidden,cost,glory){
  queue({title:hidden?actor+' performs a hidden Miracle':actor+' performs '+card.name,detail:cost+' Devotion · +'+glory+' Glory'+(hidden?' · Identity concealed':''),desc:descriptors.miracle(card,hidden)});
 }
 export function boon(actor,name,good){
- queue({title:name,detail:actor+' draws a '+(good?'Good':'Bad')+' Boon · temporary visual',desc:descriptors.generic(good?'GOOD BOON':'BAD BOON',name)});
+ queue({title:name,detail:actor+' draws a '+(good?'Good':'Bad')+' Boon',desc:descriptors.generic(good?'GOOD BOON':'BAD BOON',name)});
 }
 export function covenant(borrower,lender){
  queue({title:'Covenant created',detail:lender+' sponsors '+borrower+': 2 Devotion now, 3 due next personal turn.',desc:descriptors.generic('COVENANT','Debt receipt')});
@@ -133,16 +152,19 @@ export function setup(){
  document.head.append(Object.assign(document.createElement('style'),{textContent:CSS}));
  const root=$('setup'),select=$('deity'),host=document.createElement('div');host.className='sg-setup-card';root.prepend(host);
  function choose(){if(select.value)ensure('setup',host,descriptors.deity(select.value),{className:'sg-setup-model',mode:'flip'})}
- const setupStyles=document.createElement('style');setupStyles.textContent='.sg-setup-model{width:100%;height:100%}';document.head.append(setupStyles);
+ const setupStyles=document.createElement('style');setupStyles.textContent='.sg-setup-model,.sg-artifact-model{width:100%;height:100%}.sg-debt-seal{height:48px;width:48px;flex:none}';document.head.append(setupStyles);
  select.addEventListener('change',choose);choose();
  const event=document.createElement('section');event.id='sgCardEvents';event.setAttribute('aria-label','Card resolution');event.innerHTML='<div id="sgEventVisual"></div><div><div class="eyebrow">CARD RESOLUTION</div><strong id="sgEventTitle">Played cards</strong><p id="sgEventDetail" aria-live="polite" aria-atomic="true">Miracles, Titans, Boons and Covenants appear here in order.</p></div>';
  $('hand').parentElement.insertBefore(event,$('hand'));
- const stat=document.createElement('p');stat.id='sgCardStatus';stat.textContent='Live 3D card models · originals where available · labeled unillustrated proxies otherwise.';$('hand').parentElement.insertBefore(stat,event);
+ const stat=document.createElement('p');stat.id='sgCardStatus';stat.textContent='Live 3D card models · 68-card candidate library · labeled fallback if unavailable.';$('hand').parentElement.insertBefore(stat,event);
  initialized=true;frame=requestAnimationFrame(loop);
 }
 export function sync(s){
  if(!initialized)setup();if(!s)return;
- const p=s.players[0],keep=new Set(['setup']);const previous=last;last={titans:s.titans.map(t=>({awake:t.awake,id:t.id})),hand:p.hand.map(c=>c.id)};
+ const p=s.players[0],keep=new Set(['setup']);
+ const dieHost=$('die-model'),ledgerHost=$('ledger-model');if(dieHost){keep.add('live-die');ensure('live-die',dieHost,descriptors.die(s.roll),{className:'sg-artifact-model',mode:'play',duration:850})}if(ledgerHost){keep.add('live-ledger');ensure('live-ledger',ledgerHost,descriptors.ledger(),{className:'sg-artifact-model',mode:'deal'})}
+ document.querySelectorAll('#ledger .ledger-row').forEach((row,i)=>{const l=s.loans[i];if(!l)return;const name=s.players[l.borrower].name,k='debt-'+l.borrower+'-'+l.lender;keep.add(k);ensure(k,row,descriptors.seal(name),{className:'sg-debt-seal',prepend:true,mode:'deal'})});
+ const previous=last;last={titans:s.titans.map(t=>({awake:t.awake,id:t.awake?t.id:null})),hand:p.hand.map(c=>c.id)};
  const identity=$('self-name').parentElement;identity.classList.add('sg-self-identity');keep.add('self');
  ensure('self',identity,descriptors.deity(p.name),{className:'sg-self-card',prepend:true});
  const boxes=document.querySelectorAll('#opponents .god');

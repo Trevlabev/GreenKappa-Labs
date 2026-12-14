@@ -1,0 +1,585 @@
+{
+  "status": "development candidate; no deployment",
+  "source_library_manifest_sha256": "d5280f4a186f73c5423213eb0ab39b6462f4c3ade775e0c51aba6b478a42fc7c",
+  "decks": [
+    {
+      "family": "deities",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_DEITIES_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "4753fe4f0aaacee5ebf45012014fc60d43cf38d454f5d6b5d3102cd7dc99259c",
+      "bytes": 19963348,
+      "count": 8,
+      "dimensions_mm": [
+        69.85,
+        120.65,
+        0.45
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 9,
+      "texture_hashes": [
+        "07b6106b9db25d93573a496ed50d98b82d3cffa7b13be5f52b4d526f2674afc8",
+        "2f6c4b192e685951ed8431184cb30b971e7523ded46db8e2530d23ed0f4120a9",
+        "4112c1291f3db7272f1fc1583c569ae7343f53cdb46b0416cf6e91e365e821af",
+        "552d2835134b61e2cd79a9d0448db94b33cba5124b3e5f8cbca4e1b1072eb4f5",
+        "906a7350ea9cb2c4bb219e99ae803603da9fa7b7916d109dcfc99b2104f20b9c",
+        "a4eca9549fa5a1e35e2e168af83fa3e3008e21685c63c6781118640177fdaf0c",
+        "cf32dde14d2fb880e9e6cac2efa233859b1e22d48388d648b0e1268d2380677d",
+        "eb4910b84ff46aaed9b34f676862729ce847adf47378d29ebc1b52145a4151d1",
+        "f49f0db14e1f2527ba04f72577cbcfeab719398385e6bbd8d3cfe3eb555766f8"
+      ],
+      "source_card_hashes": [
+        "6e81b5e13386444c9d0acc22b146e098770e49eca27c3b9783b988fda38322ee",
+        "855468563dca168958af964beb7f3a5f1c6433bde6b9bdc384db2880fdb5bae0",
+        "77426e167232d399a4db0995a1be1b8b7ae8ff97e618ac9e3afc3cef6b72f409",
+        "3e1c3761abccd60f1a12b3481dd1db6809cdbac3ece6fe0222ac857f4562fa3a",
+        "83ba7252f876c298541cc7bb129f9dea681b06eb74a4bf8580d7b9051dd9dd8a",
+        "db9526cd540677e5a998db9ee2a6a66798a501b6a9d4087809cbfc4ea7ef795b",
+        "4495f0db70769f2b855538874043616b139ad281486566b3b6eae8d3518ed25c",
+        "466715d7672538722a3264fa5214e93fd021f469f23826549a9afdcf851c8857"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "miracles",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_MIRACLES_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "d3ec96a6fbfca171ac1859dee503c6329ab6184074eb4879e5d53523e7b15055",
+      "bytes": 17742264,
+      "count": 18,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 19,
+      "texture_hashes": [
+        "018e94e179028c02df520ec0ca2e4b94804475b35da5602680806247ba4c7313",
+        "12c2db25b6270fb88dfe36b5bdc36072d136baa0584c62294e10c05182e5a857",
+        "1734b193a4444811239b2ca79445778a74f0b23015f049f3edf3ba8091183daf",
+        "1a474a1144369940c42f1da1c85c39c15f5efdb76d4c20f3e931e3175be5c9a8",
+        "1bf5a64b237b95779a0255130533675c0e512f7ab02e56a8e6db0e8d08be688b",
+        "2cd22844dbd4c0abeca728b9fa1be5d8d3c1ac4ed37b968edf7cf49b20600e58",
+        "2f92eec012f442401d67a74d2d9670b018fd6e166bf1e01cf44da6bc61775494",
+        "384a4f74e0d92a4feeeba089bd0ef4f132dea334fce32c85db877cc5b391fc0d",
+        "58ee7330d336a626094a0e59a95c2b1fbcbe7b86ada33614716b67ea473f1bf1",
+        "6ef6308d0bf587d7fee420347156495978d416f4a6aa9f07e189af81369d58b9",
+        "8751237d9d9fe974c33aaa3f3d3926887f65d0b1744c2e4a8362aeb140fa3ea7",
+        "925dc859247c628440c09cf76d61e8b8501a446f1c2ee8b8f1a41e985ef20c91",
+        "968d8f0d9a119effe5bc84786c675ade15fb572557199e353c1a67208654c63f",
+        "c983741a2b8ba11772556015d1010911a2a7064ea9b2a14c1035ec2e63be3644",
+        "cb65fc8ced6adf79bd722e1ec85a6a2459544f510a5bd5ed35438bbbf165fc89",
+        "daa5b1c295519a924028c9cb83f8a691a9fb05e9a03e5d6cf6e05241abbf4e55",
+        "e27c910d7f48d544ff98659c6598e0ac4bc1cdb4537e000e8029d8d63efe5aeb",
+        "e3e36206f68ed42ef81583fc1c143ecf884a08dc93b65d2cb03f4cb863c11584",
+        "f1396e1519b4cef41ee118eef32173792e630ba562b028ec1a8ea4e289dc8e50"
+      ],
+      "source_card_hashes": [
+        "2712bcfd47c1f39a18004e8b552d754d0f1ac6ce81a9c1f5cfbfb2d6094e849e",
+        "9b63d3f09a38cf6d9ffaf190badaccb51b87ad90d16b8acf942e3c3f4ca2f751",
+        "311884db7a61e698c8f8ced9a221eb784e3e7c7c69e8fd3e5d47aabfbe654aba",
+        "963dd50e09d2523ee8ce2868b5de3f9c48a94f00bd0957678db013c19c2b844c",
+        "d5b004c9af6b29d3a8bfcb2ce2183324d72179cab7adab404964435c4d81d66b",
+        "b23bd171bb0eaeee7dbac7270fd9fbcd6a60f21d2c4c36edf5f9db0bc325a2be",
+        "f33d482d63413675b925a8fd92ab0452bacaf70dbacb25e074c7d364ad9a390c",
+        "e89977f5369698d7f69ac5b780c0a96cb183f117dd0ff37e3b49272f9c6c49c9",
+        "b98e66e9fa259e63a9115458df1b8d3a91b929e1dc7b300d79ed3d0e3743e01d",
+        "612ddcbfa9b8f7b61c0b061a7d4074b7c0674c613d0b3f9a45a67df34546cd75",
+        "7aa86314cba75584b0d769ef1b00eb42dd6db1b2296626cce52017d0029b4102",
+        "295724ebf0a558b59ecc6c48457502150481af49465cb18f4fa6fb1a2a39d9f1",
+        "bd74e97dcd132b170826c29ae2038acebe9e462e30d767de265680845722b378",
+        "7631912f9c9433287a0c9a3a4a81fc80f4617b10fd244db446e18a5b5c387f01",
+        "8180025453d5962a73587d78e33b74902a22dd26cdbb05ccbc17f13c88578828",
+        "7f9ec16e6674492098108abdc40b2197c433562a9e000c1ecbe9cd4c2a4baea3",
+        "01d38c15e152c644a692aae89b61677774afe744fea4f7be1057d70526b71b04",
+        "4ff8af8b44093d569ae099fc5de389721b85c3788e72bff05ecbca730af3e0be"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "covenants",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_COVENANTS_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "d2d87a387cac5931efa908297a8b6248199f1a3476d77ecd784c49a6696b31db",
+      "bytes": 4508560,
+      "count": 18,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 19,
+      "texture_hashes": [
+        "07e938d9aba8b65ffc6caf8b54db9b8b745b533607e96f90e491ce54fe7e2e28",
+        "094fb1d98e9069a97c949b924498d0340dcc8f94714b616e79d8061f32738e48",
+        "353e3a57391233772ad00d3cf86efaba3cbeba26b567eb1dfb1f2cdee8ac1362",
+        "40b2812aa83963dec8a47ce4b493979457c473f1f5eee07581922f1d55ff95eb",
+        "4ece846a0cb54c2db81073d3ad29b9daa67e81233bdbb989053c43897500943a",
+        "59bb385381a3b76f3efe2447d1d88a5bb8be1247030685e29072b5fb71685c65",
+        "67298f2d1a7548292bee5525efc08c21d1afab08d756383da29887597ffea0ef",
+        "6f61ca46f2b7b4b9db974fe71ac7e91b6a96923efa364bbfcc5f7eb57db1c21c",
+        "720e3748fb8bb2bd379b656e16423cdec83b41d660e05b243818594ade0e5050",
+        "732eff34c85d719d48e0ca9d3309b97d7a7eb2d77886c5a3e98fa279cbe51cc7",
+        "74a94dc5fa07288f1382e81d618f938a8ee15255b2196d75265a50bc4fe4f643",
+        "919c429ff185ba537c27f625b8de766a475a93e4ec2702be189c4b7705453f9c",
+        "9fae9eb76d252694e3689af89e01763fd7e84059b19b7a09d14a67762fef5241",
+        "a0c22c685ae6e5dceb5b5db43a3aa3980ae0d88c986b9dd889811b858510e42c",
+        "a2dd695f887e320164b92b1b33b7439f8c2305f2f98d886d4ca0d6e0149ca931",
+        "c611ec9e6103ba69181214f9ab29763c47ffa241c1614078b15d3957aac9b2e0",
+        "ea2822b6522e99ea2be7fe5d6170e09da62f4b1ecae12a41f498674c700e85cf",
+        "ee79e8a518dc3b1f700ca67c2591e34cc7202dcd0dbc767ed70a1b23c07f7057",
+        "fd7f9ac8576668a04e5f812b0eb4bfee07e65ffbcf774f86dfebf0fd8ceeaf03"
+      ],
+      "source_card_hashes": [
+        "30e7194c7bdf169c064726cfd1f585b0e4bb6f1fc8766f68d269f3ceeea6dfa1",
+        "15fcd20748b438de4efe2daca6776216c9715159de824a968898537ddd693c10",
+        "938de4683cd45cf42a36f21516f41b85d1a5a4c1ed797a3e3e53bb800d256935",
+        "e7b884800763125c3fc997cf0bb5d3b5e6ed88180f08ac85a97661ff091a3498",
+        "6ee6e80068a2b8950f2b3d98a9abc943e728da57dd827c4690d9e9e42382f372",
+        "71c05cf211e3da4ca15e7ab8b3409018826c41d4c68165d6c70ffdb4ea595746",
+        "8730c61f52a46f773613281fd1a5f51de7f9ed6117c008b60769f31365e20e33",
+        "c8094f08ebd13f7d50e0800a9309173ebfb0959dc1431db3366469d841473240",
+        "873d423b943a1cdeb5076d0bd1ace5a6106bb7ab53e6ed7742a969805b67d919",
+        "52fdf4c13f8395e2bab7c3f63b7b991ab2115f8fe9239e7431229d8cabdae81b",
+        "4c8460a8126f1224d5a62965de56ed9e9bcbcdb1910ac81f924f9f2c3c2abd79",
+        "8c40e06ea2cb7d33a855ffb5e254297d52fa37a7b519d190046e2b93d2c43714",
+        "e863baca84fe3fdc8a7264f46de4f9234ef64a09456437fa6ad23b2eb0378675",
+        "29d7b563a47b458f267d9c5d50fdba9fbd1fcf3447aa98e3d531e7208c6ac93d",
+        "0b7837bf6420e30d02404c2fa4b0efcf03b820827f0975625fc0632547da718d",
+        "9dd75e8d2a764e1c783422a75f23d8db17bb3846e99b17cb24e5cecc939ad394",
+        "f1ddc2249f5bd9bf88ca3ac8a8fde160a626e8f6ceb2dfe1bc47223578bb9a1e",
+        "551cec84c2e1d614b1e2b83bb114d43266ad372fa77b24445d5fd86bebcb5434"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "titans",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_TITANS_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "394617f17b2693cd78d45806cfb2ed04f750b4333944073b45925789439d0634",
+      "bytes": 10541208,
+      "count": 8,
+      "dimensions_mm": [
+        88.9,
+        127.0,
+        0.35
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 9,
+      "texture_hashes": [
+        "1e86c6c257767f9833220efd869b41d593daaaa04704aef9d6c0978b32dcbf28",
+        "3227c971e00ed6500b39eddaf4d1630851927b8e9d1a051d68fc0dae57cf24bb",
+        "5c6e4d2b06ebd2dc2f4dd565018d4f956dd0ebbf78570b5f9d46c954d1e3f25c",
+        "62459966551b5de66ca414b3f680f5d21c448d71e7dcceee19a596fe2a5c5ab7",
+        "646706fd801b9f42aeb486d1ae1a9c6f6febe9c2e6b3879219c0cb7afd1c06dc",
+        "87df4d42e15565176bed59e00384f540c6301ad3013809385d04d3f5a27cb798",
+        "8a3b22728043c45eb8e4ab6310c1403078661871b1bc647ed7d067789021bcbe",
+        "a6bf6804a9b18c2f0a9daeabdf5755e1df1d8cf904972379ce4705f94d26d32e",
+        "c461dd2357bb6b7207f6853a22d1a5be1219b14592dd58e0d9e3ac38689dd386"
+      ],
+      "source_card_hashes": [
+        "c6a3f3f4872c04769e14210d7f4f8e0c753e3d0c91efe6e3b4a2de9ad65f8f30",
+        "9765bafa0a561bab97b8e9595f84e6da672768b77bfea4ed6653366a71d8a1e3",
+        "151151b6a30bc111ad24f5ccbabb502e0f93048a2c198a49c5211e4f4b4db598",
+        "8571795b864f41d391569eb5f8cb150a7636a508c8df062eb873e833076e7d3f",
+        "d70f7fc367de5da78c8677fb3ba6bcd0df78a8ad24e74f5a7c85b733ad9b8685",
+        "d93e753105a807d6b44addb964c393ee129303593f42742ea27755cd23af9704",
+        "611a460d7a8ec823b5af1664eaba13f33377a6643abfce4aea605e9f98ce4a39",
+        "6a6ad672499267e06a4a01f1a3b7b96eebd297add7478f90c334f8c1d6a9b82b"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "goodBoons",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_GOODBOONS_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "92cebb2891fe138fd27b51562ae292376f5a6ff2f90d6e4ee706f38a0831e7ad",
+      "bytes": 1934052,
+      "count": 8,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 9,
+      "texture_hashes": [
+        "0085f2da787113e0c4ed0b9bf100d3db79c0c259ea315ab4db791a3b523700e7",
+        "072438684ff8febd360d153efc39ced190b3a98de4ebf2151c3b605bbcc263a8",
+        "495afb81acfc1e91a8fcca6b87709759140d0c7d78a3e1b6135e859b5fdf779e",
+        "502ff1dc821d4d0d5922d74342bfe6ba7284d1d83c475378599e67d0333a77c8",
+        "58b9dc3e30091ddb0be1a8c4be5822f939b4bf64e6a33fd8fb71d6a56cafc1fe",
+        "595343f161b94778bfca9197c31255d0d70341450132d0774535b1ae6156e064",
+        "a1f55a5af4be6982094a7940504be0cdd227ed36c063d6669510407c9f6cf933",
+        "c7b43e58c186ca95f3c9f2b867861b5be274ef703703b849884c69334a263f86",
+        "fb6c45c23fdabf9ec4c0c12af362ac7bba67c124c7560a3cb8f6fe5f5e90c5ed"
+      ],
+      "source_card_hashes": [
+        "b5973db66473524584a9e80d3818d1492aaf318459df7e88547819aa7451a4b2",
+        "c95ab0cd3e6de579c3a04c0e1a41a4493a184495cf39d0db48ccef5227f3456f",
+        "7b6a02a1f1aaef66be55e525a66ff3ff1b67b9ad7333938df1bafe0010d52e2e",
+        "a9f62ad7e9691fa139672541cc474dcf4f6929b2a0553fefeecfb6a940ae140d",
+        "93e3ea7e12e1d44bee4b883df3fb63304d9dd705e0ffe3afb056eae99bc44ace",
+        "a15b5708429161ee6bcb9cff98de7c20815effeedc17e1771db4b8c22d44dde4",
+        "b7f0fea8440e7c0ce239e2f7038b5d499faae19cdd2b8505e156e2f0b48cb51e",
+        "63277ba5325983d4248e3c6db773050c23729b9ef79715e7ce9bacbccf7ff00f"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "badBoons",
+      "scope": "public showcase only",
+      "file": "showcase/SGLD_BADBOONS_SHOWCASE_DECK_v0.8-P.glb",
+      "sha256": "cde36498d10af1899cfbda3174d1e97fc813f12c82676b98f47bb1a536041f4b",
+      "bytes": 1975288,
+      "count": 8,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 9,
+      "texture_hashes": [
+        "209f278641cd49a749ef7bb41d962d85225def3653710f9e777ca175ca163a0b",
+        "3741670e476aaea16b78063922582cfd79cf211a2f22796a422cffeabe012dad",
+        "5914c948913890eb96903051153f2b4191d6dae1c588ce977b5e02a661fdea6b",
+        "5f3b7455671e7b64f9a3ee4b44bb47fbcee38d69404b7e86a3d549fbd0e3b10e",
+        "7b043a1915428b02183b2458182ea73ed761e9a2e2964e2d0c5ea6e22808cb1e",
+        "a8f82a9102b09ebf7c0c52f8e82f3b61fa86c36b5d2c7736b35389ec8d0aa69e",
+        "f54cc5b4cc6210f6d744fe38d2d6b548ab1da509fb0a3ed3ef014ed2fccc36cc",
+        "f70fc41496195b7c9e6befcdb7a6537b736e3d3c87f9bac32f2e99e4f7431c24",
+        "fcdef7b22b5e52daf49f0121e47b698447b90a964fbca310fe55301690872de9"
+      ],
+      "source_card_hashes": [
+        "0374fc314faf1ac771e85d412dfd0c4fde59adbd34f864f99a85c9138131e3ca",
+        "11a8a6a20cf5914f4a695a3d03706786e63f6155525bd542039b338c66df8cfe",
+        "70419c4c3f1a2be62b2b4362d8f783c291833312742a55364bc958bcb60528e3",
+        "4daed628a0491e704a975c2c3284341b2c19180f9cf7cde4357c809debd2509f",
+        "5d49b3cd72e01f34ac1e3e3f7457c87a262ea9b6db158cf1701d2119fe425e9f",
+        "e04942cc426c5e423b2fb396acaf98a98980fdf41eadd3995d7288c9dc47c064",
+        "7324dd6e7872801963cc568930805d5f6f9ebbba172c742e3dca23b1d692b85b",
+        "a27d0a48537344c535a23c139d0a5a626515685a2c794fb0da192e1e79f54e50"
+      ],
+      "clips": [
+        {
+          "name": "Unseal and display",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        },
+        {
+          "name": "Reveal top and reseal",
+          "duration_s": 2.25,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": false
+    },
+    {
+      "family": "miracles",
+      "scope": "anonymous gameplay",
+      "file": "gameplay/SGLD_MIRACLES_ANONYMOUS_DECK_v0.8-P.glb",
+      "sha256": "4519cc679fb1bf37cdcadd94f650dec8316991588fb9923e60d2bc40fe96bffe",
+      "bytes": 309464,
+      "count": 18,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 1,
+      "texture_hashes": [
+        "daa5b1c295519a924028c9cb83f8a691a9fb05e9a03e5d6cf6e05241abbf4e55"
+      ],
+      "source_card_hashes": [],
+      "clips": [
+        {
+          "name": "Spread concealed",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": true
+    },
+    {
+      "family": "covenants",
+      "scope": "anonymous gameplay",
+      "file": "gameplay/SGLD_COVENANTS_ANONYMOUS_DECK_v0.8-P.glb",
+      "sha256": "9c695e044a9e9c8d7a4001ddf7405a4b70819e49bd4532a8a9029abc9039a62e",
+      "bytes": 262200,
+      "count": 18,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 1,
+      "texture_hashes": [
+        "9fae9eb76d252694e3689af89e01763fd7e84059b19b7a09d14a67762fef5241"
+      ],
+      "source_card_hashes": [],
+      "clips": [
+        {
+          "name": "Spread concealed",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 9.51,
+          "channels": 36
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": true
+    },
+    {
+      "family": "titans",
+      "scope": "anonymous gameplay",
+      "file": "gameplay/SGLD_TITANS_ANONYMOUS_DECK_v0.8-P.glb",
+      "sha256": "f1a52da567c33b4304b3681c80bc043675739bb6b8d2cd0ca2f933acc86d2a22",
+      "bytes": 2521376,
+      "count": 8,
+      "dimensions_mm": [
+        88.9,
+        127.0,
+        0.35
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 1,
+      "texture_hashes": [
+        "1e86c6c257767f9833220efd869b41d593daaaa04704aef9d6c0978b32dcbf28"
+      ],
+      "source_card_hashes": [],
+      "clips": [
+        {
+          "name": "Spread concealed",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": true
+    },
+    {
+      "family": "goodBoons",
+      "scope": "anonymous gameplay",
+      "file": "gameplay/SGLD_GOODBOONS_ANONYMOUS_DECK_v0.8-P.glb",
+      "sha256": "f56865f0598405cfc86dccbc3cffe79fae20bb95029f921850f75247c72f3600",
+      "bytes": 264716,
+      "count": 8,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 1,
+      "texture_hashes": [
+        "072438684ff8febd360d153efc39ced190b3a98de4ebf2151c3b605bbcc263a8"
+      ],
+      "source_card_hashes": [],
+      "clips": [
+        {
+          "name": "Spread concealed",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": true
+    },
+    {
+      "family": "badBoons",
+      "scope": "anonymous gameplay",
+      "file": "gameplay/SGLD_BADBOONS_ANONYMOUS_DECK_v0.8-P.glb",
+      "sha256": "5d4a87424509771aa8bd9dcdc8aa56bb2f6b544d7a1d1889018de60597d4afff",
+      "bytes": 268288,
+      "count": 8,
+      "dimensions_mm": [
+        63.5,
+        88.9,
+        0.38
+      ],
+      "card_gap_mm": 0.06,
+      "embedded_unique_textures": 1,
+      "texture_hashes": [
+        "5914c948913890eb96903051153f2b4191d6dae1c588ce977b5e02a661fdea6b"
+      ],
+      "source_card_hashes": [],
+      "clips": [
+        {
+          "name": "Spread concealed",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Gather to stack",
+          "duration_s": 4.31,
+          "channels": 16
+        },
+        {
+          "name": "Deal top and return",
+          "duration_s": 1.85,
+          "channels": 2
+        }
+      ],
+      "no_individual_front_bytes": true
+    }
+  ]
+}

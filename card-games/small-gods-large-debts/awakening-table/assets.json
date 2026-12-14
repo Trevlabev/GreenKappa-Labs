@@ -229,6 +229,603 @@
         "bytes": 581588,
         "sha256": "bfba0185f3b2cab08d75e6894a674fa53a0d0e581cee177ec77702637d58ed06"
       }
+    ],
+    "cardLibraryV07": [
+      {
+        "id": "M01",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M01.glb",
+        "bytes": 1253804,
+        "sha256": "2712bcfd47c1f39a18004e8b552d754d0f1ac6ce81a9c1f5cfbfb2d6094e849e"
+      },
+      {
+        "id": "M02",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M02.glb",
+        "bytes": 1216820,
+        "sha256": "9b63d3f09a38cf6d9ffaf190badaccb51b87ad90d16b8acf942e3c3f4ca2f751"
+      },
+      {
+        "id": "M03",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M03.glb",
+        "bytes": 1130252,
+        "sha256": "311884db7a61e698c8f8ced9a221eb784e3e7c7c69e8fd3e5d47aabfbe654aba"
+      },
+      {
+        "id": "M04",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M04.glb",
+        "bytes": 1244800,
+        "sha256": "963dd50e09d2523ee8ce2868b5de3f9c48a94f00bd0957678db013c19c2b844c"
+      },
+      {
+        "id": "M05",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M05.glb",
+        "bytes": 1193220,
+        "sha256": "d5b004c9af6b29d3a8bfcb2ce2183324d72179cab7adab404964435c4d81d66b"
+      },
+      {
+        "id": "M06",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M06.glb",
+        "bytes": 1218112,
+        "sha256": "b23bd171bb0eaeee7dbac7270fd9fbcd6a60f21d2c4c36edf5f9db0bc325a2be"
+      },
+      {
+        "id": "M07",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M07.glb",
+        "bytes": 1389152,
+        "sha256": "f33d482d63413675b925a8fd92ab0452bacaf70dbacb25e074c7d364ad9a390c"
+      },
+      {
+        "id": "M08",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M08.glb",
+        "bytes": 1294684,
+        "sha256": "e89977f5369698d7f69ac5b780c0a96cb183f117dd0ff37e3b49272f9c6c49c9"
+      },
+      {
+        "id": "M09",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M09.glb",
+        "bytes": 1191328,
+        "sha256": "b98e66e9fa259e63a9115458df1b8d3a91b929e1dc7b300d79ed3d0e3743e01d"
+      },
+      {
+        "id": "M10",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M10.glb",
+        "bytes": 1345668,
+        "sha256": "612ddcbfa9b8f7b61c0b061a7d4074b7c0674c613d0b3f9a45a67df34546cd75"
+      },
+      {
+        "id": "M11",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M11.glb",
+        "bytes": 1174716,
+        "sha256": "7aa86314cba75584b0d769ef1b00eb42dd6db1b2296626cce52017d0029b4102"
+      },
+      {
+        "id": "M12",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M12.glb",
+        "bytes": 1243944,
+        "sha256": "295724ebf0a558b59ecc6c48457502150481af49465cb18f4fa6fb1a2a39d9f1"
+      },
+      {
+        "id": "M13",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M13.glb",
+        "bytes": 1249724,
+        "sha256": "bd74e97dcd132b170826c29ae2038acebe9e462e30d767de265680845722b378"
+      },
+      {
+        "id": "M14",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M14.glb",
+        "bytes": 1337688,
+        "sha256": "7631912f9c9433287a0c9a3a4a81fc80f4617b10fd244db446e18a5b5c387f01"
+      },
+      {
+        "id": "M15",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M15.glb",
+        "bytes": 1273096,
+        "sha256": "8180025453d5962a73587d78e33b74902a22dd26cdbb05ccbc17f13c88578828"
+      },
+      {
+        "id": "M16",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M16.glb",
+        "bytes": 1305248,
+        "sha256": "7f9ec16e6674492098108abdc40b2197c433562a9e000c1ecbe9cd4c2a4baea3"
+      },
+      {
+        "id": "M17",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M17.glb",
+        "bytes": 1153800,
+        "sha256": "01d38c15e152c644a692aae89b61677774afe744fea4f7be1057d70526b71b04"
+      },
+      {
+        "id": "M18",
+        "family": "miracles",
+        "file": "assets/card-library-v07/miracles/M18.glb",
+        "bytes": 1269940,
+        "sha256": "4ff8af8b44093d569ae099fc5de389721b85c3788e72bff05ecbca730af3e0be"
+      },
+      {
+        "id": "GILT",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/GILT.glb",
+        "bytes": 4096448,
+        "sha256": "6e81b5e13386444c9d0acc22b146e098770e49eca27c3b9783b988fda38322ee"
+      },
+      {
+        "id": "KETH",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/KETH.glb",
+        "bytes": 4009964,
+        "sha256": "855468563dca168958af964beb7f3a5f1c6433bde6b9bdc384db2880fdb5bae0"
+      },
+      {
+        "id": "NOID",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/NOID.glb",
+        "bytes": 3266792,
+        "sha256": "77426e167232d399a4db0995a1be1b8b7ae8ff97e618ac9e3afc3cef6b72f409"
+      },
+      {
+        "id": "NULVE",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/NULVE.glb",
+        "bytes": 3813416,
+        "sha256": "3e1c3761abccd60f1a12b3481dd1db6809cdbac3ece6fe0222ac857f4562fa3a"
+      },
+      {
+        "id": "RAVEL",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/RAVEL.glb",
+        "bytes": 4035620,
+        "sha256": "83ba7252f876c298541cc7bb129f9dea681b06eb74a4bf8580d7b9051dd9dd8a"
+      },
+      {
+        "id": "RIFF",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/RIFF.glb",
+        "bytes": 4092060,
+        "sha256": "db9526cd540677e5a998db9ee2a6a66798a501b6a9d4087809cbfc4ea7ef795b"
+      },
+      {
+        "id": "TALLY",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/TALLY.glb",
+        "bytes": 3967984,
+        "sha256": "4495f0db70769f2b855538874043616b139ad281486566b3b6eae8d3518ed25c"
+      },
+      {
+        "id": "VESHKA",
+        "family": "deities",
+        "file": "assets/card-library-v07/deities/VESHKA.glb",
+        "bytes": 4032296,
+        "sha256": "466715d7672538722a3264fa5214e93fd021f469f23826549a9afdcf851c8857"
+      },
+      {
+        "id": "OG01",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG01.glb",
+        "bytes": 3338984,
+        "sha256": "c6a3f3f4872c04769e14210d7f4f8e0c753e3d0c91efe6e3b4a2de9ad65f8f30"
+      },
+      {
+        "id": "OG02",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG02.glb",
+        "bytes": 3502348,
+        "sha256": "9765bafa0a561bab97b8e9595f84e6da672768b77bfea4ed6653366a71d8a1e3"
+      },
+      {
+        "id": "OG03",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG03.glb",
+        "bytes": 3452480,
+        "sha256": "151151b6a30bc111ad24f5ccbabb502e0f93048a2c198a49c5211e4f4b4db598"
+      },
+      {
+        "id": "OG04",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG04.glb",
+        "bytes": 3714152,
+        "sha256": "8571795b864f41d391569eb5f8cb150a7636a508c8df062eb873e833076e7d3f"
+      },
+      {
+        "id": "OG05",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG05.glb",
+        "bytes": 3525444,
+        "sha256": "d70f7fc367de5da78c8677fb3ba6bcd0df78a8ad24e74f5a7c85b733ad9b8685"
+      },
+      {
+        "id": "OG06",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG06.glb",
+        "bytes": 3634560,
+        "sha256": "d93e753105a807d6b44addb964c393ee129303593f42742ea27755cd23af9704"
+      },
+      {
+        "id": "OG07",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG07.glb",
+        "bytes": 3563920,
+        "sha256": "611a460d7a8ec823b5af1664eaba13f33377a6643abfce4aea605e9f98ce4a39"
+      },
+      {
+        "id": "OG08",
+        "family": "titans",
+        "file": "assets/card-library-v07/titans/OG08.glb",
+        "bytes": 3354836,
+        "sha256": "6a6ad672499267e06a4a01f1a3b7b96eebd297add7478f90c334f8c1d6a9b82b"
+      },
+      {
+        "id": "C01",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C01.glb",
+        "bytes": 464924,
+        "sha256": "30e7194c7bdf169c064726cfd1f585b0e4bb6f1fc8766f68d269f3ceeea6dfa1"
+      },
+      {
+        "id": "C02",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C02.glb",
+        "bytes": 482524,
+        "sha256": "15fcd20748b438de4efe2daca6776216c9715159de824a968898537ddd693c10"
+      },
+      {
+        "id": "C03",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C03.glb",
+        "bytes": 458112,
+        "sha256": "938de4683cd45cf42a36f21516f41b85d1a5a4c1ed797a3e3e53bb800d256935"
+      },
+      {
+        "id": "C04",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C04.glb",
+        "bytes": 467152,
+        "sha256": "e7b884800763125c3fc997cf0bb5d3b5e6ed88180f08ac85a97661ff091a3498"
+      },
+      {
+        "id": "C05",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C05.glb",
+        "bytes": 482600,
+        "sha256": "6ee6e80068a2b8950f2b3d98a9abc943e728da57dd827c4690d9e9e42382f372"
+      },
+      {
+        "id": "C06",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C06.glb",
+        "bytes": 468240,
+        "sha256": "71c05cf211e3da4ca15e7ab8b3409018826c41d4c68165d6c70ffdb4ea595746"
+      },
+      {
+        "id": "C07",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C07.glb",
+        "bytes": 463092,
+        "sha256": "8730c61f52a46f773613281fd1a5f51de7f9ed6117c008b60769f31365e20e33"
+      },
+      {
+        "id": "C08",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C08.glb",
+        "bytes": 469452,
+        "sha256": "c8094f08ebd13f7d50e0800a9309173ebfb0959dc1431db3366469d841473240"
+      },
+      {
+        "id": "C09",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C09.glb",
+        "bytes": 466912,
+        "sha256": "873d423b943a1cdeb5076d0bd1ace5a6106bb7ab53e6ed7742a969805b67d919"
+      },
+      {
+        "id": "C10",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C10.glb",
+        "bytes": 481896,
+        "sha256": "52fdf4c13f8395e2bab7c3f63b7b991ab2115f8fe9239e7431229d8cabdae81b"
+      },
+      {
+        "id": "C11",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C11.glb",
+        "bytes": 475312,
+        "sha256": "4c8460a8126f1224d5a62965de56ed9e9bcbcdb1910ac81f924f9f2c3c2abd79"
+      },
+      {
+        "id": "C12",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C12.glb",
+        "bytes": 452212,
+        "sha256": "8c40e06ea2cb7d33a855ffb5e254297d52fa37a7b519d190046e2b93d2c43714"
+      },
+      {
+        "id": "C13",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C13.glb",
+        "bytes": 464352,
+        "sha256": "e863baca84fe3fdc8a7264f46de4f9234ef64a09456437fa6ad23b2eb0378675"
+      },
+      {
+        "id": "C14",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C14.glb",
+        "bytes": 467332,
+        "sha256": "29d7b563a47b458f267d9c5d50fdba9fbd1fcf3447aa98e3d531e7208c6ac93d"
+      },
+      {
+        "id": "C15",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C15.glb",
+        "bytes": 466968,
+        "sha256": "0b7837bf6420e30d02404c2fa4b0efcf03b820827f0975625fc0632547da718d"
+      },
+      {
+        "id": "C16",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C16.glb",
+        "bytes": 486952,
+        "sha256": "9dd75e8d2a764e1c783422a75f23d8db17bb3846e99b17cb24e5cecc939ad394"
+      },
+      {
+        "id": "C17",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C17.glb",
+        "bytes": 462280,
+        "sha256": "f1ddc2249f5bd9bf88ca3ac8a8fde160a626e8f6ceb2dfe1bc47223578bb9a1e"
+      },
+      {
+        "id": "C18",
+        "family": "covenants",
+        "file": "assets/card-library-v07/covenants/C18.glb",
+        "bytes": 466832,
+        "sha256": "551cec84c2e1d614b1e2b83bb114d43266ad372fa77b24445d5fd86bebcb5434"
+      },
+      {
+        "id": "GB01",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB01.glb",
+        "bytes": 461700,
+        "sha256": "b5973db66473524584a9e80d3818d1492aaf318459df7e88547819aa7451a4b2"
+      },
+      {
+        "id": "GB02",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB02.glb",
+        "bytes": 457020,
+        "sha256": "c95ab0cd3e6de579c3a04c0e1a41a4493a184495cf39d0db48ccef5227f3456f"
+      },
+      {
+        "id": "GB03",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB03.glb",
+        "bytes": 461468,
+        "sha256": "7b6a02a1f1aaef66be55e525a66ff3ff1b67b9ad7333938df1bafe0010d52e2e"
+      },
+      {
+        "id": "GB04",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB04.glb",
+        "bytes": 475536,
+        "sha256": "a9f62ad7e9691fa139672541cc474dcf4f6929b2a0553fefeecfb6a940ae140d"
+      },
+      {
+        "id": "GB05",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB05.glb",
+        "bytes": 458728,
+        "sha256": "93e3ea7e12e1d44bee4b883df3fb63304d9dd705e0ffe3afb056eae99bc44ace"
+      },
+      {
+        "id": "GB06",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB06.glb",
+        "bytes": 434508,
+        "sha256": "a15b5708429161ee6bcb9cff98de7c20815effeedc17e1771db4b8c22d44dde4"
+      },
+      {
+        "id": "GB07",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB07.glb",
+        "bytes": 467520,
+        "sha256": "b7f0fea8440e7c0ce239e2f7038b5d499faae19cdd2b8505e156e2f0b48cb51e"
+      },
+      {
+        "id": "GB08",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/goodBoons/GB08.glb",
+        "bytes": 462072,
+        "sha256": "63277ba5325983d4248e3c6db773050c23729b9ef79715e7ce9bacbccf7ff00f"
+      },
+      {
+        "id": "BB01",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB01.glb",
+        "bytes": 468092,
+        "sha256": "0374fc314faf1ac771e85d412dfd0c4fde59adbd34f864f99a85c9138131e3ca"
+      },
+      {
+        "id": "BB02",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB02.glb",
+        "bytes": 451460,
+        "sha256": "11a8a6a20cf5914f4a695a3d03706786e63f6155525bd542039b338c66df8cfe"
+      },
+      {
+        "id": "BB03",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB03.glb",
+        "bytes": 480592,
+        "sha256": "70419c4c3f1a2be62b2b4362d8f783c291833312742a55364bc958bcb60528e3"
+      },
+      {
+        "id": "BB04",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB04.glb",
+        "bytes": 480192,
+        "sha256": "4daed628a0491e704a975c2c3284341b2c19180f9cf7cde4357c809debd2509f"
+      },
+      {
+        "id": "BB05",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB05.glb",
+        "bytes": 469412,
+        "sha256": "5d49b3cd72e01f34ac1e3e3f7457c87a262ea9b6db158cf1701d2119fe425e9f"
+      },
+      {
+        "id": "BB06",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB06.glb",
+        "bytes": 438612,
+        "sha256": "e04942cc426c5e423b2fb396acaf98a98980fdf41eadd3995d7288c9dc47c064"
+      },
+      {
+        "id": "BB07",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB07.glb",
+        "bytes": 463056,
+        "sha256": "7324dd6e7872801963cc568930805d5f6f9ebbba172c742e3dca23b1d692b85b"
+      },
+      {
+        "id": "BB08",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/badBoons/BB08.glb",
+        "bytes": 493404,
+        "sha256": "a27d0a48537344c535a23c139d0a5a626515685a2c794fb0da192e1e79f54e50"
+      },
+      {
+        "id": "miracles",
+        "family": "miracles",
+        "file": "assets/card-library-v07/backs/miracles.glb",
+        "bytes": 550000,
+        "sha256": "c6db533de69d28ff8a02ff8cd7a05355182cefd03bc709ba0b9aea1598951bbe",
+        "image_sha256": "daa5b1c295519a924028c9cb83f8a691a9fb05e9a03e5d6cf6e05241abbf4e55"
+      },
+      {
+        "id": "titans",
+        "family": "titans",
+        "file": "assets/card-library-v07/backs/titans.glb",
+        "bytes": 4941520,
+        "sha256": "ce1c8e1c55d742935e00cb75a9a74a70aa6eb7371e6f48a8e1a2313da496bffa",
+        "image_sha256": "1e86c6c257767f9833220efd869b41d593daaaa04704aef9d6c0978b32dcbf28"
+      },
+      {
+        "id": "covenants",
+        "family": "covenants",
+        "file": "assets/card-library-v07/backs/covenants.glb",
+        "bytes": 455480,
+        "sha256": "1d96ac830b5d3985ed1b7fafbd788886a1d39ebbf5548a58184fba421a5b2c4a",
+        "image_sha256": "9fae9eb76d252694e3689af89e01763fd7e84059b19b7a09d14a67762fef5241"
+      },
+      {
+        "id": "goodBoons",
+        "family": "goodBoons",
+        "file": "assets/card-library-v07/backs/goodBoons.glb",
+        "bytes": 491144,
+        "sha256": "25e2881da8d7c2dffca4df024fb085e4e083003beb46f1f6c3d04a8d1fc1e67b",
+        "image_sha256": "072438684ff8febd360d153efc39ced190b3a98de4ebf2151c3b605bbcc263a8"
+      },
+      {
+        "id": "badBoons",
+        "family": "badBoons",
+        "file": "assets/card-library-v07/backs/badBoons.glb",
+        "bytes": 498288,
+        "sha256": "9d4eb739ffa01443f4a8900f59f8db715b5caf45b1bcb9f611d5ce3ae2671923",
+        "image_sha256": "5914c948913890eb96903051153f2b4191d6dae1c588ce977b5e02a661fdea6b"
+      }
+    ],
+    "deckAssemblyV08": [
+      {
+        "id": "deities-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_DEITIES_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 19963348,
+        "sha256": "4753fe4f0aaacee5ebf45012014fc60d43cf38d454f5d6b5d3102cd7dc99259c",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "miracles-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_MIRACLES_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 17742264,
+        "sha256": "d3ec96a6fbfca171ac1859dee503c6329ab6184074eb4879e5d53523e7b15055",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "covenants-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_COVENANTS_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 4508560,
+        "sha256": "d2d87a387cac5931efa908297a8b6248199f1a3476d77ecd784c49a6696b31db",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "titans-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_TITANS_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 10541208,
+        "sha256": "394617f17b2693cd78d45806cfb2ed04f750b4333944073b45925789439d0634",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "goodBoons-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_GOODBOONS_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 1934052,
+        "sha256": "92cebb2891fe138fd27b51562ae292376f5a6ff2f90d6e4ee706f38a0831e7ad",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "badBoons-showcase",
+        "file": "assets/deck-assembly-v08/showcase/SGLD_BADBOONS_SHOWCASE_DECK_v0.8-P.glb",
+        "bytes": 1975288,
+        "sha256": "cde36498d10af1899cfbda3174d1e97fc813f12c82676b98f47bb1a536041f4b",
+        "scope": "public showcase only"
+      },
+      {
+        "id": "miracles-anonymous",
+        "file": "assets/deck-assembly-v08/gameplay/SGLD_MIRACLES_ANONYMOUS_DECK_v0.8-P.glb",
+        "bytes": 309464,
+        "sha256": "4519cc679fb1bf37cdcadd94f650dec8316991588fb9923e60d2bc40fe96bffe",
+        "scope": "anonymous gameplay"
+      },
+      {
+        "id": "covenants-anonymous",
+        "file": "assets/deck-assembly-v08/gameplay/SGLD_COVENANTS_ANONYMOUS_DECK_v0.8-P.glb",
+        "bytes": 262200,
+        "sha256": "9c695e044a9e9c8d7a4001ddf7405a4b70819e49bd4532a8a9029abc9039a62e",
+        "scope": "anonymous gameplay"
+      },
+      {
+        "id": "titans-anonymous",
+        "file": "assets/deck-assembly-v08/gameplay/SGLD_TITANS_ANONYMOUS_DECK_v0.8-P.glb",
+        "bytes": 2521376,
+        "sha256": "f1a52da567c33b4304b3681c80bc043675739bb6b8d2cd0ca2f933acc86d2a22",
+        "scope": "anonymous gameplay"
+      },
+      {
+        "id": "goodBoons-anonymous",
+        "file": "assets/deck-assembly-v08/gameplay/SGLD_GOODBOONS_ANONYMOUS_DECK_v0.8-P.glb",
+        "bytes": 264716,
+        "sha256": "f56865f0598405cfc86dccbc3cffe79fae20bb95029f921850f75247c72f3600",
+        "scope": "anonymous gameplay"
+      },
+      {
+        "id": "badBoons-anonymous",
+        "file": "assets/deck-assembly-v08/gameplay/SGLD_BADBOONS_ANONYMOUS_DECK_v0.8-P.glb",
+        "bytes": 268288,
+        "sha256": "5d4a87424509771aa8bd9dcdc8aa56bb2f6b544d7a1d1889018de60597d4afff",
+        "scope": "anonymous gameplay"
+      }
     ]
   }
 }
