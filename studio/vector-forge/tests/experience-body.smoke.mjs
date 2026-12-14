@@ -45,6 +45,22 @@ try{
   }
   await open("experience-body-more");const download=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
   const layout=JSON.parse(await readFile(await (await download).path(),"utf8"));assert.equal(layout.format,"inklith.anatomy-layout");assert.equal(layout.placements.length,2);
+
+  // IKX-13 diagnostic: one actual tap on the experience capture command must create one placement.
+  await open("experience-body-tattoo");await page.locator('[data-body-command="native-uv-capture"]').tap();
+  await page.locator("#native-uv-list option").nth(3).waitFor({state:"attached",timeout:30000});
+  assert.equal(await page.locator("#native-uv-list option").count(),4);
+  await open("experience-body-more");const capturedDownload=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
+  const captured=JSON.parse(await readFile(await (await capturedDownload).path(),"utf8"));assert.equal(captured.placements.length,3);
+  assert.deepEqual(captured.placements.slice(0,2),layout.placements);assert.equal(new Set(captured.placements.map(p=>p.id)).size,3);
+  await open("experience-body-more");await page.locator('[data-body-command="native-undo"]').click();
+  const captureDeadline=Date.now()+30000;
+  while(await page.locator("#native-uv-list option").count()!==3&&Date.now()<captureDeadline)await new Promise(r=>setTimeout(r,50));
+  assert.equal(await page.locator("#native-uv-list option").count(),3);
+  await open("experience-body-more");const undoDownload=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
+  assert.deepEqual(JSON.parse(await readFile(await (await undoDownload).path(),"utf8")),layout);
+  console.log("IKX-13 diagnostic: one capture tap, one independent placement, one undo PASS");
+
   await open("experience-body-more");await page.locator("#experience-body-more button").filter({hasText:"Photo mockup"}).click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"placement");
   assert.ok(await page.locator("#experience-photo-back").isVisible());

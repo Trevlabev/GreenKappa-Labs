@@ -49,6 +49,40 @@ try{
  assert.equal(doc.format,"inklith.anatomy-layout");assert.equal(doc.placements.length,2);
  assert.notEqual(doc.placements[0].id,doc.placements[1].id);
  assert.notEqual(doc.placements[0].rotation,doc.placements[1].rotation);
+
+ // CI-01E: exercise actual captured artwork gestures and their cancellation paths.
+ const readLayout=async()=>{const pending=page.waitForEvent("download");await page.locator("#native-uv-save").evaluate(el=>el.click());return JSON.parse(await readFile(await (await pending).path(),"utf8"));};
+ const pointerTarget=async locator=>{
+  await locator.scrollIntoViewIfNeeded();
+  const r=await locator.boundingBox();assert.ok(r&&r.width>0&&r.height>0);
+  return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};
+ };
+ const cancelPointer=async (target,x,y,dx,event)=>{
+  await target.evaluate(el=>{el.addEventListener("pointerdown",e=>{el.dataset.qaPointer=String(e.pointerId);},{once:true});});
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y,{steps:3});
+  const during=await readLayout();assert.notDeepEqual(during,doc,"gesture must actually alter artwork before cancellation");
+  await target.evaluate((el,type)=>{const pointerId=Number(el.dataset.qaPointer);if(!Number.isInteger(pointerId)||pointerId<1)throw Error("Missing real pointer");el.dispatchEvent(new PointerEvent(type,{pointerId,bubbles:true,pointerType:"mouse"}));delete el.dataset.qaPointer;},event);
+  await page.mouse.up();
+  assert.deepEqual(await readLayout(),doc,"cancel restores complete layout without committing");
+ };
+ await page.locator("#native-mode-rotate").click();
+ const center=await pointerTarget(canvas);
+ assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,center),"native-uv-preview");
+ await cancelPointer(canvas,center.x,center.y,45,"pointercancel");
+ // Chart handles are actual SVG elements; use the centre pin and lost capture path.
+ await page.locator("#native-uv-list").selectOption(second);
+ await page.locator("#native-mode-warp").click();
+ const pin=page.locator('#native-warp-grid [data-warp-point="4"]'),pinCenter=await pointerTarget(pin);
+ await cancelPointer(page.locator("#native-warp-grid"),pinCenter.x,pinCenter.y,12,"lostpointercapture");
+ await page.locator("#native-undo").evaluate(el=>el.click());
+ const waitHistory=async (undo,redo)=>{const limit=Date.now()+30000;while(Date.now()<limit){if((await page.locator("#native-undo").isEnabled())===undo&&(await page.locator("#native-redo").isEnabled())===redo)return;await new Promise(r=>setTimeout(r,50));}throw Error("History restore timeout");};
+ await waitHistory(true,true);
+ const undone=await readLayout();assert.equal(undone.placements.length,2);assert.notDeepEqual(undone,doc,"undo must reach last committed rotation, not a cancelled gesture");
+ await page.locator("#native-redo").evaluate(el=>el.click());
+ await waitHistory(true,false);
+ assert.deepEqual(await readLayout(),doc,"redo restores last committed layout");
+ console.log("CI-01E actual stage rotation and chart warp cancellation, layout equality and undo/redo PASS");
+
  await mkdir("/tmp/inklith-body-touch",{recursive:true});
  await page.screenshot({path:"/tmp/inklith-body-touch/tablet.png",fullPage:true});
  await verifyUnifiedRoundtrip(page);
