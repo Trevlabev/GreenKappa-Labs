@@ -49,6 +49,15 @@ try{
         if(!await cards.last().getByText('18+ · Local pass-and-play prototype',{exact:true}).isVisible()){
           errors.push(route+' @ '+width+'px: adult/local availability missing');
         }
+        // Collection artwork should be full-size, not compressed into three equal thumbnails.
+        const layout=await cards.evaluateAll(nodes=>nodes.map(n=>{
+          const art=n.querySelector('.cg-catalog-art').getBoundingClientRect();
+          const card=n.getBoundingClientRect();
+          return {artWidth:art.width,cardWidth:card.width,left:card.left,right:card.right};
+        }));
+        if(layout.some(x=>x.artWidth/x.cardWidth<(width>820?.55:.97)||x.left<-1||x.right>width+1)){
+          errors.push(route+' @ '+width+'px: art-led composition is compressed or overflowing');
+        }
         if(await page.locator('main video,.cg-gallery,.cg-marquee,.gx-exhibit').count()){
           errors.push(route+' @ '+width+'px: duplicated showcase or technical exhibit');
         }
