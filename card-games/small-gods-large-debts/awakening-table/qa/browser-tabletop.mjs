@@ -99,8 +99,14 @@ async function activate(page,locator,mode){
 }
 async function startWithInput(page,mode){
  if(mode==='mouse')return startFrom(page.locator('#start'));
- // Preserve the existing synchronous first-seat fixture without synthetic button activation.
- await page.locator('#start').evaluate(el=>el.addEventListener('click',()=>{const native=Math.random;Math.random=()=>native()*0.1;queueMicrotask(()=>{Math.random=native})},{capture:true,once:true}));
+ // Wrap the synchronous handler itself. Real input events can drain microtasks
+ // between capture and target listeners, restoring Math.random prematurely.
+ await page.locator('#start').evaluate(el=>{
+  const handler=el.onclick;if(typeof handler!=='function')throw Error('Missing start handler');
+  el.onclick=function(event){el.onclick=handler;const native=Math.random;Math.random=()=>native()*0.1;
+   try{return handler.call(this,event)}finally{Math.random=native}
+  }
+ });
  await activate(page,page.locator('#start'),mode);
 }
 async function fullMatch(n,deity,mobile){
@@ -114,6 +120,10 @@ async function fullMatch(n,deity,mobile){
    await tabTo(p,p.locator('#party-size'));assert.equal(await p.locator('#party-size').inputValue(),String(n));
   }else{await p.locator('#party-size').selectOption(String(n));await p.locator('#deity').selectOption(deity)}
   await startWithInput(p,inputMode);
+  // The fixture must start the human turn before the optional spatial toggle.
+  // Fail immediately if the fixture regresses, rather than tapping through a dialog.
+  assert.equal(await p.locator('#stat-dev').textContent(),'6 / 10','First-seat fixture must worship the human first');
+  assert.equal(await p.locator('#modal').evaluate(el=>el.classList.contains('open')),false,'Unexpected starting dialog');
   if(mobile)await activate(p,p.locator('#tabletop-toggle'),inputMode);
   await p.locator('#tabletop-host canvas').waitFor({timeout:60000});
   const deadline=Date.now()+480000;
