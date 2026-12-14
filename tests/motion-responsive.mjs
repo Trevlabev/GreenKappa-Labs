@@ -48,6 +48,15 @@ try{
     const exhibit=page.locator('#tablearc-d20');await exhibit.locator('summary').click();await exhibit.locator('svg polygon').first().waitFor();
     const points=await exhibit.locator('svg polygon').first().getAttribute('points');await exhibit.getByRole('button',{name:'Rotate right'}).click();assert.notEqual(await exhibit.locator('svg polygon').first().getAttribute('points'),points,'D20 rotation must change geometry');await exhibit.locator('summary').click();
    }
+   if(route==='/media/'){
+    const features=page.locator('[data-media-feature]');
+    assert.deepEqual(await features.evaluateAll(nodes=>nodes.map(n=>n.dataset.mediaFeature)),['recursive-reality','bureaucracy','studio-film','motion']);
+    assert.equal(await page.locator('main video').count(),1);
+    assert.equal(await page.locator('main a[href="/journal/"]').count(),1);
+    const layout=await page.locator('.media-essay-art,.media-motion-art,.gkl-video-shell').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {width:r.width,left:r.left,right:r.right}}));
+    assert.ok(layout.every(r=>r.width>Math.min(240,width*.65)&&r.left>=-1&&r.right<=width+1),route+' editorial artwork compressed or overflowing');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=4),route+' horizontal overflow');
+   }
    if(route==='/media/motion/'){
     assert.equal(await page.locator('.gm-player').count(),11);
     const card=page.locator('[data-motion-asset="showcase"]');

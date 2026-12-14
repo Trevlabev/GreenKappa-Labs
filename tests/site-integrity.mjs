@@ -92,6 +92,17 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  for(const file of ['card-games/agent-fault/index.html','card-games/small-gods-large-debts/index.html'])if(!(html.get(file)||'').includes('id="showcase"'))fail(file,'product film destination missing');
 }
 
+// Media editorial landing: preserve the original essays and native studio player without duplicated promotions.
+{
+ const media=html.get('media/index.html')||'';
+ const features=[...media.matchAll(/data-media-feature="([^"]+)"/g)].map(m=>m[1]);
+ if(features.join(',')!=='recursive-reality,bureaucracy,studio-film,motion')fail('media/index.html','media feature hierarchy mismatch');
+ if((media.match(/href="\/journal\/"/g)||[]).length!==1)fail('media/index.html','duplicated Lab Notes navigation');
+ if((media.match(/<video\b/g)||[]).length!==1)fail('media/index.html','expected one native studio player');
+ for(const url of ['/media/recursive-nature-of-reality/','/media/horror-of-bureaucracy/','/media/motion/','/media/motion/#production-method'])if(!media.includes('href="'+url+'"'))fail('media/index.html','missing media destination '+url);
+ if(!media.includes('src="/assets/motion/v03/showcase.webp"'))fail('media/index.html','original motion artwork missing');
+}
+
 // Homepage hero carousel — keep ordered slide labels and tab controls synchronized.
 {
  const home=html.get('index.html')||'';
