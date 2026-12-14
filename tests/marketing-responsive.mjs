@@ -41,9 +41,16 @@ try{
       const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:15000});
       await page.evaluate(()=>document.fonts?.ready||Promise.resolve());
       if(route==='/card-games/'){
-        const availability=await page.locator('.cg-status').innerText();
-        if(!availability.includes('Live multiplayer:')||!availability.includes('Local browser game:')||!availability.includes('Tabletop development:')){
-          errors.push(route+' @ '+width+'px: mixed product availability status missing');
+        const cards=page.locator('.cg-catalog-card');
+        const ids=await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.game));
+        if(ids.join(',')!=='small-gods,agent-fault,bi-panic'||await page.locator('.cg-catalog-card:visible').count()!==3){
+          errors.push(route+' @ '+width+'px: curated game order or visibility mismatch');
+        }
+        if(!await cards.last().getByText('18+ · Local pass-and-play prototype',{exact:true}).isVisible()){
+          errors.push(route+' @ '+width+'px: adult/local availability missing');
+        }
+        if(await page.locator('main video,.cg-gallery,.cg-marquee,.gx-exhibit').count()){
+          errors.push(route+' @ '+width+'px: duplicated showcase or technical exhibit');
         }
       }
       if(route==='/card-games/not-to-scale/'){

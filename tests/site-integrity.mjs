@@ -79,6 +79,19 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  }
 }
 
+// Curated Games and Media: keep product films on the individual game pages.
+{
+ const games=html.get('card-games/index.html')||'',media=html.get('media/index.html')||'';
+ const expected=['small-gods','agent-fault','bi-panic'];
+ const actual=[...games.matchAll(/<article\b[^>]*\bdata-game="([^"]+)"/g)].map(m=>m[1]);
+ if(actual.join(',')!==expected.join(','))fail('card-games/index.html','expected the three selected games once, in editorial order');
+ if(/class="[^"]*\b(?:cg-gallery|cg-marquee|gx-exhibit|gkl-curated-focus)\b/.test(games)||/<video\b/i.test(games))fail('card-games/index.html','repeated gallery, film or technical exhibit on collection page');
+ if(/Games, in motion\.|class="[^"]*gkl-editorial-card[^"]*"[^>]*>[\s\S]{0,250}href="\/card-games\//i.test(media))fail('media/index.html','duplicate game showcase');
+ if(!games.includes('sgld-20261120/eight-deities.webp')||/six (?:asymmetric )?gods/i.test(games))fail('card-games/index.html','outdated deity roster artwork or copy');
+ if(!games.includes('18+ · Local pass-and-play prototype'))fail('card-games/index.html','missing adult/local availability disclosure');
+ for(const file of ['card-games/agent-fault/index.html','card-games/small-gods-large-debts/index.html'])if(!(html.get(file)||'').includes('id="showcase"'))fail(file,'product film destination missing');
+}
+
 // Homepage hero carousel — keep ordered slide labels and tab controls synchronized.
 {
  const home=html.get('index.html')||'';
