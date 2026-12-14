@@ -23,7 +23,8 @@ jobs:
           docker image inspect ghcr.io/actions/jekyll-build-pages:v1.0.13 --format '{{json .RepoDigests}}' | grep -F 'sha256:6791ebfd912185ed59bfb5fb102664fa872496b79f87ff8b9cfba292a7345041'
           test -d _site
           test ! -e "$RUNNER_TEMP/sgld-pages-output"
-          mv _site "$RUNNER_TEMP/sgld-pages-output"
+          sudo mv -- _site "$RUNNER_TEMP/sgld-pages-output"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/sgld-pages-output"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
