@@ -29,3 +29,56 @@
 .gkl-studio-context .gkl-section-nav a:hover{background:#20392e}
 .gkl-studio-context .gkl-division-nav a,.gkl-studio-context .gkl-section-nav a{font-size:.8rem}
 @media(max-width:700px){.gkl-studio-context{padding:.45rem 1rem;gap:.15rem}.gkl-studio-context ol{font-size:.75rem;line-height:1.4}.gkl-studio-context .gkl-section-nav,.gkl-studio-context .gkl-division-nav{padding-bottom:.1rem}.gkl-related{margin-top:1rem;padding-block:1.25rem}.gkl-related>div{display:flex;gap:.4rem}.gkl-related a{font-size:.8rem}}
+
+/* Division landing composition: shared spacing, accessible motion and distinct product treatments. */
+.gkl-division-landing{--landing-ink:#f3f2ed;--landing-muted:#c4d0c9;--landing-accent:#a9dec1;--landing-line:#456155}
+.gkl-landing-interactive,.gkl-landing-tools{background:radial-gradient(ellipse at 90% 5%,#263b35 0%,transparent 38rem),#0d1817!important;color:var(--landing-ink)}
+.gkl-division-landing .gkl-landing-intro,.gkl-division-landing .gkl-landing-collection,.gkl-division-landing .gkl-landing-footer{width:min(1200px,calc(100% - 2 * clamp(1rem,4vw,2.5rem)));margin-inline:auto}
+.gkl-division-landing .gkl-landing-intro{padding-block:clamp(1.8rem,4vw,3.8rem) clamp(1.4rem,3vw,2.6rem);border-bottom:1px solid var(--landing-line)}
+.gkl-division-landing .gkl-landing-intro h1{font-size:clamp(2.6rem,6vw,5.5rem);line-height:1.02;letter-spacing:-.055em;color:var(--landing-ink);margin:.65rem 0;max-width:20ch;font-weight:800;overflow-wrap:break-word}
+.gkl-division-landing .gkl-landing-intro h1 em{color:var(--landing-accent);font-style:normal}
+.gkl-division-landing .gkl-landing-intro>p:not(.gkl-landing-kicker){color:var(--landing-muted);font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.6;max-width:60ch;margin:0}
+.gkl-division-landing .gkl-landing-kicker,.gkl-division-landing .gkl-landing-label{font:700 .72rem/1.5 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--landing-accent);margin:0}
+.gkl-division-landing .gkl-landing-collection{padding-block:1.4rem clamp(2rem,4vw,4rem);display:grid;gap:clamp(1rem,2.8vw,2rem)}
+.gkl-division-landing .gkl-landing-feature{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;min-width:0;border:1px solid var(--landing-line);border-radius:10px;overflow:hidden;background:var(--feature-bg,#142722);--feature-accent:#a9dec1;scroll-margin-top:110px}
+.gkl-landing-interactive .gkl-landing-primary{--feature-bg:#142b2b;--feature-accent:#c9e7e0}
+.gkl-landing-interactive .gkl-landing-secondary{--feature-bg:#2b1822;--feature-accent:#ffc0b1;border-color:#7a4650}
+.gkl-landing-tools .gkl-landing-primary{--feature-bg:#2b2028;--feature-accent:#ffc3a8;border-color:#74514b}
+.gkl-landing-tools .gkl-landing-secondary{--feature-bg:#132b26;--feature-accent:#b0e4ba}
+.gkl-division-landing .gkl-landing-art{display:block;aspect-ratio:16/10;overflow:hidden;min-width:0;background:#080f10;align-self:center}
+.gkl-division-landing .gkl-landing-art img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .35s ease}
+.gkl-division-landing .gkl-landing-brand-art img{padding:clamp(1rem,4vw,3rem)}
+.gkl-division-landing .gkl-landing-art:hover img,.gkl-division-landing .gkl-landing-art:focus-visible img{transform:scale(1.025)}
+.gkl-division-landing .gkl-landing-copy{padding:clamp(1.1rem,3.5vw,3rem);min-width:0;display:grid;justify-items:start;gap:.8rem}
+.gkl-division-landing .gkl-landing-copy h3{font-size:clamp(2rem,3.7vw,3.8rem);color:var(--landing-ink);line-height:1;letter-spacing:-.055em;margin:0;overflow-wrap:anywhere}
+.gkl-division-landing .gkl-landing-copy p:not(.gkl-landing-kicker),.gkl-division-landing .gkl-landing-utility p,.gkl-division-landing .gkl-landing-footer p{font-size:1rem;line-height:1.6;color:var(--landing-muted);margin:0}
+.gkl-division-landing .gkl-landing-copy .gkl-landing-tagline{font-size:clamp(1.1rem,1.5vw,1.4rem);font-weight:700;color:var(--feature-accent)}
+.gkl-division-landing .gkl-landing-copy .gkl-landing-note{font-size:.82rem}
+.gkl-division-landing .gkl-landing-copy .gkl-landing-kicker{color:var(--feature-accent)}
+.gkl-division-landing .gkl-landing-cta{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:44px;padding:.7rem 1rem;border-radius:5px;background:var(--feature-accent,var(--landing-accent));color:#102019;text-decoration:none;font-weight:750;font-size:.92rem;line-height:1.25}
+.gkl-division-landing .gkl-landing-cta:hover{background:#f5eadb;color:#102019}
+.gkl-division-landing .gkl-landing-details{width:100%;border-top:1px solid #ffffff24;padding-top:.5rem;color:var(--landing-muted)}
+.gkl-division-landing .gkl-landing-details summary{min-height:44px;align-content:center;cursor:pointer;color:var(--feature-accent);font-size:.88rem;font-weight:700}
+.gkl-division-landing .gkl-landing-details a,.gkl-division-landing .gkl-landing-footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--landing-accent);text-underline-offset:.18em}
+.gkl-division-landing .gkl-landing-utility,.gkl-division-landing .gkl-landing-footer{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:clamp(1rem,2.5vw,2rem);border:1px solid var(--landing-line);border-radius:8px;background:#142521}
+.gkl-division-landing .gkl-landing-utility h3,.gkl-division-landing .gkl-landing-footer h2{font-size:clamp(1.35rem,2.4vw,2rem);color:var(--landing-ink);margin:.35rem 0}
+.gkl-division-landing .gkl-landing-footer{margin-bottom:clamp(2rem,4vw,4rem)}
+.gkl-division-landing .gkl-landing-footer a{margin-right:1rem}
+.gkl-division-landing .gkl-landing-collection :focus-visible,.gkl-division-landing .gkl-landing-footer :focus-visible{outline:3px solid #e7ca8d;outline-offset:3px}
+/* Worlds: editorial paper and large book covers, not a software catalog. */
+.worlds-next.gkl-landing-worlds .wn-hero{padding-block:clamp(1.5rem,4vw,3.5rem);gap:clamp(1rem,4vw,3rem)}
+.worlds-next.gkl-landing-worlds .wn-brand-art img{max-height:320px}
+.worlds-next.gkl-landing-worlds .wn-section{padding-block:clamp(1.4rem,3vw,2.6rem)}
+.worlds-next.gkl-landing-worlds .wn-collection{grid-template-columns:minmax(0,1fr);align-content:start;gap:1rem;padding:clamp(1rem,2vw,1.5rem);border-radius:6px}
+.worlds-next.gkl-landing-worlds .wn-collection img{max-height:clamp(220px,33vw,400px);width:100%;object-fit:contain;background:#eeeae0}
+.worlds-next.gkl-landing-worlds .wn-collection h3{font-family:Georgia,serif;font-size:clamp(1.6rem,3vw,2.5rem)}
+.worlds-next.gkl-landing-worlds .gkl-worlds-extra{border:1px solid var(--wn-line);padding:1rem;border-radius:6px;background:#fffdf8}
+.worlds-next.gkl-landing-worlds .gkl-worlds-extra summary{cursor:pointer;font-weight:700;min-height:44px;align-content:center;color:var(--wn-forest)}
+.worlds-next.gkl-landing-worlds .gkl-worlds-extra[open] .wn-heading{margin-top:1.5rem}
+/* LIVE: prioritize actual channel and programming, not an artificial live-state signal. */
+.gkl-live.gkl-landing-live .live-hero{padding-block:clamp(1.6rem,4vw,3.5rem);gap:clamp(1.2rem,4vw,3rem)}
+.gkl-live.gkl-landing-live .live-section{padding-block:clamp(1.4rem,3.5vw,3rem)}
+.gkl-live.gkl-landing-live .live-section-head{margin-bottom:1.1rem}
+.gkl-live.gkl-landing-live .live-event-featured{border-color:var(--live-line)}
+@media(max-width:800px){.gkl-division-landing .gkl-landing-feature{grid-template-columns:minmax(0,1fr)}.gkl-division-landing .gkl-landing-copy{padding:clamp(1.1rem,4vw,2rem)}.gkl-division-landing .gkl-landing-art{aspect-ratio:16/9}}
+@media(prefers-reduced-motion:reduce){.gkl-division-landing .gkl-landing-art img{transition:none}.gkl-division-landing .gkl-landing-art:hover img,.gkl-division-landing .gkl-landing-art:focus-visible img{transform:none}}

@@ -103,6 +103,17 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(!media.includes('src="/assets/motion/v03/showcase.webp"'))fail('media/index.html','original motion artwork missing');
 }
 
+// Curated division landing pages retain public scope and product destinations.
+{
+ const interactive=html.get('interactive/index.html')||'',tools=html.get('tools/index.html')||'',worlds=html.get('worlds/index.html')||'',live=html.get('live/index.html')||'';
+ const featureIds=s=>[...s.matchAll(/data-division-feature="([^"]+)"/g)].map(m=>m[1]).join(',');
+ if(featureIds(interactive)!=='tablearc,tablearc-red'||interactive.includes('tablearc-lite-candidate.grenkappa459.workers.dev'))fail('interactive/index.html','interactive family hierarchy or direct experimental runtime');
+ if(featureIds(tools)!=='inklith,kappadex,voice-studio')fail('tools/index.html','creative tool hierarchy mismatch');
+ if((tools.match(/<section hidden data-unlisted/g)||[]).length!==2)fail('tools/index.html','unlisted tools exposure changed');
+ if(worlds.includes('FLAGSHIP ORIGINAL COLLECTION')||!worlds.includes('id="finite-feature"')||!worlds.includes('PUBLICATION & RIGHTS'))fail('worlds/index.html','Worlds classification or rights notice mismatch');
+ if(live.includes('Hark is going live.')||!live.includes('Previously announced')||!live.includes('Broadcast unverified'))fail('live/index.html','stale live programming label');
+}
+
 // Homepage hero carousel — keep ordered slide labels and tab controls synchronized.
 {
  const home=html.get('index.html')||'';
