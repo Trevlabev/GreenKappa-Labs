@@ -159,6 +159,13 @@ export function analyzeSemanticNeighborhood(records,anchorId,{limit=16}={}){
  relations.sort((a,b)=>a.normalizedGap-b.normalizedGap||b.envelopeOverlap-a.envelopeOverlap||Math.abs(a.paintIndex-anchor.paintIndex)-Math.abs(b.paintIndex-anchor.paintIndex)||a.paintIndex-b.paintIndex);
  return {version:SEMANTIC_SPATIAL_VERSION,method:"transformed-aabb",anchor,sourceCount:sources.length,relationshipCount:relations.length,complete:relations.length<=limit,neighbors:relations.slice(0,limit)};
 }
+// Candidate review uses a captured proposal subset, not the global neighborhood.
+export function analyzeSemanticCandidate(records,memberIds,anchorId){
+ if(!Array.isArray(records)||records.length>512||!Array.isArray(memberIds)||memberIds.length<2||memberIds.length>32||memberIds.some(id=>!validSpatialId(id))||new Set(memberIds).size!==memberIds.length||!memberIds.includes(anchorId))throw Error("Choose 2–32 unique candidate members and an anchor.");
+ const wanted=new Set(memberIds),selected=records.filter(r=>wanted.has(r?.id));
+ if(selected.length!==memberIds.length||new Set(selected.map(r=>r.id)).size!==wanted.size||selected.some(r=>r.owner!==null||!r.bounds||r.bounds.width<=0||r.bounds.height<=0))throw Error("Candidate source changed or is not eligible.");
+ return analyzeSemanticNeighborhood(selected,anchorId,{limit:SEMANTIC_FILL_NEIGHBORS});
+}
 // Browser adapter: inspect source SVG in a connected isolated host. No computed visual or raster claims.
 export function measureSemanticSources(svg,elements,owners=new Map(),materials={}){
  if(!svg?.isConnected||!Array.isArray(elements)||elements.length>4096)throw Error("Connect source artwork; maximum 4096 regions.");

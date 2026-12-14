@@ -76,7 +76,16 @@ try{
    assert.equal(await page.locator("#logical-proposal-apply").isDisabled(),true);
    await firstCandidate.getByRole("button",{name:"Select checked members of candidate 1"}).click();
    assert.equal(await page.locator("#layer-count").textContent(),"1 components selected for batch");assert.equal(await art(),before);assert.equal((await registry()).groups.length,0);
-   await members.nth(1).check();
+   const contourAnchor=firstCandidate.getByLabel("Contour anchor for candidate 1",{exact:true}),contourMeasure=firstCandidate.getByRole("button",{name:"Measure contour evidence for candidate 1",exact:true}),contourRows=firstCandidate.locator("[data-candidate-neighbor]");
+   assert.equal(await contourMeasure.isDisabled(),true);assert.equal(await contourAnchor.isDisabled(),true);
+   await members.nth(1).check();assert.equal(await contourMeasure.isDisabled(),false);
+   const contourIds=await members.evaluateAll(els=>els.filter(el=>el.checked).map(el=>el.dataset.sourceId));assert.equal(contourIds.length,2);
+   await contourAnchor.selectOption(contourIds[0]);await contourMeasure.click();assert.equal(await contourRows.count(),1);assert.equal(await contourRows.first().getAttribute("data-candidate-neighbor"),contourIds[1]);assert.match(await contourRows.first().textContent(),/Sampled source-fill coverage/);assert.match(await contourRows.first().textContent(),/not rendered occlusion/);assert.match(await contourRows.first().textContent(),/Sampled fill-edge separation/);
+   assert.equal(await art(),before);assert.equal((await registry()).groups.length,0);
+   await contourAnchor.selectOption(contourIds[1]);assert.equal(await contourRows.count(),0);await contourMeasure.click();assert.equal(await contourRows.first().getAttribute("data-candidate-neighbor"),contourIds[0]);
+   await members.nth(1).uncheck();assert.equal(await contourRows.count(),0);assert.equal(await contourMeasure.isDisabled(),true);assert.equal(await page.locator("#logical-proposal-apply").isDisabled(),true);
+   await members.nth(1).check();await contourMeasure.click();assert.equal(await contourRows.count(),1);assert.equal(await art(),before);
+   console.log("CI-03D candidate-scoped contour evidence, exact anchor, invalidation and source invariance PASS");
    await firstCandidate.getByLabel("Candidate 1 name",{exact:true}).fill("Reviewed mask");await firstCandidate.getByLabel("Candidate 1 object kind",{exact:true}).selectOption("mask");
    const checkedIds=await members.evaluateAll(els=>els.filter(el=>el.checked).map(el=>el.dataset.sourceId));assert.equal(checkedIds.length,2);
    await firstCandidate.getByRole("button",{name:"Select checked members of candidate 1"}).click();

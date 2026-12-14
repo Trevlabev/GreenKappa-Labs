@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,fitViewportSize,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
+import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,fitViewportSize,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,analyzeSemanticCandidate,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -871,7 +871,32 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const checked=()=>members.filter(m=>m.check.checked).map(m=>m.id);
     const update=()=>{const n=checked().length;inspect.disabled=n===0;review.textContent=n+" of "+members.length+" checked"+(n<2?" · choose at least two to accept":"");refreshGroupingReview();};
     inspect.onclick=()=>{if(!groupingCurrent()||!groupingSnapshot.rows.some(r=>r.choose===choose))return status("Proposal is stale. Generate fresh proposals.");const ids=checked();if(!ids.length)return;layerSet.clear();for(const id of ids)layerSet.add(id);select(ids[0]);drawTransforms();status(ids.length+" reviewed source regions selected; artwork unchanged.");};
-    choose.onchange=update;for(const m of members)m.check.onchange=update;review.textContent=members.length+" of "+members.length+" checked";
+    const anchor=document.createElement("select"),measure=document.createElement("button"),evidence=document.createElement("div"),evidenceStatus=document.createElement("p");
+    anchor.setAttribute("aria-label","Contour anchor for candidate "+(i+1));measure.type="button";measure.textContent="Measure checked contour relationships";measure.setAttribute("aria-label","Measure contour evidence for candidate "+(i+1));evidence.dataset.candidateEvidence="true";evidenceStatus.className="hint";evidenceStatus.setAttribute("role","status");box.append(anchor,measure,evidenceStatus,evidence);
+    const describe=id=>(names.get(id)||id)+" ["+id+"]";
+    const invalidateEvidence=()=>{evidence.replaceChildren();evidenceStatus.textContent=checked().length<2?"Check at least two members to measure.":"Choose an anchor and measure checked members. Read-only samples; not grouping confidence or rendered occlusion.";};
+    const refreshEvidenceScope=()=>{const prior=anchor.value,ids=checked();anchor.replaceChildren(...ids.map(id=>new Option(describe(id),id)));anchor.value=ids.includes(prior)?prior:(ids[0]||"");anchor.disabled=measure.disabled=ids.length<2;invalidateEvidence();};
+    anchor.onchange=invalidateEvidence;
+    measure.onclick=()=>{
+     if(!groupingCurrent()||!groupingSnapshot.rows.some(r=>r.choose===choose))return status("Proposal is stale. Generate fresh proposals.");
+     invalidateEvidence();const ids=checked();let evidenceHost;
+     try{
+      const neighborhood=analyzeSemanticCandidate(records,ids,anchor.value),source=parse(state.svg),wanted=new Set(ids);
+      evidenceHost=node("svg",{width:1,height:1});evidenceHost.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";evidenceHost.append(source);document.body.append(evidenceHost);
+      const measuredFill=new Map(measureSemanticFillEvidence(source,regions(source).filter(el=>wanted.has(el.id)),neighborhood,shapePath).map(item=>[item.id,item]));
+      evidenceStatus.textContent="Anchor: "+describe(neighborhood.anchor.id)+" · "+neighborhood.neighbors.length+" of "+neighborhood.relationshipCount+" checked neighbors measured. "+(neighborhood.complete?"":"Choose another anchor or fewer members to inspect other relationships. ")+"Source-fill samples and approximate edge separation; not a grouping decision.";
+      const pct=x=>x.coverage===null?"unresolved":Math.round(x.coverage*100)+"% ("+x.shared+"/"+x.inside+" samples)";
+      for(const item of neighborhood.neighbors){
+       const line=document.createElement("div"),heading=document.createElement("strong"),details=document.createElement("p"),fillInfo=document.createElement("p"),edgeInfo=document.createElement("p");line.dataset.candidateNeighbor=item.id;heading.textContent=describe(item.id);details.className=fillInfo.className=edgeInfo.className="hint";
+       details.textContent=item.relativePaintOrder+" anchor in paint order · envelope overlap "+Math.round(item.envelopeOverlap*100)+"% · envelope gap "+item.gap.toFixed(2)+" artboard units";
+       const f=measuredFill.get(item.id),edge=f?.boundary;
+       fillInfo.textContent=f&&!f.reason?"Sampled source-fill coverage · anchor "+pct(f.anchor)+" · neighbor "+pct(f.neighbor)+" · "+f.grid+"×"+f.grid+" per envelope; not rendered occlusion.":"Sampled source-fill unavailable · "+(f?.reason||"measurement unavailable");
+       edgeInfo.textContent=edge&&!edge.reason&&edge.distance!==null?"Sampled fill-edge separation · "+edge.distance.toFixed(2)+" artboard units · "+edge.anchor.samples+"/"+edge.anchor.edgeCount+" and "+edge.neighbor.samples+"/"+edge.neighbor.edgeCount+" edge samples; not exact contour contact.":edge&&!edge.reason?"Sampled fill-edge separation unresolved · no occupied edge samples.":"Sampled fill-edge separation unavailable · "+(edge?.reason||f?.reason||"measurement unavailable");
+       line.append(heading,details,fillInfo,edgeInfo);evidence.append(line);
+      }
+     }catch(e){evidence.replaceChildren();evidenceStatus.textContent=e.message||"Contour evidence unavailable.";}finally{evidenceHost?.remove();}
+    };
+    choose.onchange=update;for(const m of members)m.check.onchange=()=>{update();refreshEvidenceScope();};review.textContent=members.length+" of "+members.length+" checked";refreshEvidenceScope();
     $("logical-proposals").append(box);return {choose,title,kind,members};
    });
    groupingSnapshot={project:state.id,svg:state.svg,effects:state.effects,result,rows,available:records.filter(r=>r.owner===null).map(r=>r.id)};
