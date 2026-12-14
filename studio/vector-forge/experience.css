@@ -613,32 +613,49 @@ body.experience #layer-pick-options[hidden]{display:none!important}
  body.experience.anatomy-workspace[data-active-panel=body3d].mobile-controls-closed main{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 }
 
-/* Precision Atelier: Transform tools and paint rail occupy real layout tracks,
-   rather than overlaying editable pixels. Classic and selection mode are unchanged. */
+/* Precision Atelier: selection, transform and paint rail reserve layout tracks.
+   Classic and distraction-free modes remain unchanged. */
 @media screen{
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden])){
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden])){
   grid-template-columns:68px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto
  }
- body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden])){grid-template-columns:minmax(0,1fr) 68px}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>:is(.canvasbar,.canvasfoot,#drawing-isolation-banner,#transform-bar){grid-column:1/-1!important}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>.canvasbar{grid-row:1}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>#drawing-isolation-banner{grid-row:2}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>:is(#viewport,#review-board){grid-area:3/2;grid-column:2!important;padding:8px}
- body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>:is(#viewport,#review-board){grid-column:1!important}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>#transform-bar:not([hidden]){
+ body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden])){grid-template-columns:minmax(0,1fr) 68px}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>:is(.canvasbar,.canvasfoot,#drawing-isolation-banner,#selection-bar,#transform-bar){grid-column:1/-1!important}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>.canvasbar{grid-row:1}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>#drawing-isolation-banner{grid-row:2}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>:is(#viewport,#review-board){grid-area:3/2;grid-column:2!important;padding:8px}
+ body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>:is(#viewport,#review-board){grid-column:1!important}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>:is(#selection-bar,#transform-bar):not([hidden]){
   position:relative;grid-row:4!important;inset:auto;min-width:0;min-height:0;width:min(100%,780px);height:min(144px,32dvh);max-height:none;margin:0 auto;border-radius:8px 8px 0 0;box-shadow:none;overflow:auto
  }
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>.canvasfoot{grid-row:5}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>#experience-paint-rail:not([hidden]){
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>.canvasfoot{grid-row:5}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>#experience-paint-rail:not([hidden]){
   position:relative;grid-area:3/1;inset:auto;align-self:center;justify-self:center;max-height:100%;margin:0
  }
- body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>#experience-paint-rail:not([hidden]){grid-column:2}
+ body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>#experience-paint-rail:not([hidden]){grid-column:2}
 }
 @media screen and (max-height:520px){
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
- body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden])){grid-template-columns:minmax(0,1fr)}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>:is(#viewport,#review-board){grid-column:1!important;padding:4px!important}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>#transform-bar:not([hidden]){height:min(96px,24dvh)}
- body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>#experience-paint-rail:not([hidden]){grid-area:6/1;max-height:none}
- body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>#transform-bar:not([hidden]))>#experience-paint-rail:not([hidden]){grid-column:1}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
+ body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden])){grid-template-columns:minmax(0,1fr)}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>:is(#viewport,#review-board){grid-column:1!important;padding:4px!important}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>:is(#selection-bar,#transform-bar):not([hidden]){height:min(96px,24dvh)}
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>#experience-paint-rail:not([hidden]){grid-area:6/1;max-height:none}
+ body.experience.experience-rail-right[data-active-workspace=studio]:not(.experience-distraction-free) .workspace:has(>:is(#selection-bar,#transform-bar):not([hidden]))>#experience-paint-rail:not([hidden]){grid-column:1}
+}
+
+@media screen{
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>#selection-bar:not([hidden]){height:min(112px,28dvh)}
+}
+@media screen and (max-height:520px){
+ body.experience[data-active-workspace=studio]:not(.experience-distraction-free) .workspace>#selection-bar:not([hidden]){height:min(88px,23dvh)}
+}
+/* Desktop visibility is independent of the compact-only controls-closed class. */
+@media screen and (min-width:601px){
+ body.experience[data-active-workspace=studio][data-active-panel=layers]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.experience-distraction-free) main{grid-template-columns:minmax(0,1fr) clamp(240px,36%,340px);grid-template-rows:minmax(0,1fr)}
+ body.experience[data-active-workspace=studio][data-active-panel=layers]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.experience-distraction-free) main>.workspace{grid-area:1/1;min-width:0;min-height:0}
+ body.experience[data-active-workspace=studio][data-active-panel=layers]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.experience-distraction-free) main>.inspector{position:relative;grid-area:1/2;inset:auto;width:100%;height:100%;max-height:none;min-width:0;min-height:0;border:0;border-left:1px solid var(--edge);border-radius:0;box-shadow:none}
+}
+/* On compact non-phone screens, a hidden inspector must not reserve a column. */
+@media screen and (min-width:601px) and (max-width:900px){
+ body.experience[data-active-workspace=studio][data-active-panel=layers].mobile-controls-closed:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.experience-distraction-free) main{grid-template-columns:minmax(0,1fr)}
 }
