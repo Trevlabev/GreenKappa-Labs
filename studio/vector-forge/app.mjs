@@ -843,6 +843,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function refreshGrouping(){
   if(groupingSnapshot&&!groupingCurrent())clearGrouping("Artwork changed. Generate fresh proposals.");
  }
+ function refreshGroupingReview(){const rows=groupingCurrent()?groupingSnapshot.rows.filter(r=>r.choose.checked):[];$("logical-proposal-apply").disabled=!rows.length||rows.some(r=>r.members.filter(m=>m.check.checked).length<2);}
  $("logical-propose").onclick=()=>{
   clearGrouping("Analyzing source regions…");
   const svg=parse(state.svg),host=node("svg",{width:1,height:1});
@@ -857,20 +858,24 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const measured=measureSemanticSources(svg,available,owners,state.effects);
    const records=measured.records.map(r=>({...r,paintIndex:indices.get(r.id)}));
    const result=proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value),method:$("logical-proposal-method").value});
-   const names=new Map(available.map(el=>[el.id,label(el)]));
+   const names=new Map(available.map(el=>[el.id,label(el)])),roles=new Map(available.map(el=>[el.id,el.getAttribute("data-vf-art-role")]));
    const rows=result.proposals.map((p,i)=>{
     const box=document.createElement("fieldset"),legend=document.createElement("legend"),choose=document.createElement("input"),pick=document.createElement("label"),title=document.createElement("input"),detail=document.createElement("p");
     legend.textContent="Candidate "+(i+1)+(p.minimumAffinity<result.threshold?" · expanded fragment":"")+(p.ambiguous?" · competing relationship":"");
     choose.type="checkbox";pick.append(choose,document.createTextNode(" Accept candidate"));box.append(legend,pick);
     title.type="text";title.maxLength=80;title.value="Semantic object "+(i+1);title.setAttribute("aria-label","Candidate "+(i+1)+" name");box.append(title);
+    const kind=document.createElement("select");kind.setAttribute("aria-label","Candidate "+(i+1)+" object kind");kind.replaceChildren(...OBJECT_KINDS.map(value=>new Option(value,value)));kind.value="other";box.append(kind);
     detail.className="hint";detail.textContent=p.members.length+" regions · minimum affinity "+p.minimumAffinity.toFixed(2)+" · competing affinity "+p.competingAffinity.toFixed(2);box.append(detail);
-    const members=p.members.map(id=>{const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;label.append(check,document.createTextNode(" "+(names.get(id)||id)));box.append(label);return {id,check};});
-    $("logical-proposals").append(box);
-    const update=()=>{$("logical-proposal-apply").disabled=!groupingCurrent()||!groupingSnapshot.rows.some(r=>r.choose.checked);};
-    choose.onchange=update;return {choose,title,members};
+    const members=p.members.map(id=>{const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;check.dataset.sourceId=id;check.setAttribute("aria-label","Include "+(names.get(id)||id)+" in candidate "+(i+1));label.append(check,document.createTextNode(" "+(names.get(id)||id)+(roles.get(id)?" · declared role: "+roles.get(id):"")));box.append(label);return {id,check};});
+    const inspect=document.createElement("button"),review=document.createElement("p");inspect.type="button";inspect.textContent="Select checked members";inspect.setAttribute("aria-label","Select checked members of candidate "+(i+1));review.className="hint";review.setAttribute("role","status");box.append(inspect,review);
+    const checked=()=>members.filter(m=>m.check.checked).map(m=>m.id);
+    const update=()=>{const n=checked().length;inspect.disabled=n===0;review.textContent=n+" of "+members.length+" checked"+(n<2?" · choose at least two to accept":"");refreshGroupingReview();};
+    inspect.onclick=()=>{if(!groupingCurrent()||!groupingSnapshot.rows.some(r=>r.choose===choose))return status("Proposal is stale. Generate fresh proposals.");const ids=checked();if(!ids.length)return;layerSet.clear();for(const id of ids)layerSet.add(id);select(ids[0]);drawTransforms();status(ids.length+" reviewed source regions selected; artwork unchanged.");};
+    choose.onchange=update;for(const m of members)m.check.onchange=update;review.textContent=members.length+" of "+members.length+" checked";
+    $("logical-proposals").append(box);return {choose,title,kind,members};
    });
    groupingSnapshot={project:state.id,svg:state.svg,effects:state.effects,result,rows,available:records.filter(r=>r.owner===null).map(r=>r.id)};
-   $("logical-proposal-status").textContent=(result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Review each candidate.";
+   $("logical-proposal-status").textContent=(result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Select checked members to inspect on canvas; object kind is your decision. Batch scope is captured at analysis.";
    $("logical-proposal-discard").disabled=false;
   }catch(e){clearGrouping(e.message);}finally{host.remove();}
  };
@@ -880,7 +885,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{
    if(!groupingCurrent())throw Error("Proposal is stale. Generate fresh proposals.");
    const snap=groupingSnapshot,svg=parse(state.svg),available=new Set(logicalSourceIds(svg));
-   const groups=snap.rows.flatMap((row,i)=>row.choose.checked?[{proposalIndex:i,id:"soi-"+uid().slice(3),name:row.title.value,kind:"other",members:row.members.filter(m=>m.check.checked).map(m=>m.id)}]:[]);
+   const groups=snap.rows.flatMap((row,i)=>row.choose.checked?[{proposalIndex:i,id:"soi-"+uid().slice(3),name:row.title.value,kind:row.kind.value,members:row.members.filter(m=>m.check.checked).map(m=>m.id)}]:[]);
    const next=applyReviewedLogicalGroups(logicalRegistry(svg),groups,snap.available.filter(id=>available.has(id)),snap.result.proposals);
    writeLogicalRegistry(svg,next);clearGrouping("Reviewed proposals applied; paint order unchanged.");
    commit({...state,svg:serial(svg)},selected);
@@ -902,7 +907,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{
    const owners=new Map(logicalRegistry(svg).groups.flatMap(g=>g.members.map(id=>[id,g.id])));
    const measured=measureSemanticSources(svg,regions(svg),owners,state.effects);
-   const result=analyzeSemanticNeighborhood(measured.records,selected),names=new Map(regions(svg).map(el=>[el.id,label(el)]));
+   const result=analyzeSemanticNeighborhood(measured.records,selected),names=new Map(regions(svg).map(el=>[el.id,label(el)])),roles=new Map(regions(svg).map(el=>[el.id,el.getAttribute("data-vf-art-role")]));
    let fillEvidence;try{fillEvidence=new Map(measureSemanticFillEvidence(svg,regions(svg),result,shapePath).map(x=>[x.id,x]));}catch{fillEvidence=new Map();}
    spatialSnapshot={svg:state.svg,effects:state.effects,id:selected,project:state.id};
    $("logical-spatial-status").textContent="Envelope evidence for "+(names.get(selected)||selected)+" · "+result.sourceCount+" measured, "+measured.excluded.length+" excluded · "+result.neighbors.length+" of "+result.relationshipCount+" neighbors. Not a grouping decision.";
@@ -915,7 +920,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const boundary=document.createElement("div");boundary.className="hint";boundary.dataset.semanticBoundary="true";
     const edge=fill?.boundary;
     boundary.textContent=edge&&!edge.reason&&edge.distance!==null?"Sampled fill-edge separation · "+edge.distance.toFixed(2)+" artboard units · "+edge.anchor.samples+"/"+edge.anchor.edgeCount+" and "+edge.neighbor.samples+"/"+edge.neighbor.edgeCount+" edge samples · "+edge.grid+"×"+edge.grid+" occupancy grids; not exact contour contact.":edge&&!edge.reason?"Sampled fill-edge separation unresolved · no occupied edge samples for one or both sources.":"Sampled fill-edge separation unavailable · "+(edge?.reason||fill?.reason||"measurement unavailable");
-    details.className="hint";line.append(name,details,sample,boundary);$("logical-spatial-results").append(line);
+    const cue=document.createElement("div");cue.className="hint";cue.dataset.semanticPaintCue="true";
+    const lower=item.relativePaintOrder==="above"?fill?.anchor:fill?.neighbor,upper=item.relativePaintOrder==="above"?(names.get(item.id)||item.id):(names.get(selected)||selected);
+    cue.textContent=(!fill||fill.reason||!lower||lower.coverage===null?"Paint-order overlap cue unresolved":upper+" is painted above; its source fill intersects "+Math.round(lower.coverage*100)+"% of sampled lower-source fill ("+lower.shared+"/"+lower.inside+"). Not rendered occlusion; opacity, intervening layers and effects are not resolved.")+" · selected declared role: "+(roles.get(selected)||"unassigned")+" · neighbor declared role: "+(roles.get(item.id)||"unassigned");
+    details.className="hint";line.append(name,details,sample,boundary,cue);$("logical-spatial-results").append(line);
    }
   }catch(e){$("logical-spatial-status").textContent=e.message;}finally{host.remove();}
  };
