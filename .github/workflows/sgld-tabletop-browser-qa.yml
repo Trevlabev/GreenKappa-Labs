@@ -11,6 +11,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Build Pages publication candidate (no deployment)
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697
+        with:
+          source: .
+          destination: ./_site
+          verbose: false
+      - name: Preserve Pages output outside the checkout
+        run: |
+          set -euo pipefail
+          docker image inspect ghcr.io/actions/jekyll-build-pages:v1.0.13 --format '{{json .RepoDigests}}' | grep -F 'sha256:6791ebfd912185ed59bfb5fb102664fa872496b79f87ff8b9cfba292a7345041'
+          test -d _site
+          test ! -e "$RUNNER_TEMP/sgld-pages-output"
+          mv _site "$RUNNER_TEMP/sgld-pages-output"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -34,6 +47,31 @@ jobs:
             echo "::error::Unexpected backend/development file in output"
             exit 1
           fi
+      - name: Verify Pages publication against curated runtime output
+        run: |
+          set -euo pipefail
+          pages="$RUNNER_TEMP/sgld-pages-output"
+          product=card-games/small-gods-large-debts
+          table="$product/awakening-table"
+          test -d "$pages/$table"
+          test -d "dist/$table"
+          test -f "$pages/$product/index.html"
+          test ! -e "$pages/$product/REDESIGN_ASSETS.md"
+          test ! -e "$pages/$product/REDESIGN_ASSETS.html"
+          test -z "$(find "$pages/$table" "dist/$table" -type l -print -quit)"
+          if ! diff -qr "$pages/$table" "dist/$table" >/dev/null; then
+            echo "::error::Pages tabletop inventory or runtime bytes differ from curated output"
+            exit 1
+          fi
+          printf 'Pages tabletop files: '
+          find "$pages/$table" -type f | wc -l
+          printf 'Pages total files: '
+          find "$pages" -type f | wc -l
+          find "$pages" -type f -printf '%P\n' | LC_ALL=C sort | grep -v "^$table/" > "$RUNNER_TEMP/sgld-pages-other-paths.txt"
+          printf 'Pages non-tabletop files: '
+          wc -l < "$RUNNER_TEMP/sgld-pages-other-paths.txt"
+          printf 'Pages non-tabletop path inventory SHA-256: '
+          sha256sum "$RUNNER_TEMP/sgld-pages-other-paths.txt" | cut -d ' ' -f1
       - name: Install pinned browser QA dependencies
         run: |
           npm install --no-save --ignore-scripts --package-lock=false playwright@1.51.1 three@0.170.0

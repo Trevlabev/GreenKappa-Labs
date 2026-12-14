@@ -1,0 +1,21 @@
+# Existing GitHub Pages/Jekyll build: preserve standard exclusions.
+# SG,LD scope only: exclude internal development files from generated website.
+# Candidate; validate actual Jekyll output before production merge.
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor/bundle/
+  - vendor/cache/
+  - vendor/gems/
+  - vendor/ruby/
+  - card-games/small-gods-large-debts/REDESIGN_ASSETS.md
+  - card-games/small-gods-large-debts/awakening-table/qa/
+  - card-games/small-gods-large-debts/awakening-table/docs/
+  - card-games/small-gods-large-debts/awakening-table/README.md
+  - card-games/small-gods-large-debts/awakening-table/tabletop-v05-QA.md
+  - card-games/small-gods-large-debts/awakening-table/texture-qa.html
+  - card-games/small-gods-large-debts/awakening-table/model-qa.html
+  - card-games/small-gods-large-debts/awakening-table/reference-cards.html
+  - card-games/small-gods-large-debts/awakening-table/card-library-v07.json
+  - card-games/small-gods-large-debts/awakening-table/assets/deck-assembly-v08/DECK_MANIFEST.json
