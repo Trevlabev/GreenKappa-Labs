@@ -177,6 +177,8 @@ try{
       if(info.css!=='rgb(11, 23, 19)'||info.overflow>1)errors.push(key+': stylesheet missing or horizontal overflow '+info.overflow);
       await page.keyboard.press('Tab');
       if(await page.evaluate(()=>document.activeElement?.getAttribute('href'))!=='#main')errors.push(key+': skip link not first keyboard target');
+      if(route==='/media/trailers/'){const clips=page.locator('#product-film-library video');if(await clips.count()!==3||await clips.evaluateAll(v=>v.some(x=>x.autoplay||!x.controls)))errors.push(key+': trailer controls or inventory');if(await page.locator('#product-film-library track').count()!==1)errors.push(key+': captions missing');}
+      if(route==='/media/films/'&&await page.locator('#motion-production-film video[controls]').count()!==1)errors.push(key+': production film missing');
       if(route==='/tools/creator-kappadex/'){
         const shot=page.locator('#kd-interface-evidence img');
         await shot.scrollIntoViewIfNeeded();
@@ -204,6 +206,13 @@ try{
       reports.push({route,width,...info,errors:findings});
       page.off('pageerror',onError);
       console.log('CHECK editorial',width,route,'overflow',info.overflow);
+    }
+    for(const [route,id,count] of [['/','featured-productions',8],['/media/','media-catalog',4]]){
+      await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+      const grid=page.locator('#'+id+' .ge-feature-card');
+      if(await grid.count()!==count)errors.push(route+' @ '+width+': editorial card count');
+      if(await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth)>8)errors.push(route+' @ '+width+': editorial overflow');
+      if(await grid.evaluateAll(cards=>cards.some(c=>c.scrollWidth>c.clientWidth+2)))errors.push(route+' @ '+width+': card overflow');
     }
     // Exercise the actual portfolio directory and its four intersecting filters.
     await page.goto(origin+'/discover/?stage=private-alpha',{waitUntil:'domcontentloaded'});
