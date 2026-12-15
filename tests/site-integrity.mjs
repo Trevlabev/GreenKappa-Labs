@@ -211,6 +211,8 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
       const dest=local('index.html',p.route);
       if(p.id==='kappadex'){
         if(p.route!=='https://kappadex.site/'||p.actionUrl!==p.route||p.editorial?.exhibit)fail('data/products.json','KappaDex must use its dedicated site only');
+      }else if(p.id==='agent-fault'){
+        if(p.route!=='https://agentfault.site/')fail('data/products.json','AGENT/FAULT must use dedicated website navigation');
       }else if(!dest||!fileSet.has(dest.file))fail('data/products.json','missing public route '+p.route);
     }
     const directory=html.get('discover/index.html')||'';
@@ -244,6 +246,18 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
   }catch(e){fail('data/products.json','invalid registry: '+e.message);}
 }
 
+// Parent portfolio navigation must use dedicated product websites. Existing product-specific pages, embedded media and demos stay intact.
+const localProductNavigation=p=>/^\/(?:tools\/(?:creator-kappadex|kappadex)|work\/(?:agent-fault|kappadex))(?:\/|$)/i.test(p)||(/^\/card-games\/agent-fault(?:\/|$)/i.test(p)&&(!/\.[a-z0-9]+$/i.test(p)||/\.html$/i.test(p)));
+for(const [file,markup] of html){
+  if(/^(?:card-games\/agent-fault\/|tools\/(?:creator-kappadex|kappadex)\/|work\/(?:agent-fault|kappadex)\/)/.test(file))continue;
+  for(const m of markup.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/gi)){
+    let u;try{u=new URL(m[1],domain+'/'+file);}catch{continue;}
+    if(u.origin===domain&&localProductNavigation(u.pathname))fail(file,'legacy parent-site product navigation '+m[1]);
+  }
+}
+for(const [file,url] of [['index.html','https://agentfault.site/'],['card-games/index.html','https://agentfault.site/'],['discover/index.html','https://agentfault.site/'],['tools/index.html','https://kappadex.site/'],['discover/index.html','https://kappadex.site/']])if(!(html.get(file)||'').includes(url))fail(file,'dedicated website destination missing '+url);
+console.log('CHECK: standalone product navigation; existing source pages and dependencies preserved');
+if((html.get('index.html')||'').includes('id="featured-productions"'))fail('index.html','redundant featured portfolio grid restored');
 if(issues.length){console.error('SITE INTEGRITY FAILURES: '+issues.length);for(const x of issues)console.error(' - '+x);process.exitCode=1}else console.log('PASS: '+html.size+' HTML documents, '+checked+' local resources, '+all.filter(x=>x.endsWith('.css')).length+' CSS files, '+routes.length+' canonical routes and sitemap coverage.');
 
 // Native, original demonstration fixtures. Validation against the pinned product models was separately executed in the authoring session; these regression checks protect the shipped inputs.

@@ -91,7 +91,7 @@
       ],
       "status": "Substantially complete digital game",
       "access": "Public browser game",
-      "route": "/card-games/agent-fault/",
+      "route": "https://agentfault.site/",
       "description": "AI party game where players sabotage an AI's task. Classic uses separate responses; Cascade builds one increasingly chaotic conversation.",
       "limits": "Ongoing balance and multiplayer refinement; physical print certification remains pending.",
       "launchTargets": {

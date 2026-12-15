@@ -109,7 +109,6 @@
       "path": "card-games/assets/sgld-20261120/eight-deities.webp",
       "kind": "production artwork",
       "placements": [
-        "index.html",
         "media/trailers/index.html"
       ],
       "blob": "d2f900304b4505872df2d899293724c43382b096",
@@ -122,7 +121,7 @@
       "path": "assets/kappadex/evidence/pc-storage-preview.webp",
       "kind": "synthetic QA interface capture",
       "placements": [
-        "index.html"
+        "tools/creator-kappadex/index.html"
       ],
       "blob": "b01a80e7df4a17ee647a2e1e5887e4e9b516d388",
       "bytes": 83930,
@@ -158,7 +157,6 @@
       "path": "assets/motion/v03/prism-art.webp",
       "kind": "original artwork",
       "placements": [
-        "index.html",
         "studio/index.html"
       ],
       "blob": "7d7a792f49d797c46e61c493e909f1bda7e39e75",
@@ -183,7 +181,7 @@
       "path": "assets/screenshots/adventure-foundry.webp",
       "kind": "historical interface capture",
       "placements": [
-        "index.html"
+        "tablearc/index.html"
       ],
       "blob": "a814a86e48c4dec3fdf451590096772098fe80ce",
       "bytes": 68406,
@@ -195,7 +193,7 @@
       "path": "worlds/assets/finite/logo-white.png",
       "kind": "brand artwork",
       "placements": [
-        "index.html"
+        "worlds/finite/index.html"
       ],
       "blob": "06059de75eb86248822f4c5e7428016e61255b72",
       "bytes": 1111220,

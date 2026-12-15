@@ -10,7 +10,7 @@ const products=registry.products.filter(p=>p.editorial?.exhibit);
 assert.equal(products.length,6);
 const worlds=registry.products.find(p=>p.id==='worlds').editorial.library;
 assert.equal(worlds.length,9);
-const files=[...products.map(p=>p.route.slice(1)+'index.html'),...worlds.map(w=>w.route.slice(1)+'index.html'),'assets/exhibits/editorial.css','assets/exhibits/editorial.js'];
+const files=[...products.map(p=>p.editorial.exhibit.split('#')[0].slice(1)+'index.html'),...worlds.map(w=>w.route.slice(1)+'index.html'),'assets/exhibits/editorial.css','assets/exhibits/editorial.js'];
 for(const file of files)assert.ok(fs.existsSync('dist/'+file),'publisher omitted '+file);
 assert.ok(!fs.existsSync('dist/card-games/agent-fault/game-app'),'private game implementation exposed');
 new Function(fs.readFileSync('assets/exhibits/editorial.js','utf8'));
@@ -22,7 +22,8 @@ try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
   for(const p of products){
    const errors=[];const error=e=>errors.push(e.message);page.on('pageerror',error);
-   const res=await page.goto(origin+p.route,{waitUntil:'domcontentloaded'});assert.ok(res?.ok(),p.route);
+   const exhibitRoute=p.editorial.exhibit.split('#')[0];
+   const res=await page.goto(origin+exhibitRoute,{waitUntil:'domcontentloaded'});assert.ok(res?.ok(),exhibitRoute);
    const root=page.locator('#gx-'+p.id);assert.equal(await root.count(),1,p.id);await root.scrollIntoViewIfNeeded();
    if(p.id==='inklith'){await page.locator('#gx-ik-project').selectOption('revenant');await root.getByRole('button',{name:'Components',exact:true}).click();assert.match(await page.locator('#gx-ik-image').getAttribute('src'),/revenant-groups/);await root.getByRole('button',{name:'Motion study',exact:true}).click();assert.ok(await page.locator('#gx-ik-video').isVisible());await root.getByRole('button',{name:'Composition',exact:true}).click();}
    if(p.id==='tablearc'){await page.locator('[name="gx-ta-result"][value="failure"]').check();for(let i=0;i<4;i++)await page.locator('#gx-ta-next').click();assert.deepEqual(JSON.parse(await page.locator('#gx-ta-state').innerText()),{door:'locked',location:'hall',saved:true});await page.locator('[name="gx-ta-result"][value="success"]').check();for(let i=0;i<2;i++)await page.locator('#gx-ta-next').click();assert.deepEqual(JSON.parse(await page.locator('#gx-ta-state').innerText()),{door:'open',location:'study',saved:false});}

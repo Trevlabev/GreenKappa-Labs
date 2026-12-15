@@ -57,12 +57,12 @@ try{
  for(const width of [390,1366]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference'}),page=await context.newPage();
   for(let visit=0;visit<2;visit++){
-   await page.goto(origin+'/media/',{waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
-   await page.locator('a[href="/card-games/agent-fault/#showcase"]').first().click();
-   await page.waitForURL('**/card-games/agent-fault/#showcase');await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});
+   await page.goto(origin+'/tools/inklith/lite/',{waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
+   await page.locator('a[href="/tools/inklith/#gx-inklith"]').first().click();
+   await page.waitForURL('**/tools/inklith/#gx-inklith');await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});
    await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
    await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
-   await page.waitForFunction(()=>{const r=document.getElementById('showcase').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});
+   await page.waitForFunction(()=>{const r=document.getElementById('gx-inklith').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});
   }
   await context.close();
  }
