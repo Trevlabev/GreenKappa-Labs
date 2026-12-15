@@ -175,7 +175,8 @@ for (const required of [
   'tools/voice-studio/overview/index.html',
   'tablearc/voice-director/index.html',
   'tools/lorelock/index.html',
-  'tools/kappabench/index.html'
+  'tools/kappabench/index.html',
+  'work/lorepress/index.html'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }

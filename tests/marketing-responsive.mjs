@@ -156,7 +156,7 @@ try{
       console.log('CHECK',width,route,'overflow',info.horizontalOverflow,'links',info.linksClientWidth+'/'+info.linksScrollWidth);
     }
     // Editorial foundation: exercise each new actual route at the existing four widths.
-    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/","/tools/inklith/flagship/","/tools/inklith/lite/","/tools/inklith/motion/","/tools/creator-kappadex/studio/","/tools/creator-kappadex/lite/","/tools/creator-kappadex/link/","/tools/lorepress/","/tools/kappa-motion/overview/","/tools/voice-studio/overview/","/tablearc/voice-director/","/tools/lorelock/","/tools/kappabench/"]){
+    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/","/tools/inklith/flagship/","/tools/inklith/lite/","/tools/inklith/motion/","/tools/creator-kappadex/studio/","/tools/creator-kappadex/lite/","/tools/creator-kappadex/link/","/tools/lorepress/","/tools/kappa-motion/overview/","/tools/voice-studio/overview/","/tablearc/voice-director/","/tools/lorelock/","/tools/kappabench/","/work/lorepress/"]){
       const findings=[],onError=err=>findings.push(err.message);
       page.on('pageerror',onError);
       const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:15000});
@@ -190,6 +190,19 @@ try{
       page.off('pageerror',onError);
       console.log('CHECK editorial',width,route,'overflow',info.overflow);
     }
+    // Exercise the actual portfolio directory and its four intersecting filters.
+    await page.goto(origin+'/discover/?stage=private-alpha',{waitUntil:'domcontentloaded'});
+    const cards=page.locator('[data-directory-grid] [data-product-id]:visible');
+    if(await cards.count()!==2)errors.push('directory @ '+width+': stage deep link');
+    await page.locator('#directory-division').selectOption('games');
+    if(!await page.locator('#directory-empty').isVisible())errors.push('directory @ '+width+': intersected filters');
+    await page.locator('#directory-reset').click();
+    if(await cards.count()!==19||await page.locator('#directory-stage').inputValue()!=='all')errors.push('directory @ '+width+': reset');
+    await page.locator('#directory-stage').selectOption('published');
+    if(await cards.count()!==2)errors.push('directory @ '+width+': published stage');
+    const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
+    if(overflow>8)errors.push('directory @ '+width+': overflow '+overflow);
+    console.log('CHECK directory',width,'stage filters and reset');
     await context.close();
   }
 }finally{
@@ -200,7 +213,7 @@ if(errors.length){
   for(const error of errors)console.error('FAIL',error);
   process.exitCode=1;
 }else{
-  console.log('PASS: 8 existing marketing pages and 23 editorial pages at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
+  console.log('PASS: 8 existing marketing pages and 24 editorial pages and the portfolio directory at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
 }
 
 await import('./motion-responsive.mjs');
