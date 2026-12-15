@@ -207,7 +207,11 @@ try{
       page.off('pageerror',onError);
       console.log('CHECK editorial',width,route,'overflow',info.overflow);
     }
-    for(const [route,id,count] of [['/','featured-productions',8],['/media/','media-catalog',4]]){
+    // Preserve the original curated homepage; the redundant editorial card grid is removed.
+    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    if(await page.locator('#featured-productions').count()!==0||await page.locator('.gkl-experience [data-product-id]').count()!==4)errors.push('homepage @ '+width+': duplicated or missing curated portfolio');
+    if(await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth)>8)errors.push('homepage @ '+width+': overflow');
+    for(const [route,id,count] of [['/media/','media-catalog',4]]){
       await page.goto(origin+route,{waitUntil:'domcontentloaded'});
       const grid=page.locator('#'+id+' .ge-feature-card');
       if(await grid.count()!==count)errors.push(route+' @ '+width+': editorial card count');

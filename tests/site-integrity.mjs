@@ -257,6 +257,7 @@ for(const [file,markup] of html){
 }
 for(const [file,url] of [['index.html','https://agentfault.site/'],['card-games/index.html','https://agentfault.site/'],['discover/index.html','https://agentfault.site/'],['tools/index.html','https://kappadex.site/'],['discover/index.html','https://kappadex.site/']])if(!(html.get(file)||'').includes(url))fail(file,'dedicated website destination missing '+url);
 console.log('CHECK: standalone product navigation; existing source pages and dependencies preserved');
+if((html.get('index.html')||'').includes('id="featured-productions"'))fail('index.html','redundant featured portfolio grid restored');
 if(issues.length){console.error('SITE INTEGRITY FAILURES: '+issues.length);for(const x of issues)console.error(' - '+x);process.exitCode=1}else console.log('PASS: '+html.size+' HTML documents, '+checked+' local resources, '+all.filter(x=>x.endsWith('.css')).length+' CSS files, '+routes.length+' canonical routes and sitemap coverage.');
 
 // Native, original demonstration fixtures. Validation against the pinned product models was separately executed in the authoring session; these regression checks protect the shipped inputs.
