@@ -64,8 +64,8 @@ try{
  await p.getByRole('radio',{name:'Gallery',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);
  }finally{await c.close()}
  });
- await checked('KappaDex dedicated site links',async()=>{
- const c=await context(390);try{const p=await c.newPage();await open(p,'/discover/');const card=p.locator('[data-product-id="kappadex"]');assert.equal(await card.locator('a[href="https://kappadex.site/"]').count(),2);assert.equal(await card.locator('a[href*="/tools/kappadex/"]').count(),0);}
+ await checked('Dedicated product site links',async()=>{
+ const c=await context(390);try{const p=await c.newPage();await open(p,'/discover/');const card=p.locator('[data-product-id="kappadex"]');assert.equal(await card.locator('a[href="https://kappadex.site/"]').count(),2);assert.equal(await card.locator('a[href*="/tools/kappadex/"],a[href*="/tools/creator-kappadex/"]').count(),0);const af=p.locator('[data-product-id="agent-fault"]');assert.ok(await af.locator('a[href="https://agentfault.site/"]').count());assert.equal(await af.locator('a[href^="/card-games/agent-fault/"]').count(),0);}
  finally{await c.close()}
  });
  await checked('AGENT/FAULT scripted Classic walkthrough recording',async()=>{

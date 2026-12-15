@@ -1,3 +1,26 @@
 /tools/kappadex https://kappadex.site/ 301
 /tools/kappadex/ https://kappadex.site/ 301
 /tools/kappadex/* https://kappadex.site/ 301
+
+# Retired parent-site product presentations; retain only required AGENT/FAULT dependencies.
+/card-games/agent-fault https://agentfault.site/ 301
+/card-games/agent-fault/ https://agentfault.site/ 301
+/card-games/agent-fault/index.html https://agentfault.site/ 301
+/card-games/agent-fault/system-failure https://agentfault.site/showcase/ 301
+/card-games/agent-fault/system-failure/ https://agentfault.site/showcase/ 301
+/card-games/agent-fault/system-failure/index.html https://agentfault.site/showcase/ 301
+/tools/creator-kappadex https://kappadex.site/ 301
+/tools/creator-kappadex/ https://kappadex.site/ 301
+/tools/creator-kappadex/index.html https://kappadex.site/ 301
+/tools/creator-kappadex/studio https://kappadex.site/download/ 301
+/tools/creator-kappadex/studio/ https://kappadex.site/download/ 301
+/tools/creator-kappadex/studio/index.html https://kappadex.site/download/ 301
+/tools/creator-kappadex/lite https://kappadex.site/lite/ 301
+/tools/creator-kappadex/lite/ https://kappadex.site/lite/ 301
+/tools/creator-kappadex/lite/index.html https://kappadex.site/lite/ 301
+/tools/creator-kappadex/link https://kappadex.site/setup/ 301
+/tools/creator-kappadex/link/ https://kappadex.site/setup/ 301
+/tools/creator-kappadex/link/index.html https://kappadex.site/setup/ 301
+/work/kappadex https://kappadex.site/showcase/ 301
+/work/kappadex/ https://kappadex.site/showcase/ 301
+/work/kappadex/index.html https://kappadex.site/showcase/ 301

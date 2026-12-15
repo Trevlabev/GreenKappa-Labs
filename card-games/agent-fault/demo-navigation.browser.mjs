@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {fileURLToPath} from 'node:url';
 
 const base='http://127.0.0.1:8765/card-games/agent-fault/';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -102,6 +103,8 @@ try {
 
   const integrated=await browser.newPage({viewport:{width:1200,height:880}});
   attach(integrated);
+  // Historical source-only integration fixture; the old product page is no longer published.
+  await integrated.route(base,route=>route.fulfill({path:fileURLToPath(new URL('./source/index.html.retired',import.meta.url)),contentType:'text/html'}));
   await integrated.goto(base,{waitUntil:'domcontentloaded'});
   // Computed colors, not just source tokens: test actual CSS cascade on the public subpage.
   const colors=await integrated.evaluate(()=>{

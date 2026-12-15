@@ -42,7 +42,7 @@
       return {answer:list.map(p=>p.name+" — "+p.status+".\n"+p.description+"\nAccess: "+p.access+".\n"+(technical||comparison?"Limitations: "+p.limits:"Current limitation: "+p.limits)).join("\n\n"),products:list,links:[]};
     }
     if(/\b(contact|email|collaborat\w*|founder|creator of|builder)\b/.test(q))return {answer:"GreenKappa Labs is an independent creative-technology studio founded by Trevor Leininger. Contact: "+studioPortfolio.studio.contact+".",products:[],links:[nav("Contact","/#contact"),nav("Engineering portfolio","/work/")]};
-    if(/\b(engineering|case stud\w*|technical portfolio|professional portfolio|selected work)\b/.test(q))return {answer:"Explore the studio's documented engineering work, including TableArc, INKLITH and AGENT/FAULT. The case studies distinguish implementation evidence from development goals.",products:[],links:[nav("Work portfolio","/work/"),nav("TableArc","/work/tablearc/"),nav("INKLITH","/work/inklith/"),nav("AGENT/FAULT","/work/agent-fault/")]};
+    if(/\b(engineering|case stud\w*|technical portfolio|professional portfolio|selected work)\b/.test(q))return {answer:"Explore the studio's documented engineering work, including TableArc, INKLITH and AGENT/FAULT. The case studies distinguish implementation evidence from development goals.",products:[],links:[nav("Work portfolio","/work/"),nav("TableArc","/work/tablearc/"),nav("INKLITH","/work/inklith/"),nav("AGENT/FAULT product website","https://agentfault.site/")]};
     if(/\b(connections|relationship map|studio atlas|connected ideas|project relationships)\b/.test(q))return {answer:"The Studio Atlas maps editorial themes across selected games, software, worlds and essays. Connections are interpretations, not technical dependencies.",products:[],links:[nav("Studio Atlas","/discover/connections/")]};
     if(/\b(lab notes|journal|changelog|release notes|development journal)\b/.test(q))return {answer:"Lab Notes is the studio's development journal. Consult the individual product pages for current access and limitations.",products:[],links:[nav("Lab Notes","/journal/")]};
     if(/\b(featured|flagship|strongest|working projects|recommended|recommend|start here|best projects)\b/.test(q)){
@@ -662,7 +662,7 @@
     // Avoid an unsolicited floating overlay; the launcher is sufficient.
     $("arcanaNudge").hidden=true;
     const currentPath=location.pathname;
-    const contextQuestions=[["/tablearc/lite/","What is TableArc Lite?"],["/tablearc-red/","What is TableArc RED?"],["/tablearc/","Compare TableArc editions"],["/tools/inklith/","Compare INKLITH editions"],["/card-games/agent-fault/","What is AGENT/FAULT?"],["/media/","Which essays can I watch?"]]; 
+    const contextQuestions=[["/tablearc/lite/","What is TableArc Lite?"],["/tablearc-red/","What is TableArc RED?"],["/tablearc/","Compare TableArc editions"],["/tools/inklith/","Compare INKLITH editions"],["/media/","Which essays can I watch?"]]; 
     const contextual=contextQuestions.find(([prefix])=>currentPath.startsWith(prefix));
     if(contextual){
       const prompts=$("arcanaWidgetPrompts"),button=document.createElement("button");

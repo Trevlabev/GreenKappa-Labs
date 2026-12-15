@@ -15,7 +15,7 @@ for(const [file,sha] of [["assets/kappadex/evidence/pc-storage-preview.webp","b0
  if(actual!==sha)throw Error('Product evidence blob mismatch: '+file);
 }
 console.log('PASS: three exact KappaDex product-site evidence blobs');
-const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/finite/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/inklith/index.html','media/index.html','live/index.html','media/motion/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','discover/connections/index.html','journal/a-portfolio-not-an-inventory/index.html','journal/the-state-beneath-the-story/index.html','journal/failure-as-a-game-mechanic/index.html','journal/local-knowledge-before-live-ai/index.html','journal/release-evidence-not-release-claims/index.html','work/index.html','legal-tech/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html','studio/index.html','studio/characters/index.html','tools/creator-kappadex/index.html','tools/monomith/index.html','media/films/index.html','media/trailers/index.html','worlds/finite/method/index.html','card-games/small-gods-large-debts/reliquary/index.html','card-games/agent-fault/system-failure/index.html','work/kappadex/index.html','work/monomith/index.html','tools/inklith/flagship/index.html','tools/inklith/lite/index.html','tools/inklith/motion/index.html','tools/creator-kappadex/studio/index.html','tools/creator-kappadex/lite/index.html','tools/creator-kappadex/link/index.html','tools/lorepress/index.html','tools/kappa-motion/overview/index.html','tools/voice-studio/overview/index.html','tablearc/voice-director/index.html','work/lorepress/index.html'];
+const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/finite/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/inklith/index.html','media/index.html','live/index.html','media/motion/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','discover/connections/index.html','journal/a-portfolio-not-an-inventory/index.html','journal/the-state-beneath-the-story/index.html','journal/failure-as-a-game-mechanic/index.html','journal/local-knowledge-before-live-ai/index.html','journal/release-evidence-not-release-claims/index.html','work/index.html','legal-tech/index.html','discover/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html','studio/index.html','studio/characters/index.html','tools/monomith/index.html','media/films/index.html','media/trailers/index.html','worlds/finite/method/index.html','card-games/small-gods-large-debts/reliquary/index.html','work/monomith/index.html','tools/inklith/flagship/index.html','tools/inklith/lite/index.html','tools/inklith/motion/index.html','tools/lorepress/index.html','tools/kappa-motion/overview/index.html','tools/voice-studio/overview/index.html','tablearc/voice-director/index.html','work/lorepress/index.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.
 const appMounts=[
@@ -96,7 +96,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(/Games, in motion\.|class="[^"]*gkl-editorial-card[^"]*"[^>]*>[\s\S]{0,250}href="\/card-games\//i.test(media))fail('media/index.html','duplicate game showcase');
  if(!games.includes('sgld-20261120/eight-deities.webp')||/six (?:asymmetric )?gods/i.test(games))fail('card-games/index.html','outdated deity roster artwork or copy');
  if(!games.includes('18+ · Local pass-and-play prototype'))fail('card-games/index.html','missing adult/local availability disclosure');
- for(const file of ['card-games/agent-fault/index.html','card-games/small-gods-large-debts/index.html'])if(!(html.get(file)||'').includes('id="showcase"'))fail(file,'product film destination missing');
+ for(const file of ['card-games/small-gods-large-debts/index.html'])if(!(html.get(file)||'').includes('id="showcase"'))fail(file,'product film destination missing');
 }
 
 // Media editorial landing: preserve the original essays and native studio player without duplicated promotions.
@@ -211,6 +211,8 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
       const dest=local('index.html',p.route);
       if(p.id==='kappadex'){
         if(p.route!=='https://kappadex.site/'||p.actionUrl!==p.route||p.editorial?.exhibit)fail('data/products.json','KappaDex must use its dedicated site only');
+      }else if(p.id==='agent-fault'){
+        if(p.route!=='https://agentfault.site/'||p.editorial?.exhibit)fail('data/products.json','AGENT/FAULT must use its dedicated site');
       }else if(!dest||!fileSet.has(dest.file))fail('data/products.json','missing public route '+p.route);
     }
     const directory=html.get('discover/index.html')||'';
@@ -236,7 +238,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
     }
     const af=registry.products.find(p=>p.id==='agent-fault');
     for(const target of Object.values(af.launchTargets)){
-      for(const page of ['index.html','card-games/index.html','card-games/agent-fault/index.html']){
+      for(const page of ['index.html','card-games/index.html']){
         if(!(html.get(page)||'').includes(target))fail(page,'canonical AGENT/FAULT launch URL missing');
       }
     }
@@ -244,6 +246,21 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
   }catch(e){fail('data/products.json','invalid registry: '+e.message);}
 }
 
+// Dedicated product websites are the only parent-site product navigation targets.
+const retiredProductPages=["card-games/agent-fault/index.html","card-games/agent-fault/system-failure/index.html","tools/creator-kappadex/index.html","tools/creator-kappadex/studio/index.html","tools/creator-kappadex/lite/index.html","tools/creator-kappadex/link/index.html","work/kappadex/index.html"];
+for(const p of retiredProductPages)if(fileSet.has(p))fail(p,'retired duplicate HTML still present');
+const legacyProductPath=p=>/^\/(?:tools\/(?:creator-kappadex|kappadex)|work\/(?:agent-fault|kappadex))(?:\/|$)/i.test(p)||(/^\/card-games\/agent-fault(?:\/|$)/i.test(p)&&(!/\.[a-z0-9]+$/i.test(p)||/\.html$/i.test(p)));
+for(const [file,markup] of html){
+  if(file.startsWith('card-games/agent-fault/')||file.startsWith('tools/kappadex/')||file==='work/agent-fault/index.html')continue;
+  for(const m of markup.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/gi)){
+    let u;try{u=new URL(m[1],domain+'/'+file);}catch{continue;}
+    if(u.origin===domain&&legacyProductPath(u.pathname))fail(file,'legacy parent-site product navigation '+m[1]);
+  }
+}
+for(const u of urls)if(legacyProductPath(new URL(u).pathname))fail('sitemap.xml','retired product route indexed '+u);
+for(const p of ['index.html','discover/index.html','card-games/index.html'])if(!(html.get(p)||'').includes('https://agentfault.site/'))fail(p,'dedicated AGENT/FAULT destination absent');
+for(const p of ['index.html','discover/index.html','tools/index.html'])if(!(html.get(p)||'').includes('https://kappadex.site/'))fail(p,'dedicated KappaDex destination absent');
+console.log('CHECK: retired parent pages, dedicated product routing, retained dependency exception and sitemap boundaries');
 if(issues.length){console.error('SITE INTEGRITY FAILURES: '+issues.length);for(const x of issues)console.error(' - '+x);process.exitCode=1}else console.log('PASS: '+html.size+' HTML documents, '+checked+' local resources, '+all.filter(x=>x.endsWith('.css')).length+' CSS files, '+routes.length+' canonical routes and sitemap coverage.');
 
 // Native, original demonstration fixtures. Validation against the pinned product models was separately executed in the authoring session; these regression checks protect the shipped inputs.

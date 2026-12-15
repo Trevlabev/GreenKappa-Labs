@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
-const routes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/card-games/","/worlds/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/"],origin='http://127.0.0.1:8765';
-const videoRoutes=new Set([...routes.slice(0,3),'/worlds/finite/','/worlds/']);
+const routes=["/tablearc/","/tools/inklith/","/card-games/","/worlds/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/"],origin='http://127.0.0.1:8765';
+const videoRoutes=new Set(['/tablearc/','/tools/inklith/','/worlds/finite/','/worlds/']);
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 const output='artifacts/subpage-arrival';fs.mkdirSync(output,{recursive:true});
 try{
@@ -13,12 +13,12 @@ try{
  for(const width of [390,1366]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference',isMobile:width===390,hasTouch:width===390});
   const page=await context.newPage();
-  for(const path of [...routes.slice(0,4),...routes.slice(11,14),'/worlds/finite/','/worlds/']){
+  for(const path of ['/tablearc/','/tools/inklith/','/card-games/','/card-games/small-gods-large-debts/','/card-games/bi-panic/','/card-games/not-to-scale/','/worlds/finite/','/worlds/']){
    await page.goto(origin+path,{waitUntil:'domcontentloaded'});
    const dialog=page.locator('.gkl-page-arrival[open]');
    await dialog.waitFor({state:'visible',timeout:3000});
    if(videoRoutes.has(path))await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
-   else if(path===routes[3])assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(2050);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
+   else if(path==='/card-games/')assert.ok(await dialog.locator('.gkl-page-arrival-title strong').isVisible());else{assert.equal(await dialog.locator('.ga-title span').count(),2);await page.waitForTimeout(2050);assert.ok(await dialog.locator('.ga-art').isVisible());const imgs=await dialog.locator('.ga-art img').evaluateAll(ns=>ns.every(n=>n.complete&&n.naturalWidth>0));assert.ok(imgs,path+' original art failed to load');}
    if(videoRoutes.has(path)){
     const v=await dialog.locator('video').evaluate(el=>({width:el.videoWidth,height:el.videoHeight,rate:el.playbackRate,muted:el.muted,box:el.getBoundingClientRect().width,viewport:innerWidth}));
     if(path==='/worlds/') {const source=await dialog.locator('video').evaluate(el=>({url:el.currentSrc,duration:el.duration}));assert.ok(source.url.endsWith('/worlds-v2-arrival.mp4'),'Worlds must use the registered replacement, not cached legacy clip');assert.ok(Math.abs(source.duration-2.8)<.04,'Worlds duration');}
@@ -57,15 +57,15 @@ try{
  for(const width of [390,1366]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'no-preference'}),page=await context.newPage();
   for(let visit=0;visit<2;visit++){
-   await page.goto(origin+'/media/',{waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
-   await page.locator('a[href="/card-games/agent-fault/#showcase"]').first().click();
-   await page.waitForURL('**/card-games/agent-fault/#showcase');await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});
+   await page.goto(origin+'/tools/inklith/lite/',{waitUntil:'domcontentloaded'});await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
+   await page.locator('a[href="/tools/inklith/#gx-inklith"]').first().click();
+   await page.waitForURL('**/tools/inklith/#gx-inklith');await page.locator('.gkl-page-arrival[open]').waitFor({state:'visible'});
    await page.waitForFunction(()=>{const v=document.querySelector('.gkl-page-arrival video');return v&&v.currentTime>0.12&&!v.paused;},{},{timeout:3000});
    await page.locator('.gkl-page-arrival').waitFor({state:'hidden',timeout:5000});
-   await page.waitForFunction(()=>{const r=document.getElementById('showcase').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});
+   await page.waitForFunction(()=>{const r=document.getElementById('gx-inklith').getBoundingClientRect();return r.top>=-8&&r.top<innerHeight*.75;});
   }
   await context.close();
  }
  console.log('PASS: cross-page section links replay even on repeated visits; reveal target after playback, skip and failed media.');
- console.log('PASS: 24 reduced-motion routes, eighteen normal shared arrival sequences, repeated refresh replay and ordinary revisit suppression, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
+ console.log('PASS: 23 reduced-motion routes, sixteen normal shared arrival sequences, repeated refresh replay and ordinary revisit suppression, responsive geometry, skip, Escape, media failure, deep link and no-JS.');
 }finally{await browser.close();}
