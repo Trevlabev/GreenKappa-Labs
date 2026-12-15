@@ -20,7 +20,7 @@ const rootFiles = [
   'sitemap.xml', '_redirects', 'site.webmanifest', 'style.css', 'studio.css',
   'script.js', 'arcana-config.js', 'arcana-widget.js',
   'studio-identity.css', 'studio-subpages.css', 'studio-editorial.css', 'flagship.css',
-  'data/products.json', 'data/connections.json', 'journal/feed.xml'
+  'data/products.json', 'data/connections.json', 'journal/feed.xml', 'legal-tech/index.html'
 ];
 const publicDirectories = [
   'assets', 'card-games', 'courtflow', 'filingproof', 'flowglass',
@@ -142,7 +142,7 @@ for (const page of ['index.html', 'play.html', 'cinematic.html', 'assets.json'])
 }
 
 for (const required of [
-  'index.html', 'assets/greenkappa-logo.png',
+  'index.html', 'assets/greenkappa-logo.png', 'legal-tech/index.html',
   'card-games/agent-fault/index.html', 'tools/index.html', 'journal/feed.xml',
   'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css',
   'worlds/finite/play/index.html', 'worlds/finite/play/director.html', 'worlds/finite/play/architect.html',

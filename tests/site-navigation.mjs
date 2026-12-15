@@ -8,7 +8,7 @@ const pages=[
   "/card-games/agent-fault/", "/card-games/playtest/",
   "/worlds/", "/worlds/sourcebooks/", "/worlds/adventures/",
   "/tools/", "/playground/", "/playground/not-to-scale/",
-  "/work/", "/journal/", "/privacy.html", "/404.html"
+  "/work/", "/legal-tech/", "/journal/", "/privacy.html", "/404.html"
 ];
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const findings=[];
