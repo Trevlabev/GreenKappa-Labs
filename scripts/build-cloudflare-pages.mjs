@@ -163,7 +163,19 @@ for (const required of [
   'live/index.html',
   'live/live.css',
   'assets/gkl-evolution/evolution.css',
-  'assets/gkl-evolution/finite-budget.js'
+  'assets/gkl-evolution/finite-budget.js',
+  'tools/inklith/flagship/index.html',
+  'tools/inklith/lite/index.html',
+  'tools/inklith/motion/index.html',
+  'tools/creator-kappadex/studio/index.html',
+  'tools/creator-kappadex/lite/index.html',
+  'tools/creator-kappadex/link/index.html',
+  'tools/lorepress/index.html',
+  'tools/kappa-motion/overview/index.html',
+  'tools/voice-studio/overview/index.html',
+  'tablearc/voice-director/index.html',
+  'tools/lorelock/index.html',
+  'tools/kappabench/index.html'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }

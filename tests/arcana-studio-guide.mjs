@@ -12,8 +12,11 @@ assert.deepEqual(ids('Which working projects do you recommend?'),['tablearc-lite
 assert.deepEqual(ids('Which games can I play?'),['agent-fault']);
 assert.deepEqual(ids('Which essays can I watch?'),['recursive-reality','bureaucracy']);
 assert.equal(ids('Compare TableArc editions').length,3);
-assert.equal(ids('Compare INKLITH editions').length,2);
+assert.equal(ids('Compare INKLITH editions').length,3);
 assert.equal(ids('CourtFlow').length,0);
+assert.equal(ids('Lorelock').length,0);
+assert.deepEqual(ids('What is LorePress?'),['lorepress']);
+assert.deepEqual(ids('What is INKLITH Motion Studio?'),['inklith-motion']);
 assert.ok(g.answer('Show me the engineering portfolio',[]).links.some(l=>l.url==='/work/'));
 assert.match(g.answer('What is INKLITH Lite?',[]).answer,/Authorized sign-in required/);
 assert.match(g.answer('What is TableArc Lite?',[]).answer,/unverified/i);

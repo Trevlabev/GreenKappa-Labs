@@ -156,7 +156,7 @@ try{
       console.log('CHECK',width,route,'overflow',info.horizontalOverflow,'links',info.linksClientWidth+'/'+info.linksScrollWidth);
     }
     // Editorial foundation: exercise each new actual route at the existing four widths.
-    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/"]){
+    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/","/tools/inklith/flagship/","/tools/inklith/lite/","/tools/inklith/motion/","/tools/creator-kappadex/studio/","/tools/creator-kappadex/lite/","/tools/creator-kappadex/link/","/tools/lorepress/","/tools/kappa-motion/overview/","/tools/voice-studio/overview/","/tablearc/voice-director/","/tools/lorelock/","/tools/kappabench/"]){
       const findings=[],onError=err=>findings.push(err.message);
       page.on('pageerror',onError);
       const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:15000});
@@ -200,7 +200,7 @@ if(errors.length){
   for(const error of errors)console.error('FAIL',error);
   process.exitCode=1;
 }else{
-  console.log('PASS: 8 existing marketing pages and 11 new editorial pages at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
+  console.log('PASS: 8 existing marketing pages and 23 editorial pages at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
 }
 
 await import('./motion-responsive.mjs');
