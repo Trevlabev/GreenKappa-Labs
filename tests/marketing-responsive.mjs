@@ -94,9 +94,9 @@ try{
         });
       }
       const info=await page.evaluate(()=>{
-        const bar=document.querySelector('.gkl-studio-context,.gkl-context-nav');
+        const bar=document.querySelector('.gkl-studio-context,.gkl-context-nav,.wn-navigation');
         const trail=bar?.querySelector('nav[aria-label="Breadcrumb"]');
-        const links=bar?.querySelector('.gkl-division-nav,.gkl-context-links');
+        const links=bar?.querySelector('.gkl-division-nav,.gkl-context-links,.wn-tabs');
         const header=document.querySelector('.site-header');
         const hero=bar?.nextElementSibling;
         const activeTrail=trail?.querySelectorAll('[aria-current="page"]').length||0;
@@ -155,6 +155,41 @@ try{
       page.off('pageerror',onError);
       console.log('CHECK',width,route,'overflow',info.horizontalOverflow,'links',info.linksClientWidth+'/'+info.linksScrollWidth);
     }
+    // Editorial foundation: exercise each new actual route at the existing four widths.
+    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/"]){
+      const findings=[],onError=err=>findings.push(err.message);
+      page.on('pageerror',onError);
+      const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:15000});
+      const info=await page.evaluate(()=>({
+        h1:document.querySelectorAll('h1').length,
+        main:!!document.querySelector('main#main'),
+        skip:!!document.querySelector('a[href="#main"].ge-skip'),
+        canonical:document.querySelector('link[rel="canonical"]')?.href,
+        css:getComputedStyle(document.body).backgroundColor,
+        overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth,
+        primary:document.querySelectorAll('nav[aria-label="Primary navigation"] a').length,
+        links:document.querySelectorAll('main a[href]').length
+      }));
+      const key=route+' @ '+width+'px';
+      if(!response||response.status()>=400)errors.push(key+': HTTP '+response?.status());
+      if(info.h1!==1||!info.main||!info.skip||info.primary!==8||!info.links)errors.push(key+': invalid editorial structure');
+      if(info.canonical!=='https://greenkappalabs.art'+route)errors.push(key+': canonical mismatch');
+      if(info.css!=='rgb(11, 23, 19)'||info.overflow>1)errors.push(key+': stylesheet missing or horizontal overflow '+info.overflow);
+      await page.keyboard.press('Tab');
+      if(await page.evaluate(()=>document.activeElement?.getAttribute('href'))!=='#main')errors.push(key+': skip link not first keyboard target');
+      if(route==='/worlds/finite/method/'){
+        const out=page.locator('#flexibility');
+        if((await out.textContent())!=='15 minutes of flexibility')errors.push(key+': default calculator result');
+        await page.locator('#remaining').fill('20');
+        if((await out.textContent())!=='-30 minutes of flexibility')errors.push(key+': negative calculator result');
+        await page.locator('#remaining').fill('');
+        if(!(await out.textContent()).includes('between 0 and 480'))errors.push(key+': invalid calculator input');
+      }
+      if(findings.length)errors.push(key+': runtime errors '+findings.join(' / '));
+      reports.push({route,width,...info,errors:findings});
+      page.off('pageerror',onError);
+      console.log('CHECK editorial',width,route,'overflow',info.overflow);
+    }
     await context.close();
   }
 }finally{
@@ -165,7 +200,7 @@ if(errors.length){
   for(const error of errors)console.error('FAIL',error);
   process.exitCode=1;
 }else{
-  console.log('PASS: 8 marketing pages at 320, 390, 768 and 1280px; no document overflow, clipped titles, lost navigation targets or overlapping hero bands.');
+  console.log('PASS: 8 existing marketing pages and 11 new editorial pages at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
 }
 
 await import('./motion-responsive.mjs');

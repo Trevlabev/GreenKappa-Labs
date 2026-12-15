@@ -1,6 +1,6 @@
 {
   "schema": "greenkappa.public-portfolio.v1",
-  "updated": "2026-12-05",
+  "updated": "2026-12-15",
   "studio": {
     "name": "GreenKappa Labs",
     "tagline": "Strange ideas. Serious systems.",
@@ -334,8 +334,8 @@
       "status": "Flagship in development; Lite private alpha",
       "access": "Product overview; Lite sign-in required",
       "route": "/tools/inklith/",
-      "description": "Creative software family for illustration, linework, material studies and tattoo production. INKLITHLite is the existing private browser studio.",
-      "limits": "Flagship hybrid painting and production features are development goals; no native release announced.",
+      "description": "Creative software family for illustration, linework, material studies and tattoo production. INKLITH Lite is the existing private browser studio; Motion Studio has a separate development and qualification path.",
+      "limits": "Flagship and motion development are distinct from released functionality. Authorized Lite access remains required; no native release announced.",
       "launchTargets": {
         "lite": "https://vector-forge-private.grenkappa459.workers.dev/"
       },
@@ -370,7 +370,7 @@
       "status": "Independent application in development",
       "access": "Dedicated product website",
       "route": "https://kappadex.site/",
-      "description": "Independent fan-oriented streaming companion with Design Studio, Live Command, Adventure Archive, local sprite selection and experimental OBS integration.",
+      "description": "Independent fan-oriented creator software for adventure records and broadcast composition. Opt-in save synchronization is an active development area.",
       "limits": "Physical OBS and production release acceptance remain unverified. Consult the dedicated product site for current access.",
       "repository": "https://github.com/Trevlabev/KappaDex",
       "type": "Creator software",

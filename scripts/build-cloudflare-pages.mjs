@@ -20,7 +20,8 @@ const rootFiles = [
   'sitemap.xml', '_redirects', 'site.webmanifest', 'style.css', 'studio.css',
   'script.js', 'arcana-config.js', 'arcana-widget.js',
   'studio-identity.css', 'studio-subpages.css', 'studio-editorial.css', 'flagship.css',
-  'data/products.json', 'data/connections.json', 'journal/feed.xml', 'legal-tech/index.html'
+  'data/products.json', 'data/connections.json', 'journal/feed.xml', 'legal-tech/index.html',
+  'studio/index.html', 'studio/characters/index.html', 'live/index.html', 'live/live.css'
 ];
 const publicDirectories = [
   'assets', 'card-games', 'courtflow', 'filingproof', 'flowglass',
@@ -147,7 +148,22 @@ for (const required of [
   'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css',
   'worlds/finite/play/index.html', 'worlds/finite/play/director.html', 'worlds/finite/play/architect.html',
   'worlds/finite/play/retrospective.html', 'worlds/finite/play/player.html', 'worlds/finite/play/finite-core.js',
-  'worlds/finite/play/production.js', 'worlds/finite/play/assets/identity/logo-white.png'
+  'worlds/finite/play/production.js', 'worlds/finite/play/assets/identity/logo-white.png',
+  'studio/index.html',
+  'studio/characters/index.html',
+  'tools/creator-kappadex/index.html',
+  'tools/monomith/index.html',
+  'media/films/index.html',
+  'media/trailers/index.html',
+  'worlds/finite/method/index.html',
+  'card-games/small-gods-large-debts/reliquary/index.html',
+  'card-games/agent-fault/system-failure/index.html',
+  'work/kappadex/index.html',
+  'work/monomith/index.html',
+  'live/index.html',
+  'live/live.css',
+  'assets/gkl-evolution/evolution.css',
+  'assets/gkl-evolution/finite-budget.js'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }
