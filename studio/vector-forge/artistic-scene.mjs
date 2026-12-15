@@ -142,3 +142,15 @@ export function applyReviewedLogicalGroups(value,groups,available,proposed){
  }
  return next;
 }
+
+// Update membership of one existing card wording object. Physical scope and source appearance
+// must be verified by the caller before applying this metadata-only transaction.
+export function reviseCardMembership(value,{target,slot,oldIds,lineCount,available,allIds,protectedIds},allocate){
+ const ref=logicalReferenceIndex(value).object(target);
+ if(ref.object.kind!=="other"||ref.object.name!==slot||ref.path.length!==2||ref.path[0].name!=="Graphic card"||ref.children.length||!Array.isArray(oldIds)||!oldIds.length||JSON.stringify(ref.directMembers)!==JSON.stringify(oldIds))throw Error("Invalid exact wording scope.");
+ if(!Number.isInteger(lineCount)||lineCount<1||lineCount>16||typeof allocate!=="function"||![available,allIds,protectedIds].every(Array.isArray)||new Set(available).size!==available.length||new Set(allIds).size!==allIds.length||oldIds.some(id=>!available.includes(id)||!allIds.includes(id)||protectedIds.includes(id)))throw Error("Protected or unavailable wording.");
+ const ids=oldIds.slice(0,lineCount),used=new Set(allIds);
+ while(ids.length<lineCount){const id=allocate();if(!regionId(id)||used.has(id))throw Error("Wording identity conflict.");used.add(id);ids.push(id);}
+ const retired=oldIds.filter(id=>!ids.includes(id)),created=ids.filter(id=>!oldIds.includes(id)),nextAvailable=available.filter(id=>!retired.includes(id)).concat(created);
+ return {ids,retired,created,registry:changeLogicalGroup(value,{action:"update",id:target,name:ref.object.name,kind:ref.object.kind,members:ids},nextAvailable)};
+}

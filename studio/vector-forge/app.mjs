@@ -11,14 +11,14 @@ import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillim
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
-import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,printResolution,darkThickness} from "./quality.mjs";
+import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
 import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
-import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers,logicalReferenceIndex,applyReviewedLogicalGroups} from "./artistic-scene.mjs";
+import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers,logicalReferenceIndex,applyReviewedLogicalGroups,reviseCardMembership} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
@@ -1600,17 +1600,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-design-intent","ai-image-aspect","ai-image-background","ai-image-quality","ai-image-allow-inputs","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
- function finishStatus(message){$(localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
+ function finishStatus(message){$(localSourcePanel==="graphic-wording"?"graphic-wording-status":localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
  function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;if($("line-export-role-png"))$("line-export-role-png").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";syncCandidateGallery();$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
-  document.querySelector(".review-toolbar>strong").textContent=panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
+  document.querySelector(".review-toolbar>strong").textContent=panel==="graphic-wording"?"Card wording revision":panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
   $("review-refine").hidden=true;$("review-trace").hidden=true;syncAuditExports();$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
   $("review-after").replaceChildren(reviewClone(next,"local-after-"));
   $("viewport").hidden=true;$("review-board").hidden=false;setReviewView(window.innerWidth<=760?"candidate":"compare");
-  finishStatus(message+" · Apply to create an editable study, or discard.");
+  finishStatus(message+(panel==="graphic-wording"?" · Apply to revise this block in the current document, or discard.":" · Apply to create an editable study, or discard."));
  }
  function discardLocalFinish(){
   localCandidate=null;localBase=null;syncLineExports();closeReview();$("review-before").replaceChildren();$("review-after").replaceChildren();
@@ -1618,7 +1618,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function applyLocalFinish(){
   if(!localCandidate||JSON.stringify(state)!==localBase){discardLocalFinish();return finishStatus("Study is stale. Preview the current artwork again.");}
-  const next=localCandidate;localCandidate=null;localBase=null;syncLineExports();closeReview();
+  const next=localCandidate;
+  if(localSourcePanel==="graphic-wording"){
+   try{assertLayerLocks(state,next);commit(next,null);localCandidate=null;localBase=null;syncLineExports();closeReview();finishStatus("Wording revised in the current project. Undo restores the original block. Load current card before another revision.");}
+   catch(e){finishStatus("Wording not applied: "+e.message);}
+   return;
+  }
+  localCandidate=null;localBase=null;syncLineExports();closeReview();
   // A different project ID protects an explicitly saved master from being overwritten.
   clearAI();$("show-effects").checked=true;setMode("select");commit({...next,id:uid()},null);if(localSourcePanel==="linework"){$("background").value="transparent";$("background").dispatchEvent(new Event("change"));}
   finishStatus("Study applied as a new local draft. Undo restores the prior master. Save explicitly to keep this version.");
@@ -3311,6 +3317,23 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
 
 
+ function graphicOutlineBlock(b,canvas,ctx,font,groupId=uid(),lineIds=null){
+     const g=node("g",{id:groupId,"data-vf-label":b.label}),sourceText=node("title"),members=[];
+     sourceText.textContent=b.wording;g.append(sourceText);
+     for(let i=0;i<b.lines.length;i++){
+      const line=b.lines[i];ctx.font=font(b.size,b.weight);const m=ctx.measureText(line),left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight,ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,tw=left+right,th=ascent+descent;
+      if(![left,right,ascent,descent,tw,th].every(Number.isFinite)||tw<=0||th<=0||tw>b.w+.001||th>b.step+.001)throw Error(b.label+" cannot be outlined within its measured box.");
+      const scale=Math.min(3,508/tw,508/th),pad=2;
+      canvas.width=Math.ceil(tw*scale)+2*pad;canvas.height=Math.ceil(th*scale)+2*pad;
+      ctx.font=font(b.size,b.weight);ctx.fillStyle=b.fill;ctx.setTransform(scale,0,0,scale,pad+left*scale,pad+ascent*scale);ctx.fillText(line,0,0);
+      const traced=traceRaster(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{extended:true,colors:2,minArea:1,smoothing:false});
+      const d=regions(parse(traced.svg)).map(el=>el.getAttribute("d")).join(" ");if(!d||!isValidPathData(d))throw Error("Could not outline "+b.label+".");
+      const id=lineIds?lineIds[i]:uid(),x=b.x-pad/scale,y=b.y+i*b.step+(b.step-th)/2-pad/scale;
+      g.append(node("path",{id,d,fill:b.fill,"fill-rule":"evenodd",stroke:"none",transform:"translate("+x+" "+y+") scale("+(1/scale)+")","data-vf-label":b.label+" / line "+(i+1),"data-vf-art-role":"detail"}));members.push(id);
+     }
+    return {g,members};
+ }
+
  // Deterministic card composition: create a separate reviewed study; never overwrite current artwork.
  if($("graphic-card-preview")){
   const message=s=>{$("graphic-card-status").textContent=s;status(s);};
@@ -3328,19 +3351,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     for(const r of plan.rects){const id=uid();svg.append(node("rect",{id,x:r.x,y:r.y,width:r.w,height:r.h,rx:r.r,fill:r.fill,stroke:r.stroke,"stroke-width":r.sw,"data-vf-label":r.label,"data-vf-art-role":"base"}));surface.push(id);}
     groups.push({id:"soi-"+uid().slice(3),parentId:root,name:"Card panels and border",kind:"background",members:surface});
     for(const b of plan.blocks){
-     const g=node("g",{id:uid(),"data-vf-label":b.label}),sourceText=node("title"),members=[];
-     sourceText.textContent=b.wording;g.append(sourceText);
-     for(let i=0;i<b.lines.length;i++){
-      const line=b.lines[i];ctx.font=font(b.size,b.weight);const m=ctx.measureText(line),left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight,ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,tw=left+right,th=ascent+descent;
-      if(![left,right,ascent,descent,tw,th].every(Number.isFinite)||tw<=0||th<=0||tw>b.w+.001||th>b.step+.001)throw Error(b.label+" cannot be outlined within its measured box.");
-      const scale=Math.min(3,508/tw,508/th),pad=2;
-      canvas.width=Math.ceil(tw*scale)+2*pad;canvas.height=Math.ceil(th*scale)+2*pad;
-      ctx.font=font(b.size,b.weight);ctx.fillStyle=b.fill;ctx.setTransform(scale,0,0,scale,pad+left*scale,pad+ascent*scale);ctx.fillText(line,0,0);
-      const traced=traceRaster(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{extended:true,colors:2,minArea:1,smoothing:false});
-      const d=regions(parse(traced.svg)).map(el=>el.getAttribute("d")).join(" ");if(!d||!isValidPathData(d))throw Error("Could not outline "+b.label+".");
-      const id=uid(),x=b.x-pad/scale,y=b.y+i*b.step+(b.step-th)/2-pad/scale;
-      g.append(node("path",{id,d,fill:b.fill,"fill-rule":"evenodd",stroke:"none",transform:"translate("+x+" "+y+") scale("+(1/scale)+")","data-vf-label":b.label+" / line "+(i+1),"data-vf-art-role":"detail"}));members.push(id);
-     }
+     const {g,members}=graphicOutlineBlock(b,canvas,ctx,font);
      svg.append(g);groups.push({id:"soi-"+uid().slice(3),parentId:root,name:b.label,kind:"other",members});
     }
     writeLogicalRegistry(svg,{version:2,groups:[{id:root,parentId:null,name:"Graphic card",kind:"other",members:[]},...groups]});
@@ -3350,6 +3361,65 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     document.querySelector(".review-toolbar>strong").textContent="Graphic card review";
     message("Preview ready. Apply creates a separate editable draft; original unchanged. Lettering is traced local sans-serif geometry, not live font text. Exact entered wording is retained in block titles.");
    }catch(e){message(e.message);}finally{canvas.width=canvas.height=1;localBusy=false;$("graphic-card-preview").disabled=false;}
+  };
+ }
+
+
+ // Scoped local wording revision for the original card composer. Reuse its outline renderer.
+ if($("graphic-wording-load")){
+  let wordingBase=null,wordingEntries=[];
+  const picker=$("graphic-wording-target"),field=$("graphic-wording-text"),button=$("graphic-wording-preview");
+  const msg=s=>{$("graphic-wording-status").textContent=s;status(s);};
+  function captureWordings(svg){
+   if(parseViewBox(svg.getAttribute("viewBox")).join(" ")!=="0 0 500 700"||svg.hasAttribute("transform"))throw Error("Load an untransformed card produced by Graphic card composition.");
+   const registry=logicalRegistry(svg),refs=logicalReferenceIndex(registry),out=[];
+   for(const item of registry.groups){
+    if(!CARD_WORDING_SLOTS.includes(item.name))continue;
+    const ref=refs.object(item.id);if(ref.path.length!==2||ref.path[0].name!=="Graphic card"||ref.object.kind!=="other"||ref.children.length||!ref.directMembers.length)continue;
+    const paths=ref.directMembers.map(id=>lookup(svg,id)),g=paths[0]?.parentElement;
+    if(!g||g.parentElement!==svg||g.localName!=="g"||g.getAttribute("data-vf-label")!==item.name||!g.id||paths.some(p=>!p||p.parentElement!==g||p.localName!=="path"))continue;
+    const children=[...g.children],title=children[0];
+    if(title?.localName!=="title"||title.children.length||children.length!==paths.length+1||paths.some((p,i)=>p!==children[i+1]))continue;
+    out.push({target:item.id,slot:item.name,groupId:g.id,wording:title.textContent,ids:ref.directMembers,fill:paths[0].getAttribute("fill")});
+   }
+   return out;
+  }
+  function clearScope(){wordingBase=null;wordingEntries=[];picker.replaceChildren();picker.disabled=field.disabled=button.disabled=true;field.value="";}
+  function choose(){const e=wordingEntries.find(x=>x.target===picker.value);field.value=e?.wording||"";field.disabled=button.disabled=!e;}
+  $("graphic-wording-load").onclick=()=>{clearScope();try{const svg=parse(state.svg);wordingEntries=captureWordings(svg);if(!wordingEntries.length)throw Error("No eligible card wording blocks found.");wordingBase=JSON.stringify(state);picker.replaceChildren(...wordingEntries.map(e=>new Option(e.slot+" ["+e.target+"]",e.target)));picker.disabled=false;choose();msg(wordingEntries.length+" wording blocks loaded. Select an exact block and preview new wording.");}catch(e){msg(e.message);}};
+  picker.onchange=choose;
+  button.onclick=()=>{
+   if(localBusy||directorBusy||!wordingBase)return;
+   localBusy=true;button.disabled=true;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+   try{
+    if(JSON.stringify(state)!==wordingBase)throw Error("Artwork changed. Load current card again.");
+    if(!ctx)throw Error("Local text rendering unavailable.");
+    const svg=parse(state.svg),entry=wordingEntries.find(e=>e.target===picker.value);
+    if(!entry)throw Error("Choose an exact wording block.");
+    const current=captureWordings(svg).find(e=>e.target===entry.target);
+    if(JSON.stringify(current)!==JSON.stringify(entry))throw Error("Wording scope changed. Load current card again.");
+    const g=lookup(svg,entry.groupId),targets=new Set([entry.groupId,...entry.ids]),locks=layerLocks();
+    if([...targets].some(id=>locks.has(id)||state.effects[id]))throw Error("Protected wording: unlock or remove effects before revision.");
+    for(const el of [svg,...svg.querySelectorAll("*")]){
+     if(targets.has(el.id))continue;
+     if([...el.attributes].some(a=>targets.has(a.value.match(/^url\(#([^)]+)\)$/)?.[1])||a.localName==="href"&&targets.has(a.value.slice(1))||a.name==="data-vf-owner"&&targets.has(a.value)))throw Error("Wording is referenced by another component. Revise it manually.");
+    }
+    // Refuse manually altered glyph geometry or unsupported local font differences rather than silently discard them.
+    const font=(size,weight)=>weight+" "+size+"px sans-serif";
+    const measure=(text,size,weight)=>{ctx.font=font(size,weight);const m=ctx.measureText(text);return Math.max(m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight);};
+    const oldBlock=planCardWording(entry.slot,entry.wording,entry.fill,measure);
+    if(oldBlock.lines.length!==entry.ids.length)throw Error("Original text layout differs from this device. Revise manually.");
+    const original=graphicOutlineBlock(oldBlock,canvas,ctx,font,entry.groupId,entry.ids).g;
+    if(JSON.stringify(lockNode(original))!==JSON.stringify(lockNode(g)))throw Error("Original wording outlines were modified or use different font metrics. Revise manually to preserve those edits.");
+    const nextBlock=planCardWording(entry.slot,field.value,entry.fill,measure);
+    if(nextBlock.wording===entry.wording)throw Error("Enter different wording.");
+    const transaction=reviseCardMembership(logicalRegistry(svg),{target:entry.target,slot:entry.slot,oldIds:entry.ids,lineCount:nextBlock.lines.length,available:logicalSourceIds(svg),allIds:[...svg.querySelectorAll("[id]")].map(e=>e.id),protectedIds:[...locks],},uid);
+    const replacement=graphicOutlineBlock(nextBlock,canvas,ctx,font,entry.groupId,transaction.ids).g;
+    g.replaceWith(replacement);writeLogicalRegistry(svg,transaction.registry);
+    const next={...state,svg:serial(parse(serial(svg)))};
+    assertLayerLocks(state,next);if(!documentBudget(next).local)throw Error("Card exceeds local artwork budget.");
+    showLocalFinish(next,wordingBase,"graphic-wording","One wording block · "+entry.ids.length+" → "+transaction.ids.length+" outline lines · "+transaction.created.length+" new / "+transaction.retired.length+" retired IDs");
+   }catch(e){msg(e.message);}finally{canvas.width=canvas.height=1;localBusy=false;button.disabled=!wordingBase||!picker.value;}
   };
  }
 

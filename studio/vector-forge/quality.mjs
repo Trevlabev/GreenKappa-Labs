@@ -70,3 +70,11 @@ export function planGraphicCard(input,measure){
  }
  return {viewBox:[0,0,500,700],rects,blocks};
 }
+
+export const CARD_WORDING_SLOTS=Object.freeze(["Card header","Card title","Section 1 heading","Section 1 body","Section 2 heading","Section 2 body","Section 3 heading","Section 3 body"]);
+export function planCardWording(slot,wording,fill,measure){
+ const i=CARD_WORDING_SLOTS.indexOf(slot);if(i<0)throw Error("Unsupported card wording slot.");
+ const input={brand:"HEADER",title:"TITLE",ink:fill,paper:fill,accent:fill,sections:Array.from({length:3},()=>({heading:"HEADING",body:"BODY"}))};
+ if(i===0)input.brand=wording;else if(i===1)input.title=wording;else input.sections[Math.floor((i-2)/2)][i%2===0?"heading":"body"]=wording;
+ return planGraphicCard(input,measure).blocks[i];
+}
