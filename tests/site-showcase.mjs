@@ -55,8 +55,8 @@ try{
  await p.locator('#directory-search').fill('tablearc lite');await p.waitForFunction(()=>document.querySelector('#directory-count').textContent.startsWith('1 of'));
  assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);
  await p.locator('#directory-division').selectOption('games');assert.equal(await p.locator('#directory-empty').isVisible(),true);
- await p.locator('#directory-reset').click();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),12);await screenshot(p,'directory-390');
- await p.getByRole('radio',{name:'List',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),12);
+ await p.locator('#directory-reset').click();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),19);await screenshot(p,'directory-390');
+ await p.getByRole('radio',{name:'List',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),19);
  assert.equal(await p.locator('[data-directory-grid]').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),1);
  await p.locator('#directory-search').fill('KappaDex');assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);
  await p.getByRole('radio',{name:'Gallery',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);

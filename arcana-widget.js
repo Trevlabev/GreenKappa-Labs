@@ -21,7 +21,7 @@
     const q=" "+normalized(question)+" ";
     const matches=studioPortfolio.products.map(p=>({p,score:[p.name,...p.aliases].reduce((best,a)=>{const v=normalized(a);return v&&q.includes(" "+v+" ")?Math.max(best,v.length):best},0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
     const compare=/\b(compare|difference|versus|vs|original|both|editions)\b/.test(q);
-    return matches.filter(x=>compare||!(x.p.id==="tablearc"&&matches.some(y=>["tablearc-lite","tablearc-red"].includes(y.p.id)))&&!(x.p.id==="inklith"&&matches.some(y=>y.p.id==="inklith-lite"))).map(x=>x.p);
+    return matches.filter(x=>compare||!(x.p.id==="tablearc"&&matches.some(y=>["tablearc-lite","tablearc-red"].includes(y.p.id)))&&!(x.p.id==="inklith"&&matches.some(y=>["inklith-lite","inklith-motion"].includes(y.p.id)))).map(x=>x.p);
   }
   function ranked(products){return [...products].sort((a,b)=>(a.featuredRank||99)-(b.featuredRank||99))}
   function nav(label,url){return {label,url}}
@@ -32,7 +32,7 @@
     let products=matchProducts(question);
     const comparison=/\b(compare|difference|versus|editions|both)\b/.test(q);
     if(comparison&&/\btable\s*arc\b/.test(q))products=all.filter(p=>["tablearc","tablearc-lite","tablearc-red"].includes(p.id));
-    if(comparison&&/\binklith\b/.test(q))products=all.filter(p=>["inklith","inklith-lite"].includes(p.id));
+    if(comparison&&/\binklith\b/.test(q))products=all.filter(p=>["inklith","inklith-lite","inklith-motion"].includes(p.id));
     if(!products.length&&/^(what|how|can|is|does|where|when|why|and|tell|more|it|that)/.test(q)&&/\b(it|that|this|they|more|its|them)\b/.test(q)){
       const previous=(priorHistory||[]).filter(m=>m.role==="user").slice(-1)[0];
       if(previous)products=matchProducts(previous.content);
