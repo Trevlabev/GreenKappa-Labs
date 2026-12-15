@@ -1,0 +1,103 @@
+{
+  "schema": "lorepress.spf.project.v1",
+  "theme": "mythic-atlas",
+  "assets": {},
+  "palette": null,
+  "book": {
+    "id": "gkl-threshold-demo",
+    "title": "The Lantern at the Threshold",
+    "subtitle": "An original setting specimen",
+    "edition": "Studio demonstration — development draft",
+    "rules": "System-neutral",
+    "party": "",
+    "duration": "",
+    "cover_asset": "",
+    "approved_player_exports": [],
+    "pages": [
+      {
+        "id": "threshold-setting",
+        "title": "The Threshold Station",
+        "kicker": "01 / SETTING",
+        "layout": "single",
+        "blocks": [
+          {
+            "type": "lead",
+            "text": "At twilight, the station opens onto places that no longer exist on any map."
+          },
+          {
+            "type": "text",
+            "text": "The Keeper tends a brass lantern beside an empty doorframe. Travelers arrive with blank tickets; the lantern responds to the reason they wish to leave."
+          },
+          {
+            "type": "callout",
+            "label": "EDITORIAL NOTE",
+            "text": "This is synthetic original material for demonstrating manuscript structure. It is not a released adventure."
+          },
+          {
+            "type": "xref",
+            "text": "See the Keeper's objects",
+            "target": "threshold-objects"
+          }
+        ]
+      },
+      {
+        "id": "threshold-objects",
+        "title": "Objects and customs",
+        "kicker": "02 / REFERENCE",
+        "layout": "columns",
+        "columns": [
+          [
+            {
+              "type": "heading",
+              "text": "Objects of the station"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Object",
+                "Significance"
+              ],
+              "rows": [
+                [
+                  "Brass lantern",
+                  "Illuminates the threshold"
+                ],
+                [
+                  "Blank ticket",
+                  "A traveler supplies its meaning"
+                ],
+                [
+                  "Doorframe",
+                  "A boundary rather than a destination"
+                ]
+              ]
+            }
+          ],
+          [
+            {
+              "type": "heading",
+              "text": "The Keeper"
+            },
+            {
+              "type": "text",
+              "text": "A door remembers the reason you opened it."
+            },
+            {
+              "type": "list",
+              "items": [
+                "Ask before crossing.",
+                "Leave a reason, not a name.",
+                "Never extinguish the lantern."
+              ]
+            },
+            {
+              "type": "xref",
+              "text": "Return to the station",
+              "target": "threshold-setting"
+            }
+          ]
+        ]
+      }
+    ]
+  }
+}

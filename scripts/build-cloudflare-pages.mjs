@@ -21,7 +21,8 @@ const rootFiles = [
   'script.js', 'arcana-config.js', 'arcana-widget.js',
   'studio-identity.css', 'studio-subpages.css', 'studio-editorial.css', 'flagship.css',
   'data/products.json', 'data/connections.json', 'journal/feed.xml', 'legal-tech/index.html',
-  'studio/index.html', 'studio/characters/index.html', 'live/index.html', 'live/live.css'
+  'studio/index.html', 'studio/characters/index.html', 'live/index.html', 'live/live.css',
+  'assets/gkl-evolution/samples/threshold-monomith.json', 'assets/gkl-evolution/samples/threshold-lorepress.json'
 ];
 const publicDirectories = [
   'assets', 'card-games', 'courtflow', 'filingproof', 'flowglass',
@@ -179,7 +180,8 @@ for (const required of [
   'work/lorepress/index.html',
   'assets/kappadex/evidence/pc-storage-preview.webp',
   'assets/kappadex/evidence/holding-preview.webp',
-  'assets/kappadex/evidence/holding-preview.webm'
+  'assets/kappadex/evidence/holding-preview.webm',
+  'assets/gkl-evolution/samples/threshold-monomith.json', 'assets/gkl-evolution/samples/threshold-lorepress.json'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }

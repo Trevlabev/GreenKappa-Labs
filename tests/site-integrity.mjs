@@ -245,3 +245,14 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
 }
 
 if(issues.length){console.error('SITE INTEGRITY FAILURES: '+issues.length);for(const x of issues)console.error(' - '+x);process.exitCode=1}else console.log('PASS: '+html.size+' HTML documents, '+checked+' local resources, '+all.filter(x=>x.endsWith('.css')).length+' CSS files, '+routes.length+' canonical routes and sitemap coverage.');
+
+// Native, original demonstration fixtures. Validation against the pinned product models was separately executed in the authoring session; these regression checks protect the shipped inputs.
+{
+ const m=JSON.parse(fs.readFileSync('assets/gkl-evolution/samples/threshold-monomith.json','utf8')),l=JSON.parse(fs.readFileSync('assets/gkl-evolution/samples/threshold-lorepress.json','utf8'));
+ const ids=new Set(m.blocks.map(b=>b.id));
+ if(m.version!==1||m.title!=='The Lantern at the Threshold'||m.shots.length!==4||m.cues.length!==1||m.shots.reduce((n,s)=>n+s.duration,0)!==16||[...m.shots,...m.cues].some(s=>s.links.some(id=>!ids.has(id)))||m.shots.some(s=>s.image))throw Error('MONOMITH sample drift');
+ const ps=new Set(l.book.pages.map(p=>p.id));
+ if(l.schema!=='lorepress.spf.project.v1'||l.theme!=='mythic-atlas'||l.book.title!==m.title||ps.size!==2||Object.keys(l.assets).length||l.book.approved_player_exports.length||l.book.pages.flatMap(p=>p.layout==='columns'?p.columns.flat():p.blocks).some(b=>b.type==='xref'&&!ps.has(b.target)))throw Error('LorePress sample drift');
+ for(const [page,file] of [['tools/monomith/index.html','assets/gkl-evolution/samples/threshold-monomith.json'],['tools/lorepress/index.html','assets/gkl-evolution/samples/threshold-lorepress.json']])if(!fs.readFileSync(page,'utf8').includes('href="/'+file+'" download='))throw Error('Missing native sample download '+page);
+ console.log('PASS: original native product sample contracts, references and download links');
+}

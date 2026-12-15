@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "title": "The Lantern at the Threshold",
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading",
+      "text": "INT. THE THRESHOLD STATION — TWILIGHT"
+    },
+    {
+      "id": "b2",
+      "type": "action",
+      "text": "A brass lantern glows beside an empty doorframe. A traveler arrives, carrying a blank ticket."
+    },
+    {
+      "id": "b3",
+      "type": "character",
+      "text": "KEEPER"
+    },
+    {
+      "id": "b4",
+      "type": "dialogue",
+      "text": "A door remembers the reason you opened it."
+    },
+    {
+      "id": "b5",
+      "type": "action",
+      "text": "The traveler sets the ticket beside the lantern. Light spills across the empty frame."
+    }
+  ],
+  "shots": [
+    {
+      "id": "s1",
+      "title": "The threshold",
+      "links": [
+        "b1",
+        "b2"
+      ],
+      "duration": 4,
+      "ratio": "2.40",
+      "preset": "wide",
+      "image": "",
+      "notes": "Establish the empty frame and lantern.",
+      "strokes": []
+    },
+    {
+      "id": "s2",
+      "title": "The blank ticket",
+      "links": [
+        "b2"
+      ],
+      "duration": 3,
+      "ratio": "2.40",
+      "preset": "close",
+      "image": "",
+      "notes": "Focus on the blank ticket.",
+      "strokes": []
+    },
+    {
+      "id": "s3",
+      "title": "The keeper speaks",
+      "links": [
+        "b3",
+        "b4"
+      ],
+      "duration": 5,
+      "ratio": "2.40",
+      "preset": "medium",
+      "image": "",
+      "notes": "Keep the lantern in the frame.",
+      "strokes": []
+    },
+    {
+      "id": "s4",
+      "title": "Light beyond the frame",
+      "links": [
+        "b5"
+      ],
+      "duration": 4,
+      "ratio": "2.40",
+      "preset": "wide",
+      "image": "",
+      "notes": "Hold for the final reveal.",
+      "strokes": []
+    }
+  ],
+  "cues": [
+    {
+      "id": "a1",
+      "title": "Keeper dialogue (planned)",
+      "links": [
+        "b4"
+      ],
+      "start": 7,
+      "duration": 5
+    }
+  ]
+}
