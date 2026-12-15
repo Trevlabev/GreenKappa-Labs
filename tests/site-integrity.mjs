@@ -256,3 +256,11 @@ if(issues.length){console.error('SITE INTEGRITY FAILURES: '+issues.length);for(c
  for(const [page,file] of [['tools/monomith/index.html','assets/gkl-evolution/samples/threshold-monomith.json'],['tools/lorepress/index.html','assets/gkl-evolution/samples/threshold-lorepress.json']])if(!fs.readFileSync(page,'utf8').includes('href="/'+file+'" download='))throw Error('Missing native sample download '+page);
  console.log('PASS: original native product sample contracts, references and download links');
 }
+
+// Existing public media, exact source blobs and intended placements.
+{
+ const m=JSON.parse(fs.readFileSync('assets/gkl-evolution/public-media.json','utf8'));
+ if(m.schema!=='greenkappa.website-media.v1'||m.assets.length!==19||new Set(m.assets.map(a=>a.id)).size!==m.assets.length)throw Error('Media inventory mismatch');
+ for(const a of m.assets){const bytes=fs.readFileSync(a.path),sha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');if(sha!==a.blob||bytes.length!==a.bytes)throw Error('Media drift '+a.path);for(const page of a.placements){if(!fs.readFileSync(page,'utf8').includes('/'+a.path))throw Error('Missing media placement '+page+' '+a.id);}}
+ console.log('PASS: curated public media inventory and exact source bytes');
+}

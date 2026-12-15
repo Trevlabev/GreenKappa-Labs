@@ -1,0 +1,242 @@
+{
+  "schema": "greenkappa.website-media.v1",
+  "date": "2026-12-15",
+  "source": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+  "assets": [
+    {
+      "id": "intro",
+      "path": "assets/greenkappa-studio-intro.mp4",
+      "kind": "studio film",
+      "placements": [
+        "index.html",
+        "media/index.html",
+        "media/films/index.html"
+      ],
+      "blob": "8289429f36071e210871b2903acf1246029809e5",
+      "bytes": 3780199,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "show",
+      "path": "assets/motion/v03/showcase.mp4",
+      "kind": "production film",
+      "placements": [
+        "media/films/index.html"
+      ],
+      "blob": "085e1e43181a2156c62be2dbb9160d6e6117367f",
+      "bytes": 2306426,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "show-poster",
+      "path": "assets/motion/v03/showcase.webp",
+      "kind": "production artwork",
+      "placements": [
+        "media/index.html",
+        "media/films/index.html"
+      ],
+      "blob": "64ecf4fac63edd1d4d5a829e8d9dee52fa5e7239",
+      "bytes": 26222,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "ik-film",
+      "path": "assets/motion/v03/inklith-trailer.mp4",
+      "kind": "capabilities film",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "cb356907a4008a651f9936f3666293f9c6c6d407",
+      "bytes": 895201,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "ik-poster",
+      "path": "assets/motion/v03/inklith-trailer.webp",
+      "kind": "production artwork",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "993a69cb3f47d1d3b287bccb374c20293b05a63c",
+      "bytes": 28088,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "af-film",
+      "path": "card-games/agent-fault/showcase/trailer-web.mp4",
+      "kind": "product trailer",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "152129ba9a5a3b18c03c653dfec1eed738101f90",
+      "bytes": 1523600,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "af-track",
+      "path": "card-games/agent-fault/showcase/trailer.vtt",
+      "kind": "caption track",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "3f470e2059ea5bdb018c2f28916bd36492765fb9",
+      "bytes": 977,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "af-poster",
+      "path": "card-games/agent-fault/showcase/poster.jpg",
+      "kind": "production artwork",
+      "placements": [
+        "index.html",
+        "media/trailers/index.html",
+        "studio/characters/index.html"
+      ],
+      "blob": "093abe748cc5d7e50c8f87948879f3a06673785f",
+      "bytes": 459347,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "gods",
+      "path": "card-games/assets/sgld-20261120/eight-deities.webp",
+      "kind": "production artwork",
+      "placements": [
+        "index.html",
+        "media/trailers/index.html"
+      ],
+      "blob": "d2f900304b4505872df2d899293724c43382b096",
+      "bytes": 169322,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "pc",
+      "path": "assets/kappadex/evidence/pc-storage-preview.webp",
+      "kind": "synthetic QA interface capture",
+      "placements": [
+        "index.html"
+      ],
+      "blob": "b01a80e7df4a17ee647a2e1e5887e4e9b516d388",
+      "bytes": 83930,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "hold",
+      "path": "assets/kappadex/evidence/holding-preview.webm",
+      "kind": "bundled scene media",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "3ff57986d2564550f2fc29af1c9b976752f305a7",
+      "bytes": 64612,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "hold-poster",
+      "path": "assets/kappadex/evidence/holding-preview.webp",
+      "kind": "bundled scene poster",
+      "placements": [
+        "media/trailers/index.html"
+      ],
+      "blob": "d588a23aced2753b49755cbc112f88968d6bbb2d",
+      "bytes": 7068,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "prism",
+      "path": "assets/motion/v03/prism-art.webp",
+      "kind": "original artwork",
+      "placements": [
+        "index.html",
+        "studio/index.html"
+      ],
+      "blob": "7d7a792f49d797c46e61c493e909f1bda7e39e75",
+      "bytes": 33824,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "groups",
+      "path": "assets/motion/v03/prism-groups.webp",
+      "kind": "registered artwork",
+      "placements": [
+        "studio/index.html"
+      ],
+      "blob": "08ba293aff570bd674c0929a9c969b5c54a8f821",
+      "bytes": 46628,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "ta",
+      "path": "assets/screenshots/adventure-foundry.webp",
+      "kind": "historical interface capture",
+      "placements": [
+        "index.html"
+      ],
+      "blob": "a814a86e48c4dec3fdf451590096772098fe80ce",
+      "bytes": 68406,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "finite",
+      "path": "worlds/assets/finite/logo-white.png",
+      "kind": "brand artwork",
+      "placements": [
+        "index.html"
+      ],
+      "blob": "06059de75eb86248822f4c5e7428016e61255b72",
+      "bytes": 1111220,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "happy",
+      "path": "assets/motion/v03/happy.mp4",
+      "kind": "character animation",
+      "placements": [
+        "studio/characters/index.html"
+      ],
+      "blob": "29e13230ff75047e80e77c30154b3a3c79ff1378",
+      "bytes": 76648,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "happy-poster",
+      "path": "assets/motion/v03/happy.webp",
+      "kind": "character artwork",
+      "placements": [
+        "studio/characters/index.html"
+      ],
+      "blob": "a6b5e8acd00d57659d7ef559d85a7cbdf53ab712",
+      "bytes": 10856,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    },
+    {
+      "id": "kd",
+      "path": "assets/kappadex/brand/kappadex-live-logo.webp",
+      "kind": "brand artwork",
+      "placements": [
+        "studio/characters/index.html"
+      ],
+      "blob": "13b0d1c4ec875dd6558e154a5aca9f7443f5bbf0",
+      "bytes": 1264622,
+      "sourceCommit": "6b1b7eff5ede0004628950b69b904d48fcb67c34",
+      "scope": "existing public website source; no new approval or release asserted"
+    }
+  ]
+}

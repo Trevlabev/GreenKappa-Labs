@@ -10,12 +10,15 @@ import { copyFileSync, existsSync, mkdirSync, lstatSync, readdirSync, readFileSy
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const output = join(root, 'dist');
 const fileLimit = 25 * 1024 * 1024; // Cloudflare Pages static asset limit.
 
 const rootFiles = [
+  'assets/gkl-evolution/public-media.json',
   'index.html', '404.html', 'privacy.html', 'robots.txt',
   'sitemap.xml', '_redirects', 'site.webmanifest', 'style.css', 'studio.css',
   'script.js', 'arcana-config.js', 'arcana-widget.js',
@@ -193,6 +196,16 @@ for (const forbidden of [
   if (existsSync(join(output, forbidden))) throw new Error('Unsafe path in output: ' + forbidden);
 }
 
+// Non-secret build identity; this is not proof of production deployment.
+const claimed = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || null;
+let checkout = null;
+try { checkout = execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(); } catch {}
+const validSha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s);
+if(claimed&&!validSha(claimed)||checkout&&!validSha(checkout))throw Error('Invalid build commit identity');
+if(claimed&&checkout&&claimed!==checkout)throw Error('Provider commit differs from checkout');
+const release={schema:'greenkappa.public-build.v1',commit:checkout||claimed||null,identity:checkout?'git-checkout':claimed?'provider-reported':'unknown',homepageSha256:createHash('sha256').update(readFileSync(join(output,'index.html'))).digest('hex'),mediaManifestSha256:createHash('sha256').update(readFileSync(join(output,'assets/gkl-evolution/public-media.json'))).digest('hex')};
+const marker=JSON.stringify(release,null,2)+'\n';writeFileSync(join(output,'release.json'),marker);filesCopied++;bytesCopied+=Buffer.byteLength(marker);
+console.log('Public build identity: '+(release.commit||'unknown')+'; '+release.identity);
 console.log('Prepared ' + filesCopied + ' public files (' +
   (bytesCopied / 1024 / 1024).toFixed(1) + ' MiB) in dist/.');
 console.log('Server code, credentials, development files, and GitHub workflows were excluded.');
