@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {Script as vmScript} from 'node:vm';
 const root=new URL('./',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8');
-const html=read('source/index.html.retired'),css=read('demo-embed.css'),classic=read('demo-embed.js'),cascade=read('cascade-demo-embed.js'),tabs=read('demo-tabs.js'),showcase=read('cascade-demo-embed.css');
+const html=read('index.html'),css=read('demo-embed.css'),classic=read('demo-embed.js'),cascade=read('cascade-demo-embed.js'),tabs=read('demo-tabs.js'),showcase=read('cascade-demo-embed.css');
 test('physical and digital options accurately distinguish access and release status',()=>{
  assert(html.includes('id="physical-play"'));
  for(const s of ['printed 66-card prototype','shared AI chat','print certification remain pending','Play Classic online','Play Cascade online','different player'])assert(html.toLowerCase().includes(s.toLowerCase()),s);

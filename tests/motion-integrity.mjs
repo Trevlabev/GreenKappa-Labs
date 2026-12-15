@@ -26,7 +26,7 @@ for(const asset of records){
 for(const id of ['prism','revenant'])for(const variant of ['art','groups']){
   const b=fs.readFileSync(dir+id+'-'+variant+'.webp');assert.equal(b.toString('ascii',8,12),'WEBP');
 }
-for(const route of ['index.html','tools/inklith/index.html','work/inklith/index.html','card-games/agent-fault/source/index.html.retired','tablearc/index.html','media/index.html','media/motion/index.html']){
+for(const route of ['index.html','tools/inklith/index.html','work/inklith/index.html','card-games/agent-fault/index.html','tablearc/index.html','media/index.html','media/motion/index.html']){
   const html=fs.readFileSync(route,'utf8');
   for(const asset of ['/assets/motion/v03/manifest.js','/assets/motion/motion-player.js','/assets/motion/motion-player.css'])assert.ok(html.includes(asset),route+' missing '+asset);
 }
@@ -49,7 +49,7 @@ for(const [id,hash] of Object.entries({"worlds-v2":"e3835069e36c3fc30e6f234628c9
 const arrivalRoutes=["/tablearc/","/tools/inklith/","/card-games/agent-fault/","/card-games/","/tools/","/media/","/media/motion/","/discover/","/work/","/interactive/","/card-games/small-gods-large-debts/","/card-games/bi-panic/","/card-games/not-to-scale/","/tablearc/lite/","/tablearc-red/","/worlds/sourcebooks/","/worlds/adventures/","/card-games/playtest/","/journal/","/work/inklith/","/work/tablearc/","/work/agent-fault/","/worlds/finite/","/worlds/"];
 const v5Routes=new Set(["/worlds/sourcebooks/","/worlds/adventures/","/worlds/finite/","/worlds/"]);
 for(const route of arrivalRoutes){
-  const html=fs.readFileSync(route==='/card-games/agent-fault/'?'card-games/agent-fault/source/index.html.retired':route.slice(1)+'index.html','utf8');
+  const html=fs.readFileSync(route.slice(1)+'index.html','utf8');
   assert.equal((html.match(/data-arrival="/g)||[]).length,1,route+' arrival markup');
   assert.equal((html.match(/data-intro="/g)||[]).length,0,route+' unexpected competing intro');
   const firstScript=html.match(/<body\b[^>]*>\s*(<script\b[^>]*>)/)?.[1]||'';
@@ -62,7 +62,7 @@ assert.ok(worlds.includes('<source src="/assets/motion/arrival/worlds-the-first-
 assert.equal(fs.readFileSync('assets/motion/arrival/worlds-the-first-page-v0.4.mp4').toString('ascii',4,8),'ftyp');
 assert.ok(worlds.includes('id="finite-feature"')&&worlds.includes('href="/worlds/finite/play/app.html?story=last-train"')&&worlds.includes('href="/worlds/finite/play/app.html?story=midnight"'),'FINITE feature and one-shot entry points');
 new Function(fs.readFileSync('assets/motion/arrival/arrival.js','utf8'));
-console.log('PASS: 24 active arrival integrations and one source-only archived fixture and six exact MP4 hashes; original Worlds film preserved.');
+console.log('PASS: 25 shared arrival integrations and six exact MP4 hashes; original Worlds film preserved.');
 
 for(const file of ["card-games/small-gods-large-debts/index.html","card-games/bi-panic/index.html","card-games/not-to-scale/index.html"]){const html=fs.readFileSync(file,'utf8');assert.ok(html.includes('/arrival/arrival.js?v=4'));}
 for(const [name,sha,size] of [['space-grotesk-latin.woff2','0f3474ee8af2f8253225f3b41bf79be986a1ae13',22288],['manrope-latin.woff2','f3122c17df2a36e4971193cc53c1ed8dba44f22f',24532]]){const data=fs.readFileSync('assets/brand/fonts/'+name);assert.equal(data.length,size);assert.equal(data.toString('ascii',0,4),'wOF2');assert.equal(createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex'),sha);}

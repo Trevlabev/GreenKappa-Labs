@@ -5,7 +5,7 @@ const origin="http://127.0.0.1:8765";
 const pages=[
   "/", "/discover/", "/tablearc/lite/", "/media/", "/live/", "/interactive/", "/tools/inklith/", "/card-games/bi-panic/", "/tablearc/", "/tablearc-red/", "/card-games/",
   "/card-games/not-to-scale/", "/card-games/small-gods-large-debts/",
-  "/card-games/playtest/",
+  "/card-games/agent-fault/", "/card-games/playtest/",
   "/worlds/", "/worlds/sourcebooks/", "/worlds/adventures/",
   "/tools/", "/playground/", "/playground/not-to-scale/",
   "/work/", "/legal-tech/", "/journal/", "/privacy.html", "/404.html"

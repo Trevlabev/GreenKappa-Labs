@@ -156,7 +156,7 @@ try{
       console.log('CHECK',width,route,'overflow',info.horizontalOverflow,'links',info.linksClientWidth+'/'+info.linksScrollWidth);
     }
     // Editorial foundation: exercise each new actual route at the existing four widths.
-    for(const route of ["/studio/","/studio/characters/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/work/monomith/","/tools/inklith/flagship/","/tools/inklith/lite/","/tools/inklith/motion/","/tools/lorepress/","/tools/kappa-motion/overview/","/tools/voice-studio/overview/","/tablearc/voice-director/","/tools/lorelock/","/tools/kappabench/","/work/lorepress/"]){
+    for(const route of ["/studio/","/studio/characters/","/tools/creator-kappadex/","/tools/monomith/","/media/films/","/media/trailers/","/worlds/finite/method/","/card-games/small-gods-large-debts/reliquary/","/card-games/agent-fault/system-failure/","/work/kappadex/","/work/monomith/","/tools/inklith/flagship/","/tools/inklith/lite/","/tools/inklith/motion/","/tools/creator-kappadex/studio/","/tools/creator-kappadex/lite/","/tools/creator-kappadex/link/","/tools/lorepress/","/tools/kappa-motion/overview/","/tools/voice-studio/overview/","/tablearc/voice-director/","/tools/lorelock/","/tools/kappabench/","/work/lorepress/"]){
       const findings=[],onError=err=>findings.push(err.message);
       page.on('pageerror',onError);
       const response=await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:15000});
@@ -179,10 +179,14 @@ try{
       if(await page.evaluate(()=>document.activeElement?.getAttribute('href'))!=='#main')errors.push(key+': skip link not first keyboard target');
       if(route==='/media/trailers/'){const clips=page.locator('#product-film-library video');if(await clips.count()!==3||await clips.evaluateAll(v=>v.some(x=>x.autoplay||!x.controls)))errors.push(key+': trailer controls or inventory');if(await page.locator('#product-film-library track').count()!==1)errors.push(key+': captions missing');}
       if(route==='/media/films/'&&await page.locator('#motion-production-film video[controls]').count()!==1)errors.push(key+': production film missing');
-      if(route==='/media/trailers/'){
-        const clip=page.locator('#product-film-library video').filter({has:page.locator('source[src="/assets/kappadex/evidence/holding-preview.webm"]')});
+      if(route==='/tools/creator-kappadex/'){
+        const shot=page.locator('#kd-interface-evidence img');
+        await shot.scrollIntoViewIfNeeded();
+        await shot.evaluate(img=>img.decode());
+        if(await shot.evaluate(img=>img.naturalWidth!==640||img.naturalHeight!==506))errors.push(key+': interface capture dimensions');
+        const clip=page.locator('#kd-holding-evidence video');
         await clip.evaluate(v=>{v.preload='metadata';v.load()});
-        await page.waitForFunction(()=>[...document.querySelectorAll('#product-film-library video')].some(v=>v.querySelector('source[src="/assets/kappadex/evidence/holding-preview.webm"]')&&v.readyState>=1),{timeout:8000});
+        await page.waitForFunction(()=>document.querySelector('#kd-holding-evidence video').readyState>=1,{timeout:8000});
         if(await clip.evaluate(v=>!Number.isFinite(v.duration)||v.duration<7||v.duration>9))errors.push(key+': holding clip duration');
       }
       if(route==='/tools/monomith/'||route==='/tools/lorepress/'){
@@ -205,11 +209,6 @@ try{
     }
     for(const [route,id,count] of [['/','featured-productions',8],['/media/','media-catalog',4]]){
       await page.goto(origin+route,{waitUntil:'domcontentloaded'});
-      if(route==='/'){
-        const shot=page.locator('#featured-productions img[src="/assets/kappadex/evidence/pc-storage-preview.webp"]');
-        await shot.scrollIntoViewIfNeeded();await shot.evaluate(img=>img.decode());
-        if(await shot.evaluate(img=>img.naturalWidth!==640||img.naturalHeight!==506))errors.push('homepage @ '+width+': interface capture dimensions');
-      }
       const grid=page.locator('#'+id+' .ge-feature-card');
       if(await grid.count()!==count)errors.push(route+' @ '+width+': editorial card count');
       if(await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth)>8)errors.push(route+' @ '+width+': editorial overflow');
@@ -238,7 +237,7 @@ if(errors.length){
   for(const error of errors)console.error('FAIL',error);
   process.exitCode=1;
 }else{
-  console.log('PASS: 8 existing marketing pages and 18 editorial pages and the portfolio directory at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
+  console.log('PASS: 8 existing marketing pages and 24 editorial pages and the portfolio directory at 320, 390, 768 and 1280px; contextual navigation, editorial structure, keyboard access and calculator checks.');
 }
 
 await import('./motion-responsive.mjs');

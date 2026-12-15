@@ -8,7 +8,7 @@ const output=path.resolve('artifacts/marketing-responsive/motion');
 fs.mkdirSync(output,{recursive:true});
 execFileSync(process.execPath,['scripts/build-cloudflare-pages.mjs'],{stdio:'inherit'});
 for(const file of ['media/motion/index.html','assets/motion/motion-player.js','assets/motion/v03/showcase.mp4','assets/motion/v03/revenant-groups.webp'])assert.ok(fs.existsSync('dist/'+file),'curated output missing '+file);
-const routes=['/','/tools/inklith/','/work/inklith/','/tablearc/','/media/','/media/motion/'];
+const routes=['/','/tools/inklith/','/work/inklith/','/card-games/agent-fault/','/tablearc/','/media/','/media/motion/'];
 const reports=[];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 try{
@@ -34,6 +34,10 @@ try{
     await study.getByRole('button',{name:'Revenant of the Blue Knot',exact:true}).click();assert.match(await study.locator('.gm-art-image').getAttribute('src'),/revenant-art\.webp$/);
     await study.getByRole('button',{name:'Motion',exact:true}).click();assert.ok(await study.locator('.gm-player').isVisible());
     await study.getByRole('button',{name:'Artwork',exact:true}).click();assert.match(await study.locator('.gm-art-image').getAttribute('src'),/revenant-art\.webp$/);
+   }
+   if(route==='/card-games/agent-fault/'){
+    const panel=page.locator('.gm-af-reaction');await panel.getByRole('button',{name:'Fault',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Fault',exact:true}).getAttribute('aria-pressed'),'true');
+    await panel.getByRole('button',{name:'Ready',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Ready',exact:true}).getAttribute('aria-pressed'),'true');
    }
    if(['/tools/inklith/','/tablearc/'].includes(route)){
     const button=page.locator('.gm-inline-toggle');await button.click();
@@ -69,5 +73,5 @@ try{
   }
   await context.close();
  }
- console.log('PASS: 12 actual-site motion route/viewport checks; reduced-motion, responsive panels, artwork views, mascot state and explicit sound.');
+ console.log('PASS: 14 actual-site motion route/viewport checks; reduced-motion, responsive panels, artwork views, mascot state and explicit sound.');
 }finally{fs.writeFileSync(path.join(output,'measurements.json'),JSON.stringify(reports,null,2));await browser.close();}

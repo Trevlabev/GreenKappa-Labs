@@ -35,14 +35,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/tools/index.html
-          test ! -e dist/card-games/agent-fault/index.html
-          test ! -e dist/tools/creator-kappadex
-          test ! -e dist/work/kappadex
-          test -f dist/card-games/agent-fault/classic-demo.html
-          test -f dist/card-games/agent-fault/cascade-demo.html
-          test -f dist/card-games/agent-fault/product-3d/viewer.html
-          test -f dist/card-games/agent-fault/review-v09/index.html
-          test -f dist/work/agent-fault/index.html
+          test -f dist/card-games/agent-fault/index.html
           test ! -e dist/.github
           test ! -e dist/CNAME
           test ! -e dist/tests

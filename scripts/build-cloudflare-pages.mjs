@@ -34,9 +34,6 @@ const publicDirectories = [
 ];
 
 // Backend and developer-only directories are never included in public output.
-// Retain only the HTML endpoints referenced by the standalone AGENT/FAULT site.
-// Shared CSS, scripts and media are retained as independently required dependencies.
-const afProductDependencies = new Set(["card-games/agent-fault/classic-demo.html","card-games/agent-fault/cascade-demo.html","card-games/agent-fault/product-3d/viewer.html","card-games/agent-fault/review-v09/index.html","work/agent-fault/index.html"]);
 const excludedDirectories = new Set([
   '.github', '.git', 'node_modules', 'tests', '__tests__',
   'game-app', 'benchmark', 'source', 'scripts', 'netlify',
@@ -133,7 +130,6 @@ function copyDirectory(relativeDirectory) {
       }
       continue;
     }
-    if (normalized.startsWith('card-games/agent-fault/') && extname(entry.name).toLowerCase() === '.html' && !afProductDependencies.has(normalized)) continue;
     const approvedShowcaseMedia = relativePath.split(sep).join('/').startsWith('card-games/agent-fault/showcase/') && ['.mp3', '.vtt'].includes(extname(entry.name).toLowerCase());
     if (!entry.isFile() || (!extensions.has(extname(entry.name).toLowerCase()) && !approvedShowcaseMedia)) continue;
     if (/\.(?:test|spec)\.[cm]?js$/i.test(entry.name)) continue;
@@ -152,18 +148,21 @@ for (const page of ['index.html', 'play.html', 'cinematic.html', 'assets.json'])
 
 for (const required of [
   'index.html', 'assets/greenkappa-logo.png', 'legal-tech/index.html',
-  'tools/index.html', 'journal/feed.xml',
+  'card-games/agent-fault/index.html', 'tools/index.html', 'journal/feed.xml',
   'discover/connections/index.html', 'data/products.json', 'data/connections.json', 'studio-editorial.css',
   'worlds/finite/play/index.html', 'worlds/finite/play/director.html', 'worlds/finite/play/architect.html',
   'worlds/finite/play/retrospective.html', 'worlds/finite/play/player.html', 'worlds/finite/play/finite-core.js',
   'worlds/finite/play/production.js', 'worlds/finite/play/assets/identity/logo-white.png',
   'studio/index.html',
   'studio/characters/index.html',
+  'tools/creator-kappadex/index.html',
   'tools/monomith/index.html',
   'media/films/index.html',
   'media/trailers/index.html',
   'worlds/finite/method/index.html',
   'card-games/small-gods-large-debts/reliquary/index.html',
+  'card-games/agent-fault/system-failure/index.html',
+  'work/kappadex/index.html',
   'work/monomith/index.html',
   'live/index.html',
   'live/live.css',
@@ -172,6 +171,9 @@ for (const required of [
   'tools/inklith/flagship/index.html',
   'tools/inklith/lite/index.html',
   'tools/inklith/motion/index.html',
+  'tools/creator-kappadex/studio/index.html',
+  'tools/creator-kappadex/lite/index.html',
+  'tools/creator-kappadex/link/index.html',
   'tools/lorepress/index.html',
   'tools/kappa-motion/overview/index.html',
   'tools/voice-studio/overview/index.html',
@@ -179,11 +181,6 @@ for (const required of [
   'tools/lorelock/index.html',
   'tools/kappabench/index.html',
   'work/lorepress/index.html',
-  'card-games/agent-fault/classic-demo.html',
-  'card-games/agent-fault/cascade-demo.html',
-  'card-games/agent-fault/product-3d/viewer.html',
-  'card-games/agent-fault/review-v09/index.html',
-  'work/agent-fault/index.html',
   'assets/kappadex/evidence/pc-storage-preview.webp',
   'assets/kappadex/evidence/holding-preview.webp',
   'assets/kappadex/evidence/holding-preview.webm',
@@ -193,15 +190,6 @@ for (const required of [
 }
 for (const forbidden of [
   '.github', 'card-games/agent-fault/game-app',
-  'card-games/agent-fault/index.html',
-  'card-games/agent-fault/system-failure/index.html',
-  'tools/creator-kappadex/index.html',
-  'tools/creator-kappadex/studio/index.html',
-  'tools/creator-kappadex/lite/index.html',
-  'tools/creator-kappadex/link/index.html',
-  'work/kappadex/index.html',
-  'card-games/agent-fault/scenario-lab/index.html',
-  'card-games/agent-fault/live-preview/index.html',
   'card-games/agent-fault/benchmark', 'tests', 'README.md', 'CNAME',
   'tools/kappadex/standalone', 'tools/kappadex/preview.js', 'tools/kappadex/kappadex.css', 'tools/kappadex/sprite-library.js'
 ]) {
