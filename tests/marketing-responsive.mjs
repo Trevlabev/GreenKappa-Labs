@@ -187,6 +187,11 @@ try{
         await page.waitForFunction(()=>document.querySelector('#kd-holding-evidence video').readyState>=1,{timeout:8000});
         if(await clip.evaluate(v=>!Number.isFinite(v.duration)||v.duration<7||v.duration>9))errors.push(key+': holding clip duration');
       }
+      if(route==='/tools/monomith/'||route==='/tools/lorepress/'){
+        const sample=page.locator(route.includes('monomith')?'#monomith-demo a[download]':'#lorepress-demo a[download]');
+        if(await sample.count()!==1)errors.push(key+': missing native sample download');
+        else { const href=await sample.getAttribute('href'); const result=await page.request.get(origin+href); if(!result.ok())errors.push(key+': native sample fetch failed'); else {const doc=await result.json();if(route.includes('monomith')?doc.version!==1||doc.shots.length!==4:doc.schema!=='lorepress.spf.project.v1'||doc.book.pages.length!==2)errors.push(key+': sample contract');}}
+      }
       if(route==='/worlds/finite/method/'){
         const out=page.locator('#flexibility');
         if((await out.textContent())!=='15 minutes of flexibility')errors.push(key+': default calculator result');
