@@ -6,8 +6,15 @@ import './arcana-studio-guide.mjs';
 import './studio-editorial.mjs';
 import './journal-publication.mjs';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 const root=process.cwd(),domain='https://greenkappalabs.art',issues=[];
+// Exact public-source product evidence; fail on altered derivatives.
+for(const [file,sha] of [["assets/kappadex/evidence/pc-storage-preview.webp","b01a80e7df4a17ee647a2e1e5887e4e9b516d388"],["assets/kappadex/evidence/holding-preview.webp","d588a23aced2753b49755cbc112f88968d6bbb2d"],["assets/kappadex/evidence/holding-preview.webm","3ff57986d2564550f2fc29af1c9b976752f305a7"]]){
+ const bytes=fs.readFileSync(file),actual=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ if(actual!==sha)throw Error('Product evidence blob mismatch: '+file);
+}
+console.log('PASS: three exact KappaDex product-site evidence blobs');
 const routes=['index.html','tablearc/index.html','tablearc/lite/index.html','tablearc-red/index.html','card-games/index.html','card-games/small-gods-large-debts/index.html','card-games/agent-fault/index.html','card-games/bi-panic/index.html','card-games/bi-panic/play/index.html','card-games/playtest/index.html','worlds/index.html','worlds/finite/index.html','worlds/sourcebooks/index.html','worlds/adventures/index.html','tools/index.html','tools/inklith/index.html','media/index.html','live/index.html','media/motion/index.html','interactive/index.html','media/recursive-nature-of-reality/index.html','media/horror-of-bureaucracy/index.html','journal/index.html','discover/connections/index.html','journal/a-portfolio-not-an-inventory/index.html','journal/the-state-beneath-the-story/index.html','journal/failure-as-a-game-mechanic/index.html','journal/local-knowledge-before-live-ai/index.html','journal/release-evidence-not-release-claims/index.html','work/index.html','legal-tech/index.html','discover/index.html','work/agent-fault/index.html','work/tablearc/index.html','work/inklith/index.html','privacy.html','studio/index.html','studio/characters/index.html','tools/creator-kappadex/index.html','tools/monomith/index.html','media/films/index.html','media/trailers/index.html','worlds/finite/method/index.html','card-games/small-gods-large-debts/reliquary/index.html','card-games/agent-fault/system-failure/index.html','work/kappadex/index.html','work/monomith/index.html','tools/inklith/flagship/index.html','tools/inklith/lite/index.html','tools/inklith/motion/index.html','tools/creator-kappadex/studio/index.html','tools/creator-kappadex/lite/index.html','tools/creator-kappadex/link/index.html','tools/lorepress/index.html','tools/kappa-motion/overview/index.html','tools/voice-studio/overview/index.html','tablearc/voice-director/index.html','work/lorepress/index.html'];
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{if(['.git','node_modules'].includes(e.name))return [];let full=path.join(dir,e.name);return e.isDirectory()?walk(full):[path.relative(root,full).split(path.sep).join('/')];})}
 // Independently served app roots, not documents hosted at the main GitHub Pages origin.

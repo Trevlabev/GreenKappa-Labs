@@ -176,7 +176,10 @@ for (const required of [
   'tablearc/voice-director/index.html',
   'tools/lorelock/index.html',
   'tools/kappabench/index.html',
-  'work/lorepress/index.html'
+  'work/lorepress/index.html',
+  'assets/kappadex/evidence/pc-storage-preview.webp',
+  'assets/kappadex/evidence/holding-preview.webp',
+  'assets/kappadex/evidence/holding-preview.webm'
 ]) {
   if (!existsSync(join(output, required))) throw new Error('Required public page missing: ' + required);
 }
