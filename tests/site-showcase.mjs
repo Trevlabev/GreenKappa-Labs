@@ -58,6 +58,8 @@ try{
  await p.locator('#directory-reset').click();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),19);await screenshot(p,'directory-390');
  await p.getByRole('radio',{name:'List',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),19);
  assert.equal(await p.locator('[data-directory-grid]').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),1);
+ await p.locator('#directory-stage').selectOption('published');assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),2);
+ await p.locator('#directory-reset').click();assert.equal(await p.locator('#directory-stage').inputValue(),'all');
  await p.locator('#directory-search').fill('KappaDex');assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);
  await p.getByRole('radio',{name:'Gallery',exact:true}).check();assert.equal(await p.locator('[data-directory-grid] [data-product-id]:visible').count(),1);
  }finally{await c.close()}

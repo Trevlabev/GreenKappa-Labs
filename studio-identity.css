@@ -301,3 +301,8 @@
  .gkl-studio-home .site-header .menu-button{flex:0 0 44px}
  .gkl-studio-masthead .gkl-agent-art-slide .gkl-art-mobile-caption>strong{color:#15152b;background:#e5f91b}
 }
+
+/* Four independent directory filters; preserve narrow touch layouts. */
+.gkl-directory-page .gkl-directory-note{max-width:75ch;font-size:.9rem;line-height:1.55;color:#c5d6ca}
+@media(min-width:1000px){.gkl-directory-page .gkl-directory-filters{grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(145px,1fr)) auto}}
+@media(max-width:999px){.gkl-directory-page .gkl-directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.gkl-directory-page .gkl-directory-filters label:first-child,.gkl-directory-page .gkl-directory-filters button{grid-column:1/-1}}

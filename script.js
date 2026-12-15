@@ -6,24 +6,25 @@
 
   const directory = $("[data-directory-grid]");
   if(directory){
-    const filter = $(".gkl-directory-filters"), search=$("#directory-search"), division=$("#directory-division"), experience=$("#directory-experience"), count=$("#directory-count"), empty=$("#directory-empty");
+    const filter = $(".gkl-directory-filters"), search=$("#directory-search"), division=$("#directory-division"), experience=$("#directory-experience"), stage=$("#directory-stage"), count=$("#directory-count"), empty=$("#directory-empty");
     const cards=$$("[data-product-id]",directory);
     if(filter && search && division && experience){
       filter.hidden=false;
       const query=new URLSearchParams(location.search);
       if(Array.from(division.options).some(o=>o.value===query.get("division")))division.value=query.get("division");
       if(Array.from(experience.options).some(o=>o.value===query.get("experience")))experience.value=query.get("experience");
+      if(stage && Array.from(stage.options).some(o=>o.value===query.get("stage")))stage.value=query.get("stage");
       const update=()=>{
         const terms=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
         let shown=0;
         cards.forEach(card=>{
-          const match=(division.value==="all"||card.dataset.division===division.value)&&(experience.value==="all"||card.dataset.experience===experience.value)&&terms.every(term=>card.dataset.search.toLowerCase().includes(term));
+          const match=(division.value==="all"||card.dataset.division===division.value)&&(experience.value==="all"||card.dataset.experience===experience.value)&&(!stage||stage.value==="all"||card.dataset.stage===stage.value)&&terms.every(term=>card.dataset.search.toLowerCase().includes(term));
           card.hidden=!match;if(match)shown++;
         });
         count.textContent=shown+" of "+cards.length+" entries";empty.hidden=shown>0;
       };
-      search.addEventListener("input",update);division.addEventListener("change",update);experience.addEventListener("change",update);
-      $("#directory-reset").addEventListener("click",()=>{search.value="";division.value="all";experience.value="all";update();search.focus();});update();
+      search.addEventListener("input",update);division.addEventListener("change",update);experience.addEventListener("change",update);if(stage)stage.addEventListener("change",update);
+      $("#directory-reset").addEventListener("click",()=>{search.value="";division.value="all";experience.value="all";if(stage)stage.value="all";update();search.focus();});update();
     }
   }
 
