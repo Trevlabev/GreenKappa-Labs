@@ -11,7 +11,7 @@ import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillim
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
-import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,printResolution,darkThickness} from "./quality.mjs";
+import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,readStructuredLayout,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
@@ -3420,6 +3420,38 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     assertLayerLocks(state,next);if(!documentBudget(next).local)throw Error("Card exceeds local artwork budget.");
     showLocalFinish(next,wordingBase,"graphic-wording","One wording block · "+entry.ids.length+" → "+transaction.ids.length+" outline lines · "+transaction.created.length+" new / "+transaction.retired.length+" retired IDs");
    }catch(e){msg(e.message);}finally{canvas.width=canvas.height=1;localBusy=false;button.disabled=!wordingBase||!picker.value;}
+  };
+ }
+
+
+ // Structured layout authoring: compile one reviewed independent draft, no runtime schema.
+ if($("structured-layout-preview")){
+  const button=$("structured-layout-preview"),msg=s=>{$("structured-layout-status").textContent=s;status(s);};
+  button.onclick=()=>{
+   if(localBusy||directorBusy||!state)return;
+   localBusy=true;button.disabled=true;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+   try{
+    if(!ctx)throw Error("Local lettering rendering unavailable.");
+    const base=JSON.stringify(state),font=(size,weight)=>weight+" "+size+"px sans-serif";
+    const measure=(text,size,weight)=>{ctx.font=font(size,weight);const m=ctx.measureText(text);return Math.max(m.width,m.actualBoundingBoxLeft+m.actualBoundingBoxRight);};
+    const plan=readStructuredLayout($("structured-layout-json").value,measure),svg=node("svg",{viewBox:plan.viewBox.join(" ")}),root="soi-"+uid().slice(3),semanticIds=new Map(plan.elements.map(e=>[e.key,"soi-"+uid().slice(3)])),groups=[];
+    const title=node("title");title.textContent=plan.name;svg.append(title);
+    for(const e of plan.elements){
+     let members;
+     if(e.type==="text"){const b=graphicOutlineBlock(e.block,canvas,ctx,font);svg.append(b.g);members=b.members;}
+     else{
+      const id=uid(),geometry=e.type==="rect"?{x:e.x,y:e.y,width:e.w,height:e.h,rx:e.radius}:{cx:e.x+e.w/2,cy:e.y+e.h/2,rx:e.w/2,ry:e.h/2};
+      svg.append(node(e.type,{id,...geometry,fill:e.fill,stroke:e.stroke,"stroke-width":e.strokeWidth,"data-vf-label":e.label,"data-vf-art-role":"base"}));members=[id];
+     }
+     groups.push({id:semanticIds.get(e.key),parentId:e.parent===null?root:semanticIds.get(e.parent),name:e.label,kind:"other",members});
+    }
+    writeLogicalRegistry(svg,{version:2,groups:[{id:root,parentId:null,name:"Structured layout",kind:"other",members:[]},...groups]});
+    const next={...state,name:plan.name,svg:serial(parse(serial(svg))),effects:{}};
+    if(!documentBudget(next).local)throw Error("Layout exceeds local artwork budget.");
+    showLocalFinish(next,base,"geometry","Structured layout · "+plan.elements.length+" elements · "+plan.textCount+" outlined wording blocks");
+    document.querySelector(".review-toolbar>strong").textContent="Structured layout review";
+    msg("Preview ready. Apply creates a separate local draft. Element array order controls paint; semantic parent links do not move artwork. Text is outlined, not native typography.");
+   }catch(e){msg(e.message);}finally{canvas.width=canvas.height=1;localBusy=false;button.disabled=false;}
   };
  }
 

@@ -49,6 +49,23 @@ try{
   await click("#ai-submit");await visible("#review-board");await visible("#review-after svg");assert.equal(requests.length,1);assert.equal(requests[0].mode,"create");assert.equal(requests[0].images.length,0);await click("#review-apply");await page.locator("#stage [data-vf-label='Browser smoke artwork']").waitFor({state:"attached"});assert.equal(await page.locator("#stage svg").getAttribute("role"),null);assert.equal(await page.locator("#stage [data-vf-label='Browser smoke artwork']").getAttribute("aria-label"),null);assert.equal(await page.locator("#stage svg title").textContent(),"Browser fixture");assert.equal(await page.locator("#stage [data-vf-label='Browser smoke artwork']").getAttribute("paint-order"),"stroke fill");
   if(!mobile){
    await route("studio","geometry");
+   await page.locator('[data-panel="geometry"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Structured layout (local JSON)"})}).locator("summary").click();
+   const original=await page.locator("#stage svg").evaluate(el=>el.outerHTML),paid=requests.length,input=page.locator("#structured-layout-json"),valid=await input.inputValue();
+   await input.fill('{"version":1}');await click("#structured-layout-preview");assert.match(await page.locator("#structured-layout-status").textContent(),/Invalid layout plan/);assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);
+   await input.fill(valid);await click("#structured-layout-preview");await visible("#review-board");
+   assert.equal(await page.locator("#review-after svg").getAttribute("viewBox"),"0 0 600 400");
+   assert.equal(await page.locator("#review-after ellipse[data-vf-label='Status badge']").count(),1);
+   assert.equal(await page.locator("#review-after g[data-vf-label='Headline'] title").textContent(),"FIELD STATION");
+   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);await click("#review-discard");
+   await click("#structured-layout-preview");await visible("#review-board");await click("#review-apply");
+   const layout=await page.locator("#stage svg").evaluate(el=>({html:el.outerHTML,labels:[...el.children].filter(n=>n.hasAttribute("data-vf-label")).map(n=>n.getAttribute("data-vf-label")),registry:JSON.parse(el.getAttribute("data-vf-logical-groups"))}));
+   assert.deepEqual(layout.labels,["Panel","Header band","Status badge","Headline","Description"]);assert.equal(layout.registry.groups.length,6);
+   const group=name=>layout.registry.groups.find(g=>g.name===name);assert.equal(group("Headline").parentId,group("Header band").id);assert.equal(group("Header band").parentId,group("Panel").id);
+   await click("#undo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);await click("#redo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),layout.html);await click("#undo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),original);assert.equal(requests.length,paid);
+   console.log("CI-06B structured layout validation, ordered geometry, semantic parents, local preview/discard/apply/undo/redo PASS");
+  }
+  if(!mobile){
+   await route("studio","geometry");
    await page.locator('[data-panel="geometry"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Graphic card composition"})}).locator("summary").click();
    const oldArt=await page.locator("#stage svg").evaluate(el=>el.outerHTML),count=requests.length;
    await page.locator("#graphic-card-title").fill("TEST PANEL");

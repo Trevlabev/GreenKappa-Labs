@@ -32,15 +32,7 @@ export function darkThickness(rgba,w,h,dx,dy,threshold,black=45){
 
 // Local graphic composition: bounded, artist-authored text and independent shapes.
 // A plan is transient, not another persisted artwork schema.
-export function planGraphicCard(input,measure){
- if(!input||typeof measure!=="function"||!Array.isArray(input.sections)||input.sections.length!==3)throw Error("A card requires exactly three sections.");
- const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
- for(const k of ["ink","paper","accent"])if(!hex(input[k]))throw Error("Choose solid six-digit card colors.");
- const text=(value,max)=>{if(typeof value!=="string"||!value.trim()||value.length>max||!/^[\x20-\x7e]+$/.test(value))throw Error("Enter nonempty printable ASCII wording within the field limit.");return value;};
- const brand=text(input.brand,42),title=text(input.title,76),sections=input.sections.map(s=>({heading:text(s?.heading,38),body:text(s?.body,200)}));
- const rects=[],blocks=[],{ink,paper,accent}=input;
- const rect=(label,x,y,w,h,r,fill,stroke="none",sw=0)=>rects.push({label,x,y,w,h,r,fill,stroke,sw});
- function block(label,wording,x,y,w,h,maxSize,minSize,weight,fill){
+function fitGraphicWording(label,wording,x,y,w,h,maxSize,minSize,weight,fill,measure){
   for(let size=maxSize;size>=minSize;size--){
    const lines=[];let line="",valid=true;
    for(const word of wording.trim().split(/ +/)){
@@ -51,10 +43,19 @@ export function planGraphicCard(input,measure){
    }
    if(line)lines.push(line);
    const step=size*1.25;
-   if(valid&&lines.length&&lines.length*step<=h){blocks.push({label,wording,x,y,w,h,size,weight,fill,lines,step});return;}
+   if(valid&&lines.length&&lines.length*step<=h){return {label,wording,x,y,w,h,size,weight,fill,lines,step};}
   }
   throw Error(label+" does not fit at a readable size. Shorten the wording; no text was truncated.");
  }
+export function planGraphicCard(input,measure){
+ if(!input||typeof measure!=="function"||!Array.isArray(input.sections)||input.sections.length!==3)throw Error("A card requires exactly three sections.");
+ const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+ for(const k of ["ink","paper","accent"])if(!hex(input[k]))throw Error("Choose solid six-digit card colors.");
+ const text=(value,max)=>{if(typeof value!=="string"||!value.trim()||value.length>max||!/^[\x20-\x7e]+$/.test(value))throw Error("Enter nonempty printable ASCII wording within the field limit.");return value;};
+ const brand=text(input.brand,42),title=text(input.title,76),sections=input.sections.map(s=>({heading:text(s?.heading,38),body:text(s?.body,200)}));
+ const rects=[],blocks=[],{ink,paper,accent}=input;
+ const rect=(label,x,y,w,h,r,fill,stroke="none",sw=0)=>rects.push({label,x,y,w,h,r,fill,stroke,sw});
+ function block(label,wording,x,y,w,h,maxSize,minSize,weight,fill){blocks.push(fitGraphicWording(label,wording,x,y,w,h,maxSize,minSize,weight,fill,measure));}
  rect("Card outer border",4,4,492,692,32,ink);
  rect("Card paper",12,12,476,676,24,paper);
  rect("Card header",24,24,452,54,12,ink);
@@ -77,4 +78,40 @@ export function planCardWording(slot,wording,fill,measure){
  const input={brand:"HEADER",title:"TITLE",ink:fill,paper:fill,accent:fill,sections:Array.from({length:3},()=>({heading:"HEADING",body:"BODY"}))};
  if(i===0)input.brand=wording;else if(i===1)input.title=wording;else input.sections[Math.floor((i-2)/2)][i%2===0?"heading":"body"]=wording;
  return planGraphicCard(input,measure).blocks[i];
+}
+
+// Bounded authoring input, not a persisted artwork schema. Array order is physical paint order.
+// Semantic parent references are independent and may refer forward in the array.
+export function planStructuredLayout(input,measure){
+ const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+ const exact=(o,keys)=>object(o)&&Object.keys(o).sort().join(",")===keys.split(",").sort().join(",");
+ const number=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+ const key=v=>typeof v==="string"&&/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(v);
+ const name=v=>typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=80&&!/[\u0000-\u001f\u007f]/.test(v)&&!/(url\s*\(|javascript:|https?:|data:)/i.test(v);
+ const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+ if(!exact(input,"version,name,width,height,elements")||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>32)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–32 elements.");
+ const byId=new Map(),elements=[];let textCount=0,lineCount=0,wordingChars=0;
+ for(const e of input.elements){
+  if(!object(e)||!key(e.key)||byId.has(e.key)||!name(e.label)||e.parent!==null&&!key(e.parent)||!["rect","ellipse","text"].includes(e.type))throw Error("Invalid or duplicate layout element identity.");
+  const common="key,parent,label,type,x,y,w,h,fill";
+  if(!exact(e,common+(e.type==="rect"?",radius,stroke,strokeWidth":e.type==="ellipse"?",stroke,strokeWidth":",wording,maxSize,minSize,weight")))throw Error("Unexpected or missing fields in "+e.label+".");
+  if(!number(e.x,0,input.width)||!number(e.y,0,input.height)||!number(e.w,1,input.width)||!number(e.h,1,input.height)||e.x+e.w>input.width||e.y+e.h>input.height||!hex(e.fill))throw Error("Invalid bounds or color in "+e.label+".");
+  let item={...e};
+  if(e.type==="text"){
+   if(++textCount>12||typeof e.wording!=="string"||!e.wording.trim()||e.wording.length>200||!/^[\x20-\x7e]+$/.test(e.wording)||(wordingChars+=e.wording.length)>1600||!Number.isInteger(e.minSize)||!Number.isInteger(e.maxSize)||!number(e.minSize,10,128)||!number(e.maxSize,e.minSize,128)||!["normal","bold"].includes(e.weight))throw Error("Invalid or excessive wording in "+e.label+".");
+   const block=fitGraphicWording(e.label,e.wording,e.x,e.y,e.w,e.h,e.maxSize,e.minSize,e.weight,e.fill,measure);
+   lineCount+=block.lines.length;if(block.lines.length>16||lineCount>48)throw Error("Layout exceeds the 48-line lettering budget.");
+   item={...item,block};
+  }else{
+   if(!(e.stroke==="none"||hex(e.stroke))||!number(e.strokeWidth,0,Math.min(40,e.w,e.h))||e.stroke==="none"&&e.strokeWidth!==0||e.stroke!=="none"&&(e.x-e.strokeWidth/2<0||e.y-e.strokeWidth/2<0||e.x+e.w+e.strokeWidth/2>input.width||e.y+e.h+e.strokeWidth/2>input.height)||e.type==="rect"&&!number(e.radius,0,Math.min(e.w,e.h)/2))throw Error("Invalid radius, stroke or stroked bounds in "+e.label+".");
+  }
+  byId.set(e.key,item);elements.push(item);
+ }
+ for(const e of elements){const seen=new Set([e.key]);let p=e.parent;while(p!==null){if(seen.has(p)||seen.size>=16||!byId.has(p))throw Error("Unknown, cyclic or excessively deep semantic parent in "+e.label+".");seen.add(p);p=byId.get(p).parent;}}
+ return {name:input.name,viewBox:[0,0,input.width,input.height],elements,textCount,lineCount};
+}
+export function readStructuredLayout(text,measure){
+ if(typeof text!=="string"||text.length>32000)throw Error("Layout JSON exceeds 32,000 characters.");
+ let raw;try{raw=JSON.parse(text);}catch{throw Error("Invalid layout JSON.");}
+ return planStructuredLayout(raw,measure);
 }
