@@ -177,6 +177,16 @@ try{
       if(info.css!=='rgb(11, 23, 19)'||info.overflow>1)errors.push(key+': stylesheet missing or horizontal overflow '+info.overflow);
       await page.keyboard.press('Tab');
       if(await page.evaluate(()=>document.activeElement?.getAttribute('href'))!=='#main')errors.push(key+': skip link not first keyboard target');
+      if(route==='/tools/creator-kappadex/'){
+        const shot=page.locator('#kd-interface-evidence img');
+        await shot.scrollIntoViewIfNeeded();
+        await shot.evaluate(img=>img.decode());
+        if(await shot.evaluate(img=>img.naturalWidth!==640||img.naturalHeight!==506))errors.push(key+': interface capture dimensions');
+        const clip=page.locator('#kd-holding-evidence video');
+        await clip.evaluate(v=>{v.preload='metadata';v.load()});
+        await page.waitForFunction(()=>document.querySelector('#kd-holding-evidence video').readyState>=1,{timeout:8000});
+        if(await clip.evaluate(v=>!Number.isFinite(v.duration)||v.duration<7||v.duration>9))errors.push(key+': holding clip duration');
+      }
       if(route==='/worlds/finite/method/'){
         const out=page.locator('#flexibility');
         if((await out.textContent())!=='15 minutes of flexibility')errors.push(key+': default calculator result');
