@@ -55,3 +55,9 @@
 .stage[data-preview-background=light]{background:#f3efe8}
 .stage[data-preview-background=neutral]{background:#77777d}
 .stage[data-preview-background=dark]{background:#141417}
+
+.art-pivot .pivot-diagram{width:fit-content;height:auto;max-width:100%}
+#anchor-preview{display:block;max-width:min(100%,240px);max-height:220px;cursor:crosshair}
+#art-pivot-dot,.pivot-diagram:before,.pivot-diagram:after{pointer-events:none}
+#anchor-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#anchor-fields input{width:100%;min-width:0}

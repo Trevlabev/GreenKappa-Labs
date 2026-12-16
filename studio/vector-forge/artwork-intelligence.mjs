@@ -52,8 +52,45 @@ export function setArtworkAnnotation(raw,annotation){
  scene.version=scene.links?5:scene.camera?4:3;return scene;
 }
 export function setLayerPivot(raw,target,anchor){
- const s=structuredClone(raw),o=s.objects.find(o=>o.id===target),p=ART_PIVOTS.find(a=>a[0]===anchor);
+ const s=structuredClone(raw),o=s.objects.find(o=>o.id===target),p=Array.isArray(anchor)&&anchor.length===2&&[anchor[0],anchor[1]].every(v=>Number.isFinite(v)&&v>=0&&v<=1)
+  ?["custom",...anchor]:ART_PIVOTS.find(a=>a[0]===anchor);
  check(o?.kind==="layer"&&p,"Choose an artwork layer and a valid pivot.");
+ check(effectiveArtPolicy(s,target)==="free","Protected artwork or dependent layer. Review movement permissions first.");
+ check(!(s.links?.items||[]).some(l=>l.leader===target||l.follower===target),"Remove motion relationships before changing this pivot.");
  check(o.pose.rotation===0&&o.pose.scaleX===1&&o.pose.scaleY===1&&!s.tracks.some(t=>t.objectId===target&&["rotation","scaleX","scaleY"].includes(t.channel)),"Remove this layer's rotation or scale animation before changing its pivot, to preserve its existing motion.");
  o.pivot=[o.asset.width*p[1],o.asset.height*p[2]];return s;
+}
+
+// Optional manifest hints. Never infer ownership from a name or physical adjacency.
+export function sourceFamilies(layers){
+ const groups=new Map(),seen=new Set();
+ for(const [index,l] of layers.entries()){
+  if(!Object.hasOwn(l,"logicalSource"))continue;
+  const h=l.logicalSource;
+  check(exact(h,["objectId","name","region","count"])&&/^soi-[\w-]{1,100}$/.test(h.objectId)&&typeof h.objectId==="string"&&typeof h.region==="string"&&/^vf-[\w-]{1,150}$/.test(h.region)&&!seen.has(h.region)&&str(h.name,80)&&h.name.trim()&&!/[\x00-\x1f\x7f]/.test(h.name)&&Number.isInteger(h.count)&&h.count>=2&&h.count<=256,"Invalid source family hint.");
+  seen.add(h.region);
+  const group=groups.get(h.objectId)||{objectId:h.objectId,name:h.name,count:h.count,members:[]};
+  check(group.count===h.count&&group.name===h.name,"Conflicting source family hints.");
+  if(!l.empty)group.members.push({id:"layer-"+String(index+1).padStart(5,"0"),region:h.region});
+  groups.set(h.objectId,group);
+ }
+ return [...groups.values()].filter(g=>g.members.length===g.count);
+}
+export function approveSourceFamily(raw,group){
+ const ids=new Set(group.members.map(m=>m.id)),family=group.name.trim();
+ check(ids.size===group.members.length&&ids.size>=2&&ids.size===group.count&&family.length<=60&&family.length,"Choose a complete source family with a short name.");
+ const old=raw.artwork?.layers||[];
+ check(!old.some(a=>!ids.has(a.id)&&a.family===family),"This family name already belongs to other layers.");
+ const members=raw.objects.filter(o=>o.kind==="layer"&&ids.has(o.id));
+ check(members.length===ids.size&&members.every(o=>o.parentId===members[0].parentId),"Source layers must still share one parent.");
+ const updates=members.map(o=>{
+  const a=artworkAnnotation(raw,o.id);
+  check(!a.family||a.family===family,"An existing family would be replaced.");
+  check(effectiveArtPolicy(raw,o.id)==="free","Review protected movement policies first.");
+  return {id:o.id,role:a.role,policy:a.policy,family};
+ });
+ const next=structuredClone(raw);
+ next.artwork=validateArtworkAnalysis({version:1,layers:[...old.filter(a=>!ids.has(a.id)),...updates]},next.objects);
+ next.version=next.links?5:next.camera?4:3;
+ return next;
 }

@@ -1,3 +1,4 @@
+import {sourceFamilies} from "./artwork-intelligence.mjs";
 // Motion Assist v0: local, bounded reader of the existing INKLITH ZIP32 STORE format.
 // Never execute embedded SVG, fetch remote assets or alter the source artwork.
 import {crc32,MOTION_MAX_BYTES} from "./motion-export.mjs";
@@ -44,6 +45,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
  const zip=readMotionZip(input),manifestBytes=zip.read("manifest.json"),artworkBytes=zip.read("artwork.json"),manifest=json(manifestBytes,1000000);
  const source={artworkSHA256:await sourceDigest(artworkBytes),manifestSHA256:await sourceDigest(manifestBytes)};
  const scene=sceneFromManifest(manifest,source),{width:W,height:H}=scene.source;
+ const families=sourceFamilies(manifest.layers);
  const pixels=scene.objects.reduce((n,o)=>n+o.asset.width*o.asset.height,0);
  require(pixels+2*W*H<=maxDecodePixels,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
  const images=new Map(),whiteFields=[];let master=null,a=null,b=null,disposed=false;
@@ -88,7 +90,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
    const selected=new Set(ids);
    for(const o of scene.objects)if(selected.has(o.id))ctx.drawImage(images.get(o.id),o.origin[0],o.origin[1]);
   }
-  return Object.freeze({initial:()=>structuredClone(scene),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
+  return Object.freeze({initial:()=>structuredClone(scene),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

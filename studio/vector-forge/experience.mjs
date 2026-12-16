@@ -595,7 +595,7 @@ export function installExperience(doc=document){
  }
  for(const [label,id] of BODY_TOOLS.camera)addBodyCommand(bodyCamera.content,label,id);
  const regionHost=make("div","experience-body-region");bodyCamera.content.prepend(regionHost);
- const regionNode=$("native-uv-region").closest("label"),regionMarker=doc.createComment("body region origin");regionNode.before(regionMarker);
+ const regionNode=$("native-focus-controls"),regionMarker=doc.createComment("body region origin");regionNode.before(regionMarker);
  for(const [label,id] of BODY_TOOLS.tattoo)addBodyCommand(bodyTattoo.content,label,id);
  bodyTattoo.content.append(make("h3","","Add or edit tattoo"));
  addBodyCommand(bodyTattoo.content,"Add current artwork","native-uv-capture");

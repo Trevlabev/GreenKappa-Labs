@@ -11,7 +11,7 @@ import {RECIPES,RECIPE_MAX_BYTES,validateRecipe,builtinRecipe,captureRecipe,appl
 import {programEdit,programTarget,retimeProgram} from "./motion-program.mjs";
 import {detachProgram} from "./motion-scene.mjs";
 import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene,localMotionOrganization,canOrganizeMotionGroups,prepareOrganizationInput,validateOrganizationProposal,applyMotionOrganization,previewMotionOrganization} from "./motion-director.mjs";
-import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
+import {approveSourceFamily,ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
 import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
@@ -29,7 +29,7 @@ const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage}
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
 let orgDraft=null,orgSuggestions=null,orgAbort=null;
-const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","source-family-apply","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","anchor-x","anchor-y","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -194,6 +194,39 @@ function commitScene(next,message,autoplay=false){stop();scene=history.replace(s
 function targetID(){const id=$("preset-target").value;return id==="whole"?"artwork-motion-root":id;}
 $("art-role").replaceChildren(...ART_ROLES.map(r=>new Option(r[0].toUpperCase()+r.slice(1),r)));
 $("art-pivot").replaceChildren(...ART_PIVOTS.map(([r])=>new Option(r[0].toUpperCase()+r.slice(1),r)));
+$("art-pivot").add(new Option("Custom point","custom"));
+function stageAnchor(x,y){
+ $("anchor-x").value=String(x);$("anchor-y").value=String(y);
+ $("art-pivot-dot").style.left=x+"%";$("art-pivot-dot").style.top=y+"%";
+}
+function customPoint(){
+ const point=[$("anchor-x").valueAsNumber,$("anchor-y").valueAsNumber];
+ return point.every(v=>Number.isFinite(v)&&v>=0&&v<=100)?point:null;
+}
+$("anchor-preview").onclick=e=>{
+ if(busy||!session)return;
+ const b=e.currentTarget.getBoundingClientRect();
+ if(!b.width||!b.height)return;
+ const pct=n=>Math.max(0,Math.min(100,Math.round(n*10000)/100));
+ $("art-pivot").value="custom";stageAnchor(pct((e.clientX-b.left)/b.width),pct((e.clientY-b.top)/b.height));
+};
+for(const id of ["anchor-x","anchor-y"])$(id).oninput=()=>{
+ $("art-pivot").value="custom";const point=customPoint();
+ if(point){$("art-pivot-dot").style.left=point[0]+"%";$("art-pivot-dot").style.top=point[1]+"%";}
+};
+$("art-pivot").onchange=()=>{
+ const preset=ART_PIVOTS.find(a=>a[0]===$("art-pivot").value);
+ if(preset)stageAnchor(100*preset[1],100*preset[2]);
+};
+function previewAnchor(obj){
+ const canvas=$("anchor-preview"),{width,height}=obj.asset;
+ const scale=480/Math.max(width,height);
+ canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+ const ctx=canvas.getContext("2d");
+ ctx.scale(canvas.width/width,canvas.height/height);ctx.translate(-obj.origin[0],-obj.origin[1]);
+ session.drawRegistered(ctx,[obj.id]);
+ stageAnchor(100*obj.pivot[0]/width,100*obj.pivot[1]/height);
+}
 function renderArtworkIntelligence(){
  if(!scene)return;
  const analysis=analyzeArtwork(scene,session.whiteFields),selected=analysis.find(a=>a.id===artTarget)||analysis[0];
@@ -202,10 +235,13 @@ function renderArtworkIntelligence(){
  $("art-target").replaceChildren(...analysis.map(a=>new Option(targetLabel(a)+(a.policy==="static"?" · protected":""),a.id)));$("art-target").value=artTarget;
  $("art-role").value=selected.role;$("art-policy").value=selected.policy;$("art-family").value=selected.family;
  $("art-count").textContent=analysis.length+" layers · "+analysis.filter(a=>a.policy==="static").length+" protected";
+ const family=session.sourceFamily(artTarget);
+ $("source-family-review").hidden=!family;
+ $("source-family-detail").textContent=family?"Source object "+family.name+" ("+family.objectId+") · direct members only · "+family.members.map(m=>displayLabels.get(m.id)+" ["+m.id+" / "+m.region+"]").join(", ")+". No parenting or motion changes.":"";
  const names=displayLabels;
  $("art-facts").textContent=selected.position+" · crop covers "+selected.coverage+"% of artboard · stack "+selected.stackIndex+"/"+selected.stackCount+". Registered bounds overlap: "+(selected.overlap.map(a=>names.get(a.id)+" ("+a.percent+"% of smaller crop)").join(", ")||"none")+". Overlap is not confirmed occlusion.";
  $("art-suggestion").textContent="Suggested role: "+selected.suggestion+". "+selected.evidence+(selected.suggestedFamily?" Suggested family: "+selected.suggestedFamily+".":"");
- $("art-pivot").value=selected.suggestedPivot;$("art-pivot-hint").textContent="Suggested anchor: "+selected.suggestedPivot+" (crop geometry only). Current local pivot: "+obj.pivot.map(v=>v.toFixed(1)).join(", ")+" px.";
+ $("art-pivot").value="custom";previewAnchor(obj);$("art-pivot-hint").textContent="Suggested anchor: "+selected.suggestedPivot+" (crop geometry only). Current local pivot: "+obj.pivot.map(v=>v.toFixed(1)).join(", ")+" px.";
  $("art-pivot-dot").style.left=Math.max(0,Math.min(100,100*obj.pivot[0]/obj.asset.width))+"%";$("art-pivot-dot").style.top=Math.max(0,Math.min(100,100*obj.pivot[1]/obj.asset.height))+"%";
  const families=new Map();for(const a of analysis)if(a.family)families.set(a.family,(families.get(a.family)||0)+1);
  $("art-families").textContent=families.size?"Approved families: "+[...families].map(([f,n])=>f+" ("+n+")").join(" · "):"No approved semantic families yet.";
@@ -272,10 +308,16 @@ $("org-ai").onclick=async()=>{
  finally{clearTimeout(timer);orgAbort=null;busy=false;$("org-cancel").hidden=true;$("org-ai-consent").checked=$("org-ai-image").checked=false;availability();}
 };
 
+$("source-family-apply").onclick=()=>{
+ if(!session||busy||aiPending)return;
+ const family=session.sourceFamily(artTarget);
+ if(!family)return;
+ try{commitScene(approveSourceFamily(scene,family),"Source family approved. Attach motion separately.");}catch(e){notice(e.message,true);}
+};
 $("art-target").onchange=()=>{artTarget=$("art-target").value;renderArtworkIntelligence();};
 $("art-use-suggestion").onclick=()=>{if(!session||busy)return;const a=analyzeArtwork(scene,session.whiteFields).find(x=>x.id===artTarget);if(!a)return;$("art-role").value=a.suggestion;if(!$("art-family").value&&a.suggestedFamily)$("art-family").value=a.suggestedFamily;};
 $("art-save").onclick=()=>{if(!session||busy)return;try{commitScene(setArtworkAnnotation(scene,{id:artTarget,role:$("art-role").value,policy:$("art-policy").value,family:$("art-family").value}),"Artwork guidance saved. AI protection applies to future proposals.");}catch(e){notice(e.message,true);}};
-$("art-set-pivot").onclick=()=>{if(!session||busy)return;try{commitScene(setLayerPivot(scene,artTarget,$("art-pivot").value),"Animation pivot updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}};
+$("art-set-pivot").onclick=()=>{if(!session||busy)return;try{commitScene(setLayerPivot(scene,artTarget,$("art-pivot").value==="custom"?customPoint()?.map(n=>n/100):$("art-pivot").value),"Animation pivot updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}};
 $("camera-frame").replaceChildren(...CAMERA_FRAMES.map(([id,label])=>new Option(label,id)));
 $("camera-move").replaceChildren(...CAMERA_MOVES.map(([id,label])=>new Option(label,id)));
 function syncDepth(){const c=scene?.camera||defaultCamera();$("camera-depth").value=String(c.depth.find(d=>d.id===$("camera-depth-target").value)?.value||0);}
@@ -579,7 +621,11 @@ $("export-share").onclick=async()=>{
  try{const f=new File([exportedAnimation.blob],exportedAnimation.name,{type:exportedAnimation.blob.type});if(!navigator.canShare({files:[f]})){notice("File sharing unavailable for this format. Use Download.",true);return;}await navigator.share({files:[f]});}
  catch(e){if(e.name!=="AbortError")notice("Share failed. Use Download instead.",true);}
 };
-$("export-format").onchange=()=>{$("export-fps").disabled=busy||!session||$("export-format").value==="gif";$("video-hint").textContent=$("export-format").value==="gif"?"GIF · 12 fps, maximum 480 px, 256 colors, opaque background.":"Automatic prefers frame-by-frame MP4 when available; compatibility capture needs a visible tab.";};
+$("export-format").onchange=()=>{
+ const bg=$("video-background"),gif=$("export-format").value==="gif";
+ bg.querySelector('[value="transparent"]').disabled=!gif;
+ if(!gif&&bg.value==="transparent")bg.value="#141417";
+ $("export-fps").disabled=busy||!session||$("export-format").value==="gif";$("video-hint").textContent=$("export-format").value==="gif"?"GIF · 12 fps, maximum 480 px, choose opaque or transparent. Transparent uses 255 colors and a 50% alpha cutoff.":"Automatic prefers frame-by-frame MP4 when available; compatibility capture needs a visible tab.";};
 $("export-video").onclick=async()=>{
  if(!session||busy||aiPending)return;stop();
  let motion;

@@ -52,7 +52,7 @@ async function encodeMP4(renderer,canvas,config,schedule,{background,signal,onPr
  }finally{if(encoder&&encoder.state!=="closed")encoder.close();}
 }
 export async function exportMotionAnimation(renderer,{width,height,durationMs,format="auto",edge=1080,fps=30,background="#141417",signal,onProgress=()=>{}}){
- if(!["auto","mp4","native","gif"].includes(format)||![480,720,1080].includes(edge)||!["#141417","#ffffff"].includes(background))throw Error("Invalid export settings.");
+ if(!["auto","mp4","native","gif"].includes(format)||![480,720,1080].includes(edge)||(!["#141417","#ffffff"].includes(background)&&!(format==="gif"&&background==="transparent")))throw Error("Invalid export settings.");
  const gif=format==="gif",rate=gif?12:fps,schedule=frameSchedule(durationMs,rate);
  const [w,h]=videoDimensions(width,height,gif?Math.min(480,edge):edge);
  checkAbort(signal);
@@ -66,7 +66,7 @@ export async function exportMotionAnimation(renderer,{width,height,durationMs,fo
  try{
   let blob;
   if(gif){
-   const g=createGif(w,h),ctx=canvas.getContext("2d",{willReadFrequently:true}),start=performance.now();
+   const g=createGif(w,h,background==="transparent"),ctx=canvas.getContext("2d",{willReadFrequently:true}),start=performance.now();
    for(let i=0;i<schedule.length;i++){checkAbort(signal);if(performance.now()-start>120000)throw Error("GIF export timed out; try a shorter clip.");
     const f=schedule[i];paint(renderer,canvas,f.ms,background);
     const delay=Math.round((f.timestamp+f.duration)/10000)-Math.round(f.timestamp/10000);g.add(ctx.getImageData(0,0,w,h).data,Math.max(1,delay));
@@ -114,7 +114,7 @@ export async function verifyExport(result,renderer,durationMs,background,signal,
    await bounded(new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error("Exported video could not be decoded (media error "+(video.error?.code||"unknown")+": "+(video.error?.message||"no detail")+")."));video.src=url;video.load();}),8000,"Video decode timed out.",signal);
    if(video.videoWidth!==result.width||video.videoHeight!==result.height)throw Error("Decoded video dimensions differ.");
    const duration=video.duration;
-   if(Number.isFinite(duration)&&Math.abs(duration-durationMs/1000)>Math.max(.25,durationMs/1000*.08))throw Error("Decoded duration differs from requested clip.");
+   if(Number.isFinite(duration)&&Math.abs(duration-durationMs/1000)>Math.max(.25,durationMs/1000*.08))throw Error("Decoded duration differs from requested clip. Expected "+durationMs+" ms, got "+Math.round(duration*1000)+" ms.");
    if(!Number.isFinite(duration))return {status:"warning",message:"Video opens, but browser did not expose its duration. Inspect playback before downloading."};
    let decoded=0,firstVideo=null;
    for(const t of times){const seconds=Math.min(duration-.04,Math.max(0,t/1000));if(Math.abs(video.currentTime-seconds)>.001){await bounded(new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(Error("Video seek failed."));video.currentTime=seconds;}),5000,"Video frame seek timed out.",signal);}

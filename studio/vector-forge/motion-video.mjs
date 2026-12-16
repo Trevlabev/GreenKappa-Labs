@@ -31,9 +31,13 @@ export async function recordMotionVideo(renderer,{width,height,durationMs,backgr
    recorder.onerror=()=>{cleanup();finished=true;reject(Error("Browser video encoder failed."));};
    recorder.onstop=()=>{cleanup();finished=true;if(failure){reject(failure);return;}const mime=recorder.mimeType||format.mime,blob=new Blob(chunks,{type:mime});if(!blob.size){reject(Error("Video encoder produced no output."));return;}resolve({blob,extension:mime.startsWith("video/mp4")?"mp4":"webm",width:canvas.width,height:canvas.height});};
    const count=Math.ceil(durationMs*fps/1000),step=1000/fps;
-   const frame=now=>{if(finished)return;try{const elapsed=Math.max(0,now-started),index=Math.min(count-1,Math.floor(elapsed/step));if(index>lastIndex){paint(index*step);track.requestFrame?.();lastIndex=index;}onProgress(Math.min(1,elapsed/durationMs));if(elapsed>=durationMs){stopTimer=setTimeout(()=>{if(!finished){finished=true;recorder.stop();}},Math.ceil(step));}else raf=requestAnimationFrame(frame);}catch(e){fail(e.message);}};
-   recorder.onstart=()=>{started=performance.now();try{paint(0);track.requestFrame?.();lastIndex=0;raf=requestAnimationFrame(frame);}catch(e){fail(e.message);}};
-   try{timer=setTimeout(()=>{if(!finished)fail("Video encoding timed out.");else if(recorder.state!=="inactive")recorder.stop();},durationMs+10000);recorder.start(250);}catch(e){cleanup();reject(e);}
+   const frame=now=>{if(finished)return;try{const elapsed=Math.max(0,now-started),index=Math.min(count-1,Math.floor(elapsed/step));if(index>lastIndex){paint(index*step);track.requestFrame?.();lastIndex=index;}onProgress(Math.min(1,elapsed/durationMs));if(elapsed>=durationMs){stopTimer=setTimeout(()=>{if(!finished){finished=true;recorder.stop();}},Math.max(0,Math.ceil(started+durationMs+step-performance.now())));}else raf=requestAnimationFrame(frame);}catch(e){fail(e.message);}};
+   // A browser may delay the start event until encoded data is available.
+   // Start the frame clock with recording, never after that asynchronous event.
+   try{timer=setTimeout(()=>{if(!finished)fail("Video encoding timed out.");else if(recorder.state!=="inactive")recorder.stop();},durationMs+10000);recorder.start(250);
+    started=performance.now();paint(0);track.requestFrame?.();lastIndex=0;
+    raf=requestAnimationFrame(frame);
+   }catch(e){cleanup();reject(e);}
   });
   return result;
  }finally{clearTimeout(timer);cancelAnimationFrame(raf);if(recorder&&recorder.state!=="inactive")recorder.stop();stream?.getTracks().forEach(t=>t.stop());canvas.remove();canvas.width=canvas.height=1;}

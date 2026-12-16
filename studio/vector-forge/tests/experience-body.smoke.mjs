@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {mkdir,readFile} from "node:fs/promises";
 const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
- for(const [width,height] of [[820,1180],[390,844]]){
-  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true});
+ for(const [width,height] of [[1366,900],[820,1180],[390,844]]){
+  const context=await browser.newContext({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000,deviceScaleFactor:1,acceptDownloads:true});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:503,contentType:"application/json",body:'{"error":"Offline fixture"}'}));
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
@@ -22,6 +22,55 @@ try{
   const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=96;c.height=72;const g=c.getContext("2d");g.fillStyle="#8756c9";g.fillRect(0,0,96,72);return c.toDataURL().split(",")[1];});
   await page.locator("#native-uv-image").setInputFiles({name:"tattoo.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
   await page.locator("#native-uv-list option").nth(1).waitFor({state:"attached",timeout:30000});
+  const bend=page.locator("#native-bend");
+  if(!await bend.isVisible())await open("experience-body-camera");
+  const render=async angle=>{
+   await bend.selectOption(String(angle));
+   return page.evaluate(()=>{
+    document.querySelector("#native-bend").dispatchEvent(new Event("change"));
+    return document.querySelector("#native-uv-preview").toDataURL();
+   });
+  };
+  const atlas=()=>page.locator("#native-uv-atlas").evaluate(c=>c.toDataURL());
+  const rest=await render(0),ink=await atlas(),flex=await render(30);
+  assert.ok(rest.length>5000 && flex!==rest && flex.length>5000);
+  assert.ok(await atlas()===ink);
+  assert.ok(await render(0)===rest);
+  console.log(width,"native elbow flex, unchanged atlas, exact rest PASS");
+  const half=await render(15);
+  assert.ok(half!==rest&&half!==flex&&await atlas()===ink);
+  assert.ok(await render(30)===flex);
+  const save=async id=>{
+   const pending=page.waitForEvent("download");
+   await page.locator("#"+id).evaluate(e=>e.click());
+   return readFile(await (await pending).path());
+  };
+  const exported=await save("native-uv-view-export");
+  const delta=await page.evaluate(async pair=>{
+   async function pixels(src){
+    const im=new Image();im.src=src;await im.decode();
+    const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;
+    const g=c.getContext("2d");g.drawImage(im,0,0);
+    return g.getImageData(0,0,c.width,c.height).data;
+   }
+   const [a,b]=await Promise.all(pair.map(pixels));
+   return a.length===b.length?a.reduce((n,x,i)=>n+(x!==b[i]),0):-1;
+  },[flex,"data:image/png;base64,"+exported.toString("base64")]);
+  assert.equal(delta,0,"decoded PNG differs from pose");
+  const saved=await save("native-uv-save");
+  page.once("dialog",d=>d.accept());
+  await page.locator("#native-uv-import").setInputFiles({name:"restore.json",mimeType:"application/json",buffer:saved});
+  await page.locator("#native-uv-status").filter({hasText:"Surface layout restored"}).waitFor({state:"attached"});
+  assert.equal(await bend.inputValue(),"0");
+  assert.deepEqual(JSON.parse(await save("native-uv-save")),JSON.parse(saved));
+  assert.ok(await atlas()===ink);
+  assert.ok(await render(30)===flex,"restored pose differs");
+  assert.ok(await render(0)===rest);
+  console.log(width,"native layout reopen, rest UV and pose PNG PASS");
+  if(width===1366){await context.close();continue;}
+  await page.locator('[data-body-command="native-mode-orbit"]').click();
+  if(!await page.locator("#native-uv-duplicate").isVisible())await page.locator("#experience-body-layers").click();
+  await page.locator("#native-uv-list").selectOption({index:1});
   await page.locator("#native-uv-duplicate").click();
   await page.locator("#native-uv-list option").nth(2).waitFor({state:"attached",timeout:30000});
   await open("experience-body-tattoo");const resize=page.locator('[data-body-command="native-mode-stretch"]');assert.equal((await resize.textContent()).trim(),"Resize");assert.equal((await page.locator("#native-mode-stretch").textContent()).trim(),"Resize");await resize.click();assert.equal(await page.locator("#native-mode-stretch").getAttribute("aria-pressed"),"true");
