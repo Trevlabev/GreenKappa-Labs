@@ -1,5 +1,7 @@
+import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
+ "artwork-extrusion":{width:.2,depth:.02},
  plate:{width:1.2,length:.8,depth:.14,chamfer:.12,bevel:.15},
  gear:{radius:.55,root:.78,depth:.12,teeth:16},
  crystal:{radius:.35,height:1.6,sides:6,tip:.16},
@@ -25,7 +27,7 @@ function render(canvas,asset){
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke();
  }
 }
-export function installProceduralGeometry(root,download,diagnostics){
+export function installProceduralGeometry(root,download,diagnostics,sourceOutline){
  const at=id=>root.querySelector("#"+id),family=at("procedural-geometry-family"),controls=at("procedural-geometry-parameters"),color=at("procedural-geometry-color"),build=at("procedural-geometry-build"),cancel=at("procedural-geometry-cancel"),save=at("procedural-geometry-glb"),source=at("procedural-geometry-source"),canvas=at("procedural-geometry-preview"),status=at("procedural-geometry-status");
  let worker=null,result=null,handle=null;
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
@@ -39,7 +41,7 @@ export function installProceduralGeometry(root,download,diagnostics){
    label.textContent=labels[key]??key[0].toUpperCase()+key.slice(1);input.type="number";
    input.step=["teeth","sides","segments","profileSegments"].includes(key)?"1":"any";input.value=String(value);input.dataset.parameter=key;
    label.append(input);return label;
-  }));status.textContent="Set dimensions, then build a separate local asset.";
+  }));status.textContent=family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
  }
  family.onchange=setup;controls.oninput=color.oninput=invalidate;
  build.onclick=()=>{
@@ -47,7 +49,9 @@ export function installProceduralGeometry(root,download,diagnostics){
   const inputs=[...controls.querySelectorAll("input")],parameters=Object.fromEntries(inputs.map(input=>[input.dataset.parameter,input.valueAsNumber]));
   if(inputs.some(i=>!i.validity.valid||!Number.isFinite(i.valueAsNumber)))return status.textContent="Enter a valid number for each parameter.";
   const material=[1,3,5].map(i=>parseInt(color.value.slice(i,i+2),16)/255).concat(1);
-  const recipe={version:1,id:"studio-"+family.value,family:family.value,parameters,material};
+  let recipe;
+  try{recipe=family.value==="artwork-extrusion"?artworkExtrusionRecipe(sourceOutline(),{...parameters,material}):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
+  catch(e){status.textContent=e.message;return;}
   try{
    if(diagnostics.enabled("TRACE"))handle=diagnostics.begin("geometry.build");
    const current=new Worker(new URL("./procedural-geometry-worker.mjs",import.meta.url),{type:"module"});worker=current;controlsState();status.textContent="Building and checking the mesh…";
@@ -71,4 +75,5 @@ export function installProceduralGeometry(root,download,diagnostics){
  save.onclick=()=>{if(result)download(new Blob([result.glb],{type:"model/gltf-binary"}),result.asset.recipe.id+".glb");};
  source.onclick=()=>{if(result)download(new Blob([JSON.stringify(result.asset)],{type:"application/json"}),result.asset.recipe.id+".json");};
  window.addEventListener("pagehide",clear);setup();
+ return ()=>{if(family.value==="artwork-extrusion"&&(worker||result))invalidate();};
 }

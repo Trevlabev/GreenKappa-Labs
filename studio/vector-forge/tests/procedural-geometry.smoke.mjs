@@ -39,6 +39,30 @@ try{
   await status.filter({hasText:"Build cancelled"}).waitFor({state:"visible"});
   assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
   assert.equal(await snapshot(),before);assert.deepEqual(errors,[]);
+  if(name==="desktop"){
+   page.on("dialog",d=>d.accept());
+   await at("#import-svg").setInputFiles({name:"extrusion-fixture.svg",mimeType:"image/svg+xml",buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><g transform="translate(2 3) scale(2 1)"><rect data-vf-label="Fixture plate" x="10" y="10" width="20" height="40" fill="#aa3377"/><circle data-vf-label="Fixture curve" cx="30" cy="30" r="8" fill="#cc4488"/></g></svg>')});
+   await at('#stage [data-vf-label="Fixture plate"]').waitFor({state:"attached"});
+   await at("#regions").evaluate((el,label)=>{el.value=[...el.options].find(o=>o.textContent===label).value;el.dispatchEvent(new Event("change",{bubbles:true}));},"Fixture plate");
+   await at("#procedural-geometry-family").selectOption("artwork-extrusion");
+   const source=await snapshot();
+   await click("#procedural-geometry-build");
+   await status.filter({hasText:"closed solid"}).waitFor({state:"visible"});
+   const glb=await grab("#procedural-geometry-glb"),asset=JSON.parse(await grab("#procedural-geometry-source"));
+   assert.equal(glb.toString("utf8",0,4),"glTF");
+   assert.equal(asset.recipe.family,"artwork-extrusion");
+   assert.equal(asset.provenance,"extruded-from-planar-outline");
+   assert.equal(asset.report.boundaryEdgeCount,0);
+   for(const [i,span] of [.2,.02,.2].entries())assert.ok(Math.abs(asset.report.bounds[i][1]-asset.report.bounds[i][0]-span)<1e-10);
+   assert.equal(await snapshot(),source);
+   await at("#regions").evaluate((el,label)=>{el.value=[...el.options].find(o=>o.textContent===label).value;el.dispatchEvent(new Event("change",{bubbles:true}));},"Fixture curve");
+   assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
+   await click("#procedural-geometry-build");
+   await status.filter({hasText:"straight-edged outline"}).waitFor({state:"visible"});
+   assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
+   assert.deepEqual(errors,[]);
+   console.log("Selected source extrusion, parent scale, actual GLB download, preserved SVG and unsupported curve PASS");
+  }
   console.log(name+" geometry preview, six-family matrix, real downloads, invalidation and cancel PASS");
   await page.close();
  }
