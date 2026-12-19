@@ -46,3 +46,19 @@ test("pose rotates only the selected branch and exports the original rest recipe
  assert.deepEqual(adapter.compileAssemblyStudy(configured).glb,neutral.glb);
  for(const bad of [{partId:"missing",axis:"z",degrees:20},{partId:"stem",axis:"q",degrees:90},{partId:"stem",axis:"x",degrees:181}])assert.throws(()=>adapter.compileAssemblyStudy(configured,bad),RangeError);
 });
+test("the example can use a selected outline as the base without changing any other part",()=>{
+ assert.equal(typeof adapter.assemblyFromOutline,"function");
+ const operand={d:"M0 0 H20 V40 H0 Z",matrix:[2,0,0,1,3,4]};
+ const source=JSON.parse(adapter.assemblyFromOutline(operand,{width:.55,depth:.06}));
+ const example=JSON.parse(adapter.exampleAssemblyRecipe());
+ assert.deepEqual(source.parts.slice(1),example.parts.slice(1));
+ assert.equal(source.parts[0].recipe.family,"artwork-extrusion");
+ assert.equal(source.parts[0].recipe.parameters.depth,.06);
+ const made=adapter.compileAssemblyStudy(JSON.stringify(source));
+ const glb=made.glb, d=new DataView(glb.buffer), gltf=JSON.parse(new TextDecoder().decode(glb.slice(20,20+d.getUint32(12,true))));
+ assert.deepEqual(gltf.nodes[0].children,[1]);
+ assert.equal(gltf.nodes[0].extras.provenance,"extruded-from-planar-outline");
+ assert.equal(gltf.nodes[1].translation[1],.03);
+ assert.deepEqual(operand,{d:"M0 0 H20 V40 H0 Z",matrix:[2,0,0,1,3,4]});
+ assert.throws(()=>adapter.assemblyFromOutline({...operand,d:"M0 0 C2 2 4 4 4 0 L0 4 Z"},{width:.55,depth:.06}),RangeError);
+});

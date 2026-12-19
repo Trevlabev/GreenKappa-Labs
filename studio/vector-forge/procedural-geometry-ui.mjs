@@ -1,4 +1,4 @@
-import {exampleAssemblyRecipe} from "./procedural-assembly.mjs";
+import {exampleAssemblyRecipe,assemblyFromOutline} from "./procedural-assembly.mjs";
 import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
@@ -33,9 +33,10 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  const at=id=>root.querySelector("#"+id),family=at("procedural-geometry-family"),controls=at("procedural-geometry-parameters"),color=at("procedural-geometry-color"),build=at("procedural-geometry-build"),cancel=at("procedural-geometry-cancel"),save=at("procedural-geometry-glb"),source=at("procedural-geometry-source"),canvas=at("procedural-geometry-preview"),status=at("procedural-geometry-status");
  const assembly=at("procedural-assembly-controls"),recipeText=at("procedural-assembly-recipe"),loadExample=at("procedural-assembly-example"),singleColor=color.closest("label");
  const poseBox=at("procedural-assembly-pose"),posePart=at("procedural-pose-part"),poseAxis=at("procedural-pose-axis"),poseDegrees=at("procedural-pose-degrees"),posePreview=at("procedural-pose-preview"),poseRest=at("procedural-pose-rest");
+ const fromOutline=at("procedural-assembly-from-outline"),baseWidth=at("procedural-assembly-base-width"),baseDepth=at("procedural-assembly-base-depth");
  let worker=null,result=null,handle=null,validatedText=null;
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
- const controlsState=()=>{build.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;};
+ const controlsState=()=>{build.disabled=fromOutline.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;};
  const clear=()=>{worker?.terminate();worker=null;end("cancelled","CANCELLED");result=null;controlsState();};
  const invalidate=()=>{clear();status.textContent="Settings changed. Build a new preview.";};
  function setup(){
@@ -51,6 +52,12 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  family.onchange=setup;controls.oninput=color.oninput=invalidate;
  recipeText.oninput=()=>{validatedText=null;invalidate();};
  loadExample.onclick=()=>{recipeText.value=exampleAssemblyRecipe();recipeText.oninput();recipeText.focus();};
+ fromOutline.onclick=()=>{
+  let draft;
+  try{draft=assemblyFromOutline(sourceOutline(),{width:baseWidth.valueAsNumber,depth:baseDepth.valueAsNumber});}
+  catch(e){status.textContent=e.message;return;}
+  recipeText.value=draft;validatedText=null;dispatch({family:"linked-assembly",text:draft});
+ };
  const changedPose=()=>{if(worker||result?.pose)invalidate();};
  posePart.onchange=poseAxis.onchange=poseDegrees.oninput=changedPose;
  posePreview.onclick=()=>{

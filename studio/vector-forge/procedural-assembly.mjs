@@ -1,5 +1,6 @@
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
+import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 import {poseAssembly} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
 export function exampleAssemblyRecipe(){
@@ -10,6 +11,12 @@ export function exampleAssemblyRecipe(){
   part("stem","base",{sweep:{profile:Array.from({length:12},(_,i)=>[+.08*Math.cos(i*Math.PI/6),+.08*Math.sin(i*Math.PI/6)]),path:[[0,0,0],[0,.4,0],[.15,.8,0],[.4,1.1,0]],scales:[1,1,.8,.6]},material:[.16,.59,.5,1]}),
   part("head","stem",{recipe:shape("crystal",{radius:.16,height:.46,sides:6,tip:.3},[.71,.43,.24,1]),pivot:[0,-.23,0]})
  ]},null,2);
+}
+export function assemblyFromOutline(outline,{width,depth}){
+ const source=JSON.parse(exampleAssemblyRecipe()),root=source.parts[0];
+ root.recipe=artworkExtrusionRecipe(outline,{width,depth,material:root.recipe.material});
+ source.id="outline-assembly";
+ return JSON.stringify(source,null,2);
 }
 export function compileAssemblyStudy(text,pose=null){
  const rest=evaluateFramedJSON(text);

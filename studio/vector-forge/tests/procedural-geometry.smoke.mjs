@@ -120,6 +120,25 @@ try{
     assert.deepEqual(await repeatGLB(),glb);
     console.log("Desktop assembly pose: targeted rotation, stale export cleared, rest GLB exact, source recipe immutable PASS");
    }
+   if(name==="desktop"){
+    await at("#procedural-assembly-base-width").fill(".42");
+    await at("#procedural-assembly-base-depth").fill(".06");
+    await click("#procedural-assembly-from-outline"); // Fixture curve still selected: reject without destroying the current recipe.
+    await status.filter({hasText:"straight-edged outline"}).waitFor({state:"visible"});
+    assert.equal(await field.inputValue(),recipe);
+    await at("#regions").evaluate(el=>{el.value=[...el.options].find(o=>o.textContent==="Fixture plate").value;el.dispatchEvent(new Event("change",{bubbles:true}));});
+    const drawing=await snapshot();
+    await click("#procedural-assembly-from-outline");
+    await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
+    const generated=JSON.parse(await field.inputValue());
+    assert.equal(generated.parts[0].recipe.family,"artwork-extrusion");assert.equal(generated.parts[0].recipe.parameters.depth,.06);
+    const outlineGLB=await repeatGLB(),scene=JSON.parse(outlineGLB.toString("utf8",20,20+outlineGLB.readUInt32LE(12)));
+    assert.equal(scene.nodes[0].extras.provenance,"extruded-from-planar-outline");assert.deepEqual(scene.nodes[0].children,[1]);
+    assert.equal(await snapshot(),drawing);
+    await at("#regions").evaluate(el=>{el.value=[...el.options].find(o=>o.textContent==="Fixture curve").value;el.dispatchEvent(new Event("change",{bubbles:true}));});
+    assert.equal(await snapshot(),svg);
+    console.log("Selected outline to linked assembly: one action, original drawing unchanged, unsafe replacement refused PASS");
+   }
    const edit=JSON.parse(recipe);edit.parts[2].recipe.parameters.radius=.22;
    await field.fill(JSON.stringify(edit));assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
    await click("#procedural-geometry-build");await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
