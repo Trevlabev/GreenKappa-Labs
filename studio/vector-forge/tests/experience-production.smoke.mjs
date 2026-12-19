@@ -10,7 +10,13 @@ try{
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   await page.locator("#quick-export").click();await page.locator("#experience-production-hub").waitFor({state:"visible"});
-  const choose=async id=>page.locator('[data-production-intent="'+id+'"]').click();
+  for(const title of ["Deliver or keep editing","Tattoo & placement","Animation & backup"])await page.locator("#experience-production-hub").getByRole("group",{name:title,exact:true}).waitFor({state:"visible"});
+  const choose=async id=>{
+   const card=page.locator(`[data-production-intent="${id}"]`);await card.click();
+   assert.equal(await card.getAttribute("aria-pressed"),"true");
+   assert.equal(await card.getAttribute("aria-controls"),"production-task-"+id);
+   assert.equal(await page.locator("#production-task-title-"+id).evaluate(e=>e===document.activeElement),true);
+  };
   assert.ok(await page.locator('[data-production-section=share] #export-svg').isVisible());
   await page.locator('[data-production-section=share] #export-svg').click({trial:true});
   // Audit IKX-05: actual computed selected text contrast across every theme.

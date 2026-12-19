@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planSemanticColor,applySemanticColorPlan} from "../semantic-edit.mjs";
+import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "../semantic-edit.mjs";
 const registry={version:2,groups:[
  {id:"soi-parent",name:"Parent",kind:"character",members:["vf-a","vf-b"],parentId:null},
  {id:"soi-child",name:"Child",kind:"other", members:["vf-c"],parentId:"soi-parent"}
@@ -43,4 +43,28 @@ test("stroke edits use only the explicitly selected paint channel",()=>{
  applySemanticColorPlan(edits,()=>node);
  assert.deepEqual(node.attr,{stroke:"#56789a",fill:"#abcdef","stroke-width":"2"});
  assert.throws(()=>plan("direct","all",undefined,undefined,"stroke-width"),/settings/);
+});
+
+test("artboard move translates across transformed parents without replacing the path or paint",()=>{
+ const source=id=>({...parts[id],transform:id==="vf-a"?"skewX(15)":null,parent:id==="vf-a"?[0,2,-3,0,7,8]:[1,0,0,1,0,0]});
+ const edits=planSemanticMove(registry,"soi-parent","tree","base",12,-8,source);
+ assert.deepEqual(edits,[{id:"vf-a",from:"skewX(15)",to:"matrix(1 0 0 1 -4 -4) skewX(15)"},{id:"vf-c",from:null,to:"matrix(1 0 0 1 12 -8)"}]);
+ const target=Object.fromEntries(edits.map(x=>[x.id,{id:x.id,localName:parts[x.id].shape,attrs:{transform:x.from,fill:"#123456",d:"M0 0 L1 1"},getAttribute(k){return this.attrs[k];},setAttribute(k,v){this.attrs[k]=v;}}]));
+ target["vf-c"].attrs.transform="translate(1)";
+ assert.throws(()=>applySemanticMovePlan(edits,id=>target[id]),/source changed/);
+ assert.equal(target["vf-a"].attrs.transform,"skewX(15)");
+ target["vf-c"].attrs.transform=null;
+ assert.equal(applySemanticMovePlan(edits,id=>target[id]),2);
+ assert.deepEqual(target["vf-a"].attrs,{transform:edits[0].to,fill:"#123456",d:"M0 0 L1 1"});
+});
+test("object move rejects locked, invalid, unsupported, singular and zero shifts before mutation",()=>{
+ const source=id=>({...parts[id],transform:null,parent:[1,0,0,1,0,0]});
+ const move=(x,y,src=source)=>planSemanticMove(registry,"soi-parent","direct","all",x,y,src);
+ assert.throws(()=>move(0,0),/nonzero/);
+ assert.throws(()=>move(Infinity,1),/offset/);
+ assert.throws(()=>move(99999,0),/offset/);
+ assert.throws(()=>move(1,2,id=>({...source(id),protected:id==="vf-b"})),/protected/);
+ assert.throws(()=>move(1,2,id=>({...source(id),shape:"use"})),/vector/);
+ assert.throws(()=>move(1,2,id=>({...source(id),parent:[1,0,0,0,0,0]})),/Singular/);
+ assert.throws(()=>move(1,2,id=>({...source(id),parent:null})),/coordinate system/);
 });

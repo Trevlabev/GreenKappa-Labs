@@ -71,6 +71,8 @@ function availability(){
  for(const b of $("block-lanes").querySelectorAll("button"))b.disabled=busy||!session;
  $("compose-stagger").disabled=busy||!session||$("composer-target").value!=="layers";
  $("package-file").disabled=busy;$("sidecar-label").setAttribute("aria-disabled",String(busy||!session));
+ $("motion-file-hint").textContent=session?"Keep the artwork ZIP and motion scene together to resume later.":"Open the artwork ZIP before opening or saving a motion scene.";
+
  $("undo-motion").disabled=busy||!history?.canUndo;$("redo-motion").disabled=busy||!history?.canRedo;
  $("delete-key").disabled=busy||!currentKey();
  for(const b of $("preset-grid").querySelectorAll("button"))b.disabled=busy||!session;

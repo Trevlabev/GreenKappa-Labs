@@ -5,7 +5,7 @@ const group=JSON.stringify({version:2,groups:[
  {id:"soi-parent",name:"Parent",kind:"other",members:["vf-a","vf-b"],parentId:null},
  {id:"soi-child",name:"Child",kind:"other",members:["vf-c"],parentId:"soi-parent"}
 ]});
-const fixture=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" data-vf-logical-groups='${group}'><rect id="vf-a" data-vf-label="A base" data-vf-art-role="base" x="5" y="12" width="35" height="32" fill="#123456"/><rect id="vf-b" data-vf-label="B highlight" data-vf-art-role="highlight" x="47" y="12" width="35" height="32" fill="#abcdef" stroke="#883344" stroke-width="2"/><circle id="vf-c" data-vf-label="C child" data-vf-art-role="base" cx="110" cy="32" r="16" fill="#aabbcc"/><rect id="vf-d" data-vf-label="Unrelated" x="120" y="54" width="35" height="29" fill="#456789"/></svg>`;
+const fixture=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" data-vf-logical-groups='${group}'><g transform="translate(12 4) rotate(90) scale(2 3)"><rect id="vf-a" transform="skewX(15)" data-vf-label="A base" data-vf-art-role="base" x="5" y="12" width="35" height="32" fill="#123456"/></g><rect id="vf-b" data-vf-label="B highlight" data-vf-art-role="highlight" x="47" y="12" width="35" height="32" fill="#abcdef" stroke="#883344" stroke-width="2"/><circle id="vf-c" data-vf-label="C child" data-vf-art-role="base" cx="110" cy="32" r="16" fill="#aabbcc"/><rect id="vf-d" data-vf-label="Unrelated" x="120" y="54" width="35" height="29" fill="#456789"/></svg>`;
 try{
  for(const [name,width,height,touch] of [["desktop",1366,900,false],["phone",390,844,true],["tablet",820,1180,true]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
@@ -70,9 +70,50 @@ try{
    assert.equal(await region.getAttribute("stroke"),"#527bd5");assert.equal(await region.getAttribute("stroke-width"),"2");assert.equal(await region.getAttribute("fill"),"#abcdef");
    await click("#undo");assert.deepEqual(await svg(),after);
   }
+  await at("#logical-edit-channel").selectOption("move");
+  await at("#logical-edit-role").selectOption("base");
+  await at("#logical-edit-scope").selectOption("direct");
+  await click("#logical-edit-preview");
+  assert.match(await at("#logical-edit-status").textContent(),/nonzero offset/);
+  await at("#logical-edit-x").fill("12");await at("#logical-edit-y").fill("-8");
+  await click("#logical-edit-preview");
+  assert.match(await at("#logical-edit-status").textContent(),/1 component would move/);
+  assert.deepEqual(await svg(),after);
+  await click("#logical-edit-discard");assert.deepEqual(await svg(),after);
+  await at("#logical-edit-scope").selectOption("tree");
+  await click("#logical-edit-preview");
+  assert.match(await at("#logical-edit-status").textContent(),/2 components would move/);
+  await at("#logical-edit-after").evaluate(i=>i.decode());
+  if(process.env.INKLITH_UI_EVIDENCE)await page.screenshot({path:process.env.INKLITH_UI_EVIDENCE+"/"+name+"-move-review.png"});
+  await at("#logical-edit-x").fill("13");
+  assert.equal(await at("#logical-edit-apply").isDisabled(),true,"changing the offset invalidates the old proposal");
+  await at("#logical-edit-x").fill("12");
+  await click("#logical-edit-preview");
+  if(!touch){
+   await page.getByRole("button",{name:"Lock A base",exact:true}).click();
+   assert.equal(await at("#logical-edit-apply").isDisabled(),true);
+   await click("#logical-edit-preview");assert.match(await at("#logical-edit-status").textContent(),/locked or protected/);
+   assert.deepEqual(await svg(),after);
+   await page.getByRole("button",{name:"Unlock A base",exact:true}).click();
+   await click("#logical-edit-preview");
+  }
+  assert.equal(await at("#logical-edit-apply").textContent(),"Move 2 components");
+  await click("#logical-edit-apply");
+  const moved=await svg();
+  assert.equal(moved.registry,after.registry);
+  assert.deepEqual(moved.nodes.map(n=>n.paint),after.nodes.map(n=>n.paint));
+  assert.equal(await at('#stage [data-vf-label="A base"]').getAttribute("transform"),"matrix(1 0 0 1 -4 -4) skewX(15)");
+  assert.equal(await at('#stage [data-vf-label="C child"]').getAttribute("transform"),"matrix(1 0 0 1 12 -8)");
+  for(const idx of [1,3])assert.deepEqual(moved.nodes[idx],after.nodes[idx],"unrelated SVG serialization stays exact");
+  assert.deepEqual(
+   moved.nodes.map(n=>n.other.replace(/matrix\(1 0 0 1 (?:-4 -4|12 -8)\) | transform="matrix\(1 0 0 1 12 -8\)"/g,"")),
+   after.nodes.map(n=>n.other),"only selected transform attributes changed"
+  );
+  await click("#undo");assert.deepEqual(await svg(),after);
+  await click("#redo");assert.deepEqual(await svg(),moved);
   await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
   await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
-  assert.deepEqual(await svg(),after);
+  assert.deepEqual(await svg(),moved);
   await click(".account-menu > summary");await click("#experience-toggle");
   assert.equal(await at("body").evaluate(e=>e.classList.contains("experience")),true);
   if(!await at("#object-list").isVisible())await click("#experience-layers");
@@ -81,6 +122,6 @@ try{
   await click("#layer-object-quick-open");
   assert.equal(await at('[data-panel="layers"]').getAttribute("data-layer-view"),"objects");
   assert.match(await at("#logical-edit-target").textContent(),/Editing: Child/);
-  assert.deepEqual(errors,[]);await page.close();console.log(name+" semantic edit (both layouts), scope/stale protection, undo and reopen PASS");
+  assert.deepEqual(errors,[]);await page.close();console.log(name+" semantic color and move, scope/stale protection, undo and reopen PASS");
  }
 }finally{await browser.close();}

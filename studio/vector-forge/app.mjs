@@ -1,4 +1,4 @@
-import {planSemanticColor,applySemanticColorPlan} from "./semantic-edit.mjs";
+import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "./semantic-edit.mjs";
 import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
@@ -1075,6 +1075,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const portion=count=>count+" "+(count===1?"component":"components");
  function updateSemanticEditScope(){
   const label=$("logical-edit-target"),note=$("logical-edit-scope-note"),button=$("logical-edit-preview");
+  const move=$("logical-edit-channel").value==="move";
+  $("logical-edit-color-field").hidden=move;$("logical-edit-offsets").hidden=!move;
+  $("logical-edit-operation-hint").textContent=move?"Preview moves only matching components in artboard units. Positive values move right or down. Locked, masked, clipped, and effect-owned components stay protected.":"Preview is safe to discard. Paint edits use solid colors; masks, gradients, effects and locks are protected.";
   if(!semanticEditTarget){
    label.textContent="Choose an object first.";note.textContent="Select one from the Objects list, or select an assigned layer in the canvas.";button.disabled=true;return;
   }
@@ -1099,7 +1102,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }
  }
  $("layer-object-quick-open").onclick=openSemanticFromSelection;
- const paintNoun=count=>$("logical-edit-channel").value+(count===1?"":"s");
+ const editNoun=(kind,count)=>(kind==="move"?"component":kind)+(count===1?"":"s");
  const editRole=$("logical-edit-role");
  for(const role of ART_ROLES)editRole.append(new Option(role[0].toUpperCase()+role.slice(1),role));
  function clearSemanticEdit(message){
@@ -1112,7 +1115,24 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("logical-edit-status").textContent=message;
  }
  function semanticEditMatches(preview,id){return preview.id===id&&preview.state===state&&preview.locks===layerLocks();}
- function semanticFillDraft(){
+ function semanticParentMatrix(el,svg){
+  const chain=lockChain(el,svg);
+  if(chain.at(-1)!==svg||chain.slice(1,-1).some(n=>n.localName!=="g"))return null;
+  let parent=IDENTITY;
+  // SVGTransformList is used read-only; consolidate would mutate the authored transform.
+  for(const n of chain.slice(0,-1).reverse()){
+   const raw=n.getAttribute("transform");
+   if(!raw?.trim())continue;
+   const rx=/(?:matrix|translate|scale|rotate|skewX|skewY)\s*\(\s*[-+eE.0-9,\s]+\)/g;
+   const matches=raw.match(rx),rest=raw.replace(rx,"").replace(/[\s,]/g,""),list=n.transform?.baseVal;
+   if(rest||!matches?.length||list?.numberOfItems!==matches.length)return null;
+   const matrices=Array.from({length:list.numberOfItems},(_,i)=>matrixArray(list.getItem(i).matrix));
+   if(matrices.some(m=>!m.every(Number.isFinite)))return null;
+   if(n!==el)for(const matrix of matrices)parent=multiply(parent,matrix);
+  }
+  return parent;
+ }
+ function semanticDraft(){
   const svg=parse(state.svg),ref=$("logical-group").value;
   const sourceIds=new Set(logicalSourceIds(svg)),projectState=state;
   const referenced=new Set();
@@ -1121,20 +1141,27 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(a.name==="data-vf-owner")referenced.add(a.value);
    for(const m of a.value.matchAll(/url\(\s*["']?#([\w-]+)["']?\s*\)/g))referenced.add(m[1]);
   }
-  const plan=planSemanticColor(logicalRegistry(svg),ref,$("logical-edit-scope").value,$("logical-edit-role").value,$("logical-edit-fill").value,id=>{
+  const kind=$("logical-edit-channel").value,scope=$("logical-edit-scope").value,role=$("logical-edit-role").value;
+  const source=id=>{
    const el=sourceIds.has(id)?lookup(svg,id):null;if(!el)return null;
    const blocked=lockChain(el,svg).some(n=>isLayerLocked(n.id)||referenced.has(n.id)||n.hasAttribute("mask")||n.hasAttribute("clip-path")||n.hasAttribute("filter")||n.hasAttribute("data-vf-owner")||n.getAttribute("display")==="none"||["hidden","collapse"].includes(n.getAttribute("visibility"))||Object.hasOwn(projectState.effects,n.id));
-   return {id,shape:el.localName,role:el.getAttribute("data-vf-art-role"),fill:el.getAttribute("fill"),stroke:el.getAttribute("stroke"),protected:blocked};
-  },$("logical-edit-channel").value);
-  applySemanticColorPlan(plan,id=>lookup(svg,id));
+   const part={id,shape:el.localName,role:el.getAttribute("data-vf-art-role"),fill:el.getAttribute("fill"),stroke:el.getAttribute("stroke"),protected:blocked};
+   if(kind==="move"&&!blocked&&(role==="all"||part.role===role)){
+    part.parent=semanticParentMatrix(el,svg);part.transform=el.getAttribute("transform");
+   }
+   return part;
+  };
+  const registry=logicalRegistry(svg);
+  const plan=kind==="move"?planSemanticMove(registry,ref,scope,role,$("logical-edit-x").valueAsNumber,$("logical-edit-y").valueAsNumber,source):planSemanticColor(registry,ref,scope,role,$("logical-edit-fill").value,source,kind);
+  (kind==="move"?applySemanticMovePlan:applySemanticColorPlan)(plan,id=>lookup(svg,id));
   const draft={...projectState,svg:serial(svg)};
   assertLayerLocks(projectState,draft);
-  return {draft,signature:JSON.stringify(plan),count:plan.length};
+  return {draft,signature:JSON.stringify([kind,plan]),kind,count:plan.length};
  }
  $("logical-edit-preview").onclick=()=>{
   clearSemanticEdit("Preparing preview…");const urls=[];
   try{
-   const result=semanticFillDraft();
+   const result=semanticDraft();
    for(const project of [state,result.draft]){
     const view=materialize(project.svg,project.effects);
     urls.push(URL.createObjectURL(new Blob([serial(view)],{type:"image/svg+xml;charset=utf-8"})));
@@ -1142,8 +1169,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    semanticEdit={state,id:$("logical-group").value,locks:layerLocks(),signature:result.signature,urls};
    $("logical-edit-before").src=urls[0];$("logical-edit-after").src=urls[1];
    $("logical-edit-compare").hidden=false;$("logical-edit-apply").disabled=$("logical-edit-discard").disabled=false;
-   $("logical-edit-apply").textContent="Apply "+result.count+" "+paintNoun(result.count);
-   $("logical-edit-status").textContent=result.count+" "+paintNoun(result.count)+" would change. Paint order, paths and other objects stay as they are.";
+   $("logical-edit-apply").textContent=(result.kind==="move"?"Move ":"Apply ")+result.count+" "+editNoun(result.kind,result.count);
+   $("logical-edit-status").textContent=result.count+" "+editNoun(result.kind,result.count)+(result.kind==="move"?" would move. Paint order, paths and unrelated objects stay unchanged.":" would change. Paint order, paths and other objects stay as they are.");
    $("logical-edit-status").focus();
   }catch(e){for(const url of urls)URL.revokeObjectURL(url);clearSemanticEdit(e.message);}
  };
@@ -1151,13 +1178,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const expected=semanticEdit,id=$("logical-group").value;
   try{
    if(!expected||!semanticEditMatches(expected,id))throw Error("Artwork or layer locks changed. Preview again.");
-   const current=semanticFillDraft();if(current.signature!==expected.signature)throw Error("Edit targets changed. Preview again.");
+   const current=semanticDraft();if(current.signature!==expected.signature)throw Error("Edit targets changed. Preview again.");
    clearSemanticEdit("");commit(current.draft,selected);refreshLogicalGroups(parse(state.svg),id);
-   $("logical-edit-status").textContent="Applied "+current.count+" "+paintNoun(current.count)+" in one undoable edit.";
+   $("logical-edit-status").textContent=(current.kind==="move"?"Moved ":"Applied ")+current.count+" "+editNoun(current.kind,current.count)+" in one undoable edit.";
   }catch(e){clearSemanticEdit(e.message);}
  };
  $("logical-edit-discard").onclick=()=>clearSemanticEdit("Preview discarded. Artwork unchanged.");
- for(const id of ["logical-edit-scope","logical-edit-role","logical-edit-fill","logical-edit-channel"])$(id).addEventListener("input",()=>{if(semanticEdit)clearSemanticEdit("Edit settings changed. Preview again.");updateSemanticEditScope();});
+ for(const id of ["logical-edit-scope","logical-edit-role","logical-edit-fill","logical-edit-channel","logical-edit-x","logical-edit-y"])$(id).addEventListener("input",()=>{if(semanticEdit)clearSemanticEdit("Edit settings changed. Preview again.");updateSemanticEditScope();});
  window.addEventListener("pagehide",()=>{if(semanticEdit)clearSemanticEdit("");});
 
  function refreshLogicalGroups(svg,preferred){
@@ -1180,7 +1207,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   updateSemanticEditScope();
   const quick=$("layer-object-quick"),quickButton=$("layer-object-quick-open"),quickStatus=$("layer-object-quick-status");
   quick.hidden=!owner&&!groups.length;
-  quickButton.textContent=owner?"Edit object color":"Browse objects";
+  quickButton.textContent=owner?"Edit object":"Browse objects";
   quickStatus.textContent=owner?"Selected layer belongs to "+owner.object.name+".":selected?"This layer is not assigned to an object.":"Select a layer to jump to its object, or browse all objects.";
 
   $("logical-owner-status").textContent=owner?"Selected region belongs to "+owner.path.map(displayName).join(" / ")+" ["+owner.object.id+"]":selected?"Selected region has no logical owner.":"Select a source region to locate its logical owner.";

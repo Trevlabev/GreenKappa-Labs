@@ -189,6 +189,7 @@ try{
   assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await page.locator('[data-home-tab="assets"]').getAttribute("aria-pressed"),"true");
   assert.ok(await page.locator("#assets-stage").isVisible());assert.equal(await page.locator("#experience-layers").isVisible(),false);
   for(const id of ["asset-search","asset-kind","asset-library","core-pack","core-load","core-search","core-item","core-use","core-download"]){assert.equal(await page.locator("#"+id).count(),1,"single source control "+id);assert.ok(await page.locator("#assets-stage #"+id).isVisible(),"visible asset control "+id);}
+  for(const title of ["Find a studio asset","Open selected resource","Load a pack","Find an asset in the pack","Use or export"])await page.locator("#assets-stage").getByRole("group",{name:title,exact:true}).waitFor();
   await page.locator("#asset-search").fill("unlikely-test-asset-name");assert.equal(await page.locator("#asset-library option").count(),1,"search filters existing asset selector");
   await page.locator("#asset-search").fill("");
   await page.locator('[data-home-tab="projects"]').click();
@@ -197,6 +198,8 @@ try{
   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"asset browsing leaves source unchanged");
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());
+  assert.equal(await page.locator("#import-svg").getAttribute("aria-describedby"),"gallery-import-svg-hint");
+  assert.match(await page.locator("#gallery-import-complete-hint").textContent(),/anatomy/i);
   // Audit IKX-01/02: project gallery owns the viewport after breakpoint changes.
   if(width===1366){
    const search=page.locator("#project-search"),imports=page.locator(".experience-gallery-imports"),settings=page.getByRole("button",{name:"Project settings",exact:true}),toggle=page.locator("#inspector-toggle");
@@ -212,6 +215,7 @@ try{
   }
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();
   await page.locator('[data-panel="project"] #import-svg').waitFor({state:"attached"});
+  assert.equal(await page.locator("#import-svg").getAttribute("aria-describedby"),null);
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
   assert.ok(await page.locator("#stage svg").isVisible());assert.equal(await page.locator("#experience-home-tabs").isVisible(),false);assert.equal(await illustrate.getAttribute("aria-current"),"page");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"navigation preserves mounted artwork");
   await open("experience-view");await page.getByRole("button",{name:"Save a copy",exact:true}).click();

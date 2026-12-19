@@ -21,7 +21,10 @@ try{
  await page.locator('.tabs button[data-tab="export"]').click();
  await page.locator("#motion-edge").selectOption("1000");await page.locator("#motion-svg").check();
  const take=async (tab,id)=>{
+  const menu=tab.locator("#motion-file-menu > summary");
+  if(id==="#save-scene"&&!await menu.evaluate(e=>e.parentElement.open)) await menu.click();
   const done=tab.waitForEvent("download");await tab.locator(id).click();
+  if(id==="#save-scene")assert.equal(await menu.evaluate(e=>!e.parentElement.open&&e===document.activeElement),true);
   return readFile(await (await done).path());
  };
  const originalBytes=await take(page,"#export-motion");

@@ -15,12 +15,13 @@ export function primaryDestination(workspace,panel){if(homeTabForPanel(panel))re
 // Motion uses the registered local artwork handoff; no second export engine.
 export const TOOL_GROUPS=Object.freeze([
  {label:"Select & transform",items:[["Select","select-mode"],["Transform","move-mode"],["Edit nodes","nodes-mode"]]},
- {label:"Draw & paint",items:[["Draw contour","draw-mode"],["Textured brush","brush-mode"],["Erase brush","erase-mode"],["Pixel paint","raster-paint-mode"],["Pixel erase","raster-erase-mode"],["Width sculpt","sculpt-mode"]]},
- {label:"Construct & navigate",items:[["Add shape","add-shape"],["Pan canvas","pan-mode"]]}
+ {label:"Draw & paint",items:[["Draw outline","draw-mode"],["Textured brush","brush-mode"],["Erase brush strokes","erase-mode"],["Paint pixels","raster-paint-mode"],["Erase pixels","raster-erase-mode"],["Change stroke width","sculpt-mode"]]},
+ {label:"Shapes & canvas",items:[["Add shape","add-shape"],["Pan canvas","pan-mode"]]}
 ]);
 export const PANEL_GROUPS=Object.freeze([
- {label:"Artwork",items:[["Layers & objects","layers"],["Brush library","brush"],["Color","color"],["Materials","styles"],["Linework","linework"],["Geometry","geometry"],["Trace image","trace"]]},
- {label:"Home",items:[["Projects","project"],["Shared library","shared"],["Send to Director","ai"],["Body Studio","body3d"],["Photo mockup","placement"],["Asset library","assets"]]},
+ {label:"Edit artwork",items:[["Layers & objects","layers"],["Brush library","brush"],["Color","color"],["Materials","styles"],["Clean up linework","linework"],["Build shapes","geometry"],["Trace an image","trace"]]},
+ {label:"Open & organize",items:[["Projects","project"],["Shared library","shared"],["Asset library","assets"]]},
+ {label:"Explore & place",items:[["Creative Director","ai"],["Place on 3D body","body3d"],["Place on photo","placement"]]},
  {label:"Prepare & export",items:[["Export formats","export"],["Print size","print"],["Tattoo preflight","preflight"]]}
 ]);
 export function currentDestination(workspace){
@@ -173,12 +174,18 @@ export function installExperience(doc=document){
   homeNav.hidden=!tab;bar.classList.toggle("experience-home-bar",!!tab);bar.classList.toggle("experience-home-projects",tab==="projects"||tab==="assets");
   for(const [id,b] of homeButtons){b.setAttribute("aria-pressed",String(id===tab));b.setAttribute("aria-current",id===tab?"page":"false");}
  }
+ function actionGroup(parent,title,actions){
+  const section=make("section","studio-action-group");section.setAttribute("role","group");section.setAttribute("aria-label",title);
+  section.append(make("h3","",title));
+  const links=make("div","studio-action-links");links.append(...actions);
+  section.append(links);parent.append(section);
+ }
  const tools=menu("experience-tools","Tools");
- for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
- const animateDirect=button("Animate this artwork",()=>{closeMenus();invoke("open-motion-assist");},"experience-choice");animateDirect.id="experience-animate-artwork";animateDirect.dataset.command="open-motion-assist";tools.content.append(animateDirect);
+ for(const g of TOOL_GROUPS)actionGroup(tools.content,g.label,g.items.map(([label,id])=>{const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;return b;}));
+ const animateDirect=button("Animate this artwork",()=>{closeMenus();invoke("open-motion-assist");},"experience-choice");animateDirect.id="experience-animate-artwork";animateDirect.dataset.command="open-motion-assist";actionGroup(tools.content,"Motion Studio",[animateDirect]);
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
- for(const g of PANEL_GROUPS){edit.content.append(make("h3","",g.label));for(const [label,panel] of g.items){const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;edit.content.append(b);}}
+ for(const g of PANEL_GROUPS)actionGroup(edit.content,g.label,g.items.map(([label,panel])=>{const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;return b;}));
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
  function chooseActions(id){if(!actionGroups.has(id))return;for(const [key,group] of actionGroups){group.hidden=key!==id;actionButtons.get(key).setAttribute("aria-pressed",String(key===id));}}
@@ -411,8 +418,20 @@ export function installExperience(doc=document){
  const activeInfo=make("div","experience-current-info"),activeName=make("strong"),activeStatus=make("small");activeInfo.append(make("span","experience-current-kicker","CURRENT ARTWORK"),activeName,activeStatus);
  galleryCard.append(activeInfo,button("Continue editing",()=>route("layers",false)),button("Rename project",()=>invoke("rename-project")),button("Project settings",()=>inspector(true)));
  galleryActions.before(galleryCard);
- const galleryImports=make("details","experience-gallery-imports"),importSummary=make("summary","","Import artwork or project"),importHost=make("div","experience-import-grid");galleryImports.append(importSummary,importHost);galleryImports.hidden=true;galleryActions.after(galleryImports);
- const importNodes=["import-svg","import-project","import-complete"].map(id=>$(id)?.closest("label")).filter(Boolean).map(node=>({node,marker:doc.createComment("gallery import origin")}));
+ const galleryImports=make("details","experience-gallery-imports"),importSummary=make("summary","","Import artwork or project"),importHost=make("div","experience-import-grid");
+ galleryImports.dataset.menuCollapse="";
+ galleryImports.append(importSummary,importHost);galleryImports.hidden=true;galleryActions.after(galleryImports);
+ const importChoices=[
+  ["import-svg","Bring in editable vector artwork from an SVG file."],
+  ["import-project","Open an INKLITH artwork file with its editable content."],
+  ["import-complete","Restore a full INKLITH backup, including saved anatomy and project settings."]
+ ];
+ const importNodes=importChoices.map(([id,description])=>{
+  const input=$(id),node=input.closest("label"),marker=doc.createComment("gallery import origin");
+  const host=make("div","experience-import-choice"),hint=make("p","hint",description);
+  hint.id="gallery-"+id+"-hint";host.append(hint);importHost.append(host);
+  return {input,node,marker,host,hint,originalDescription:input.getAttribute("aria-describedby")};
+ });
  for(const {node,marker} of importNodes)node.before(marker);
  const galleryShared=button("Shared library",()=>route("shared",true));galleryShared.className="experience-gallery-shared";galleryShared.hidden=true;galleryActions.append(galleryShared);
  const galleryCount=make("p","experience-gallery-count");galleryCount.hidden=true;galleryImports.after(galleryCount);
@@ -420,7 +439,10 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience"),active=enabled&&body.dataset.activePanel==="project";
   galleryCard.hidden=galleryImports.hidden=galleryShared.hidden=galleryCount.hidden=!enabled;const heading=enabled?"Your artwork":"Your studio";if(galleryHeading.textContent!==heading)galleryHeading.textContent=heading;
   if(!active)galleryImports.open=false;
-  for(const {node,marker} of importNodes){if(active){if(node.parentNode!==importHost)importHost.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
+  for(const {input,node,marker,host,hint,originalDescription} of importNodes){
+   if(active&&node.parentNode!==host){host.prepend(node);input.setAttribute("aria-describedby",[originalDescription,hint.id].filter(Boolean).join(" "));}
+   else if(!active&&marker.nextSibling!==node){marker.after(node);if(originalDescription)input.setAttribute("aria-describedby",originalDescription);else input.removeAttribute("aria-describedby");}
+  }
   activeName.textContent=$("project-heading").textContent;activeStatus.textContent=$("save-state").textContent;
   const records=[...$("library").querySelectorAll("[data-project-name]")],shown=records.filter(row=>!row.hidden).length;
   galleryCount.textContent=shown+" saved "+(shown===1?"project":"projects")+(shown!==records.length?" of "+records.length:"");
@@ -448,8 +470,16 @@ export function installExperience(doc=document){
  const assetSlots=[];
  function assetSlot(node,host){if(!node)throw Error("Missing asset browser control");const marker=doc.createComment("asset browser control origin");node.before(marker);assetSlots.push({node,marker,host});}
  const assetField=id=>$(id).closest("label");
- for(const node of [$("asset-counts"),assetField("asset-search"),assetField("asset-kind"),assetField("asset-library"),$("asset-info"),$("asset-open"),$("asset-status")])assetSlot(node,assetHosts[0]);
- for(const node of [assetField("core-pack"),$("core-load"),assetField("core-search"),assetField("core-item"),$("core-info"),$("core-use").parentElement,$("core-status")])assetSlot(node,assetHosts[1]);
+ function assetGroup(host,title,nodes){
+  const group=make("section","experience-asset-group");group.setAttribute("role","group");group.setAttribute("aria-label",title);
+  group.append(make("h3","",title));host.append(group);
+  for(const node of nodes)assetSlot(node,group);
+ }
+ assetGroup(assetHosts[0],"Find a studio asset",[$("asset-counts"),assetField("asset-search"),assetField("asset-kind"),assetField("asset-library")]);
+ assetGroup(assetHosts[0],"Open selected resource",[$("asset-info"),$("asset-open"),$("asset-status")]);
+ assetGroup(assetHosts[1],"Load a pack",[assetField("core-pack"),$("core-load")]);
+ assetGroup(assetHosts[1],"Find an asset in the pack",[assetField("core-search"),assetField("core-item"),$("core-info")]);
+ assetGroup(assetHosts[1],"Use or export",[$("core-use").parentElement,$("core-status")]);
  function syncAssetHome(){
   const enabled=body.classList.contains("experience"),active=enabled&&body.dataset.activePanel==="assets";
   assetManage.hidden=!enabled;
@@ -511,7 +541,8 @@ export function installExperience(doc=document){
  const intentTitle=make("h3","experience-director-intent"),intentHint=make("p","hint"),briefCount=make("small","experience-brief-count");
  brief.append(intentTitle,intentHint,briefCount);taskLabel.after(brief);
  const refPanel=make("div","experience-director-reference");refPanel.id="experience-director-reference";
- const refHeader=make("h3","","References & inputs"),refBody=make("div","experience-reference-body"),refImage=make("img","experience-reference-image");refImage.alt="Local reference preview";refImage.hidden=true;
+ const refHeader=make("h3","","References & request inputs"),refBody=make("div","experience-reference-body"),refImage=make("img","experience-reference-image");refImage.alt="Local reference preview";refImage.hidden=true;
+ refHeader.id="experience-director-inputs-heading";
  const refStatus=make("p","hint"),refControls=make("div","experience-reference-controls"),inputSummary=make("p","experience-input-summary");inputSummary.setAttribute("role","status");
  const uploadGroup=make("div","experience-reference-group"),canvasGroup=make("div","experience-reference-group"),portfolioGroup=make("div","experience-reference-group");
  uploadGroup.id="experience-uploaded-reference";canvasGroup.id="experience-canvas-reference";portfolioGroup.id="experience-portfolio-reference";
@@ -524,8 +555,11 @@ export function installExperience(doc=document){
  refControls.append(uploadGroup,canvasGroup,portfolioGroup);
  refPanel.append(refHeader,refControls,inputSummary);brief.after(refPanel);
  const artistic=make("details","experience-director-artistic");artistic.id="experience-director-artistic";
- artistic.append(make("summary","","Art direction & finish"));const artHost=make("div","experience-director-art-host");artistic.append(artHost);refPanel.after(artistic);
- const workflowBox=make("div","experience-director-workflow");workflowBox.id="experience-director-workflow";workflowBox.append(make("h3","","Workflow & generation"));artistic.after(workflowBox);
+ const artisticHeading=make("summary","","Art direction & finish");artisticHeading.id="experience-director-artistic-heading";artistic.dataset.menuCollapse="";
+ artistic.append(artisticHeading);const artHost=make("div","experience-director-art-host");artistic.append(artHost);refPanel.after(artistic);
+ const workflowBox=make("div","experience-director-workflow");workflowBox.id="experience-director-workflow";
+ const workflowHeading=make("h3","","Workflow, model & permission");workflowHeading.id="experience-director-workflow-heading";
+ workflowBox.append(workflowHeading);artistic.after(workflowBox);
  const proposalNotice=make("div","experience-director-proposal");proposalNotice.hidden=true;
  const proposalText=make("p","hint","A proposal is ready to inspect. The original remains unchanged until Apply.");
  proposalNotice.append(proposalText,button("Open proposal review",()=>showDirectorReview()));workflowBox.after(proposalNotice);
@@ -545,15 +579,32 @@ export function installExperience(doc=document){
  // Privacy and consent remain original controls; no request is triggered by a UI action here.
  const directorBrief=button("Brief",()=>showDirectorBrief(),"experience-direct");directorBrief.id="experience-director-brief-button";
  const directorReview=button("Review",()=>showDirectorReview(),"experience-direct");directorReview.id="experience-director-review-button";
- const directorArt=button("Art settings",()=>{showDirectorBrief();artistic.open=true;artistic.scrollIntoView({block:"nearest"});},"experience-direct");directorArt.id="experience-director-art-button";
- view.d.before(directorBrief,directorReview,directorArt);
- function showDirectorBrief(){closeMenus();inspector(true,true);brief.scrollIntoView({block:"start"});}
- function showDirectorReview(){closeMenus();if($("review-open").hidden||$("ai-submit").disabled)return;if(invoke("review-open")&&!$("review-board").hidden)inspector(false);}
+ const directorSetup=menu("experience-director-setup","Setup");
+ function focusDirector(target){
+  closeMenus();inspector(true,true);
+  if(target===artisticHeading)artistic.open=true;
+  if(target!==artisticHeading)target.setAttribute("tabindex","-1");
+  target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});
+ }
+ actionGroup(directorSetup.content,"Before requesting a proposal",[
+  button("What gets sent",()=>focusDirector(refHeader)),
+  button("Model and permission",()=>focusDirector(workflowHeading)),
+  button("Style and finish",()=>focusDirector(artisticHeading))
+ ]);
+ view.d.before(directorBrief,directorSetup.d,directorReview);
+ function showDirectorBrief(){focusDirector(intentTitle);}
+ function showDirectorReview(){
+  closeMenus();
+  if($("review-open").hidden||$("ai-submit").disabled)return;
+  if(invoke("review-open")&&!$("review-board").hidden){
+   inspector(false);const review=$("review-board");review.setAttribute("tabindex","-1");review.focus({preventScroll:true});
+  }
+ }
  function syncDirectorLayout(){
   const active=body.classList.contains("experience")&&body.dataset.activePanel==="ai";
   const enabled=body.classList.contains("experience");
   for(const el of [directorIntro,brief,refPanel,artistic,workflowBox])el.hidden=!active;
-  for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
+  for(const el of [directorBrief,directorReview,directorSetup.d])el.hidden=!active;
   tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["project","shared","assets","body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
   if(active){
    if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
@@ -587,23 +638,28 @@ export function installExperience(doc=document){
  directorObserver.observe($("reference"),{attributes:true,attributeFilter:["hidden","src"]});
  for(const id of ["review-open","ai-submit","review-board"])directorObserver.observe($(id),{attributes:true,attributeFilter:["hidden","disabled"]});
  // Body Studio has a separate camera and tattoo interaction model.
- const bodyCamera=menu("experience-body-camera","Camera"),bodyTattoo=menu("experience-body-tattoo","Tattoo"),bodyMore=menu("experience-body-more","More");
+ const bodyCamera=menu("experience-body-camera","Camera"),bodyTattoo=menu("experience-body-tattoo","Tattoo"),bodyMore=menu("experience-body-more","Placement options");
  const bodyLayers=button("Layers",()=>{closeMenus();if(body.dataset.activePanel!=="body3d")route("body3d",true);else inspector(true);$("native-layer-stack").scrollIntoView({block:"nearest"});},"experience-direct");bodyLayers.id="experience-body-layers";bar.append(bodyLayers);
  const bodyCommands=[];
- function addBodyCommand(host,label,id,after=null){
-  const b=button(label,()=>{if(invoke(id)){closeMenus();after?.();}},"experience-choice");b.dataset.bodyCommand=id;host.append(b);bodyCommands.push({b,id});return b;
+ function bodyCommand(label,id,after=null){
+  const b=button(label,()=>{if(invoke(id)){closeMenus(true);after?.();}},"experience-choice");b.dataset.bodyCommand=id;bodyCommands.push({b,id});return b;
  }
- for(const [label,id] of BODY_TOOLS.camera)addBodyCommand(bodyCamera.content,label,id);
- const regionHost=make("div","experience-body-region");bodyCamera.content.prepend(regionHost);
+ const regionHost=make("div","experience-body-region");
+ const regionGroup=make("section","studio-action-group");
+ regionGroup.setAttribute("role","group");regionGroup.setAttribute("aria-label","Body region & pose");
+ regionGroup.append(make("h3","","Body region & pose"),regionHost);bodyCamera.content.append(regionGroup);
  const regionNode=$("native-focus-controls"),regionMarker=doc.createComment("body region origin");regionNode.before(regionMarker);
- for(const [label,id] of BODY_TOOLS.tattoo)addBodyCommand(bodyTattoo.content,label,id);
- bodyTattoo.content.append(make("h3","","Add or edit tattoo"));
- addBodyCommand(bodyTattoo.content,"Add current artwork","native-uv-capture");
- bodyTattoo.content.append(button("Import tattoo image",()=>{closeMenus();inspector(true);$("native-uv-image").click();}),button("Size & rotation",()=>{closeMenus();inspector(true);bodySize.open=true;bodySize.scrollIntoView({block:"nearest"});}));
- bodyMore.content.append(button("Photo mockup",()=>route("placement",true,true)),button("3D anatomy",()=>route("body3d",false)));
- addBodyCommand(bodyMore.content,"Undo tattoo edit","native-undo");addBodyCommand(bodyMore.content,"Redo tattoo edit","native-redo");
- addBodyCommand(bodyMore.content,"Save placement layout","native-uv-save");addBodyCommand(bodyMore.content,"Export preview PNG","native-uv-view-export");
- bodyMore.content.append(button("All anatomy settings",()=>{closeMenus();inspector(true,true);}));
+ const cameraModes=BODY_TOOLS.camera.filter(([,id])=>id.startsWith("native-mode-"));
+ const cameraViews=BODY_TOOLS.camera.filter(([,id])=>/^native-uv-(front|back|left|right)$/.test(id));
+ const cameraZoom=BODY_TOOLS.camera.filter(([,id])=>id.startsWith("native-zoom-")||id==="native-camera-reset");
+ for(const [name,items] of [["Camera movement",cameraModes],["Preset views",cameraViews],["Zoom & fit",cameraZoom]])
+  actionGroup(bodyCamera.content,name,items.map(([label,id])=>bodyCommand(label,id)));
+ actionGroup(bodyTattoo.content,"Add artwork",[bodyCommand("Add current artwork","native-uv-capture"),button("Import tattoo image",()=>{closeMenus(true);inspector(true);$("native-uv-image").click();})]);
+ actionGroup(bodyTattoo.content,"Place & reshape",[...BODY_TOOLS.tattoo.map(([label,id])=>bodyCommand(label,id)),
+  button("Size & rotation",()=>{closeMenus();inspector(true);bodySize.open=true;bodySize.scrollIntoView({block:"nearest"});bodySize.querySelector("summary")?.focus({preventScroll:true});})]);
+ actionGroup(bodyMore.content,"Change presentation",[button("Photo mockup",()=>route("placement",true,true)),button("Anatomy settings",()=>{closeMenus();inspector(true,true);})]);
+ actionGroup(bodyMore.content,"Edit history",[bodyCommand("Undo tattoo edit","native-undo"),bodyCommand("Redo tattoo edit","native-redo")]);
+ actionGroup(bodyMore.content,"Save & export",[bodyCommand("Save placement layout","native-uv-save"),bodyCommand("Export preview PNG","native-uv-view-export")]);
  const photoBack=button("3D anatomy",()=>route("body3d",false),"experience-direct");photoBack.id="experience-photo-back";bar.append(photoBack);
  const photoControls=button("Placement",()=>{closeMenus();inspector(true,true);},"experience-direct");photoControls.id="experience-photo-controls";bar.append(photoControls);
  const photoExport=button("Export",()=>invoke("placement-export"),"experience-direct");photoExport.id="experience-photo-export";bar.append(photoExport);
@@ -660,11 +716,23 @@ export function installExperience(doc=document){
   for(const [key,section] of intentSections)section.hidden=key!==id;
   for(const [key,b] of intentButtons)b.setAttribute("aria-pressed",String(key===id));
  }
- for(const intent of PRODUCTION_INTENTS){
-  const b=button("",()=>selectProduction(intent.id));b.dataset.productionIntent=intent.id;
-  b.append(make("strong","",intent.label),make("small","",intent.description));productionGrid.append(b);intentButtons.set(intent.id,b);
-  const section=make("div","experience-production-section");section.dataset.productionSection=intent.id;
-  section.append(make("h3","",intent.label),make("p","hint",intent.description));productionHub.append(section);intentSections.set(intent.id,section);
+ const exportGroups=[
+  ["Deliver or keep editing",["share","edit"]],
+  ["Tattoo & placement",["tattoo","present"]],
+  ["Animation & backup",["animate","archive"]]
+ ];
+ for(const [label,ids] of exportGroups){
+  const group=make("section","studio-production-group");group.setAttribute("role","group");group.setAttribute("aria-label",label);
+  const groupChoices=make("div","studio-production-choices");group.append(make("h4","",label),groupChoices);productionGrid.append(group);
+  for(const id of ids){
+   const intent=PRODUCTION_INTENTS.find(x=>x.id===id);
+   const section=make("section","experience-production-section");section.dataset.productionSection=id;section.id="production-task-"+id;
+   const heading=make("h3","",intent.label);heading.id="production-task-title-"+id;heading.tabIndex=-1;section.setAttribute("aria-labelledby",heading.id);
+   const b=button("",()=>{selectProduction(id);heading.scrollIntoView({block:"nearest"});heading.focus({preventScroll:true});});
+   b.dataset.productionIntent=id;b.setAttribute("aria-controls",section.id);
+   b.append(make("strong","",intent.label),make("small","",intent.description));groupChoices.append(b);intentButtons.set(id,b);
+   section.append(heading,make("p","hint",intent.description));productionHub.append(section);intentSections.set(id,section);
+  }
  }
  const share=intentSections.get("share"),editing=intentSections.get("edit"),tattoo=intentSections.get("tattoo"),present=intentSections.get("present"),archive=intentSections.get("archive"),animate=intentSections.get("animate");
  // Shared raster resolution remains one canonical control, used by both PNG and PSD.
@@ -709,7 +777,7 @@ export function installExperience(doc=document){
  view.d.addEventListener("toggle",()=>{if(view.d.open)themeChoice.value=themeSource.value;});
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
  bar.append(homeNav);legacy.after(bar);
- const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";account.append(toggle);
+ const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";($("studio-appearance")||account).append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
   const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);const primary=primaryDestination(body.dataset.activeWorkspace,body.dataset.activePanel);

@@ -15,7 +15,11 @@ try{
   assert.ok(await page.locator("#native-uv-preview").isVisible());
   assert.equal(await page.locator(".native-stage-toolbar").isVisible(),false);
   assert.equal(await page.locator("#studio-inspector").isVisible(),false);
-  await open("experience-body-camera");assert.ok(await page.locator("#experience-body-camera #native-uv-region").isVisible());
+  await open("experience-body-camera");
+  const camera=page.locator("#experience-body-camera");
+  await camera.getByRole("group",{name:"Body region & pose"}).getByLabel("Focus area",{exact:true}).waitFor({state:"visible"});
+  for(const label of ["Camera movement","Preset views","Zoom & fit"])await camera.getByRole("group",{name:label,exact:true}).waitFor({state:"visible"});
+  assert.ok(await page.locator("#experience-body-camera #native-uv-region").isVisible());
   await page.locator('[data-body-command="native-mode-orbit"]').click();
   assert.equal(await page.locator("#native-mode-orbit").getAttribute("aria-pressed"),"true");
   await page.locator("#experience-body-layers").click();
@@ -73,7 +77,9 @@ try{
   await page.locator("#native-uv-list").selectOption({index:1});
   await page.locator("#native-uv-duplicate").click();
   await page.locator("#native-uv-list option").nth(2).waitFor({state:"attached",timeout:30000});
-  await open("experience-body-tattoo");const resize=page.locator('[data-body-command="native-mode-stretch"]');assert.equal((await resize.textContent()).trim(),"Resize");assert.equal((await page.locator("#native-mode-stretch").textContent()).trim(),"Resize");await resize.click();assert.equal(await page.locator("#native-mode-stretch").getAttribute("aria-pressed"),"true");
+  await open("experience-body-tattoo");
+  for(const label of ["Add artwork","Place & reshape"])await page.locator("#experience-body-tattoo").getByRole("group",{name:label,exact:true}).waitFor({state:"visible"});
+  const resize=page.locator('[data-body-command="native-mode-stretch"]');assert.equal((await resize.textContent()).trim(),"Resize");assert.equal((await page.locator("#native-mode-stretch").textContent()).trim(),"Resize");await resize.click();assert.equal(await page.locator("#native-mode-stretch").getAttribute("aria-pressed"),"true");
   await open("experience-body-tattoo");await page.locator('[data-body-command="native-mode-rotate"]').click();
   assert.equal(await page.locator("#native-mode-rotate").getAttribute("aria-pressed"),"true");
   await open("experience-body-tattoo");await page.locator("#experience-body-tattoo button").filter({hasText:"Size & rotation"}).click();
@@ -92,7 +98,10 @@ try{
    await page.locator("#experience-body-layers").click();await page.setViewportSize({width,height});
    assert.equal(await page.locator("#native-uv-list").inputValue(),selected);assert.equal(await page.locator("#native-uv-width").inputValue(),size);
   }
-  await open("experience-body-more");const download=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
+  await open("experience-body-more");
+  const outputs=page.locator("#experience-body-more").getByRole("group",{name:"Save & export",exact:true});
+  await outputs.getByRole("button",{name:"Save placement layout",exact:true}).waitFor({state:"visible"});
+  const download=page.waitForEvent("download");await page.locator('[data-body-command="native-uv-save"]').click();
   const layout=JSON.parse(await readFile(await (await download).path(),"utf8"));assert.equal(layout.format,"inklith.anatomy-layout");assert.equal(layout.placements.length,2);
 
   // IKX-13 diagnostic: one actual tap on the experience capture command must create one placement.
