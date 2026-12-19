@@ -13,7 +13,7 @@ import {detachProgram} from "./motion-scene.mjs";
 import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene,localMotionOrganization,canOrganizeMotionGroups,prepareOrganizationInput,validateOrganizationProposal,applyMotionOrganization,previewMotionOrganization} from "./motion-director.mjs";
 import {approveSourceFamily,ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
-import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
+import {LINK_MODES,setLink,removeLink,linkFamily,familyFollowers} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
 import {mountMotionWorkspace,motionTargetLabels,mountPreviewBackgrounds} from "./motion-workspace.mjs";
@@ -51,7 +51,9 @@ function availability(){
  if(routeDraft&&(routeDraft.session!==session||routeDraft.before!==serialize()||routeDraft.target!==$("perform-target").value))discardRoute("Route draft discarded because the animation or target changed.");
  $("link-apply").disabled=busy||!session||!$("link-leader").value;
  $("link-remove").disabled=busy||!session||!scene?.links?.items.some(l=>l.follower===$("link-follower").value);
- $("link-family").disabled=busy||!session||!$("link-leader").value||!scene?.artwork?.layers.some(a=>a.id===$("link-leader").value&&a.family);
+ $("link-family").disabled=busy||!session||!familyFollowers(scene,$("link-leader").value).length;
+ const directSource=session?.sourceFamily(artTarget);
+ $("source-family-apply").disabled=busy||!directSource||artworkAnnotation(scene,artTarget).sourceObjectId===directSource.objectId;
  for(const b of $("link-list").querySelectorAll("button"))b.disabled=busy||!session;
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
@@ -235,18 +237,25 @@ function renderArtworkIntelligence(){
  if(!selected)return;
  artTarget=selected.id;const obj=scene.objects.find(o=>o.id===artTarget);
  $("art-target").replaceChildren(...analysis.map(a=>new Option(targetLabel(a)+(a.policy==="static"?" · protected":""),a.id)));$("art-target").value=artTarget;
- $("art-role").value=selected.role;$("art-policy").value=selected.policy;$("art-family").value=selected.family;
+ $("art-role").value=selected.role;$("art-policy").value=selected.policy;$("art-family").value=selected.family;$("art-family").readOnly=!!selected.sourceObjectId;
  $("art-count").textContent=analysis.length+" layers · "+analysis.filter(a=>a.policy==="static").length+" protected";
  const family=session.sourceFamily(artTarget);
  $("source-family-review").hidden=!family;
- $("source-family-detail").textContent=family?"Source object "+family.name+" ("+family.objectId+") · direct members only · "+family.members.map(m=>displayLabels.get(m.id)+" ["+m.id+" / "+m.region+"]").join(", ")+". No parenting or motion changes.":"";
+ const approved=family&&selected.sourceObjectId===family.objectId;
+ $("source-family-detail").textContent=family?(approved?"Approved source object ":"Source object ")+family.name+" ("+family.objectId+") · direct members only · "+family.members.map(m=>displayLabels.get(m.id)+" ["+m.id+" / "+m.region+"]").join(", ")+". No parenting or motion changes.":"";
+ $("source-family-apply").textContent=approved?"Source object approved":"Approve source object";
+ $("source-family-apply").disabled=busy||!family||!!approved;
  const names=displayLabels;
  $("art-facts").textContent=selected.position+" · crop covers "+selected.coverage+"% of artboard · stack "+selected.stackIndex+"/"+selected.stackCount+". Registered bounds overlap: "+(selected.overlap.map(a=>names.get(a.id)+" ("+a.percent+"% of smaller crop)").join(", ")||"none")+". Overlap is not confirmed occlusion.";
  $("art-suggestion").textContent="Suggested role: "+selected.suggestion+". "+selected.evidence+(selected.suggestedFamily?" Suggested family: "+selected.suggestedFamily+".":"");
  $("art-pivot").value="custom";previewAnchor(obj);$("art-pivot-hint").textContent="Suggested anchor: "+selected.suggestedPivot+" (crop geometry only). Current local pivot: "+obj.pivot.map(v=>v.toFixed(1)).join(", ")+" px.";
  $("art-pivot-dot").style.left=Math.max(0,Math.min(100,100*obj.pivot[0]/obj.asset.width))+"%";$("art-pivot-dot").style.top=Math.max(0,Math.min(100,100*obj.pivot[1]/obj.asset.height))+"%";
- const families=new Map();for(const a of analysis)if(a.family)families.set(a.family,(families.get(a.family)||0)+1);
- $("art-families").textContent=families.size?"Approved families: "+[...families].map(([f,n])=>f+" ("+n+")").join(" · "):"No approved semantic families yet.";
+ const families=new Map();
+ for(const a of analysis)if(a.family){
+  const key=a.sourceObjectId?"source:"+a.sourceObjectId:"manual:"+a.family;
+  const f=families.get(key)||{label:a.family+(a.sourceObjectId?" ["+a.sourceObjectId+"]":""),count:0};f.count++;families.set(key,f);
+ }
+ $("art-families").textContent=families.size?"Approved families: "+[...families.values()].map(f=>f.label+" ("+f.count+")").join(" · "):"No approved semantic families yet.";
 }
 
 function clearOrganization(message){
@@ -277,9 +286,9 @@ function showOrganization(proposal,before,requestSession,source){
  clearOrganization();orgDraft={session,before,proposal,local:source==="Local analysis",canGroup:canOrganizeMotionGroups(scene),fields:[]};
  const root=$("org-rows"),byId=new Map(scene.objects.map(o=>[o.id,o]));
  for(const item of proposal.rows){const o=byId.get(item.id),field=document.createElement("fieldset"),legend=document.createElement("legend"),include=document.createElement("input"),name=document.createElement("input"),role=document.createElement("select"),family=document.createElement("input"),note=document.createElement("p");
-  legend.textContent=o.name+" · "+o.id;include.type="checkbox";include.checked=true;name.type=family.type="text";name.maxLength=150;family.maxLength=60;name.value=item.name;family.value=item.family;role.replaceChildren(...ART_ROLES.map(r=>new Option(r,r)));role.value=item.role;
+  legend.textContent=o.name+" · "+o.id;include.type="checkbox";include.checked=true;name.type=family.type="text";name.maxLength=150;family.maxLength=60;name.value=item.name;const bound=artworkAnnotation(scene,item.id);family.readOnly=!!bound.sourceObjectId;family.value=bound.sourceObjectId?bound.family:item.family;role.replaceChildren(...ART_ROLES.map(r=>new Option(r,r)));role.value=item.role;
   const label=(text,control)=>{const l=document.createElement("label");l.append(document.createTextNode(text+" "),control);return l;};
-  const includeLabel=label("Include reviewed changes",include);includeLabel.className="director-consent";note.className="hint";note.textContent=item.note;
+  const includeLabel=label("Include reviewed changes",include);includeLabel.className="director-consent";note.className="hint";note.textContent=item.note+(bound.sourceObjectId?" Source object identity and family name are retained.":"");
   field.append(legend,includeLabel,label("Name",name),label("Visual role",role),label("Semantic family",family),note);root.append(field);orgDraft.fields.push({id:item.id,include,name,role,family});
  }
  $("org-review").hidden=false;$("org-status").textContent=source+" · "+proposal.summary+" Review all proposed metadata. "+(orgDraft.canGroup?"Optional motion groups can be created.":"Existing motion hierarchy is preserved; families remain labels.");renderOrgSuggestions(proposal.suggestions);availability();
@@ -314,7 +323,7 @@ $("source-family-apply").onclick=()=>{
  if(!session||busy||aiPending)return;
  const family=session.sourceFamily(artTarget);
  if(!family)return;
- try{commitScene(approveSourceFamily(scene,family),"Source family approved. Attach motion separately.");}catch(e){notice(e.message,true);}
+ try{commitScene(approveSourceFamily(scene,family),"Source object approved. Attach motion separately.");}catch(e){notice(e.message,true);}
 };
 $("art-target").onchange=()=>{artTarget=$("art-target").value;renderArtworkIntelligence();};
 $("art-use-suggestion").onclick=()=>{if(!session||busy)return;const a=analyzeArtwork(scene,session.whiteFields).find(x=>x.id===artTarget);if(!a)return;$("art-role").value=a.suggestion;if(!$("art-family").value&&a.suggestedFamily)$("art-family").value=a.suggestedFamily;};
@@ -365,7 +374,12 @@ $("link-follower").onchange=()=>{linkFollowerChanged();availability();};$("link-
 function linkSettings(){const mode=$("link-mode").value;return {mode,delayMs:Number($("link-delay").value),direction:$("link-direction").value,...(mode==="spring"?{weight:Number($("spring-weight").value),damping:Number($("spring-damping").value)}:{})};}
 $("link-apply").onclick=()=>{if(!scene||busy)return;try{commitScene(setLink(scene,{leader:$("link-leader").value,follower:$("link-follower").value,...linkSettings()}),"Linked motion applied. Original artwork and local tracks unchanged.",true);}catch(e){notice(e.message,true);}};
 $("link-remove").onclick=()=>{if(!scene||busy)return;try{commitScene(removeLink(scene,$("link-follower").value),"Relationship removed. Local motion retained.");}catch(e){notice(e.message,true);}};
-$("link-family").onclick=()=>{if(!scene||busy)return;const leader=$("link-leader").value,family=scene.artwork?.layers.find(a=>a.id===leader)?.family;if(!family||!confirm("Link the other members of "+family+" to this leader, replacing their existing relationships?"))return;try{commitScene(linkFamily(scene,leader,family,linkSettings()),"Semantic family linked. Undo restores previous relationships.",true);}catch(e){notice(e.message,true);}};
+$("link-family").onclick=()=>{
+ if(!scene||busy)return;
+ const leader=$("link-leader").value,binding=artworkAnnotation(scene,leader),members=familyFollowers(scene,leader);
+ if(!members.length||!confirm("Link "+members.length+" other member(s) of "+binding.family+(binding.sourceObjectId?" ("+binding.sourceObjectId+")":"")+" to this leader, replacing their existing relationships?"))return;
+ try{commitScene(linkFamily(scene,leader,binding.family,linkSettings()),"Semantic family linked. Undo restores previous relationships.",true);}catch(e){notice(e.message,true);}
+};
 linkModeChanged();
 function renderPerformTargets(){
  if(!scene)return;const old=$("perform-target").value,targets=scene.objects.filter(o=>o.kind==="layer"&&o.visible&&!scene.links?.items.some(l=>l.follower===o.id));

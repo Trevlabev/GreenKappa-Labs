@@ -28,10 +28,14 @@ export function setLinks(raw,items){
 }
 export function setLink(raw,link){return setLinks(raw,(raw.links?.items||[]).filter(l=>l.follower!==link.follower).concat(link));}
 export function removeLink(raw,follower){return setLinks(raw,(raw.links?.items||[]).filter(l=>l.follower!==follower));}
+export function familyFollowers(raw,leader){
+ const layers=raw.artwork?.layers||[],anchor=layers.find(a=>a.id===leader);
+ if(!anchor?.family)return [];
+ return layers.filter(l=>l.id!==leader&&(anchor.sourceObjectId?l.sourceObjectId===anchor.sourceObjectId:!l.sourceObjectId&&l.family===anchor.family));
+}
 export function linkFamily(raw,leader,family,settings){
- check(typeof family==="string"&&family.length>0,"Approve a semantic family for the leader first.");
- const a=raw.objects.find(o=>o.id===leader),members=(raw.artwork?.layers||[]).filter(o=>o.family===family&&o.id!==leader);
- check(a?.kind==="layer"&&members.length&&raw.artwork?.layers.some(o=>o.id===leader&&o.family===family),"Choose a leader with an approved family containing other layers.");
+ const a=raw.objects.find(o=>o.id===leader),annotation=(raw.artwork?.layers||[]).find(x=>x.id===leader),members=familyFollowers(raw,leader);
+ check(a?.kind==="layer"&&annotation?.family&&annotation.family===family&&members.length,"Choose a leader with an approved family containing other layers.");
  const ids=new Set(members.map(a=>a.id));
  check(members.every(a=>raw.objects.some(o=>o.id===a.id&&o.parentId===raw.objects.find(x=>x.id===leader).parentId)),"Family members must share the leader's parent.");
  return setLinks(raw,(raw.links?.items||[]).filter(l=>!ids.has(l.follower)).concat(members.map(m=>({leader,follower:m.id,...settings}))));

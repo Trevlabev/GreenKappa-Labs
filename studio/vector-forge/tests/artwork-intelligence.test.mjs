@@ -39,3 +39,30 @@ test("source family hints require complete direct membership and artist correcti
   assert.throws(()=>approveSourceFamily(protectedScene,group));
  }
 });
+
+import {assertSourceFamilyBindings} from "../artwork-intelligence.mjs";
+import {linkFamily,familyFollowers} from "../motion-links.mjs";
+test("approved source identities survive save and never cross-link two objects named Hand",()=>{
+ const layer=(index,objectId,count)=>({index,name:"Hand detail",png:"layers/"+index+".png",x:index*8,y:20,width:30,height:40,logicalSource:{objectId,name:"Hand",region:"vf-part-"+index,count}});
+ const layers=[layer(0,"soi-left",2),layer(1,"soi-right",2),layer(2,"soi-left",2),layer(3,"soi-right",2),layer(4,"soi-solo",1)];
+ const a=sceneFromManifest({format:"inklith.motion-package",version:1,layerOrder:"back-to-front",artboard:{width:400,height:300,units:"pixels",origin:"top-left"},layers,range:{start:1,end:5},totalComponents:5},{artworkSHA256:"a".repeat(64),manifestSHA256:"b".repeat(64)});
+ const families=sourceFamilies(layers);
+ assert.deepEqual(families.map(x=>x.objectId),["soi-left","soi-right","soi-solo"]);
+ const b=families.reduce((scene,group)=>approveSourceFamily(scene,group),a);
+ assert.deepEqual(b.objects,a.objects);
+ assert.deepEqual(b.artwork.layers.map(x=>[x.sourceObjectId,x.sourceRegionId]),[["soi-left","vf-part-0"],["soi-right","vf-part-1"],["soi-left","vf-part-2"],["soi-right","vf-part-3"],["soi-solo","vf-part-4"]]);
+ const restored=validateMotionScene(JSON.parse(JSON.stringify(b)));
+ assert.deepEqual(restored,b);
+ assert.doesNotThrow(()=>assertSourceFamilyBindings(restored,families));
+ const forged=structuredClone(restored);forged.artwork.layers[0].sourceObjectId="soi-right";
+ assert.throws(()=>assertSourceFamilyBindings(forged,families),/registration/);
+ const swapped=structuredClone(restored);swapped.artwork.layers[0].sourceRegionId="vf-part-2";
+ assert.throws(()=>assertSourceFamilyBindings(swapped,families),/registration/);
+ const annotated=setArtworkAnnotation(restored,{id:"layer-00001",role:"accent",policy:"free",family:"Hand"});
+ assert.equal(annotated.artwork.layers[0].sourceObjectId,"soi-left");
+ assert.throws(()=>setArtworkAnnotation(restored,{id:"layer-00001",role:"accent",policy:"free",family:"Other"}),/source family/i);
+ assert.deepEqual(familyFollowers(annotated,"layer-00001").map(x=>x.id),["layer-00003"]);
+ assert.deepEqual(familyFollowers(annotated,"layer-00005"),[]);
+ const linked=linkFamily(annotated,"layer-00001","Hand",{mode:"attach",delayMs:0,direction:"right"});
+ assert.deepEqual(linked.links.items.map(x=>x.follower),["layer-00003"]);
+});

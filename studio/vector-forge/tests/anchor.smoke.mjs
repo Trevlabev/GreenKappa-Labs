@@ -111,3 +111,5 @@ try{
  for(const [name,data] of Object.entries({"nib.gif":gif,"nib.motion.json":sidecar,"nib.zip":originalBytes}))await writeFile("/tmp/"+name,data);
  assert.deepEqual(errors,[]);console.log("GIF download PASS");
 }finally{await browser.close()}
+
+await import("./motion-source-identity.smoke.mjs");

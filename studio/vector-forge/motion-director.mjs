@@ -213,13 +213,18 @@ export function applyMotionOrganization(raw,before,rows,{createGroups=false}={})
  for(const row of rows){
   check(exact(row,["id","name","role","family"])&&byId.has(row.id)&&!seen.has(row.id)&&str(row.name,150)&&ART_ROLES.includes(row.role)&&typeof row.family==="string"&&row.family.length<=60,"Invalid reviewed organization row.");
   seen.add(row.id);const o=byId.get(row.id),old=artworkAnnotation(s,row.id),family=row.family.trim();o.name=row.name.trim();
+  check(!old.sourceObjectId||old.family===family,"The approved source family name comes from Illustration.");
   if(old.role!==row.role||old.family!==family)annotations.set(row.id,{...old,role:row.role,family});
-  if(createGroups&&family){if(!families.has(family))families.set(family,[]);families.get(family).push(o);}
+  if(createGroups&&family){
+   const key=old.sourceObjectId?"source:"+old.sourceObjectId:"manual:"+family;
+   if(!families.has(key))families.set(key,{family,members:[]});
+   families.get(key).members.push(o);
+  }
  }
- const groups=[...families].filter(([,members])=>members.length>=2);
+ const groups=[...families.values()].filter(({members})=>members.length>=2);
  check(s.objects.length+groups.length<=LIMITS.objects,"Motion group object budget exceeded.");
  const ids=new Set(s.objects.map(o=>o.id));let index=0;
- for(const [family,members] of groups){let gid;do{gid="organized-group-"+(++index);}while(ids.has(gid));ids.add(gid);const left=Math.min(...members.map(o=>o.origin[0])),top=Math.min(...members.map(o=>o.origin[1])),right=Math.max(...members.map(o=>o.origin[0]+o.asset.width)),bottom=Math.max(...members.map(o=>o.origin[1]+o.asset.height));
+ for(const {family,members} of groups){let gid;do{gid="organized-group-"+(++index);}while(ids.has(gid));ids.add(gid);const left=Math.min(...members.map(o=>o.origin[0])),top=Math.min(...members.map(o=>o.origin[1])),right=Math.max(...members.map(o=>o.origin[0]+o.asset.width)),bottom=Math.max(...members.map(o=>o.origin[1]+o.asset.height));
   // Center the new identity group on registered crop bounds; no geometry or pose changes.
   s.objects.push({id:gid,name:family,kind:"group",parentId:null,origin:[0,0],pivot:[(left+right)/2,(top+bottom)/2],asset:null,pose:{},visible:true});for(const o of members)o.parentId=gid;}
  if(annotations.size)s.artwork={version:1,layers:[...annotations.values()]};

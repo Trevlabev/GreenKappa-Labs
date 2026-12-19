@@ -1,4 +1,4 @@
-import {sourceFamilies} from "./artwork-intelligence.mjs";
+import {sourceFamilies,assertSourceFamilyBindings} from "./artwork-intelligence.mjs";
 // Motion Assist v0: local, bounded reader of the existing INKLITH ZIP32 STORE format.
 // Never execute embedded SVG, fetch remote assets or alter the source artwork.
 import {crc32,MOTION_MAX_BYTES} from "./motion-export.mjs";
@@ -52,7 +52,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
  const decode=async (name,w,h)=>{const bitmap=await createImageBitmap(new Blob([imageBytes(zip,name,w,h)],{type:"image/png"}));if(bitmap.width!==w||bitmap.height!==h){bitmap.close();throw Error("Decoded image dimensions differ");}return bitmap;};
  function dispose(){if(disposed)return;disposed=true;for(const im of images.values())im.close();images.clear();}
  function checkScene(raw){
-  require(!disposed,"Preview disposed");const s=validateMotionScene(raw);assertSource(s,source);
+  require(!disposed,"Preview disposed");const s=validateMotionScene(raw);assertSource(s,source);assertSourceFamilyBindings(s,families);
   require(s.source.width===W&&s.source.height===H,"Scene artboard mismatch");
   const layers=s.objects.filter(o=>o.kind==="layer");
   require(layers.length===scene.objects.length,"Registered layer set changed");

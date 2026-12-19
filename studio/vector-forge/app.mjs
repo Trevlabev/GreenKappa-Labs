@@ -3172,7 +3172,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const atom=atoms[i].el,ref=atom.localName==="g"||atom.closest("[data-vf-owner]")?null:sourceRefs.owner(atom.id);
     if(ref){
      const count=sourceRefs.object(ref.object.id).directMembers.length;
-     if(count>=2&&count<=256)records.at(-1).logicalSource={objectId:ref.object.id,name:ref.object.name,region:atom.id,count};
+     if(count>=1&&count<=256)records.at(-1).logicalSource={objectId:ref.object.id,name:ref.object.name,region:atom.id,count};
     }
     clear(crop);crop=null;clear(layer);layer=null;
    }

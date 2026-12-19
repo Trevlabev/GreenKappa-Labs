@@ -7,10 +7,19 @@ export const ART_PIVOTS=Object.freeze([["center",.5,.5],["top",.5,0],["bottom",.
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const str=(s,n)=>typeof s==="string"&&s.length<=n;
+const sourceObject=id=>typeof id==="string"&&/^soi-[\w-]{1,100}$/.test(id);
+const sourceRegion=id=>typeof id==="string"&&/^vf-[\w-]{1,150}$/.test(id);
 export function validateArtworkAnalysis(raw,objects){
  check(exact(raw,["version","layers"])&&raw.version===1&&Array.isArray(raw.layers)&&raw.layers.length<=256,"Invalid artwork analysis.");
  const ids=new Set(objects.filter(o=>o.kind==="layer").map(o=>o.id)),seen=new Set();
- const layers=raw.layers.map(a=>{check(exact(a,["id","role","policy","family"])&&ids.has(a.id)&&!seen.has(a.id)&&ART_ROLES.includes(a.role)&&ART_POLICIES.includes(a.policy)&&str(a.family,60),"Invalid artwork annotation.");seen.add(a.id);return {id:a.id,role:a.role,policy:a.policy,family:a.family.trim()};});
+ const layers=raw.layers.map(a=>{
+  const fields=["id","role","policy","family"],bound=!!a&&(Object.hasOwn(a,"sourceObjectId")||Object.hasOwn(a,"sourceRegionId"));
+  if(bound)fields.push("sourceObjectId","sourceRegionId");
+  check(exact(a,fields)&&ids.has(a.id)&&!seen.has(a.id)&&ART_ROLES.includes(a.role)&&ART_POLICIES.includes(a.policy)&&str(a.family,60),"Invalid artwork annotation.");
+  if(bound)check(sourceObject(a.sourceObjectId)&&sourceRegion(a.sourceRegionId)&&a.family.trim(),"Invalid artwork source binding.");
+  seen.add(a.id);
+  return {id:a.id,role:a.role,policy:a.policy,family:a.family.trim(),...(bound?{sourceObjectId:a.sourceObjectId,sourceRegionId:a.sourceRegionId}:{})};
+ });
  return {version:1,layers:layers.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)};
 }
 export function artworkAnnotation(scene,id){return scene.artwork?.layers.find(a=>a.id===id)||{id,role:"unknown",policy:"free",family:""};}
@@ -47,8 +56,11 @@ export function effectiveArtPolicy(scene,target){
 }
 export function artPolicyAllows(policy,channels){return policy==="free"||policy==="translate"&&channels.every(ch=>["x","y","opacity"].includes(ch));}
 export function setArtworkAnnotation(raw,annotation){
- const scene=structuredClone(raw),old=scene.artwork?.layers||[];
- scene.artwork=validateArtworkAnalysis({version:1,layers:old.filter(a=>a.id!==annotation.id).concat(annotation)},scene.objects);
+ const scene=structuredClone(raw),old=scene.artwork?.layers||[],prior=artworkAnnotation(raw,annotation?.id);
+ check(exact(annotation,["id","role","policy","family"]),"Invalid artwork annotation.");
+ const binding=prior.sourceObjectId?{sourceObjectId:prior.sourceObjectId,sourceRegionId:prior.sourceRegionId}:{};
+ check(!prior.sourceObjectId||typeof annotation.family==="string"&&annotation.family.trim()===prior.family,"The approved source family name comes from Illustration.");
+ scene.artwork=validateArtworkAnalysis({version:1,layers:old.filter(a=>a.id!==annotation.id).concat({...annotation,...binding})},scene.objects);
  scene.version=scene.links?5:scene.camera?4:3;return scene;
 }
 export function setLayerPivot(raw,target,anchor){
@@ -67,7 +79,7 @@ export function sourceFamilies(layers){
  for(const [index,l] of layers.entries()){
   if(!Object.hasOwn(l,"logicalSource"))continue;
   const h=l.logicalSource;
-  check(exact(h,["objectId","name","region","count"])&&/^soi-[\w-]{1,100}$/.test(h.objectId)&&typeof h.objectId==="string"&&typeof h.region==="string"&&/^vf-[\w-]{1,150}$/.test(h.region)&&!seen.has(h.region)&&str(h.name,80)&&h.name.trim()&&!/[\x00-\x1f\x7f]/.test(h.name)&&Number.isInteger(h.count)&&h.count>=2&&h.count<=256,"Invalid source family hint.");
+  check(exact(h,["objectId","name","region","count"])&&/^soi-[\w-]{1,100}$/.test(h.objectId)&&typeof h.objectId==="string"&&typeof h.region==="string"&&/^vf-[\w-]{1,150}$/.test(h.region)&&!seen.has(h.region)&&str(h.name,80)&&h.name.trim()&&!/[\x00-\x1f\x7f]/.test(h.name)&&Number.isInteger(h.count)&&h.count>=1&&h.count<=256,"Invalid source family hint.");
   seen.add(h.region);
   const group=groups.get(h.objectId)||{objectId:h.objectId,name:h.name,count:h.count,members:[]};
   check(group.count===h.count&&group.name===h.name,"Conflicting source family hints.");
@@ -76,21 +88,29 @@ export function sourceFamilies(layers){
  }
  return [...groups.values()].filter(g=>g.members.length===g.count);
 }
+export function assertSourceFamilyBindings(scene,families){
+ const registered=new Map(families.flatMap(group=>group.members.map(m=>[m.id,{objectId:group.objectId,region:m.region,name:group.name.trim().slice(0,60)}])));
+ for(const layer of scene.artwork?.layers||[]){
+  if(!layer.sourceObjectId)continue; // Legacy sidecars keep manual display-name families.
+  const expected=registered.get(layer.id);
+  check(expected&&expected.objectId===layer.sourceObjectId&&expected.region===layer.sourceRegionId&&expected.name===layer.family,
+   "Approved source object does not match the artwork package registration.");
+ }
+}
 export function approveSourceFamily(raw,group){
- const ids=new Set(group.members.map(m=>m.id)),family=group.name.trim();
- check(ids.size===group.members.length&&ids.size>=2&&ids.size===group.count&&family.length<=60&&family.length,"Choose a complete source family with a short name.");
+ const byId=new Map(group.members.map(m=>[m.id,m.region])),family=group.name.trim().slice(0,60);
+ check(sourceObject(group.objectId)&&byId.size===group.members.length&&byId.size>=1&&byId.size===group.count&&family&&[...byId.values()].every(sourceRegion),"Choose a complete registered source object.");
  const old=raw.artwork?.layers||[];
- check(!old.some(a=>!ids.has(a.id)&&a.family===family),"This family name already belongs to other layers.");
- const members=raw.objects.filter(o=>o.kind==="layer"&&ids.has(o.id));
- check(members.length===ids.size&&members.every(o=>o.parentId===members[0].parentId),"Source layers must still share one parent.");
+ const members=raw.objects.filter(o=>o.kind==="layer"&&byId.has(o.id));
+ check(members.length===byId.size&&members.every(o=>o.parentId===members[0].parentId),"Source layers must still share one parent.");
  const updates=members.map(o=>{
   const a=artworkAnnotation(raw,o.id);
-  check(!a.family||a.family===family,"An existing family would be replaced.");
+  check(!a.family||a.family===family&&(!a.sourceObjectId||a.sourceObjectId===group.objectId&&a.sourceRegionId===byId.get(o.id)),"An existing family would be replaced.");
   check(effectiveArtPolicy(raw,o.id)==="free","Review protected movement policies first.");
-  return {id:o.id,role:a.role,policy:a.policy,family};
+  return {id:o.id,role:a.role,policy:a.policy,family,sourceObjectId:group.objectId,sourceRegionId:byId.get(o.id)};
  });
  const next=structuredClone(raw);
- next.artwork=validateArtworkAnalysis({version:1,layers:[...old.filter(a=>!ids.has(a.id)),...updates]},next.objects);
+ next.artwork=validateArtworkAnalysis({version:1,layers:[...old.filter(a=>!byId.has(a.id)),...updates]},next.objects);
  next.version=next.links?5:next.camera?4:3;
  return next;
 }
