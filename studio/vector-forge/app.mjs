@@ -1,3 +1,4 @@
+import {planSemanticColor,applySemanticColorPlan} from "./semantic-edit.mjs";
 import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
@@ -1070,6 +1071,95 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   host.replaceChildren();if(!groups.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No logical objects yet. Select source components in Layers, then create an object below.";host.append(empty);return;}
   for(const root of children.get(null)||[])host.append(branch(root));
  }
+ let semanticEdit=null,semanticEditTarget=null;
+ const portion=count=>count+" "+(count===1?"component":"components");
+ function updateSemanticEditScope(){
+  const label=$("logical-edit-target"),note=$("logical-edit-scope-note"),button=$("logical-edit-preview");
+  if(!semanticEditTarget){
+   label.textContent="Choose an object first.";note.textContent="Select one from the Objects list, or select an assigned layer in the canvas.";button.disabled=true;return;
+  }
+  const {ref,roles}=semanticEditTarget,tree=$("logical-edit-scope").value==="tree",role=$("logical-edit-role").value;
+  const ids=tree?ref.descendantMembers:ref.directMembers;
+  const count=role==="all"?ids.length:ids.filter(id=>roles.get(id)===role).length;
+  label.textContent="Editing: "+ref.object.name;
+  note.textContent=count?portion(count)+(tree?" in this object and its children.":" directly in this object.")+" A protected component blocks the edit.":tree?"No components match that role. Try All roles.":"No direct components match. Include children or try All roles.";
+  button.disabled=!count||ids.length>48;
+  if(ids.length>48)note.textContent="This scope contains more than 48 components. Choose a smaller object.";
+ }
+ function openSemanticFromSelection(){
+  const svg=parse(state.svg),refs=logicalReferenceIndex(logicalRegistry(svg)),owner=refs.owner(selected);
+  if(document.body.classList.contains("experience"))$("layer-view-switch").querySelector('[data-layer-view="objects"]')?.click();
+  $("layer-artistic-objects").open=true;
+  if(isPhone())setPhoneSheet("controls");
+  if(owner){
+   refreshLogicalGroups(svg,owner.object.id);$("logical-edit").open=true;
+   $("logical-edit").querySelector(":scope > summary").focus();
+  }else{
+   $("logical-group").focus();
+  }
+ }
+ $("layer-object-quick-open").onclick=openSemanticFromSelection;
+ const paintNoun=count=>$("logical-edit-channel").value+(count===1?"":"s");
+ const editRole=$("logical-edit-role");
+ for(const role of ART_ROLES)editRole.append(new Option(role[0].toUpperCase()+role.slice(1),role));
+ function clearSemanticEdit(message){
+  if(semanticEdit)for(const url of semanticEdit.urls)URL.revokeObjectURL(url);
+  semanticEdit=null;
+  for(const id of ["logical-edit-before","logical-edit-after"])$(id).removeAttribute("src");
+  $("logical-edit-apply").textContent="Apply changes";
+  $("logical-edit-compare").hidden=true;
+  $("logical-edit-apply").disabled=$("logical-edit-discard").disabled=true;
+  $("logical-edit-status").textContent=message;
+ }
+ function semanticEditMatches(preview,id){return preview.id===id&&preview.state===state&&preview.locks===layerLocks();}
+ function semanticFillDraft(){
+  const svg=parse(state.svg),ref=$("logical-group").value;
+  const sourceIds=new Set(logicalSourceIds(svg)),projectState=state;
+  const referenced=new Set();
+  for(const node of [svg,...svg.querySelectorAll("*")])for(const a of node.attributes){
+   if((a.localName==="href"||a.name==="data-vf-owner")&&a.value.startsWith("#"))referenced.add(a.value.slice(1));
+   if(a.name==="data-vf-owner")referenced.add(a.value);
+   for(const m of a.value.matchAll(/url\(\s*["']?#([\w-]+)["']?\s*\)/g))referenced.add(m[1]);
+  }
+  const plan=planSemanticColor(logicalRegistry(svg),ref,$("logical-edit-scope").value,$("logical-edit-role").value,$("logical-edit-fill").value,id=>{
+   const el=sourceIds.has(id)?lookup(svg,id):null;if(!el)return null;
+   const blocked=lockChain(el,svg).some(n=>isLayerLocked(n.id)||referenced.has(n.id)||n.hasAttribute("mask")||n.hasAttribute("clip-path")||n.hasAttribute("filter")||n.hasAttribute("data-vf-owner")||n.getAttribute("display")==="none"||["hidden","collapse"].includes(n.getAttribute("visibility"))||Object.hasOwn(projectState.effects,n.id));
+   return {id,shape:el.localName,role:el.getAttribute("data-vf-art-role"),fill:el.getAttribute("fill"),stroke:el.getAttribute("stroke"),protected:blocked};
+  },$("logical-edit-channel").value);
+  applySemanticColorPlan(plan,id=>lookup(svg,id));
+  const draft={...projectState,svg:serial(svg)};
+  assertLayerLocks(projectState,draft);
+  return {draft,signature:JSON.stringify(plan),count:plan.length};
+ }
+ $("logical-edit-preview").onclick=()=>{
+  clearSemanticEdit("Preparing preview…");const urls=[];
+  try{
+   const result=semanticFillDraft();
+   for(const project of [state,result.draft]){
+    const view=materialize(project.svg,project.effects);
+    urls.push(URL.createObjectURL(new Blob([serial(view)],{type:"image/svg+xml;charset=utf-8"})));
+   }
+   semanticEdit={state,id:$("logical-group").value,locks:layerLocks(),signature:result.signature,urls};
+   $("logical-edit-before").src=urls[0];$("logical-edit-after").src=urls[1];
+   $("logical-edit-compare").hidden=false;$("logical-edit-apply").disabled=$("logical-edit-discard").disabled=false;
+   $("logical-edit-apply").textContent="Apply "+result.count+" "+paintNoun(result.count);
+   $("logical-edit-status").textContent=result.count+" "+paintNoun(result.count)+" would change. Paint order, paths and other objects stay as they are.";
+   $("logical-edit-status").focus();
+  }catch(e){for(const url of urls)URL.revokeObjectURL(url);clearSemanticEdit(e.message);}
+ };
+ $("logical-edit-apply").onclick=()=>{
+  const expected=semanticEdit,id=$("logical-group").value;
+  try{
+   if(!expected||!semanticEditMatches(expected,id))throw Error("Artwork or layer locks changed. Preview again.");
+   const current=semanticFillDraft();if(current.signature!==expected.signature)throw Error("Edit targets changed. Preview again.");
+   clearSemanticEdit("");commit(current.draft,selected);refreshLogicalGroups(parse(state.svg),id);
+   $("logical-edit-status").textContent="Applied "+current.count+" "+paintNoun(current.count)+" in one undoable edit.";
+  }catch(e){clearSemanticEdit(e.message);}
+ };
+ $("logical-edit-discard").onclick=()=>clearSemanticEdit("Preview discarded. Artwork unchanged.");
+ for(const id of ["logical-edit-scope","logical-edit-role","logical-edit-fill","logical-edit-channel"])$(id).addEventListener("input",()=>{if(semanticEdit)clearSemanticEdit("Edit settings changed. Preview again.");updateSemanticEditScope();});
+ window.addEventListener("pagehide",()=>{if(semanticEdit)clearSemanticEdit("");});
+
  function refreshLogicalGroups(svg,preferred){
   refreshSemanticSpatial();
   const registry=logicalRegistry(svg),picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalGroupRows(registry),refs=logicalReferenceIndex(registry),nameCounts=new Map();
@@ -1077,6 +1167,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const displayName=g=>g.name+(nameCounts.get(g.name)>1?" ["+g.id+"]":"");
   logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option("— ".repeat(g.depth)+displayName(g)+" · "+g.kind,g.id)));
   picker.value=groups.some(g=>g.id===prior)?prior:"";renderLogicalTree(groups,picker.value);
+  if(picker.value&&$("logical-edit-status").textContent==="Select a logical object.")$("logical-edit-status").textContent="Choose the scope, role and color, then preview.";
+  if(semanticEdit&&!semanticEditMatches(semanticEdit,picker.value))clearSemanticEdit("Object, artwork or layer locks changed. Preview again.");
   const group=groups.find(g=>g.id===picker.value),key=group?JSON.stringify([state.id,group.id,group.name,group.kind,group.parentId??null]):null;
   const ref=group?refs.object(group.id):null,members=ref?.descendantMembers??[],parent=$("logical-parent"),currentParent=group?.parentId??"",oldParent=parent.value;
   parent.replaceChildren(new Option("Top level / no parent",""),...groups.filter(g=>g.id!==group?.id).map(g=>new Option("— ".repeat(g.depth)+displayName(g),g.id)));
@@ -1084,6 +1176,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("logical-status").textContent=group?members.length+" source regions ("+group.members.length+" direct) · paint order unchanged"+(members.length>48?" · showing first 48":""):groups.length+" logical objects · use Layers batch selection to create one.";
   $("logical-members").replaceChildren(...members.slice(0,48).map(id=>{const item=document.createElement("div"),el=lookup(svg,id),owner=refs.owner(id);item.textContent=(el?label(el):id)+" ["+id+"] · "+(owner?.object.id===group?.id?"direct":"descendant of "+(owner?displayName(owner.object):"unknown"));return item;}));
   const owner=refs.owner(selected),ownerButton=$("logical-open-owner");ownerButton.disabled=!owner;
+  semanticEditTarget=ref?{ref,roles:new Map(members.slice(0,48).map(id=>[id,lookup(svg,id)?.getAttribute("data-vf-art-role")]))}:null;
+  updateSemanticEditScope();
+  const quick=$("layer-object-quick"),quickButton=$("layer-object-quick-open"),quickStatus=$("layer-object-quick-status");
+  quick.hidden=!owner&&!groups.length;
+  quickButton.textContent=owner?"Edit object color":"Browse objects";
+  quickStatus.textContent=owner?"Selected layer belongs to "+owner.object.name+".":selected?"This layer is not assigned to an object.":"Select a layer to jump to its object, or browse all objects.";
+
   $("logical-owner-status").textContent=owner?"Selected region belongs to "+owner.path.map(displayName).join(" / ")+" ["+owner.object.id+"]":selected?"Selected region has no logical owner.":"Select a source region to locate its logical owner.";
   $("logical-reference-status").textContent=ref?"Object ID: "+ref.object.id+" · "+ref.directMembers.length+" direct / "+ref.descendantMembers.length+" total regions · "+ref.children.length+" children. Artist-defined hierarchy, not paint order or motion parenting.":"Select a logical object to inspect its stable reference.";
   const path=$("logical-reference-path");path.replaceChildren();

@@ -19,7 +19,7 @@ try{
    else if(touch&&await at("#mobile-controls").getAttribute("aria-expanded")==="false")await click("#mobile-controls");
    await click('.tabs button[data-tab="layers"]');
    if(width<=600)await click('#phone-sheet [data-sheet="split"]');
-   if(!await panel.evaluate(e=>e.open))await panel.locator("summary").click();
+   if(!await panel.evaluate(e=>e.open))await panel.locator(":scope > summary").click();
   };
   await open();
   const state=()=>at("#stage svg").evaluate(s=>{const n=s.cloneNode(true),groups=JSON.parse(n.getAttribute("data-vf-logical-groups")??'{"groups":[]}').groups;n.removeAttribute("data-vf-logical-groups");n.querySelectorAll(".vf-selected").forEach(e=>{e.classList.remove("vf-selected");if(!e.className.baseVal)e.removeAttribute("class");});return {groups,art:n.outerHTML};});

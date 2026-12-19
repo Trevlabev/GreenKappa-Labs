@@ -382,10 +382,10 @@ export function installExperience(doc=document){
  });
  layerPanel.addEventListener("keydown",e=>{if(e.key==="Escape"&&layerContextOpen){layerContextOpen=false;syncLayerContext();$("object-list").querySelector('.object-row[aria-pressed="true"]')?.closest(".object-entry")?.querySelector(".object-more")?.focus();e.stopPropagation();}});
  // Keep the canonical controls in place. The three views only change presentation.
- const stackNodes=[$("layer-add-vector").parentElement,layerPanel.querySelector('[data-jump="brush"]'),layerPanel.querySelector(".layer-browser-tools"),layerOptions.previousElementSibling,$("object-list"),layerPanel.querySelector(".ik-empty-layers"),$("layer-show-all").parentElement].filter(Boolean);
+ const stackNodes=[$("layer-object-quick"),$("layer-add-vector").parentElement,layerPanel.querySelector('[data-jump="brush"]'),layerPanel.querySelector(".layer-browser-tools"),layerOptions.previousElementSibling,$("object-list"),layerPanel.querySelector(".ik-empty-layers"),$("layer-show-all").parentElement].filter(Boolean);
  for(const n of stackNodes)n.classList.add("ice-stack-only");
  selectedActions.classList.add("ice-selected-controls");$("layer-raster-inspector").classList.add("ice-selected-controls");$("layer-opacity-controls").classList.add("ice-selected-controls");$("layer-geometry").classList.add("ice-selected-controls");
- const viewDescriptions={layers:"Manage front-to-back paint order, visibility, locks and quick edits.",objects:"Organize logical objects without moving artwork. Select members in Layers and manage hierarchy here.",properties:"Edit the current vector or raster selection; advanced controls open the corresponding workspace."};
+ const viewDescriptions={layers:"Manage front-to-back paint order, visibility, locks and quick edits.",objects:"Choose an artwork object to edit its color or organize what belongs to it. The paint order stays in Layers.",properties:"Edit the current vector or raster selection; advanced controls open the corresponding workspace."};
  function setLayerView(view){
   if(!Object.hasOwn(viewDescriptions,view))return;layerView=view;layerPanel.dataset.layerView=view;if(view!=="layers")createLayer.open=false;
   $("layer-view-heading").textContent=({layers:"Layers",objects:"Objects",properties:"Properties"})[view];layerDescription.textContent=viewDescriptions[view];
