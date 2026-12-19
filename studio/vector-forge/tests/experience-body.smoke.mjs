@@ -121,3 +121,5 @@ try{
   assert.deepEqual(errors,[]);console.log("Body experience "+width+"x"+height+" passed");await context.close();
  }
 }finally{await browser.close();}
+
+await import("./bilateral-elbow.smoke.mjs");

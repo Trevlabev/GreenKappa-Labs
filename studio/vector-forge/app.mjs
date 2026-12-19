@@ -12,7 +12,7 @@ import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-
 import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,fitViewportSize,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,analyzeSemanticCandidate,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
-import {previewLeftElbow,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
+import {previewElbow,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,readStructuredLayout,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
@@ -3955,16 +3955,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function nativeCamera(x,y){return {yaw:Number($("native-uv-yaw").value),pitch:Number($("native-uv-pitch").value),aspect:nativeCanvas.width/nativeCanvas.height,x,y,zoom:Number($("native-zoom").value)/100,panX:nativePanX,panY:nativePanY};}
  function nativePointer(e){const b=nativeCanvas.getBoundingClientRect();if(!b.width||!b.height)return null;const scale=Math.min(b.width/nativeCanvas.width,b.height/nativeCanvas.height),dw=nativeCanvas.width*scale,dh=nativeCanvas.height*scale;return {x:2*(e.clientX-b.left-(b.width-dw)/2)/dw-1,y:1-2*(e.clientY-b.top-(b.height-dh)/2)/dh,dw,dh};}
  function nativeSetMode(mode){nativeMode=mode;for(const m of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+m).setAttribute("aria-pressed",String(m===mode));nativeCanvas.style.cursor=mode==="orbit"||mode==="pan"?"grab":mode==="stretch"?"nwse-resize":mode==="rotate"||mode==="warp"?"crosshair":"move";$("native-gesture-hint").textContent={move:"Drag a tattoo to move it; tap skin to reposition.",orbit:"Drag to rotate; use two fingers to zoom and pan on touch screens.",stretch:"Drag horizontally or vertically to resize selected tattoo.",rotate:"Drag left or right to rotate the selected tattoo without turning the body.",warp:"Drag visible lattice points on skin, or edit points in the inspector chart.",pan:"Drag to reframe; pinch with two fingers to zoom without moving tattoos."}[mode];if(mode==="warp")$("native-warp-panel").open=true;nativeSchedule();}
+ function bendSide(region){return typeof region==="string"&&region.startsWith("r-")?"r":"l";}
  function resetBend(region){
-  $("native-bend").value="0";
-  $("native-bend").disabled=!["l-arm","l-forearm","l-hand","l-upperarm","full"].includes(region);
+  const control=$("native-bend"),side=bendSide(region);
+  control.value="0";
+  control.disabled=!["arm","forearm","hand","upperarm"].some(part=>region===side+"-"+part)&&region!=="full";
+  $("native-bend-label").textContent=control.disabled?"Elbow preview":(side==="r"?"Right":"Left")+" elbow preview";
  }
  $("native-bend").onchange=()=>{
   const control=$("native-bend");
   if(!nativeMesh||control.disabled)return;
   if(nativeOrbit||nativeWarpDrag||nativeBusy||compositionRestoring){control.value=String(nativeMesh.bend||0);return;}
   try{
-   const bend=Number(control.value),posed=previewLeftElbow(nativeFull,nativeJoints,bend,nativeBuckets);
+   const bend=Number(control.value),posed=previewElbow(nativeFull,nativeJoints,bend,nativeBuckets,bendSide(nativeMesh.region));
    nativeMesh={...anatomicalFocus(posed,nativeBuckets,nativeMesh.region),bend};
    nativeDraw();
   }catch(e){control.value=String(nativeMesh.bend||0);nativeStatus(e.message);}

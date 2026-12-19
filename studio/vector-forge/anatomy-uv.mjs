@@ -262,19 +262,20 @@ export function extendedTattooChart(mesh,p){const warp=identityWarp().map(q=>q.m
 
 // Preview only. Rotate about the landmark hinge, blending the angle over
 // the elbow. Equal rest positions receive equal weights across UV splits.
-export function previewLeftElbow(mesh,joints,degrees,buckets){
+export function previewElbow(mesh,joints,degrees,buckets,side="l"){
+ if(!["l","r"].includes(side))throw Error("Choose the left or right elbow");
  if(!Number.isFinite(degrees)||degrees<0||degrees>30)throw Error("Elbow preview supports 0–30 degrees");
  if(!degrees)return mesh;
  const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
  const unit=a=>{const n=Math.hypot(...a);if(!(n>1e-6&&Number.isFinite(n)))throw Error("Invalid elbow landmarks");return a.map(v=>v/n);};
  const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
- const shoulder=joints["l-shoulder"],elbow=joints["l-elbow"],hand=joints["l-hand"];
+ const shoulder=joints[side+"-shoulder"],elbow=joints[side+"-elbow"],hand=joints[side+"-hand"];
  const upper=unit(sub(elbow,shoulder)),lower=unit(sub(hand,elbow));
  const axis=unit(cross(upper,lower)),along=unit(upper.map((v,i)=>v+lower[i]));
  const pivot=sub(elbow,mesh.origin),span=Math.hypot(...sub(hand,elbow))*.29;
  const positions=mesh.positions.slice();
  const key=i=>positions[i]+","+positions[i+1]+","+positions[i+2];
- const arm=new Set(["l-upperarm","l-forearm","l-hand"].flatMap(k=>buckets[k]).map(id=>key(3*id)));
+ const arm=new Set(["upperarm","forearm","hand"].flatMap(k=>buckets[side+"-"+k]).map(id=>key(3*id)));
  for(let i=0;i<positions.length;i+=3){
   if(!arm.has(key(i)))continue;
   const p=sub(Array.from(positions.subarray(i,i+3)),pivot);
@@ -285,3 +286,5 @@ export function previewLeftElbow(mesh,joints,degrees,buckets){
  }
  return {...mesh,positions};
 }
+
+export function previewLeftElbow(mesh,joints,degrees,buckets){return previewElbow(mesh,joints,degrees,buckets,"l");}
