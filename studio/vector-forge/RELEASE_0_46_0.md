@@ -1,0 +1,3 @@
+# INKLITH Lite 0.46.0 — Home creative dashboard
+
+Home adds an Assets tab and direct workspace cards for Director, Body Studio, Asset library and Production. Existing asset preview stage now includes original studio/Core search, filter, load, apply and export controls; collection management stays in the original permission-aware inspector. No duplicated controls or asset migration. Materials/Styles remains Illustrate. Navigation and browsing preserve source artwork; applying an asset uses the existing explicit command and destination. Classic fallback restores original controls. Full browser qualification and physical acceptance pending. Main-only qualified release.

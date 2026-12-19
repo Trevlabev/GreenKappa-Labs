@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {canSplitPSDGroup,layerAtoms} from "../psd-export.mjs";
+const el=(localName,attrs={},children=[])=>({localName,id:attrs.id||"",children,getAttribute:k=>attrs[k]??null,hasAttribute:k=>Object.hasOwn(attrs,k)});
+test("only compositing-safe groups can be separated",()=>{assert.equal(canSplitPSDGroup(el("g",{transform:"translate(1 2)",fill:"#abc"})),true);for(const k of ["opacity","mask","clip-path","filter","mix-blend-mode","isolation","style","class","data-vf-owner"])assert.equal(canSplitPSDGroup(el("g",{[k]:"x"})),false,k);assert.equal(canSplitPSDGroup(el("g",{"data-vf-label":"Linework / ink"})),false);assert.equal(canSplitPSDGroup(el("path")),false)});
+test("definition nodes and hidden elements are not PSD atoms; effect group stays whole",()=>{const a=el("rect",{id:"a"}),b=el("rect",{id:"b"}),g=el("g",{id:"effect",opacity:".5"},[a,b]);const svg=el("svg",{},[el("defs"),el("filter"),el("style"),el("metadata"),el("rect",{style:"fill: red; display: none !important;"}),el("g",{id:"normal"},[a,b]),g]);assert.deepEqual(layerAtoms(svg,"components").map(x=>x.name),["normal / a","normal / b","effect"]);assert.deepEqual(layerAtoms(svg,"groups").map(x=>x.name),["normal","effect"])});

@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "baseline": "881f6927804c318632ed0cb60ad9fbca4b08656f",
+  "acquisitionDate": "2026-12-02",
+  "candidates": [
+    {
+      "repository": "paperjs/paper.js",
+      "commit": "0d1446a1bb040e3c87533b28bcc384d87663587b",
+      "workstream": "geometry",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "snapshotVersion": "0.17.0",
+      "rootLicenseFinding": "MIT",
+      "verifiedArchiveSha256": "44AB294C719C968445828B888429E1A154739404CE2A04250B807F4E9A2BFFDE",
+      "approvedForRuntime": false,
+      "researchPackage": {
+        "name": "paper",
+        "version": "0.17.0",
+        "tagCommit": "72fa13a12af6af764e7f2c1c4f0564115d573479",
+        "sameAsAcquiredCommit": false,
+        "integrityStatus": "pinned from CI; published package approved separately, acquired snapshot remains research-only",
+        "scope": "test-only browser bundle, isolated synthetic inputs"
+      }
+    },
+    {
+      "repository": "nfroidure/svg-pathdata",
+      "commit": "c90936bfcb601c5a9c6d6fa655adc04bcad0b2e8",
+      "workstream": "geometry",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "snapshotVersion": "9.0.0",
+      "rootLicenseFinding": "MIT",
+      "verifiedArchiveSha256": "36AA48F15471CE60BC8C5F418C3F3541F3BB9523E57ACAB6B6F7B5597B00532C",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "svg-edit/svgedit",
+      "commit": "c44f061d2f9a626d2771cc931298af5a45522d87",
+      "workstream": "geometry",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "methodofaction/Method-Draw",
+      "commit": "c01c2f72b4497027eecb2a27e066c9bc5bf754c0",
+      "workstream": "geometry",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "steveruizok/perfect-freehand",
+      "commit": "176e00f2399f4969e1b0965c5921d96a3e50ce9f",
+      "workstream": "drawing",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "Evercoder/culori",
+      "commit": "66f00498ca04b2b4a4b11a55561c2522b573e6b9",
+      "workstream": "drawing",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "Agamnentzar/ag-psd",
+      "commit": "b67cc03da0479c0cc0d376f69c6a0b0b7af999d8",
+      "workstream": "exports",
+      "disposition": "upgrade-candidate",
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "snapshotVersion": "34.2.3",
+      "rootLicenseFinding": "MIT plus Apache-2.0 CMYK attribution; image and brush assets excluded",
+      "verifiedArchiveSha256": "AD2FE7B4FA3C8CEEEEF1C880FA66B0E272C50AF398EC03C7A0364B3C1E1472A8",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "thx/resvg-js",
+      "commit": "9de8ddd9dd62293006d849dd846a3b91ba992f23",
+      "workstream": "exports",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "approvedForRuntime": false,
+      "snapshotVersion": "2.7.0-alpha.2",
+      "rootLicenseFinding": "MPL-2.0; transitive Rust/WASM notices pending",
+      "verifiedArchiveSha256": "51D4B826D9E634A2DB213BA0E095C4AE551E97EE78512E2E0B1278B32F397529",
+      "researchArtifacts": {
+        "moduleSha256": "cfead71a65b1d91bf0775150a6820fa24e0dec27145cfd46aec55633300edbe8",
+        "wasmSha256": "54869b932289ffed1e13f2fb4f1831a6b25c49b9d100fd9c7d8dc3a430c6f552",
+        "status": "local synthetic rendering only; raw pixels premultiplied"
+      }
+    },
+    {
+      "repository": "mrdoob/three.js",
+      "commit": "f105b1d68ac17f4ee1c5cbc563de820166decba3",
+      "workstream": "materials/anatomy",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "f105b1d68ac17f4ee1c5cbc563de820166decba3",
+        "files": [
+          "src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js"
+        ],
+        "note": "Reviewed GGX distribution/visibility, Schlick and anisotropy organization; no source copied or runtime package added.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
+    },
+    {
+      "repository": "RodZill4/material-maker",
+      "commit": "842d7e17cdf1060793b4ae57d70d98f1b7b972a6",
+      "workstream": "materials",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "842d7e17cdf1060793b4ae57d70d98f1b7b972a6",
+        "files": [
+          "addons/material_maker/nodes/fbm.mmg",
+          "addons/material_maker/nodes/normal_map.mmg",
+          "addons/material_maker/nodes/voronoi.mmg"
+        ],
+        "note": "Reviewed seeded periodic noise, height-to-normal and cellular node organization; no shaders/assets copied.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
+    },
+    {
+      "repository": "storytold/materialcraft",
+      "commit": "41cdc4edb311366d5baf7e554cdc92d983b1e1b4",
+      "workstream": "materials",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "storytold/texturecraft",
+      "commit": "27e47d1edff9f043ecd7e4e439a95b5bfda3b9fc",
+      "workstream": "materials",
+      "disposition": "research",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "Calla-Ji/materialcreator",
+      "commit": "1b1236d6ac5e942d8037dc4ba8ee5c1755765d10",
+      "workstream": "materials",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "AcademySoftwareFoundation/OpenPBR",
+      "commit": "51b14a8afa42441881254d22a5fe807a95f35591",
+      "workstream": "materials",
+      "disposition": "specification-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "51b14a8afa42441881254d22a5fe807a95f35591",
+        "files": [
+          "README.md",
+          "reference/open_pbr_surface.mtlx"
+        ],
+        "note": "Reviewed material parameter vocabulary (metalness, roughness, IOR, anisotropy, coat, transmission). No implementation or assets copied; not OpenPBR compliance.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
+    },
+    {
+      "repository": "AcademySoftwareFoundation/MaterialX",
+      "commit": "670d0928feb760bdc7c52f86690aa0837afe35cd",
+      "workstream": "materials",
+      "disposition": "specification-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "670d0928feb760bdc7c52f86690aa0837afe35cd",
+        "files": [
+          "libraries/pbrlib/genglsl/lib/mx_microfacet.glsl"
+        ],
+        "note": "Reviewed Schlick Fresnel variants. No source copied; full graph implementation and licensing review pending.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
+    },
+    {
+      "repository": "adobe/openpbr-bsdf",
+      "commit": "c91aad1d1ce1693e803f039d7c92c2965c4eb013",
+      "workstream": "materials",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "jwagner/simplex-noise.js",
+      "commit": "6bfff874f5f0efed6375a9bf27fbd39b3cec6b4e",
+      "workstream": "materials",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "6bfff874f5f0efed6375a9bf27fbd39b3cec6b4e",
+        "files": [
+          "README.md"
+        ],
+        "note": "Reviewed seeded noise API; no package or code adopted.",
+        "archiveIntegrity": "manifest-only; inspected exact upstream source directly"
+      }
+    },
+    {
+      "repository": "9elements/webbzeug",
+      "commit": "cdead79ffe7c7a06158b3e23b1e0a45815ffefbb",
+      "workstream": "materials",
+      "disposition": "hold-no-license-file-in-manifest",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "evanw/glfx.js",
+      "commit": "86ae72acfffcd50774507eb7b69887ba2493dc35",
+      "workstream": "materials",
+      "disposition": "selective-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "patriciogonzalezvivo/lygia",
+      "commit": "aa7580bec667100068038fbeb36fa37d961035ee",
+      "workstream": "materials",
+      "disposition": "hold-license-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "visioncortex/vtracer",
+      "commit": "56a0d6a5220dd122c1acc62c7b10b0c93f538707",
+      "workstream": "reconstruction",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "sha256-and-zip-verified",
+      "approvedForRuntime": false,
+      "snapshotVersion": "1.0.0",
+      "rootLicenseFinding": "MIT root text; workspace MIT OR Apache-2.0; transitive Rust dependency review pending",
+      "verifiedArchiveSha256": "2D9C8C4A3A8FC3FFBF8736033F3D5FCA11C3596148E93136B9A8AAAA01EBC0AB",
+      "researchBuild": {
+        "format": "exact source native CLI",
+        "files": 140,
+        "archiveBytes": 32521891,
+        "wasmInArchive": false,
+        "lock": "Cargo.lock",
+        "scope": "research only; synthetic inputs; no publication",
+        "benchmark": {
+          "run": 46999507420,
+          "results": 24,
+          "decision": "research only: strong path compression, unacceptable transparency and detail regressions in tested configuration",
+          "alphaRamp": {
+            "nativeError": 42.31361528118192,
+            "cutoutError": 79.6875
+          },
+          "smallHole": {
+            "nativeFalseOpaque": 0,
+            "cutoutFalseOpaque": 32
+          },
+          "thinContour": {
+            "nativeIoU": 0.9296235679214403,
+            "cutoutIoU": 0.8675078864353313
+          }
+        }
+      }
+    },
+    {
+      "repository": "facebookresearch/segment-anything",
+      "commit": "dca509fe793f601edb92606367a655c15ac00fdf",
+      "workstream": "reconstruction",
+      "disposition": "research",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false,
+      "sourceReview": {
+        "revision": "dca509fe793f601edb92606367a655c15ac00fdf",
+        "rootLicense": "Apache-2.0 (source tree); checkpoint and dependencies separate review",
+        "reviewed": [
+          "README.md",
+          "LICENSE",
+          "scripts/export_onnx_model.py",
+          "segment_anything/predictor.py",
+          "segment_anything/automatic_mask_generator.py",
+          "demo/README.md"
+        ],
+        "archiveIntegrity": "manifest-only; source inspected directly from exact upstream revision",
+        "decision": "research only; browser demo is decoder plus precomputed embedding, not full image encoder",
+        "next": "separate approved checkpoint, encoder runtime, mask-coordinate mapping and mobile resource tests"
+      }
+    },
+    {
+      "repository": "facebookresearch/sam2",
+      "commit": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "workstream": "reconstruction",
+      "disposition": "research",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "makehumancommunity/makehuman",
+      "commit": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+      "workstream": "anatomy",
+      "disposition": "asset-specific-review",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "gkjohnson/three-mesh-bvh",
+      "commit": "92072f8e98ca9756c16530934c5b5391351611c2",
+      "workstream": "anatomy",
+      "disposition": "module-candidate",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "GraphiteEditor/Graphite",
+      "commit": "e27119b58bcfdf11abe9ef539a8a54de286674cd",
+      "workstream": "architecture",
+      "disposition": "research",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "penpot/penpot",
+      "commit": "4473b71b1371ebe24c3f0c1d426d029bf7eaa6e8",
+      "workstream": "architecture",
+      "disposition": "research",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    },
+    {
+      "repository": "inkstitch/inkstitch",
+      "commit": "42e771e9d4338ce32a80f4d8c0df186a8c8210e7",
+      "workstream": "textile",
+      "disposition": "research-only",
+      "archiveIntegrity": "manifest-only",
+      "approvedForRuntime": false
+    }
+  ],
+  "existingRuntime": [
+    {
+      "package": "ag-psd",
+      "version": "34.1.0",
+      "sourceTagCommit": "a74425db6584cc07b1cc135e370916cb4eccfb32",
+      "artifact": "dist/bundle.js",
+      "adapter": "psd-export.mjs",
+      "rootIntegrity": "sha512-OamTuun+q681j5NvK8LxMX8oRHS//Ah9+3Xmt0uGXVMdzMz2JpLqBvtXXQdGpucdLE3fs8EzwsPyB/vc1aVSvw==",
+      "dependencies": [
+        {
+          "package": "base64-js",
+          "version": "1.5.1",
+          "integrity": "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA=="
+        },
+        {
+          "package": "pako",
+          "version": "2.1.0",
+          "integrity": "sha512-w+eufiZ1WuJYgPXbV/PO3NCMEc3xqylkKHzp8bxp1uW4qaSNQUkwmLLEc3kKsfz8lpV1F8Ht3U1Cm+9Srog2ug=="
+        }
+      ],
+      "rootIntegrityEvidence": {
+        "method": "trust-on-first-use from successful existing production build",
+        "run": 46992136815,
+        "job": 143861678950,
+        "independentlyComparedWithRegistry": false
+      }
+    }
+  ],
+  "existingOptionalBuild": [
+    {
+      "package": "culori",
+      "version": "4.0.2"
+    },
+    {
+      "package": "perfect-freehand",
+      "version": "1.2.3"
+    },
+    {
+      "package": "vite",
+      "version": "8.4.0",
+      "developerOnly": true
+    }
+  ],
+  "policy": "No new candidate approved before file-level licensing, exact package integrity, comparative tests, isolated adapter and browser acceptance. No research archives, private assets or remote imports in runtime.",
+  "approvedRuntimePackages": [
+    {
+      "package": "paper",
+      "version": "0.17.0",
+      "integrity": "sha512-AWHQVUNScPN/swbCg0wwb2bTerMieraol76Fpn1s+7Zw7R6mMyI0QltMkj/XOS3Jv+9785q0p4eLsYggn63ZQw==",
+      "tagCommit": "72fa13a12af6af764e7f2c1c4f0564115d573479",
+      "artifact": "dist/paper-core.js",
+      "license": "MIT; Closure Library Matrix Apache-2.0 attribution",
+      "status": "approved published package for bounded opt-in precision geometry",
+      "evidence": "successful research job 143876026679; trust on first use",
+      "dependencies": []
+    }
+  ]
+}

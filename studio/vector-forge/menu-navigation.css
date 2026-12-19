@@ -1,0 +1,91 @@
+/* The same keyboard, disclosure and chooser treatment in both studios. */
+.studio-skip-link {position:fixed;inset-inline-start:8px;top:8px;z-index:1000;transform:translateY(-200%);padding:9px 13px;border:2px solid currentColor;border-radius:7px;background:var(--bg,#141417);color:var(--ink,#f3efe8);}
+.studio-skip-link:focus {transform:none;}
+#studio-menu-open {min-height:44px;line-height:1.15;font-weight:650;white-space:nowrap;}
+.studio-menu-dialog {max-width:min(36rem,calc(100% - 24px));max-height:calc(100dvh - 32px);width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--edge,#666670);background:var(--panel,#202025);color:var(--ink,#f3efe8);overflow:auto;}
+.studio-menu-dialog::backdrop {background:#000a;}
+.studio-menu-dialog header {position:static;background:transparent;border:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;}
+.studio-menu-dialog h2 {margin:0;font-size:1.22rem;}
+.studio-menu-dialog h3 {font-size:.94rem;margin:12px 0 4px;}
+.studio-menu-dialog label {display:grid;gap:5px;margin-top:10px;}
+.studio-menu-dialog input,.studio-menu-dialog button {min-height:44px;max-width:100%;}
+.studio-menu-dialog input {padding:10px;width:100%;}
+.studio-menu-dialog ul {list-style:none;display:grid;gap:5px;padding:0;margin:0;}
+.studio-menu-choice {width:100%;text-align:start;display:grid;gap:2px;padding:7px 10px;}
+.studio-menu-choice small {font-size:.76rem;line-height:1.3;display:block;}
+.studio-menu-choice[aria-current=page] {border-inline-start:4px solid var(--accent,#53d1c0);font-weight:700;}
+.studio-menu-choice[aria-current=page]::after {content:"Current";font-size:.72rem;font-weight:400;}
+.studio-menu-status {margin:6px 0;}
+:is(.workspaces,.tabs,#experience-mode,#experience-home-tabs,#layer-view-switch,#motion-workspaces,.studio-menu-dialog,.account-menu,.inspector-module,[data-menu-collapse]) :is(button,a,input,select,summary):focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+:is(.workspaces,.tabs,#experience-home-tabs,#layer-view-switch,#motion-workspaces) button:focus-visible {outline-offset:-3px;}
+:is(.account-menu,.experience-menu,.inspector-module,[data-menu-collapse]) > summary {text-underline-offset:3px;}
+:is(.account-menu,.experience-menu,.inspector-module,[data-menu-collapse])[open] > summary {text-decoration:underline;}
+#studio-controls-anchor:focus,#studio-preview-anchor:focus {outline:2px solid currentColor;outline-offset:-3px;}
+@media (prefers-reduced-motion:reduce){.studio-menu-dialog,.studio-skip-link,.studio-menu-dialog *{scroll-behavior:auto!important;transition:none!important;animation:none!important;}}
+@media (forced-colors:active){.studio-menu-choice[aria-current=page]{border-inline-start-color:Highlight}.studio-skip-link{background:Canvas;color:CanvasText}}
+
+/* Real menu hierarchy, not a second copy of the commands. */
+#motion-workspaces {display:grid;grid-template-columns:3fr 3fr 2fr;align-items:stretch;gap:10px;overflow:visible;}
+.motion-task-group {min-width:0;display:grid;grid-template-rows:auto 1fr;gap:4px;padding:4px 5px 5px;border:1px solid #4d4b55;border-radius:8px;}
+.motion-task-group > span {padding-inline:4px;font-weight:650;font-size:.78rem;color:#dbd4e3;}
+.motion-task-links {min-width:0;display:flex;align-items:stretch;gap:4px;}
+#motion-workspaces .motion-task-links button {min-width:0;flex:1 1 0;white-space:normal;overflow-wrap:anywhere;padding:5px 4px;line-height:1.15;}
+.account-pop > section {display:grid;gap:6px;padding-block:8px;border-block-end:1px solid var(--edge,#666670);}
+.account-pop > section h2 {margin:0;font-size:.93rem;line-height:1.3;}
+.account-pop > section button:not([hidden]),.account-pop > section summary,.account-pop > section select {min-height:44px;}
+.account-pop > section summary {display:flex;align-items:center;cursor:pointer;}
+.account-pop #studio-diagnostics > summary::before {content:"▸";margin-inline-end:.45em;}
+.account-pop #studio-diagnostics[open] > summary::before {content:"▾";}
+.account-pop .ik-welcome-art {display:none;}
+@media(max-width:620px){
+ #motion-workspaces {position:relative;top:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;}
+ .motion-task-group:first-child {grid-column:1/-1;}
+ #motion-workspaces .motion-task-links button {font-size:.76rem;overflow-wrap:normal;}
+}
+.studio-action-group {padding:2px 0 7px;border-block-end:1px solid var(--edge,#666670);}
+.studio-action-group:last-child {border-block-end:0;}
+.studio-action-group > h3 {text-transform:none;letter-spacing:normal;color:var(--ink,#f3efe8);font-size:.85rem;}
+.studio-action-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}
+.studio-action-links button {min-width:0;overflow-wrap:anywhere;line-height:1.18;padding:7px 8px;}
+@media(max-width:320px){.studio-action-links{grid-template-columns:1fr;}}
+
+/* Motion file commands consume one header slot, not four more buttons. */
+#motion-file-menu {position:relative;min-width:0;z-index:12;}
+#motion-file-menu > summary {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 10px;border:1px solid #45454c;border-radius:7px;background:#29292e;color:#f3efe8;cursor:pointer;text-align:center;}
+#motion-file-menu > summary::after {content:"▾";font-size:.8em;}
+#motion-file-menu[open] > summary {border-color:#b49ae8;}
+.motion-file-panel {position:absolute;top:calc(100% + 5px);right:0;width:min(19rem,calc(100vw - 16px));max-height:min(65dvh,24rem);padding:10px;background:#242429;color:#f3efe8;border:1px solid #777383;border-radius:9px;box-shadow:0 10px 26px #0009;overflow:auto;}
+.motion-file-panel section {display:grid;gap:5px;}
+.motion-file-panel section + section {margin-top:9px;padding-top:9px;border-top:1px solid #55515b;}
+.motion-file-panel h2,.motion-file-panel p {margin:0;}
+.motion-file-panel h2 {font-size:.92rem;}
+.motion-file-panel .file,.motion-file-panel button {width:100%;min-height:44px;white-space:normal;}
+@media(max-width:620px){
+ #motion-file-menu {position:static;}
+ #motion-file-menu .motion-file-panel {position:absolute;inset:calc(100% - 3px) 8px auto;width:auto;}
+ body:has(#motion-file-menu) > header {position:relative;z-index:10;}
+}
+.experience-import-choice,.experience-asset-group {display:grid;gap:5px;min-width:0;border:1px solid var(--edge,#666670);border-radius:8px;padding:7px;}
+.experience-import-choice > .hint {margin:2px 0 0;}
+.experience-import-choice > .file {justify-self:stretch;min-height:44px;height:auto;line-height:1.25;white-space:normal;}
+.experience-asset-group > h3 {margin:0;font-size:.9rem;line-height:1.25;}
+body.experience .experience-production-grid {grid-template-columns:minmax(0,1fr);}
+.studio-production-group {display:grid;gap:4px;border:1px solid var(--edge,#666670);border-radius:8px;padding:6px;}
+.studio-production-group > h4 {margin:0;padding-inline:3px;font-size:.86rem;}
+.studio-production-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px;}
+body.experience .studio-production-choices button {min-height:70px;min-width:0;padding:7px;overflow-wrap:anywhere;}
+.experience-production-section > h3:focus {outline:2px solid currentColor;outline-offset:3px;}
+.motion-control-group {display:grid;gap:6px;min-width:0;border:1px solid #55515b;border-radius:8px;padding:8px;margin:6px 0;}
+.motion-control-group > h3 {font-size:.88rem;margin:0;}
+.motion-control-group select,.motion-control-group button {min-height:44px;}
+/* Edge safety for anchored popovers: retain the normal anchor when it fits. */
+:is(.experience-pop,.motion-file-panel) {
+ max-inline-size:var(--studio-menu-safe-width,calc(100vw - 16px));
+ translate:var(--studio-menu-shift,0px) 0;
+}
+@media screen and (min-width:901px) {
+ /* These desktop buttons sit on the left; right-aligning their menu can clip labels. */
+ #experience-edit > .experience-pop,#experience-view > .experience-pop {
+  inset-inline-start:0;inset-inline-end:auto;
+ }
+}

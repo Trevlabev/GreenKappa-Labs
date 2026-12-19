@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {validateAssetPack,tipProfile,brushPoints,surfaceRelief} from "../asset-core.mjs";
+import {pixelStudy,conceptualPixelStudy} from "../advanced.mjs";
+
+const hash="a".repeat(64),base={id:"test-asset",name:"Sample",license:"Original generated research asset",source:"Local test",sha256:hash};
+const a=(kind,extra)=>({...base,id:"test-"+kind,kind,...extra});
+const palette=a("palette",{colors:["#000000","#ffffff","#aa4422","#00aa88"]}),brush=a("brush",{size:4,values:[0,255,255,0,0,255,255,0,0,255,255,0,0,255,255,0]}),grain=a("grain",{size:4,values:Array.from({length:16},(_,i)=>i*16)}),dither=a("dither",{size:4,values:Array.from({length:16},(_,i)=>i%2?255:0)}),normal=a("normal",{size:4,values:Array.from({length:16},(_,i)=>i%2?[0,128,128]:[255,128,128]).flat()}),rough=a("roughness",{size:4,values:Array(16).fill(180)});
+const pack={format:"vector-forge-assets",version:1,assets:[palette,brush,grain,dither,normal,rough]};
+test("Approved pack validates, unknown license and duplicate IDs rejected",()=>{assert.equal(validateAssetPack(pack).length,6);assert.throws(()=>validateAssetPack({...pack,assets:[{...palette,license:"Unknown"}]}));assert.throws(()=>validateAssetPack({...pack,assets:[palette,palette]}));});
+test("Reject nonhex colors, invalid map sizes, external sprite URL",()=>{assert.throws(()=>validateAssetPack({...pack,assets:[{...palette,colors:["#000000","url(http://example.com)"]}]}));assert.throws(()=>validateAssetPack({...pack,assets:[{...normal,size:33}]}));assert.throws(()=>validateAssetPack({...pack,assets:[a("sprite",{png:"https://example.com"})]}));});
+test("Tip and grain affect pressure profile without mutating points",()=>{const pts=[{x:0,y:0,p:.5},{x:1,y:1,p:.8}];const out=brushPoints(pts,brush,grain);assert.ok(tipProfile(brush).aspect>0);assert.ok(out.every(p=>p.p>=.04&&p.p<=1));assert.notEqual(JSON.stringify(pts),JSON.stringify(out));assert.equal(pts[0].p,.5);});
+test("Normal-derived paths vary with lighting and roughness",()=>{const p=surfaceRelief(normal,rough,0,.5),q=surfaceRelief(normal,rough,180,.5);assert.ok(p.length);assert.notEqual(JSON.stringify(p),JSON.stringify(q));assert.ok(p.every(v=>/^M[0-9\sMhHvVzZ-]+$/.test(v.d)&&v.opacity<=.5));});
+const w=32,h=32,rgba=new Uint8ClampedArray(w*h*4);for(let y=3;y<29;y++)for(let x=3;x<29;x++)rgba.set([x*7,y*7,128,255],(y*w+x)*4);
+test("Locked palettes constrain all base pixel paths",()=>{for(const mode of ["sprite","detailed","hybrid","tiles"]){const p=pixelStudy(rgba,w,h,{mode,palette:palette.colors});assert.ok(p.paths.filter(v=>v.label.startsWith("Pixel cluster")).every(v=>palette.colors.includes(v.fill)));assert.ok(p.colors<=palette.colors.length);}});
+test("Conceptual pixel engines use locked palette and dither",()=>{for(const mode of ["disintegration","glitch","voxel"]){const p=conceptualPixelStudy(rgba,w,h,{mode,palette:palette.colors,dither,ditherStrength:24});assert.ok(p.paths.length&&p.colors<=palette.colors.length);}});
+test("Dither changes quantization without inventing transparent cells",()=>{const raw=new Uint8ClampedArray(w*h*4);for(let y=4;y<28;y++)for(let x=4;x<28;x++)raw.set([128,128,128,255],(y*w+x)*4);const a=pixelStudy(raw,w,h,{mode:"detailed",palette:["#000000","#ffffff"]}),b=pixelStudy(raw,w,h,{mode:"detailed",palette:["#000000","#ffffff"],dither,ditherStrength:48});assert.equal(a.cells,24*24);assert.equal(b.cells,a.cells);assert.ok(b.colors===2&&a.colors===1);});

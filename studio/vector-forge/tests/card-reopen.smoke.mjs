@@ -1,0 +1,92 @@
+// Real browser workflow against the packaged private studio assets. No live credentials or paid API calls.
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {WORKSPACES,stageFor} from "../workspace-routes.mjs";
+const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+let mockImage;
+const candidate='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-labelledby="vf-fixture-title"><title id="vf-fixture-title">Browser fixture</title><path aria-label="Editable shape" id="vf-smoke" data-vf-label="Browser smoke artwork" d="M80 200 Q200 30 320 200 Q200 370 80 200Z" fill="#8060aa" stroke="#202020" stroke-width="8" paint-order="stroke fill"/></svg>';
+try{
+ for(const [name,width,height,mobile] of [["desktop",1366,900,false]]){
+  const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,acceptDownloads:true});
+  const page=await ctx.newPage(),errors=[],requests=[];mockImage=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=1024;const g=c.getContext("2d");g.fillStyle="#8b4fc8";g.fillRect(100,100,824,824);return c.toDataURL("image/png");});const mockRevision=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=1024;const g=c.getContext("2d");g.fillStyle="#ee7722";g.fillRect(0,0,1024,1024);return c.toDataURL("image/png");});page.setDefaultTimeout(20000);page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
+  await page.route("**/api/**",async route=>{const path=new URL(route.request().url()).pathname;let body={};if(path==="/api/ai/image"){requests.push({mode:"image",...route.request().postDataJSON()});body={image:requests.at(-1).prompt.includes("Editable rectangle, percentages")?mockRevision:mockImage,width:1024,height:1024,model:"mock-image",remaining:17};}else if(path==="/api/assets")body={revision:0,pack:null};else if(path==="/api/ai/status")body={configured:true,model:"mock-model"};else if(path==="/api/ai/propose"){requests.push(route.request().postDataJSON());if(requests.at(-1).componentScope){body={proposal:{summary:"Mock component paint",svg:"",operations:[{action:"fill",target:requests.at(-1).componentScope[0],label:"",text:"",colors:["#336699"],numbers:[]}]},model:"mock-model"};}else body={proposal:{summary:requests.at(-1).mode==="plan"?"Alternative A: dynamic diagonal silhouette. Alternative B: compact triangular pose. Alternative C: circular gesture.":"Mock design generated",svg:requests.at(-1).mode==="plan"||requests.at(-1).stage==="materials"?"":requests.at(-1).mode==="reconstruct"?candidate.replace("vf-smoke","vf-rebuilt").replace("Browser smoke artwork","Rebuilt smoke artwork"):candidate,operations:requests.at(-1).stage==="materials"?[{action:"fill",target:JSON.parse(requests.at(-1).context).regions[0].id,label:"",text:"",colors:["#aa6633"],numbers:[]}]:[]},model:"mock-model",remaining:19};}await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});});
+  const click=async selector=>{await page.locator(selector).click();};
+  const visible=async selector=>{try{await page.locator(selector).waitFor({state:"visible"});}catch(e){if(selector==="#trace-result")throw Error("Trace preview failed: "+await page.locator("#trace-status").textContent()+"; "+errors.join(" | ")+"; "+e.message);throw e;}const b=await page.locator(selector).boundingBox();assert.ok(b&&b.width>0&&b.height>0,name+" "+selector+" has zero area");};
+  const phone=width<=600;
+  const sheet=async state=>{await click('#phone-sheet [data-sheet="'+state+'"]');await page.locator('body[data-phone-sheet="'+state+'"]').waitFor({state:"attached"});};
+  const controls=async()=>{if(phone){await sheet("split");}else if(mobile&&await page.locator("#mobile-controls").getAttribute("aria-expanded")==="false")await click("#mobile-controls");};
+  const route=async (w,p)=>{await click('.workspaces button[data-workspace="'+w+'"]');await controls();await click('.tabs button[data-tab="'+p+'"]');if(phone)await sheet("split");};
+  await page.goto("http://127.0.0.1:8765/index.html?experience=0");try{await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});}catch(e){throw Error("Startup failed: "+errors.join(" | ")+"; "+await page.locator("#document-status").textContent()+"; "+e.message);}
+  await visible("#stage svg");await visible(".workspaces");
+  if(!mobile){
+   await route("studio","geometry");
+   await page.locator('[data-panel="geometry"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Graphic card composition"})}).locator("summary").click();
+   const oldArt=await page.locator("#stage svg").evaluate(el=>el.outerHTML),count=requests.length;
+   await page.locator("#graphic-card-title").fill("TEST PANEL");
+   await click("#graphic-card-preview");await visible("#review-board");
+   assert.equal(await page.locator("#review-after rect[data-vf-label]").count(),10);
+   assert.equal(await page.locator("#review-after g[data-vf-label='Card title'] title").textContent(),"TEST PANEL");
+   assert.ok(await page.locator("#review-after g[data-vf-label='Card title'] path").count()>0);
+   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),oldArt);assert.equal(requests.length,count);
+   await click("#review-discard");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),oldArt);
+   await click("#graphic-card-preview");await visible("#review-board");await click("#review-apply");
+   await page.locator("#stage g[data-vf-label='Card title']").waitFor({state:"attached"});
+   const card=await page.locator("#stage svg").evaluate(el=>({registry:JSON.parse(el.getAttribute("data-vf-logical-groups")),html:el.outerHTML}));
+   assert.equal(card.registry.version,2);assert.equal(card.registry.groups.length,10);assert.equal(card.registry.groups[0].name,"Graphic card");
+   const ids=card.registry.groups.flatMap(g=>g.members);assert.equal(ids.length,new Set(ids).size);
+   await click("#undo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),oldArt);
+   await click("#redo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),card.html);
+   // Scope one block of the existing card and preserve every unrelated child, including paint order.
+   await page.locator('[data-panel="geometry"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Revise card wording"})}).locator("summary").click();
+   const body=card.registry.groups.find(g=>g.name==="Section 1 body");
+   await click("#graphic-wording-load");await page.locator("#graphic-wording-target").selectOption(body.id);
+   assert.equal(await page.locator("#graphic-wording-text").inputValue(),"Describe the task and the setting.");
+   await page.locator("#graphic-wording-text").fill("Use a longer description with a clear task and a specific setting. Keep the assignment readable and preserve the rest of the card.");
+   const untouched=()=>page.locator("#stage svg").evaluate(el=>[...el.children].filter(n=>n.getAttribute("data-vf-label")!=="Section 1 body").map(n=>n.outerHTML));
+   const untouchedBefore=await untouched();
+   await click("#graphic-wording-preview");await visible("#review-board");
+   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),card.html);
+   await click("#review-discard");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),card.html);
+   await click("#graphic-wording-preview");await visible("#review-board");await click("#review-apply");
+   const revised=await page.locator("#stage svg").evaluate(el=>({html:el.outerHTML,registry:JSON.parse(el.getAttribute("data-vf-logical-groups"))}));
+   assert.deepEqual(await untouched(),untouchedBefore);assert.deepEqual(revised.registry.groups.filter(g=>g.id!==body.id),card.registry.groups.filter(g=>g.id!==body.id));
+   assert.equal(revised.registry.groups.find(g=>g.id===body.id).members[0],body.members[0]);
+   assert.equal(await page.locator("#stage g[data-vf-label='Section 1 body'] title").textContent(),"Use a longer description with a clear task and a specific setting. Keep the assignment readable and preserve the rest of the card.");
+   await click("#undo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),card.html);
+   await click("#redo");assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),revised.html);
+   await click("#graphic-wording-preview");assert.match(await page.locator("#graphic-wording-status").textContent(),/Artwork changed/);
+   await route("production","export");
+   const download=page.waitForEvent("download");
+   await click("#export-project");
+   const buffer=await readFile(await (await download).path());
+   const project=JSON.parse(buffer.toString());
+   assert.match(project.svg,/Use a longer description/);
+   await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
+   await page.reload();
+   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+   const snapshot=()=>page.locator("#stage svg").evaluate(el=>el.outerHTML);
+   assert.ok(await snapshot()===revised.html,"Reload changed revised artwork");
+   console.log("Reload PASS");
+   await route("studio","geometry");
+   const edit=async()=>{
+    const summary=page.locator('[data-panel="geometry"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Revise card wording"})});
+    if(!await summary.evaluate(el=>el.open))await summary.locator("summary").click();
+    await click("#graphic-wording-load");
+    await page.locator("#graphic-wording-target").selectOption(body.id);
+    assert.match(await page.locator("#graphic-wording-text").inputValue(),/^Use a longer description/);
+    await page.locator("#graphic-wording-text").fill("Short.");
+    await click("#graphic-wording-preview");
+    assert.ok(await page.locator("#review-board").isVisible(),await page.locator("#graphic-wording-status").textContent());
+    await click("#review-apply");
+   };
+   await edit();
+   await page.locator("#import-project").setInputFiles({name:"revision.json",mimeType:"application/json",buffer});
+   await page.locator("#stage g[data-vf-label='Section 1 body'] title").filter({hasText:"Use a longer description"}).waitFor({state:"attached"});
+   assert.ok(await snapshot()===revised.html,"File import changed artwork");
+   await route("studio","geometry");
+   await edit();
+   await click("#undo");assert.ok(await snapshot()===revised.html);
+   assert.equal(requests.length,count);
+   console.log("Native reimport, second revision and undo PASS");
+}break;}}finally{await browser.close()}

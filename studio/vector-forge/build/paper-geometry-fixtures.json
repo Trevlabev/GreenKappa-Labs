@@ -1,0 +1,119 @@
+[
+  {
+    "name": "overlapping rectangles",
+    "operation": "union",
+    "paths": [
+      "M10 10H50V50H10Z",
+      "M30 30H70V70H30Z"
+    ],
+    "area": 2800
+  },
+  {
+    "name": "overlapping rectangles intersection",
+    "operation": "intersect",
+    "paths": [
+      "M10 10H50V50H10Z",
+      "M30 30H70V70H30Z"
+    ],
+    "area": 400
+  },
+  {
+    "name": "overlapping rectangles subtraction",
+    "operation": "subtract",
+    "paths": [
+      "M10 10H50V50H10Z",
+      "M30 30H70V70H30Z"
+    ],
+    "area": 1200
+  },
+  {
+    "name": "overlapping rectangles xor",
+    "operation": "xor",
+    "paths": [
+      "M10 10H50V50H10Z",
+      "M30 30H70V70H30Z"
+    ],
+    "area": 2400
+  },
+  {
+    "name": "disjoint union",
+    "operation": "union",
+    "paths": [
+      "M10 10H30V30H10Z",
+      "M50 50H70V70H50Z"
+    ],
+    "area": 800
+  },
+  {
+    "name": "disjoint intersection",
+    "operation": "intersect",
+    "paths": [
+      "M10 10H30V30H10Z",
+      "M50 50H70V70H50Z"
+    ],
+    "area": 0
+  },
+  {
+    "name": "nested subtraction hole",
+    "operation": "subtract",
+    "paths": [
+      "M10 10H90V90H10Z",
+      "M30 30H70V70H30Z"
+    ],
+    "area": 4800
+  },
+  {
+    "name": "fractional thin overlap",
+    "operation": "intersect",
+    "paths": [
+      "M10.1 10H30.4V70H10.1Z",
+      "M30.2 10H70V70H30.2Z"
+    ],
+    "area": 12
+  },
+  {
+    "name": "curved overlap",
+    "operation": "intersect",
+    "paths": [
+      "M50 10C72.091 10 90 27.909 90 50C90 72.091 72.091 90 50 90C27.909 90 10 72.091 10 50C10 27.909 27.909 10 50 10Z",
+      "M70 10C92.091 10 110 27.909 110 50C110 72.091 92.091 90 70 90C47.909 90 30 72.091 30 50C30 27.909 47.909 10 70 10Z"
+    ],
+    "area": null
+  },
+  {
+    "name": "self-crossing contour",
+    "operation": "union",
+    "paths": [
+      "M10 10L80 80L10 80L80 10Z",
+      "M20 20H40V40H20Z"
+    ],
+    "area": null
+  },
+  {
+    "name": "rectangle outward miter",
+    "operation": "offset",
+    "paths": [
+      "M20 20H60V60H20Z"
+    ],
+    "distance": 5,
+    "area": 2500
+  },
+  {
+    "name": "rectangle inward miter",
+    "operation": "offset",
+    "paths": [
+      "M20 20H60V60H20Z"
+    ],
+    "distance": -5,
+    "area": 900
+  },
+  {
+    "name": "rectangle complete erosion",
+    "operation": "offset",
+    "paths": [
+      "M20 20H60V60H20Z"
+    ],
+    "distance": -24,
+    "area": 0
+  }
+]

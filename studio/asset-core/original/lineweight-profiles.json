@@ -1,0 +1,1959 @@
+{
+  "format": "inklith.asset-pack",
+  "version": 1,
+  "kind": "lineweight-profile",
+  "origin": "Original INKLITH procedural assets",
+  "status": "candidate; artist review and adapter required",
+  "assets": [
+    {
+      "id": "IK-LW-elastic-restrained",
+      "name": "elastic / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.736
+        ],
+        [
+          0.1667,
+          0.838
+        ],
+        [
+          0.3333,
+          1.09
+        ],
+        [
+          0.5,
+          1.21
+        ],
+        [
+          0.6667,
+          0.976
+        ],
+        [
+          0.8333,
+          0.82
+        ],
+        [
+          1,
+          0.736
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-elastic-balanced",
+      "name": "elastic / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.56
+        ],
+        [
+          0.1667,
+          0.73
+        ],
+        [
+          0.3333,
+          1.15
+        ],
+        [
+          0.5,
+          1.35
+        ],
+        [
+          0.6667,
+          0.96
+        ],
+        [
+          0.8333,
+          0.7
+        ],
+        [
+          1,
+          0.56
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-elastic-expressive",
+      "name": "elastic / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.384
+        ],
+        [
+          0.1667,
+          0.622
+        ],
+        [
+          0.3333,
+          1.21
+        ],
+        [
+          0.5,
+          1.49
+        ],
+        [
+          0.6667,
+          0.944
+        ],
+        [
+          0.8333,
+          0.58
+        ],
+        [
+          1,
+          0.384
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-elastic-dramatic",
+      "name": "elastic / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.252
+        ],
+        [
+          0.1667,
+          0.541
+        ],
+        [
+          0.3333,
+          1.255
+        ],
+        [
+          0.5,
+          1.595
+        ],
+        [
+          0.6667,
+          0.932
+        ],
+        [
+          0.8333,
+          0.49
+        ],
+        [
+          1,
+          0.252
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-elastic-full",
+      "name": "elastic / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.12
+        ],
+        [
+          0.1667,
+          0.46
+        ],
+        [
+          0.3333,
+          1.3
+        ],
+        [
+          0.5,
+          1.7
+        ],
+        [
+          0.6667,
+          0.92
+        ],
+        [
+          0.8333,
+          0.4
+        ],
+        [
+          1,
+          0.12
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-compression-restrained",
+      "name": "compression / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.766
+        ],
+        [
+          0.1667,
+          0.784
+        ],
+        [
+          0.3333,
+          0.844
+        ],
+        [
+          0.5,
+          1.24
+        ],
+        [
+          0.6667,
+          1.12
+        ],
+        [
+          0.8333,
+          0.844
+        ],
+        [
+          1,
+          0.745
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-compression-balanced",
+      "name": "compression / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.61
+        ],
+        [
+          0.1667,
+          0.64
+        ],
+        [
+          0.3333,
+          0.74
+        ],
+        [
+          0.5,
+          1.4
+        ],
+        [
+          0.6667,
+          1.2
+        ],
+        [
+          0.8333,
+          0.74
+        ],
+        [
+          1,
+          0.575
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-compression-expressive",
+      "name": "compression / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.454
+        ],
+        [
+          0.1667,
+          0.496
+        ],
+        [
+          0.3333,
+          0.636
+        ],
+        [
+          0.5,
+          1.56
+        ],
+        [
+          0.6667,
+          1.28
+        ],
+        [
+          0.8333,
+          0.636
+        ],
+        [
+          1,
+          0.405
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-compression-dramatic",
+      "name": "compression / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.337
+        ],
+        [
+          0.1667,
+          0.388
+        ],
+        [
+          0.3333,
+          0.558
+        ],
+        [
+          0.5,
+          1.68
+        ],
+        [
+          0.6667,
+          1.34
+        ],
+        [
+          0.8333,
+          0.558
+        ],
+        [
+          1,
+          0.2775
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-compression-full",
+      "name": "compression / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.22
+        ],
+        [
+          0.1667,
+          0.28
+        ],
+        [
+          0.3333,
+          0.48
+        ],
+        [
+          0.5,
+          1.8
+        ],
+        [
+          0.6667,
+          1.4
+        ],
+        [
+          0.8333,
+          0.48
+        ],
+        [
+          1,
+          0.15
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-shadow-arc-restrained",
+      "name": "shadow-arc / restrained",
+      "role": "exterior",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.844
+        ],
+        [
+          0.1667,
+          0.874
+        ],
+        [
+          0.3333,
+          0.964
+        ],
+        [
+          0.5,
+          1.06
+        ],
+        [
+          0.6667,
+          1.24
+        ],
+        [
+          0.8333,
+          1.105
+        ],
+        [
+          1,
+          0.865
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-shadow-arc-balanced",
+      "name": "shadow-arc / balanced",
+      "role": "exterior",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.74
+        ],
+        [
+          0.1667,
+          0.79
+        ],
+        [
+          0.3333,
+          0.94
+        ],
+        [
+          0.5,
+          1.1
+        ],
+        [
+          0.6667,
+          1.4
+        ],
+        [
+          0.8333,
+          1.175
+        ],
+        [
+          1,
+          0.775
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-shadow-arc-expressive",
+      "name": "shadow-arc / expressive",
+      "role": "exterior",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.636
+        ],
+        [
+          0.1667,
+          0.706
+        ],
+        [
+          0.3333,
+          0.916
+        ],
+        [
+          0.5,
+          1.14
+        ],
+        [
+          0.6667,
+          1.56
+        ],
+        [
+          0.8333,
+          1.245
+        ],
+        [
+          1,
+          0.685
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-shadow-arc-dramatic",
+      "name": "shadow-arc / dramatic",
+      "role": "exterior",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.558
+        ],
+        [
+          0.1667,
+          0.643
+        ],
+        [
+          0.3333,
+          0.898
+        ],
+        [
+          0.5,
+          1.17
+        ],
+        [
+          0.6667,
+          1.68
+        ],
+        [
+          0.8333,
+          1.2975
+        ],
+        [
+          1,
+          0.6175
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-shadow-arc-full",
+      "name": "shadow-arc / full",
+      "role": "exterior",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.48
+        ],
+        [
+          0.1667,
+          0.58
+        ],
+        [
+          0.3333,
+          0.88
+        ],
+        [
+          0.5,
+          1.2
+        ],
+        [
+          0.6667,
+          1.8
+        ],
+        [
+          0.8333,
+          1.35
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-double-taper-restrained",
+      "name": "double-taper / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.73
+        ],
+        [
+          0.1667,
+          0.82
+        ],
+        [
+          0.3333,
+          1.045
+        ],
+        [
+          0.5,
+          1.165
+        ],
+        [
+          0.6667,
+          1.045
+        ],
+        [
+          0.8333,
+          0.82
+        ],
+        [
+          1,
+          0.73
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-double-taper-balanced",
+      "name": "double-taper / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.55
+        ],
+        [
+          0.1667,
+          0.7
+        ],
+        [
+          0.3333,
+          1.075
+        ],
+        [
+          0.5,
+          1.275
+        ],
+        [
+          0.6667,
+          1.075
+        ],
+        [
+          0.8333,
+          0.7
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-double-taper-expressive",
+      "name": "double-taper / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.37
+        ],
+        [
+          0.1667,
+          0.58
+        ],
+        [
+          0.3333,
+          1.105
+        ],
+        [
+          0.5,
+          1.385
+        ],
+        [
+          0.6667,
+          1.105
+        ],
+        [
+          0.8333,
+          0.58
+        ],
+        [
+          1,
+          0.37
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-double-taper-dramatic",
+      "name": "double-taper / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.235
+        ],
+        [
+          0.1667,
+          0.49
+        ],
+        [
+          0.3333,
+          1.1275
+        ],
+        [
+          0.5,
+          1.4675
+        ],
+        [
+          0.6667,
+          1.1275
+        ],
+        [
+          0.8333,
+          0.49
+        ],
+        [
+          1,
+          0.235
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-double-taper-full",
+      "name": "double-taper / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.1
+        ],
+        [
+          0.1667,
+          0.4
+        ],
+        [
+          0.3333,
+          1.15
+        ],
+        [
+          0.5,
+          1.55
+        ],
+        [
+          0.6667,
+          1.15
+        ],
+        [
+          0.8333,
+          0.4
+        ],
+        [
+          1,
+          0.1
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-alternating-restrained",
+      "name": "alternating / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.772
+        ],
+        [
+          0.1667,
+          1.12
+        ],
+        [
+          0.3333,
+          0.856
+        ],
+        [
+          0.5,
+          1.18
+        ],
+        [
+          0.6667,
+          0.874
+        ],
+        [
+          0.8333,
+          1.09
+        ],
+        [
+          1,
+          0.772
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-alternating-balanced",
+      "name": "alternating / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.62
+        ],
+        [
+          0.1667,
+          1.2
+        ],
+        [
+          0.3333,
+          0.76
+        ],
+        [
+          0.5,
+          1.3
+        ],
+        [
+          0.6667,
+          0.79
+        ],
+        [
+          0.8333,
+          1.15
+        ],
+        [
+          1,
+          0.62
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-alternating-expressive",
+      "name": "alternating / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.468
+        ],
+        [
+          0.1667,
+          1.28
+        ],
+        [
+          0.3333,
+          0.664
+        ],
+        [
+          0.5,
+          1.42
+        ],
+        [
+          0.6667,
+          0.706
+        ],
+        [
+          0.8333,
+          1.21
+        ],
+        [
+          1,
+          0.468
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-alternating-dramatic",
+      "name": "alternating / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.354
+        ],
+        [
+          0.1667,
+          1.34
+        ],
+        [
+          0.3333,
+          0.592
+        ],
+        [
+          0.5,
+          1.51
+        ],
+        [
+          0.6667,
+          0.643
+        ],
+        [
+          0.8333,
+          1.255
+        ],
+        [
+          1,
+          0.354
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-alternating-full",
+      "name": "alternating / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.24
+        ],
+        [
+          0.1667,
+          1.4
+        ],
+        [
+          0.3333,
+          0.52
+        ],
+        [
+          0.5,
+          1.6
+        ],
+        [
+          0.6667,
+          0.58
+        ],
+        [
+          0.8333,
+          1.3
+        ],
+        [
+          1,
+          0.24
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-whip-restrained",
+      "name": "whip / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          1.225
+        ],
+        [
+          0.1667,
+          1.15
+        ],
+        [
+          0.3333,
+          1.015
+        ],
+        [
+          0.5,
+          0.904
+        ],
+        [
+          0.6667,
+          0.796
+        ],
+        [
+          0.8333,
+          0.736
+        ],
+        [
+          1,
+          0.712
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-whip-balanced",
+      "name": "whip / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          1.375
+        ],
+        [
+          0.1667,
+          1.25
+        ],
+        [
+          0.3333,
+          1.025
+        ],
+        [
+          0.5,
+          0.84
+        ],
+        [
+          0.6667,
+          0.66
+        ],
+        [
+          0.8333,
+          0.56
+        ],
+        [
+          1,
+          0.52
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-whip-expressive",
+      "name": "whip / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          1.525
+        ],
+        [
+          0.1667,
+          1.35
+        ],
+        [
+          0.3333,
+          1.035
+        ],
+        [
+          0.5,
+          0.776
+        ],
+        [
+          0.6667,
+          0.524
+        ],
+        [
+          0.8333,
+          0.384
+        ],
+        [
+          1,
+          0.328
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-whip-dramatic",
+      "name": "whip / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          1.6375
+        ],
+        [
+          0.1667,
+          1.425
+        ],
+        [
+          0.3333,
+          1.0425
+        ],
+        [
+          0.5,
+          0.728
+        ],
+        [
+          0.6667,
+          0.422
+        ],
+        [
+          0.8333,
+          0.252
+        ],
+        [
+          1,
+          0.184
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-whip-full",
+      "name": "whip / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          1.75
+        ],
+        [
+          0.1667,
+          1.5
+        ],
+        [
+          0.3333,
+          1.05
+        ],
+        [
+          0.5,
+          0.68
+        ],
+        [
+          0.6667,
+          0.32
+        ],
+        [
+          0.8333,
+          0.12
+        ],
+        [
+          1,
+          0.04
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-mechanical-restrained",
+      "name": "mechanical / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.925
+        ],
+        [
+          0.1667,
+          0.925
+        ],
+        [
+          0.3333,
+          0.94
+        ],
+        [
+          0.5,
+          1.135
+        ],
+        [
+          0.6667,
+          1.135
+        ],
+        [
+          0.8333,
+          0.94
+        ],
+        [
+          1,
+          0.925
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-mechanical-balanced",
+      "name": "mechanical / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.875
+        ],
+        [
+          0.1667,
+          0.875
+        ],
+        [
+          0.3333,
+          0.9
+        ],
+        [
+          0.5,
+          1.225
+        ],
+        [
+          0.6667,
+          1.225
+        ],
+        [
+          0.8333,
+          0.9
+        ],
+        [
+          1,
+          0.875
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-mechanical-expressive",
+      "name": "mechanical / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.825
+        ],
+        [
+          0.1667,
+          0.825
+        ],
+        [
+          0.3333,
+          0.86
+        ],
+        [
+          0.5,
+          1.315
+        ],
+        [
+          0.6667,
+          1.315
+        ],
+        [
+          0.8333,
+          0.86
+        ],
+        [
+          1,
+          0.825
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-mechanical-dramatic",
+      "name": "mechanical / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.7875
+        ],
+        [
+          0.1667,
+          0.7875
+        ],
+        [
+          0.3333,
+          0.83
+        ],
+        [
+          0.5,
+          1.3825
+        ],
+        [
+          0.6667,
+          1.3825
+        ],
+        [
+          0.8333,
+          0.83
+        ],
+        [
+          1,
+          0.7875
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-mechanical-full",
+      "name": "mechanical / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.75
+        ],
+        [
+          0.1667,
+          0.75
+        ],
+        [
+          0.3333,
+          0.8
+        ],
+        [
+          0.5,
+          1.45
+        ],
+        [
+          0.6667,
+          1.45
+        ],
+        [
+          0.8333,
+          0.8
+        ],
+        [
+          1,
+          0.75
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-organic-restrained",
+      "name": "organic / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.754
+        ],
+        [
+          0.1667,
+          0.925
+        ],
+        [
+          0.3333,
+          1.15
+        ],
+        [
+          0.5,
+          0.94
+        ],
+        [
+          0.6667,
+          1.12
+        ],
+        [
+          0.8333,
+          0.916
+        ],
+        [
+          1,
+          0.754
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-organic-balanced",
+      "name": "organic / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.59
+        ],
+        [
+          0.1667,
+          0.875
+        ],
+        [
+          0.3333,
+          1.25
+        ],
+        [
+          0.5,
+          0.9
+        ],
+        [
+          0.6667,
+          1.2
+        ],
+        [
+          0.8333,
+          0.86
+        ],
+        [
+          1,
+          0.59
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-organic-expressive",
+      "name": "organic / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.426
+        ],
+        [
+          0.1667,
+          0.825
+        ],
+        [
+          0.3333,
+          1.35
+        ],
+        [
+          0.5,
+          0.86
+        ],
+        [
+          0.6667,
+          1.28
+        ],
+        [
+          0.8333,
+          0.804
+        ],
+        [
+          1,
+          0.426
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-organic-dramatic",
+      "name": "organic / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.303
+        ],
+        [
+          0.1667,
+          0.7875
+        ],
+        [
+          0.3333,
+          1.425
+        ],
+        [
+          0.5,
+          0.83
+        ],
+        [
+          0.6667,
+          1.34
+        ],
+        [
+          0.8333,
+          0.762
+        ],
+        [
+          1,
+          0.303
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-organic-full",
+      "name": "organic / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.18
+        ],
+        [
+          0.1667,
+          0.75
+        ],
+        [
+          0.3333,
+          1.5
+        ],
+        [
+          0.5,
+          0.8
+        ],
+        [
+          0.6667,
+          1.4
+        ],
+        [
+          0.8333,
+          0.72
+        ],
+        [
+          1,
+          0.18
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-light-facing-restrained",
+      "name": "light-facing / restrained",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.85
+        ],
+        [
+          0.1667,
+          0.835
+        ],
+        [
+          0.3333,
+          0.778
+        ],
+        [
+          0.5,
+          0.775
+        ],
+        [
+          0.6667,
+          0.814
+        ],
+        [
+          0.8333,
+          0.874
+        ],
+        [
+          1,
+          0.91
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-light-facing-balanced",
+      "name": "light-facing / balanced",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.75
+        ],
+        [
+          0.1667,
+          0.725
+        ],
+        [
+          0.3333,
+          0.63
+        ],
+        [
+          0.5,
+          0.625
+        ],
+        [
+          0.6667,
+          0.69
+        ],
+        [
+          0.8333,
+          0.79
+        ],
+        [
+          1,
+          0.85
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-light-facing-expressive",
+      "name": "light-facing / expressive",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.65
+        ],
+        [
+          0.1667,
+          0.615
+        ],
+        [
+          0.3333,
+          0.482
+        ],
+        [
+          0.5,
+          0.475
+        ],
+        [
+          0.6667,
+          0.566
+        ],
+        [
+          0.8333,
+          0.706
+        ],
+        [
+          1,
+          0.79
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-light-facing-dramatic",
+      "name": "light-facing / dramatic",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.575
+        ],
+        [
+          0.1667,
+          0.5325
+        ],
+        [
+          0.3333,
+          0.371
+        ],
+        [
+          0.5,
+          0.3625
+        ],
+        [
+          0.6667,
+          0.473
+        ],
+        [
+          0.8333,
+          0.643
+        ],
+        [
+          1,
+          0.745
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-light-facing-full",
+      "name": "light-facing / full",
+      "role": "structural",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.5
+        ],
+        [
+          0.1667,
+          0.45
+        ],
+        [
+          0.3333,
+          0.26
+        ],
+        [
+          0.5,
+          0.25
+        ],
+        [
+          0.6667,
+          0.38
+        ],
+        [
+          0.8333,
+          0.58
+        ],
+        [
+          1,
+          0.7
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-fine-detail-restrained",
+      "name": "fine-detail / restrained",
+      "role": "detail",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.724
+        ],
+        [
+          0.1667,
+          0.79
+        ],
+        [
+          0.3333,
+          0.94
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          0.6667,
+          0.94
+        ],
+        [
+          0.8333,
+          0.79
+        ],
+        [
+          1,
+          0.724
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-fine-detail-balanced",
+      "name": "fine-detail / balanced",
+      "role": "detail",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.54
+        ],
+        [
+          0.1667,
+          0.65
+        ],
+        [
+          0.3333,
+          0.9
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          0.6667,
+          0.9
+        ],
+        [
+          0.8333,
+          0.65
+        ],
+        [
+          1,
+          0.54
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-fine-detail-expressive",
+      "name": "fine-detail / expressive",
+      "role": "detail",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.356
+        ],
+        [
+          0.1667,
+          0.51
+        ],
+        [
+          0.3333,
+          0.86
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          0.6667,
+          0.86
+        ],
+        [
+          0.8333,
+          0.51
+        ],
+        [
+          1,
+          0.356
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-fine-detail-dramatic",
+      "name": "fine-detail / dramatic",
+      "role": "detail",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.218
+        ],
+        [
+          0.1667,
+          0.405
+        ],
+        [
+          0.3333,
+          0.83
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          0.6667,
+          0.83
+        ],
+        [
+          0.8333,
+          0.405
+        ],
+        [
+          1,
+          0.218
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    },
+    {
+      "id": "IK-LW-fine-detail-full",
+      "name": "fine-detail / full",
+      "role": "detail",
+      "units": "nominal-width multiplier",
+      "interpolation": "monotone cubic",
+      "closed": false,
+      "points": [
+        [
+          0,
+          0.08
+        ],
+        [
+          0.1667,
+          0.3
+        ],
+        [
+          0.3333,
+          0.8
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          0.6667,
+          0.8
+        ],
+        [
+          0.8333,
+          0.3
+        ],
+        [
+          1,
+          0.08
+        ]
+      ],
+      "note": "Open contour profile. Closed contours require periodic profile; do not taper at seam."
+    }
+  ]
+}

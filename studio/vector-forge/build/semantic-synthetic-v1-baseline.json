@@ -1,0 +1,790 @@
+{
+  "version": 1,
+  "fixtureSHA256": "a4771f8e15125b174b0e21fada124115904633cca405ab2e23f3d7f66cb30ffa",
+  "engineSHA256": "77ed0b9f678cbdb7bea6568f0f97778036be92fc20ad51ab7441fdb4fad6caae",
+  "settings": {
+    "threshold": 0.7,
+    "maxGroups": 64,
+    "methods": [
+      "complete-link",
+      "multi-scale"
+    ]
+  },
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64",
+    "chromium": "134.0.6998.35"
+  },
+  "scope": "Public authored synthetic regression, not independent blind holdout; never tune against evaluation family results. Future fixture edits require a new version. No private corpus.",
+  "groups": {
+    "development": {
+      "complete-link": {
+        "cases": 3,
+        "all": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1,
+          "recall": 0.4666666666666667,
+          "f1": 0.6363636363636364
+        },
+        "supported": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1,
+          "recall": 0.4666666666666667,
+          "f1": 0.6363636363636364
+        },
+        "shapes": 13,
+        "measured": 13,
+        "eligible": 13,
+        "excluded": 0,
+        "protected": 0,
+        "degenerate": 0,
+        "assigned": 11,
+        "proposedGroups": 5,
+        "truthGroups": 4,
+        "exactGroups": 2,
+        "criticalFalsePairs": 0,
+        "criticalPairs": 2,
+        "ambiguous": 3,
+        "omittedGroups": 0,
+        "annotatedNestedSubtrees": 2,
+        "exactNestedMemberSets": 1,
+        "hierarchyEdges": null,
+        "families": [
+          {
+            "family": "separated-badges",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.1999999999825377
+            }
+          },
+          {
+            "family": "fragment-chain",
+            "all": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 2
+            },
+            "supported": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 2
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 2,
+            "proposedGroups": 1,
+            "truthGroups": 1,
+            "exactGroups": 0,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 1,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "nested-emblem",
+            "all": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 6
+            },
+            "supported": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 6
+            },
+            "shapes": 5,
+            "measured": 5,
+            "eligible": 5,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 5,
+            "proposedGroups": 2,
+            "truthGroups": 1,
+            "exactGroups": 0,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 0,
+            "ambiguous": 2,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 2,
+            "exactNestedMemberSets": 1,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.1999999999825377
+            }
+          }
+        ]
+      },
+      "multi-scale": {
+        "cases": 3,
+        "all": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 6,
+          "precision": 1,
+          "recall": 0.6,
+          "f1": 0.75
+        },
+        "supported": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 6,
+          "precision": 1,
+          "recall": 0.6,
+          "f1": 0.75
+        },
+        "shapes": 13,
+        "measured": 13,
+        "eligible": 13,
+        "excluded": 0,
+        "protected": 0,
+        "degenerate": 0,
+        "assigned": 12,
+        "proposedGroups": 5,
+        "truthGroups": 4,
+        "exactGroups": 3,
+        "criticalFalsePairs": 0,
+        "criticalPairs": 2,
+        "ambiguous": 2,
+        "omittedGroups": 0,
+        "annotatedNestedSubtrees": 2,
+        "exactNestedMemberSets": 1,
+        "hierarchyEdges": null,
+        "families": [
+          {
+            "family": "separated-badges",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "fragment-chain",
+            "all": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 3,
+            "proposedGroups": 1,
+            "truthGroups": 1,
+            "exactGroups": 1,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.20000000001164153
+            }
+          },
+          {
+            "family": "nested-emblem",
+            "all": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 6
+            },
+            "supported": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 6
+            },
+            "shapes": 5,
+            "measured": 5,
+            "eligible": 5,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 5,
+            "proposedGroups": 2,
+            "truthGroups": 1,
+            "exactGroups": 0,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 0,
+            "ambiguous": 2,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 2,
+            "exactNestedMemberSets": 1,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.20000000001164153
+            }
+          }
+        ]
+      }
+    },
+    "evaluation": {
+      "complete-link": {
+        "cases": 6,
+        "all": {
+          "tp": 14,
+          "fp": 3,
+          "fn": 11,
+          "precision": 0.8235294117647058,
+          "recall": 0.56,
+          "f1": 0.6666666666666666
+        },
+        "supported": {
+          "tp": 14,
+          "fp": 3,
+          "fn": 2,
+          "precision": 0.8235294117647058,
+          "recall": 0.875,
+          "f1": 0.8484848484848485
+        },
+        "shapes": 32,
+        "measured": 29,
+        "eligible": 27,
+        "excluded": 3,
+        "protected": 1,
+        "degenerate": 1,
+        "assigned": 26,
+        "proposedGroups": 12,
+        "truthGroups": 12,
+        "exactGroups": 9,
+        "criticalFalsePairs": 1,
+        "criticalPairs": 11,
+        "ambiguous": 2,
+        "omittedGroups": 0,
+        "annotatedNestedSubtrees": 0,
+        "exactNestedMemberSets": 0,
+        "hierarchyEdges": null,
+        "families": [
+          {
+            "family": "adjacent-tiles",
+            "all": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 6,
+            "measured": 6,
+            "eligible": 6,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 6,
+            "proposedGroups": 3,
+            "truthGroups": 3,
+            "exactGroups": 3,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.20000000001164153
+            }
+          },
+          {
+            "family": "occluded-siblings",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "distant-part",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 2
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 2
+            },
+            "shapes": 5,
+            "measured": 5,
+            "eligible": 5,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 1,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "backdrop-and-roles",
+            "all": {
+              "tp": 4,
+              "fp": 3,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 4,
+              "fp": 3,
+              "fn": 0
+            },
+            "shapes": 6,
+            "measured": 6,
+            "eligible": 6,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 6,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 1,
+            "criticalFalsePairs": 1,
+            "criticalPairs": 3,
+            "ambiguous": 2,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.20000000001164153
+            }
+          },
+          {
+            "family": "transformed-capsules",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "mask-hidden-owned-degenerate",
+            "all": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 9
+            },
+            "supported": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 7,
+            "measured": 4,
+            "eligible": 2,
+            "excluded": 3,
+            "protected": 1,
+            "degenerate": 1,
+            "assigned": 2,
+            "proposedGroups": 1,
+            "truthGroups": 1,
+            "exactGroups": 0,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          }
+        ]
+      },
+      "multi-scale": {
+        "cases": 6,
+        "all": {
+          "tp": 14,
+          "fp": 3,
+          "fn": 11,
+          "precision": 0.8235294117647058,
+          "recall": 0.56,
+          "f1": 0.6666666666666666
+        },
+        "supported": {
+          "tp": 14,
+          "fp": 3,
+          "fn": 2,
+          "precision": 0.8235294117647058,
+          "recall": 0.875,
+          "f1": 0.8484848484848485
+        },
+        "shapes": 32,
+        "measured": 29,
+        "eligible": 27,
+        "excluded": 3,
+        "protected": 1,
+        "degenerate": 1,
+        "assigned": 26,
+        "proposedGroups": 12,
+        "truthGroups": 12,
+        "exactGroups": 9,
+        "criticalFalsePairs": 1,
+        "criticalPairs": 11,
+        "ambiguous": 2,
+        "omittedGroups": 0,
+        "annotatedNestedSubtrees": 0,
+        "exactNestedMemberSets": 0,
+        "hierarchyEdges": null,
+        "families": [
+          {
+            "family": "adjacent-tiles",
+            "all": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 6,
+            "measured": 6,
+            "eligible": 6,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 6,
+            "proposedGroups": 3,
+            "truthGroups": 3,
+            "exactGroups": 3,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "occluded-siblings",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "distant-part",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 2
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 2
+            },
+            "shapes": 5,
+            "measured": 5,
+            "eligible": 5,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 1,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "backdrop-and-roles",
+            "all": {
+              "tp": 4,
+              "fp": 3,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 4,
+              "fp": 3,
+              "fn": 0
+            },
+            "shapes": 6,
+            "measured": 6,
+            "eligible": 6,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 6,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 1,
+            "criticalFalsePairs": 1,
+            "criticalPairs": 3,
+            "ambiguous": 2,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.10000000000582077,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "transformed-capsules",
+            "all": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "supported": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 4,
+            "measured": 4,
+            "eligible": 4,
+            "excluded": 0,
+            "protected": 0,
+            "degenerate": 0,
+            "assigned": 4,
+            "proposedGroups": 2,
+            "truthGroups": 2,
+            "exactGroups": 2,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 1,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0.09999999997671694,
+              "max": 0.10000000000582077
+            }
+          },
+          {
+            "family": "mask-hidden-owned-degenerate",
+            "all": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 9
+            },
+            "supported": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 0
+            },
+            "shapes": 7,
+            "measured": 4,
+            "eligible": 2,
+            "excluded": 3,
+            "protected": 1,
+            "degenerate": 1,
+            "assigned": 2,
+            "proposedGroups": 1,
+            "truthGroups": 1,
+            "exactGroups": 0,
+            "criticalFalsePairs": 0,
+            "criticalPairs": 2,
+            "ambiguous": 0,
+            "omittedGroups": 0,
+            "annotatedNestedSubtrees": 0,
+            "exactNestedMemberSets": 0,
+            "hierarchyEdges": null,
+            "timingMs": {
+              "median": 0,
+              "max": 0
+            }
+          }
+        ]
+      }
+    }
+  }
+}

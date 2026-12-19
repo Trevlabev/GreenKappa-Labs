@@ -1,0 +1,587 @@
+{
+  "version": 1,
+  "scope": "Public authored synthetic regression, not independent blind holdout; never tune against evaluation family results. Future fixture edits require a new version. No private corpus.",
+  "settings": {
+    "threshold": 0.7,
+    "maxGroups": 64,
+    "methods": [
+      "complete-link",
+      "multi-scale"
+    ]
+  },
+  "cases": [
+    {
+      "family": "separated-badges",
+      "split": "development",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          3,
+          3,
+          14,
+          14
+        ],
+        [
+          "rect",
+          60,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          63,
+          3,
+          14,
+          14
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "family": "fragment-chain",
+      "split": "development",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          10,
+          10
+        ],
+        [
+          "rect",
+          4,
+          0,
+          10,
+          10
+        ],
+        [
+          "rect",
+          7,
+          0,
+          10,
+          10
+        ],
+        [
+          "rect",
+          30,
+          0,
+          10,
+          10
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "critical": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "family": "nested-emblem",
+      "split": "development",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          40,
+          40
+        ],
+        [
+          "rect",
+          4,
+          4,
+          15,
+          15
+        ],
+        [
+          "rect",
+          6,
+          6,
+          10,
+          10
+        ],
+        [
+          "rect",
+          21,
+          21,
+          15,
+          15
+        ],
+        [
+          "rect",
+          23,
+          23,
+          10,
+          10
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "subtrees": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "critical": []
+    },
+    {
+      "family": "adjacent-tiles",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          2,
+          2,
+          16,
+          16
+        ],
+        [
+          "rect",
+          20,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          22,
+          2,
+          16,
+          16
+        ],
+        [
+          "rect",
+          40,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          42,
+          2,
+          16,
+          16
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          2
+        ],
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    {
+      "family": "occluded-siblings",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          32,
+          24
+        ],
+        [
+          "rect",
+          4,
+          4,
+          22,
+          16
+        ],
+        [
+          "rect",
+          18,
+          1,
+          30,
+          24
+        ],
+        [
+          "rect",
+          22,
+          5,
+          22,
+          16
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "family": "distant-part",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          15,
+          15
+        ],
+        [
+          "rect",
+          3,
+          3,
+          9,
+          9
+        ],
+        [
+          "rect",
+          55,
+          0,
+          12,
+          12
+        ],
+        [
+          "rect",
+          30,
+          25,
+          18,
+          18
+        ],
+        [
+          "rect",
+          32,
+          27,
+          14,
+          14
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "critical": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "family": "backdrop-and-roles",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          -2,
+          -2,
+          64,
+          44,
+          "#111111"
+        ],
+        [
+          "rect",
+          0,
+          0,
+          24,
+          36,
+          "#151515"
+        ],
+        [
+          "rect",
+          2,
+          2,
+          20,
+          32,
+          "#aa4444"
+        ],
+        [
+          "rect",
+          6,
+          20,
+          16,
+          14,
+          "#553333"
+        ],
+        [
+          "rect",
+          34,
+          0,
+          24,
+          36,
+          "#151515"
+        ],
+        [
+          "rect",
+          36,
+          2,
+          20,
+          32,
+          "#aa4444"
+        ]
+      ],
+      "truth": [
+        [
+          0
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "family": "transformed-capsules",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          10,
+          10,
+          20,
+          10,
+          "#aa4444",
+          "translate(10 10) rotate(90)"
+        ],
+        [
+          "rect",
+          11,
+          11,
+          18,
+          8,
+          "#aa4444",
+          "translate(10 10) rotate(90)"
+        ],
+        [
+          "rect",
+          45,
+          20,
+          10,
+          20
+        ],
+        [
+          "rect",
+          46,
+          21,
+          8,
+          18
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "family": "mask-hidden-owned-degenerate",
+      "split": "evaluation",
+      "shapes": [
+        [
+          "rect",
+          0,
+          0,
+          20,
+          20
+        ],
+        [
+          "rect",
+          2,
+          2,
+          16,
+          16
+        ],
+        [
+          "rect",
+          4,
+          4,
+          12,
+          12,
+          "#aa4444",
+          "",
+          "clipped-masked-filtered"
+        ],
+        [
+          "rect",
+          6,
+          6,
+          8,
+          8,
+          "#aa4444",
+          "",
+          "hidden"
+        ],
+        [
+          "rect",
+          30,
+          0,
+          20,
+          20,
+          "#aa4444",
+          "",
+          "generated"
+        ],
+        [
+          "line",
+          2,
+          2,
+          0,
+          10
+        ],
+        [
+          "rect",
+          45,
+          0,
+          20,
+          20,
+          "#aa4444",
+          "",
+          "protected"
+        ]
+      ],
+      "truth": [
+        [
+          0,
+          1,
+          2,
+          3,
+          5
+        ],
+        [
+          4
+        ],
+        [
+          6
+        ]
+      ],
+      "critical": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    }
+  ]
+}

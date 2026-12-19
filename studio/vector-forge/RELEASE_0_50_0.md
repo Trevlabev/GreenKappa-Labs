@@ -1,0 +1,5 @@
+# INKLITH Lite 0.50.0 — Integrated Creative Environment candidate
+
+Consolidates remaining layer interaction increments into a single release candidate as requested. Full-source vector/raster thumbnails, explicit canvas layer picker with browser-reported overlap choices, and active-plus-marked whole-layer transforms reuse existing source IDs and affine engine. Transformed vector groups accept new artboard-space strokes via inverse parent compensation; masked/clipped group drawing remains unsupported. Preview source excludes procedural effects; raster hit testing is rectangle-based, and browser hit lists may not include occluded shapes. Locked, hidden or externally dependent layers are refused rather than silently transformed. Existing document and consent boundaries retained. Regression tests added; qualification and real-device acceptance pending. No new branches or paid requests.
+
+Qualification correction: supply picker and whole-layer scope to extracted navigation harness and import affine helpers. Verify actual thumbnail Blob via test-only capture without changing application CSP. Existing tests preserved.

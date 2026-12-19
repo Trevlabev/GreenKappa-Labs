@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {lineWeightProfile,variableOutline,extractLinework} from "../linework.mjs";
+const points=[[0,0],[20,0],[40,0],[60,0]];
+test("arc-length taper has precise tips and nominal center",()=>{const p=lineWeightProfile(points,4,{variance:0,taperLength:.25,tipRatio:.2});assert.ok(Math.abs(p.widths[0]-.8)<1e-8);assert.ok(Math.abs(p.widths.at(-1)-.8)<1e-8);assert.equal(Math.max(...p.widths),4);});
+test("continuous contrast modulation is independent of taper",()=>{const p=lineWeightProfile(points,4,{variance:.65,directional:0,taperLength:0},p=>p[0]/30-1);assert.ok(Math.max(...p.widths)/Math.min(...p.widths)>3);assert.ok(p.widths.every(v=>v>0&&Number.isFinite(v)));});
+test("closed rings do not taper at the seam",()=>{const pts=Array.from({length:32},(_,i)=>[20+10*Math.cos(i*Math.PI/16),20+10*Math.sin(i*Math.PI/16)]),p=lineWeightProfile(pts,3,{variance:0,taperLength:.4,tipRatio:.1},()=>0,true);assert.ok(p.widths.every(x=>Math.abs(x-3)<1e-8));assert.equal((variableOutline(p).match(/M/g)||[]).length,2);});
+function sample(){const rgba=new Uint8ClampedArray(64*64*4);for(let y=10;y<54;y++)for(let x=10;x<54;x++){if(x>=27&&x<37&&y>=27&&y<37)continue;rgba.set(x<32?[10,40,75,255]:[230,140,25,255],(y*64+x)*4);}return rgba;}
+test("all sampled extraction modes remain available",()=>{for(const mode of ["contour","structural","full","tattoo","ink"]){const o=extractLinework(sample(),64,64,{mode,background:"alpha",strokeStyle:"adaptive",variance:.65,inkThreshold:80});assert.ok(o.paths.length);assert.ok(o.paths.every(p=>!p.d.includes("NaN")&&!p.d.includes("Infinity")));}});
+test("adaptive exterior and hole boundaries become filled compound outlines",()=>{const o=extractLinework(sample(),64,64,{mode:"contour",background:"alpha",strokeStyle:"adaptive"});assert.equal(o.paths.length,2);assert.ok(o.paths.every(p=>p.fill==="#000000"&&(p.d.match(/M/g)||[]).length===2));});
+test("role-specific zero variance removes adaptive width modulation",()=>{const opts={mode:"contour",background:"alpha",strokeStyle:"adaptive",variance:.9,outerVariance:0};assert.deepEqual(extractLinework(sample(),64,64,opts),extractLinework(sample(),64,64,{...opts,variance:0}));});

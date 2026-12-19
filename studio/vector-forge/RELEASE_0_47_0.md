@@ -1,0 +1,3 @@
+# INKLITH Lite 0.47.0 — Secondary layer marks
+
+Right-swipe, Shift-click or Mark layers mode marks independent native drawing layers and top-level raster paint layers without changing the active target or component selection. Clear marks or promote a marked layer with normal selection. Hide/Show marked is a single undoable visibility command, rejects locked or unsupported dependencies. Marks are session-local and pruned on project or layer changes. Added pure and vector browser regression. Raster integration acceptance, composite thumbnails and whole-layer transformations remain separate. Main-only qualification pending.

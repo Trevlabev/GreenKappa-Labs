@@ -1,0 +1,136 @@
+// Shared navigation behaviour for the illustration and Motion Studio interfaces.
+const $=(selector,root=document)=>root.querySelector(selector);
+const all=(selector,root=document)=>Array.from(root.querySelectorAll(selector));
+const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility!=="hidden";
+const label=el=>el?.getAttribute("aria-label")||el?.textContent.trim()||"";
+const button=(text,handler)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=handler;return b;};
+const motion=!!$("#motion-workspaces");
+const sectionNames={
+ library:["Projects","Open, import or recover artwork."],studio:["Illustration","Draw, select and organize artwork."],
+ color:["Color","Palettes and color adjustments."],materials:["Materials","Surface effects and assets."],
+ ai:["Director","Create or review a proposal."],body:["Body Studio","Place artwork on anatomy or a photo."],
+ production:["Production","Check size, print and export."],
+ direct:["Quick motion","Choose artwork and a starting motion. Direct."],choreo:["Timeline","Edit tracks and timing. Choreograph."],
+ perform:["Record a move","Record your drag and edit a route. Perform."],relationships:["Link layers","Set parent and follower relationships."],
+ transform:["Transform","Adjust position, scale and rotation."],camera:["Camera","Frame the artwork and preview."],
+ export:["Export","Render and deliver your animation."],advanced:["Advanced","Open detailed motion and keyframe controls."]
+};
+if(motion)for(const d of all("main aside details"))d.dataset.menuCollapse="";
+const entry=$("#studio-menu-open");
+const dialog=$("#studio-menu-dialog");
+const motionFiles=$("#motion-file-menu");
+if(motionFiles){
+ const closeFiles=(restore=false)=>{
+  if(!motionFiles.open)return;
+  motionFiles.open=false;
+  if(restore)$(":scope > summary",motionFiles)?.focus();
+ };
+ document.addEventListener("pointerdown",event=>{
+  if(!motionFiles.contains(event.target))closeFiles();
+ });
+ motionFiles.addEventListener("click",event=>{
+  if(event.target instanceof HTMLElement&&event.target.closest("button:not(:disabled)"))closeFiles(true);
+ });
+ $("#scene-file")?.addEventListener("change",()=>closeFiles(true));
+}
+// Keep dropdowns inside the visible screen even when toolbar placement/layout changes.
+let alignFrame=0;
+function alignOpenMenus(){
+ cancelAnimationFrame(alignFrame);
+ alignFrame=requestAnimationFrame(()=>{
+  const viewport=window.visualViewport,left=(viewport?.offsetLeft||0)+8;
+  const width=Math.min(viewport?.width||Infinity,document.documentElement.clientWidth);
+  const right=Math.max(left,(viewport?.offsetLeft||0)+width-8);
+  for(const pop of all(".experience-menu[open] > .experience-pop,#motion-file-menu[open] > .motion-file-panel")){
+   if(!visible(pop))continue;
+   pop.style.setProperty("--studio-menu-safe-width",Math.max(1,right-left)+"px");
+   pop.style.setProperty("--studio-menu-shift","0px");
+   const r=pop.getBoundingClientRect();
+   const shift=r.left<left?left-r.left:r.right>right?right-r.right:0;
+   pop.style.setProperty("--studio-menu-shift",Math.round(shift*100)/100+"px");
+  }
+ });
+}
+document.addEventListener("toggle",event=>{
+ if(event.target instanceof HTMLElement&&event.target.matches(".experience-menu,#motion-file-menu"))alignOpenMenus();
+},true);
+window.addEventListener("resize",alignOpenMenus,{passive:true});
+window.visualViewport?.addEventListener("resize",alignOpenMenus,{passive:true});
+window.visualViewport?.addEventListener("scroll",alignOpenMenus,{passive:true});
+function focusWorkspace(b){
+ b.click();
+ const panel=!motion&&$(`[data-panel="${CSS.escape(document.body.dataset.activePanel||"")}"]`);
+ const heading=panel?all("h1,h2,h3",panel).find(visible):null;
+ const target=heading||$("#studio-preview-anchor");
+ if(target){target.setAttribute("tabindex","-1");target.focus();}
+}
+if(entry&&dialog){
+ const results=$("#studio-menu-results"),search=$("#studio-menu-search"),message=$("#studio-menu-message");
+ const groups=()=> {
+  const routeNav=motion?$("#motion-workspaces"):$(".workspaces");
+  const routes=all("button[data-workspace]",routeNav).filter(b=>!b.disabled).map(b=>{
+   const title=sectionNames[b.dataset.workspace]?.[0]??label(b);
+   return {title,detail:sectionNames[b.dataset.workspace]?.[1]??"",current:b.getAttribute("aria-pressed")==="true",run(){focusWorkspace(b);}};
+  });
+  const rail=motion?$("main aside"):$("#studio-inspector");
+  const tabs=motion?[]:all('.tabs button[data-tab]',rail).filter(visible).map(b=>({title:label(b),detail:"",current:b.getAttribute("aria-pressed")==="true",run(){focusWorkspace(b);}}));
+  const sectionRoot=motion?rail:$(`[data-panel="${CSS.escape(document.body.dataset.activePanel||"")}"]`,rail);
+  const sections=sectionRoot?all("details > summary",sectionRoot).filter(el=>visible(el)&&label(el)).map(el=>({
+   title:label(el),detail:"In the current panel",run(){el.closest("details").open=true;el.focus();}
+  })):[];
+  const files=motion&&$("#motion-file-menu > summary");
+  const project=files?[{title:"Project files",detail:"Open a motion scene to resume, or save a scene, PNG frame, or source ZIP.",run(){files.parentElement.open=true;files.focus();}}]:[];
+  return [["Workspaces",routes],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections]];
+ };
+ function refresh(){
+  const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);let count=0;
+  const body=document.createDocumentFragment();
+  for(const [title,items] of groups()){
+   const matches=items.filter(x=>terms.every(t=>(x.title+" "+x.detail).toLocaleLowerCase().includes(t)));
+   if(!matches.length)continue;
+   const group=document.createElement("section"),heading=document.createElement("h3");heading.textContent=title;group.append(heading);
+   const choices=document.createElement("ul");
+   for(const item of matches){
+    const row=document.createElement("li"),b=button(item.title,()=>{dialog.close();item.run();});b.className="studio-menu-choice";b.setAttribute("aria-label",item.title);
+    if(item.current)b.setAttribute("aria-current","page");
+    if(item.detail){const desc=document.createElement("small");desc.textContent=item.detail;desc.id="studio-menu-choice-"+count;b.setAttribute("aria-describedby",desc.id);b.append(desc);}
+    row.append(b);choices.append(row);count++;
+   }
+   group.append(choices);body.append(group);
+  }
+  results.replaceChildren(body);message.textContent=count?(count===1?"1 destination":count+" destinations"):"No matches. Try a workspace name, like Color.";
+ }
+ entry.onclick=()=>{if(motionFiles)motionFiles.open=false;search.value="";refresh();dialog.showModal();search.focus();};
+ search.oninput=refresh;
+ $("#studio-menu-close").onclick=()=>dialog.close();
+ dialog.addEventListener("close",()=>{if(!document.activeElement||document.activeElement===document.body||dialog.contains(document.activeElement))entry.focus();});
+}
+
+// Native disclosures preserve Tab and Enter. Escape only closes the nearest open disclosure containing focus.
+document.addEventListener("keydown",event=>{
+ if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
+ const target=event.target;
+ if(!(target instanceof HTMLElement))return;
+ const modal=target.closest("dialog[open]");
+ if(modal){
+  if(modal===dialog&&event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();dialog.close();entry.focus();}
+  return;
+ }
+ if(event.key==="Escape"){
+  const details=target.closest("details[open]");
+  if(details&&details.matches(".account-menu,.experience-menu,.inspector-module,.experience-layer-batch,[data-menu-collapse]")){
+   // Modal/select widgets retain their normal Escape behaviour.
+   if(target.matches("select,input[type=color],input[type=file]"))return;
+   event.preventDefault();event.stopImmediatePropagation();details.open=false;$( ":scope > summary",details)?.focus();
+  }
+  return;
+ }
+ if(!["ArrowRight","ArrowLeft","Home","End"].includes(event.key)||!(target instanceof HTMLButtonElement))return;
+ const group=target.closest(".workspaces,.tabs,#motion-workspaces,#experience-mode,#experience-home-tabs,#layer-view-switch");
+ if(!group||(!motion&&target.parentElement!==group))return;
+ const items=all(motion?"button[data-workspace]":":scope > button",group).filter(b=>!b.disabled&&visible(b)),i=items.indexOf(target);
+ if(i<0||items.length<2)return;
+ const reverse=getComputedStyle(group).direction==="rtl"?-1:1;
+ const next=event.key==="Home"?0:event.key==="End"?items.length-1:(i+items.length+reverse*(event.key==="ArrowRight"?1:-1))%items.length;
+ event.preventDefault();event.stopImmediatePropagation();items[next].focus();
+},true);

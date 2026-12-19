@@ -1,0 +1,3 @@
+# INKLITH Lite 0.43.3 — Unified Layer Panel
+
+Direct layer rows, including empty vector layers; expandable child components; compact add menu; insertion above active layer; contextual rename, lock and committed opacity adjustment; one-tap visibility. Existing source architecture and legacy component tools preserved. Group thumbnails are representative, not flattened full-group previews. Responsive browser regression covers all five viewport sizes, with desktop functional group tests. No document migration or new branches. Physical iPad and new production qualification pending. Release through authorized main-only production marker.

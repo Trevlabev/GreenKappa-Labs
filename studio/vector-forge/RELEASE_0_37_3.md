@@ -1,0 +1,7 @@
+# INKLITHLite 0.37.3 — Textile and manufactured materials
+
+Release candidate pending unified quality and Cloudflare confirmation.
+
+Materials → Styles → Component materials & effects → Manufactured contour relief: enamel, rubber and vinyl internal edge profiles. Edge width is relative to the smaller component dimension. Adjustable depth, intensity, directional light and enamel metal selection. A clipped inner contour carries independent shadow, edge and highlight strokes; original geometry and stroke remain intact. Remove effect restores source. Records are portable and undoable. Eligible opaque solid-filled vector shapes only; local mask/clip, line-only and generated decoration layers are unsupported. Vinyl component relief is interior only; use existing whole-art vinyl for external die-cut perimeter or curl.
+
+Advanced thread controls on satin/tatami component effects: automatic shape-based stitch choice and direction, satin/tatami/chenille/woven variants, density, contour following and sheen. They reuse the established clipped textile field renderer and existing bounded fallback. Whole-art textile remains available. Whole-art enamel/rubber optionally assigns removable contour effects to eligible uncoated components without overwriting existing component effects; the perimeter remains baked whole-art geometry. Legacy behavior remains the default. No paid requests or new assets. Tests cover relative dimensions, record compatibility and browser interaction. These are visual simulations, not manufacturing specifications.

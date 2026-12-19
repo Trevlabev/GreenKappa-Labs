@@ -1,0 +1,133 @@
+import {proposeSemanticGroups} from "./transform-tools.mjs";
+const N=32,area=b=>b.width*b.height;
+const inside=(b,x,y)=>x>=b.x&&y>=b.y&&x<b.x+b.width&&y<b.y+b.height;
+function path(el){
+ if(el.localName==="path"){
+  const d=el.getAttribute("d");if(!d||d.length>16000)return;
+  return new Path2D(d);
+ }
+ const p=new Path2D(),b=el.getBBox();
+ if(el.localName==="rect"&&!el.hasAttribute("rx")&&!el.hasAttribute("ry"))p.rect(b.x,b.y,b.width,b.height);
+ else if(["ellipse","circle"].includes(el.localName))p.ellipse(b.x+b.width/2,b.y+b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);
+ else return;
+ return p;
+}
+// Obtain independent per-source alpha, never a flattened composited image.
+export function evidence(records,root,elements,{method="joint",signal}={}){
+ if(!["mask","joint","vector"].includes(method)||records.length>512||elements.length>4096)throw Error("Evidence budget or method");
+ const inv=root.getScreenCTM().inverse(),byId=new Map(elements.map(e=>[e.id,e])),out=new Map();
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=N;
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ try{
+ for(const r of records){
+  signal?.throwIfAborted();
+  const el=byId.get(r.id),b=r.bounds;
+  if(r.owner!==null||!area(b)||!el||!root.contains(el))continue;
+  const style=getComputedStyle(el);
+  if(style.fill==="none"||style.fill.startsWith("url(")||+style.fillOpacity===0||style.stroke!=="none")continue;
+  const p=path(el);if(!p)continue;
+  const m=inv.multiply(el.getScreenCTM()),local=m.inverse();if(!Number.isFinite(local.a))continue;
+  const row={r,b};
+  if(method!=="mask"){const q=root.createSVGPoint();row.contains=(x,y)=>{q.x=local.a*x+local.c*y+local.e;q.y=local.b*x+local.d*y+local.f;return el.isPointInFill(q)};}
+  if(method!=="vector"){
+   ctx.resetTransform();ctx.clearRect(0,0,N,N);
+   ctx.scale(N/b.width,N/b.height);ctx.translate(-b.x,-b.y);
+   ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);ctx.fill(p,style.fillRule);
+   const rgba=ctx.getImageData(0,0,N,N).data;
+   row.alpha=Uint8Array.from({length:N*N},(_,i)=>rgba[i*4+3]);
+  }
+  out.set(r.id,row);
+ }
+ return out;
+ }finally{canvas.width=canvas.height=1}
+}
+function alphaAt(row,x,y){
+ const b=row.b;
+ return inside(b,x,y)?row.alpha[Math.min(N-1,Math.floor((y-b.y)*N/b.height))*N+Math.min(N-1,Math.floor((x-b.x)*N/b.width))]:0;
+}
+function support(a,b,raster){
+ const n=raster?N:5;
+ let hit=0,total=0;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=b.b.x+(i+.5)*b.b.width/n,y=b.b.y+(j+.5)*b.b.height/n;
+  const w=raster?b.alpha[j*N+i]:Number(b.contains(x,y));
+  if(!w)continue;
+  total+=w;
+  hit+=raster?Math.min(w,alphaAt(a,x,y)):Number(a.contains(x,y));
+ }
+ return total?hit/total:null;
+}
+// Directed containment DAG. Do not bridge independent shells through ambiguous details.
+export function infer(records,root,elements,{method="joint",signal}={}){
+ signal?.throwIfAborted();
+ const seed=proposeSemanticGroups(records,{method:"multi-scale"});
+ const rows=evidence(records,root,elements,{method,signal});
+ const nodes=[...rows.values()].sort((a,b)=>area(b.b)-area(a.b)||a.r.paintIndex-b.r.paintIndex);
+ const parents=new Map(),edges=[],uncertain=new Set(),blocked=new Set();
+ let comparisons=0;
+ for(const child of nodes){
+  signal?.throwIfAborted();
+  const candidates=[],b=child.b;
+  for(const parent of nodes){
+   const a=parent.b;
+   if(area(a)<area(b)*1.08)break;
+   if(!inside(a,b.x+b.width/2,b.y+b.height/2))continue;
+   if(++comparisons>4096)throw RangeError("Use a smaller semantic region");
+   const mask=method==="vector"?null:support(parent,child,true);
+   const vector=method==="mask"?null:support(parent,child,false);
+   const strength=method==="mask"?mask:method==="vector"?vector:Math.min(mask??0,vector??0);
+   if(strength<.35)blocked.add([child.r.id,parent.r.id].sort().join("/"));
+   if(strength<.90)continue;
+   const edge={part:child.r.id,container:parent.r.id,vector,mask,strength,area:area(a),relation:"possible-part-of"};
+   candidates.push(edge);edges.push(edge);
+  }
+  candidates.sort((a,b)=>a.area-b.area||b.strength-a.strength);
+  if(candidates.length>1&&candidates[1].area<candidates[0].area*1.12){uncertain.add(child.r.id);continue}
+  if(candidates.length)parents.set(child.r.id,candidates[0].container);
+ }
+ // A scene-wide common shell can connect distinct supported child branches.
+ // Abstain rather than silently label the shell a background or merge its descendants.
+ const boxes=nodes.map(n=>n.b), minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y));
+ const maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));
+ const envelopeArea=(maxX-minX)*(maxY-minY), children=new Map(),suspectContainers=new Set();
+ for(const [child,parent] of parents){if(!children.has(parent))children.set(parent,[]);children.get(parent).push(child);}
+ const disjoint=(a,b)=>a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y;
+ for(const [container,parts] of children){
+  signal?.throwIfAborted();
+  if(!(envelopeArea>0)||area(rows.get(container).b)<.90*envelopeArea)continue;
+  const supported=parts.filter(id=>children.has(id));
+  if(supported.some((a,i)=>supported.slice(i+1).some(b=>disjoint(rows.get(a).b,rows.get(b).b))))suspectContainers.add(container);
+ }
+ const branchOf=new Map();
+ for(const id of rows.keys()){
+  let branch=id,parent=parents.get(branch);
+  while(parent&&!suspectContainers.has(parent)){branch=parent;parent=parents.get(branch);}
+  if(parent)branchOf.set(id,{container:parent,branch});
+ }
+ // Keep evidence but remove ownership links to and from the ambiguous shell.
+ for(const [child,parent] of parents)if(suspectContainers.has(child)||suspectContainers.has(parent))parents.delete(child);
+ for(const id of suspectContainers)uncertain.add(id);
+ const ids=records.filter(r=>r.owner===null&&area(r.bounds)).sort((a,b)=>a.paintIndex-b.paintIndex).map(r=>r.id);
+ const owner=new Map(ids.map(x=>[x,[x]]));
+ const join=(x,y,seedEdge=false)=>{
+  const a=owner.get(x),b=owner.get(y);
+  if(a===b||a.length+b.length>32||uncertain.has(x)||uncertain.has(y))return;
+  if(a.some(i=>suspectContainers.has(i))||b.some(i=>suspectContainers.has(i)))return;
+  if(a.some(i=>b.some(j=>{const x=branchOf.get(i),y=branchOf.get(j);return x&&y&&x.container===y.container&&x.branch!==y.branch;})))return;
+  if(seedEdge&&a.some(i=>b.some(j=>blocked.has([i,j].sort().join("/")))))return;
+  const merged=[...a,...b];
+  for(const i of merged)owner.set(i,merged);
+ };
+ for(const [x,y] of parents)join(x,y);
+ for(const g of seed.proposals)for(const x of g.members.slice(1))join(g.members[0],x,true);
+ const groups=[...new Set(owner.values())].filter(g=>g.length>1);
+ const proposals=groups.slice(0,64).map(g=>({members:ids.filter(id=>g.includes(id)),ambiguous:true}));
+ const assigned=new Set(proposals.flatMap(g=>g.members));
+ const nested=[];
+ for(const {members} of proposals)for(const id of members){
+  const subset=members.filter(x=>{while(x&&x!==id)x=parents.get(x);return x===id});
+  if(subset.length>1&&subset.length<members.length)nested.push({anchor:id,members:subset});
+ }
+ signal?.throwIfAborted();
+ return {method,proposals,nested,edges,suspectContainers:[...suspectContainers],unresolved:[...uncertain],eligibleCount:ids.length,protectedCount:seed.protectedCount,degenerateCount:seed.degenerateCount,omittedGroups:groups.length-proposals.length,unassigned:ids.filter(x=>!assigned.has(x)),unsupported:ids.filter(x=>!rows.has(x)),maskBytes:method==="vector"?0:rows.size*N*N};
+}

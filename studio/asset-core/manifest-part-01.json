@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "sourceVerification": "Mesh blob verified identical to upstream; Git blob identifiers identify exact pack contents. Original assets pending integration and artist review.",
+  "files": [
+    {
+      "path": "vendor/makehuman/base.obj",
+      "blob": "d26635e9326e3cca30778fd7b9c00062b03cce09",
+      "characters": 1749303,
+      "count": null,
+      "kind": null
+    },
+    {
+      "path": "vendor/makehuman/LICENSE.ASSETS.md",
+      "blob": "f3ede1fc3318f8d794e2cb51924186c62f02f71a",
+      "characters": 6962,
+      "count": null,
+      "kind": null
+    },
+    {
+      "path": "vendor/mypaint/ink-and-texture.json",
+      "blob": "23ea5fda8a2b19dd59c4610c63af3ee08d561f6d",
+      "characters": 49796,
+      "count": 8,
+      "kind": "inklith.vendor.mypaint-settings"
+    },
+    {
+      "path": "vendor/mypaint/paint-and-dab.json",
+      "blob": "27ad852789f07ce12d0a86f5f9a74e142d7cf667",
+      "characters": 47252,
+      "count": 8,
+      "kind": "inklith.vendor.mypaint-settings"
+    },
+    {
+      "path": "vendor/upstream-license-records.json",
+      "blob": "bfd1853e5d00a409e257d3a83408ee7ab11acc71",
+      "characters": 4173,
+      "count": null,
+      "kind": null
+    },
+    {
+      "path": "original/lineweight-profiles.json",
+      "blob": "61ae597cf12fe794cf43020d11ef7f9063a6ddd7",
+      "characters": 36299,
+      "count": 50,
+      "kind": "lineweight-profile"
+    },
+    {
+      "path": "original/pressure-curves.json",
+      "blob": "f97752c68f05270dfb53c32819eddb45903efec9",
+      "characters": 34420,
+      "count": 30,
+      "kind": "pressure-response"
+    },
+    {
+      "path": "original/chromatic-families.json",
+      "blob": "f43aeed0d558f7650e455496f0f45b6214e28984",
+      "characters": 21421,
+      "count": 50,
+      "kind": "chromatic-family"
+    },
+    {
+      "path": "original/lighting-rigs.json",
+      "blob": "c98e7cd87848b1af31a3ca0a944c4912aa89b959",
+      "characters": 4815,
+      "count": 12,
+      "kind": "lighting-rig"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# INKLITH Lite 0.42.2 — Motion made approachable
+
+Preset-first motion interface, whole-artwork and individual-layer motion, eight named presets, movement strength, composable non-overlapping channels, automatic preview, undo/redo, reversible layer hiding and transparent-capable PNG frame export. Possible white field suggestion for artboard-sized white assets, no automatic destructive removal. Advanced keyframes remain available. Includes pending Director reference clarity hotfix and corrected test harness. Existing full quality and deployment gates required. Not a KappaMotion runtime port, no video encoder yet, physical devices not verified.

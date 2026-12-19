@@ -1,0 +1,13 @@
+# INKLITHLite 0.18 — Stabilization (stage)
+Baseline: v0.17 (fe63e449f3476d5f3b5a8616ba36515108c81ac3). No flagship or Worker secrets/storage contract changes.
+## Changes
+- Document budget readouts in Project, AI and Export; linework preview reports current size. Shared save rejects over-limit SVG/effects locally; AI rejects over-limit SVG before provider call. Limits remain 3,000,000 local SVG characters, 180,000 remote SVG characters, 1,500 shared effects, 70,000 serialized shared effect characters. Size budgets are necessary conditions, not guarantees of remote validation.
+- AI initial brief and refinements retain original user brief and selected artistic guidance; reject combined text above 8,000 characters rather than silently truncate. Refinement no longer appends prior summary (current candidate SVG and preview still supplied). Original request-size and context constraints otherwise unchanged.
+- Local draft autosaves serialized within one page; latest pending draft coalesces older queued writes and only newest request updates the save indicator. Explicit backups still necessary; multi-tab concurrency and abrupt close recovery not solved.
+- Tattoo Preflight: 512 or 768 long-edge samples, approximate dark region thickness at distance-field ridges, threshold/sample-spacing warnings and border-touch warning; explicit stroke count remains separate. Dark ridge metrics include dark filled contours, masses, corners and junctions, not exact widths, individual defects or healing predictions. Light-colored outlines are outside dark threshold. Discard stale analysis if state or controls change while sampling.
+- Print planning reports estimated raster ppi prior to export (4500 long-edge cap retained).
+- Added 7 functional quality tests, 3 static integration tests and scoped GitHub Actions workflow for Node 22 syntax, all test suites, asset preparation and packaged-file checks. No deployment step, AI calls, or secrets in workflow.
+## Verification
+Seven new functional tests passed in isolated JS harness. Static inspection: 412 unique IDs, no missing direct controls, all 15 mandatory runtime modules present with local imports resolved and syntax accepted, HTML brand links resolve. Full CI, real browser/device rendering, actual AI requests and Cloudflare deployment not yet verified. Staging is not evidence of live publication. Do not promote until full CI verified or explicitly accept remaining validation risk.
+## Next
+Actual authenticated desktop and iPad workflow checks; save/reload and recovery testing; geometry simplification/storage architecture; editable width profiles with geometric preflight measurement.
