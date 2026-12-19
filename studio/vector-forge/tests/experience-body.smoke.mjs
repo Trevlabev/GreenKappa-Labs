@@ -116,7 +116,7 @@ try{
   await page.locator("#experience-photo-back").click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"body3d");
   await mkdir("/tmp/inklith-body-touch",{recursive:true});await page.screenshot({path:"/tmp/inklith-body-touch/experience-"+width+".png"});
-  await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
+  await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();
   assert.ok(await page.locator(".native-stage-toolbar").isVisible());assert.ok(await page.locator('[data-panel="body3d"] #native-uv-region').count()===1);
   assert.deepEqual(errors,[]);console.log("Body experience "+width+"x"+height+" passed");await context.close();
  }

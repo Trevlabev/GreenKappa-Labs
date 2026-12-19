@@ -1,3 +1,4 @@
+import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
 import {beginMotionHandoff} from "./motion-handoff.mjs";
 import {FORM_DETAILS} from "./contour-material.mjs";
@@ -830,6 +831,54 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   target.replaceChildren(frag);filterLayerRows();syncRasterInspector(svg);renderDrawingLayers(svg);$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
 
+ // Local and transient; never send reports through the share or Director audit paths.
+ const diagnosticLabel=document.querySelector(".ik-edition em");
+ const diagnosticCore=createDiagnosticCore({level:"OFF",version:diagnosticLabel?.textContent.trim().split(" ")[0],sourceRevision:diagnosticLabel?.title.match(/^Build ([a-f0-9]{40})$/)?.[1]});
+ const diagnosticTTL=300000;
+ let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
+ const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
+ function stopDiagnosticCapture(){
+  diagnosticEpoch++;diagnosticHasCapture=false;clearTimeout(diagnosticTimer);diagnosticCore.configure("OFF");
+  $("diagnostics-start").disabled=false;$("diagnostics-stop").disabled=true;$("diagnostics-export").disabled=true;
+  diagnosticStatus("Capture is off. This tab’s report was cleared.");
+ }
+ $("diagnostics-start").onclick=()=>{
+  diagnosticCore.configure("OFF");
+  if(!diagnosticCore.configure("TRACE",{ttlMs:diagnosticTTL}))return diagnosticStatus("Local capture could not start.");
+  diagnosticEpoch++;diagnosticHasCapture=true;
+  $("diagnostics-start").disabled=true;$("diagnostics-stop").disabled=false;$("diagnostics-export").disabled=false;
+  diagnosticStatus("Capturing grouping activity locally for five minutes.");
+  clearTimeout(diagnosticTimer);
+  diagnosticTimer=setTimeout(()=>{
+   if(!diagnosticHasCapture)return;
+   $("diagnostics-start").disabled=false;
+   diagnosticStatus("Capture ended. Download the retained report or clear it.");
+  },diagnosticTTL);
+ };
+ $("diagnostics-stop").onclick=stopDiagnosticCapture;
+ // Clear when leaving, including when the page enters the back-forward cache.
+ window.addEventListener("pagehide",stopDiagnosticCapture);
+ $("diagnostics-export").onclick=async()=>{
+  const epoch=diagnosticEpoch;if(!diagnosticHasCapture)return;
+  $("diagnostics-export").disabled=true;
+  try{
+   const report=await diagnosticCore.exportBundle();
+   if(epoch!==diagnosticEpoch||!diagnosticHasCapture)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:"application/json"})),a=document.createElement("a");
+   a.href=url;a.download="INKLITH-local-diagnostics.json";document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   diagnosticStatus("Downloaded a local-only diagnostic report. Review before sharing.");
+  }catch{if(epoch===diagnosticEpoch)diagnosticStatus("Could not verify this report. Use Studio in a secure browser context.");}
+  finally{if(epoch===diagnosticEpoch&&diagnosticHasCapture)$("diagnostics-export").disabled=false;}
+ };
+ // Only fully allowlisted metadata is handed to the diagnostic core. No error object or IDs.
+ function startGroupingDiagnostic(operation){
+  return diagnosticCore.enabled("TRACE")?diagnosticCore.begin(operation):null;
+ }
+ function finishGroupingDiagnostic(handle,status,code,metrics){
+  if(handle)diagnosticCore.finish(handle,{status,code,metrics});
+ }
+
  // Logical objects are metadata, not SVG containers.
  function logicalSourceIds(svg){return regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>el.id);}
  function logicalRegistry(svg){return decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR));}
@@ -850,6 +899,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg),host=node("svg",{width:1,height:1});
   host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";
   host.append(svg);document.body.append(host);
+  let diagnosticHandle=null;
   try{
    const registry=logicalRegistry(svg),owners=new Map(registry.groups.flatMap(g=>g.members.map(id=>[id,g.id]))),scope=$("logical-proposal-scope").value;
    const elements=regions(svg),available=elements.filter(el=>scope==="all"||layerSet.has(el.id));
@@ -861,6 +911,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const locked=new Set(contextual?available.filter(el=>{for(let e=el;e&&e!==svg;e=e.parentElement)if(isLayerLocked(e.id))return true;return false;}).map(el=>el.id):[]);
    const records=measured.records.filter(r=>!locked.has(r.id)).map(r=>({...r,paintIndex:indices.get(r.id)}));
    const revision="studio-review-"+(++groupingEpoch),live={revision,root:svg,elements:available,records};
+   diagnosticHandle=startGroupingDiagnostic(contextual?"semantic.context-review":"semantic.grouping");
    const reviewSession=contextual?prepareContextReview(records,svg,available,{revision}):null;
    const initial=reviewSession?.inspect()??proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value),method});
    // Compute both read-only alternatives against the same connected source; detach it after analysis.
@@ -922,28 +973,45 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     hint.className="hint";hint.textContent="Changing interpretation clears all candidate checks. Nothing is applied until you approve.";
     label.append(choice);target.append(label,hint);
     const display=()=>{
-     if(!groupingCurrent()||groupingSnapshot!==snapshot)return clearGrouping("Artwork changed. Generate fresh proposals.");
+     if(!groupingCurrent()||groupingSnapshot!==snapshot){clearGrouping("Artwork changed. Generate fresh proposals.");return false;}
      if(Object.hasOwn(choices,choice.value))showRows(choices[choice.value]);
      else {snapshot.rows=[];rowsHost.replaceChildren();refreshGroupingReview();$("logical-proposal-status").textContent="Choose how to interpret the outer contour before selecting candidates.";}
+     return true;
     };
-    choice.onchange=display;target.append(rowsHost);display();
+    choice.onchange=()=>{
+     const handle=startGroupingDiagnostic("semantic.context-choice");
+     if(!display()){finishGroupingDiagnostic(handle,"rejected","STALE_REVIEW");return;}
+     finishGroupingDiagnostic(handle,"success","ARTIST_REVIEW",{
+      chosenBackground:Number(choice.value==="background"),chosenContainer:Number(choice.value==="container")
+     });
+    };target.append(rowsHost);display();
    }else{target.append(rowsHost);showRows(initial);}
    $("logical-proposal-discard").disabled=false;
-  }catch(e){clearGrouping(e.message);}finally{host.remove();}
+   finishGroupingDiagnostic(diagnosticHandle,"success",choices?"AMBIGUOUS":"OK",{
+    sourceCount:records.length,eligibleCount:initial.eligibleCount,protectedCount:initial.protectedCount,
+    proposalCount:initial.proposals.length,unassignedCount:initial.unassigned.length,alternativeCount:choices?2:0
+   });
+  }catch(e){finishGroupingDiagnostic(diagnosticHandle,"failed","VALIDATION_FAILED");clearGrouping(e.message);}finally{host.remove();}
  };
  for(const id of ["logical-proposal-method","logical-proposal-scope","logical-proposal-threshold"])$(id).onchange=()=>{$("logical-proposal-threshold").disabled=$("logical-proposal-method").value==="context-review";if(groupingSnapshot)clearGrouping("Grouping settings changed. Generate fresh proposals.");};
- $("logical-proposal-discard").onclick=()=>clearGrouping("Proposals discarded; no changes applied.");
+ $("logical-proposal-discard").onclick=()=>{
+  const handle=startGroupingDiagnostic("semantic.grouping");
+  clearGrouping("Proposals discarded; no changes applied.");
+  finishGroupingDiagnostic(handle,"cancelled","CANCELLED");
+ };
  $("logical-proposal-apply").onclick=()=>{
+  const handle=startGroupingDiagnostic("semantic.grouping");
   try{
-   if(!groupingCurrent())throw Error("Proposal is stale. Generate fresh proposals.");
+   if(!groupingCurrent()){finishGroupingDiagnostic(handle,"rejected","STALE_REVIEW");throw Error("Proposal is stale. Generate fresh proposals.");}
    const snap=groupingSnapshot,svg=parse(state.svg),available=new Set(logicalSourceIds(svg));
    const groups=snap.rows.flatMap((row,i)=>row.choose.checked?[{proposalIndex:i,id:"soi-"+uid().slice(3),name:row.title.value,kind:row.kind.value,members:row.members.filter(m=>m.check.checked).map(m=>m.id)}]:[]);
    if(snap.contextual&&groups.some(g=>g.members.some(id=>{for(let e=lookup(svg,id);e&&e!==svg;e=e.parentElement)if(isLayerLocked(e.id))return true;return false;})))throw Error("A candidate includes a newly locked region. Generate fresh proposals.");
    const next=applyReviewedLogicalGroups(logicalRegistry(svg),groups,snap.available.filter(id=>available.has(id)),snap.result.proposals);
    writeLogicalRegistry(svg,next);clearGrouping("Reviewed proposals applied; paint order unchanged.");
    commit({...state,svg:serial(svg)},selected);
+   finishGroupingDiagnostic(handle,"success","ARTIST_REVIEW",{proposalCount:groups.length});
    refreshLogicalGroups(parse(state.svg),groups[0].id);status(groups.length+" reviewed semantic objects created in one undoable action.");
-  }catch(e){$("logical-proposal-status").textContent=e.message;status(e.message);}
+  }catch(e){finishGroupingDiagnostic(handle,"rejected","VALIDATION_FAILED");$("logical-proposal-status").textContent=e.message;status(e.message);}
  };
  function refreshSemanticSpatial(){
   refreshGrouping();

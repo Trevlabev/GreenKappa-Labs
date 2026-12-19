@@ -105,7 +105,7 @@ try{
   await page.locator("#experience-edit > summary").click();await page.locator('#experience-edit [data-panel-target="ai"]').click();await page.locator("#experience-director-brief #ai-prompt").waitFor({state:"visible"});
   assert.equal(await page.locator("#ai-prompt").inputValue(),priorBrief,"Director brief survives contextual navigation");
   assert.equal(paid.length,3,"navigation does not submit a paid request");
-  await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
+  await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();
   assert.equal(await page.locator("#experience-director-brief").isVisible(),false);
   assert.equal(await page.locator("#experience-director-intro").isVisible(),false,"classic fallback retains original presentation");
   assert.ok(await page.locator('[data-panel="ai"] #ai-prompt').count()===1);

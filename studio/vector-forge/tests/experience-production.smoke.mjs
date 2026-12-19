@@ -33,7 +33,7 @@ try{
   await page.locator("#experience-production-check").click();assert.ok(await page.locator("#preflight-run").isVisible());
   await page.locator("#experience-production-back").click();await choose("present");await page.locator('[data-production-section=present] button').filter({hasText:"Private photo mockup"}).click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"placement");
-  await page.locator("#quick-export").click();await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();
+  await page.locator("#quick-export").click();await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();
   assert.equal(await page.locator("#experience-production-hub").isVisible(),false);
   assert.ok(await page.locator('[data-panel=export] #export-motion').isVisible());
   assert.equal(await page.locator('[data-panel=export] #export-svg').count(),1);

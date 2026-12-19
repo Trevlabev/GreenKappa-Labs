@@ -23,6 +23,14 @@ try{
   };
   await open();
   const state=()=>at("#stage svg").evaluate(s=>{const n=s.cloneNode(true),groups=JSON.parse(n.getAttribute("data-vf-logical-groups")??'{"groups":[]}').groups;n.removeAttribute("data-vf-logical-groups");n.querySelectorAll(".vf-selected").forEach(e=>{e.classList.remove("vf-selected");if(!e.className.baseVal)e.removeAttribute("class");});return {groups,art:n.outerHTML};});
+  const settings=at("details.account-menu > summary");
+  if(!touch){
+   assert.equal(await page.evaluate(()=>window.isSecureContext),true);
+   await settings.click();await click("#studio-diagnostics > summary");
+   assert.equal(await at("#diagnostics-export").isDisabled(),true);
+   await click("#diagnostics-start");assert.equal(await at("#diagnostics-export").isEnabled(),true);
+   await settings.click();
+  }
   const before=await state(),method=at("#logical-proposal-method"),choose=at("#logical-context-choice"),cards=at("#logical-proposals fieldset"),apply=at("#logical-proposal-apply");
   const approve=()=>cards.first().getByRole("checkbox",{name:"Accept candidate",exact:true}).check();
   const shellId=await at('#stage [data-vf-label="Backdrop"]').getAttribute("id");
@@ -54,6 +62,23 @@ try{
   const accepted=await state();assert.equal(accepted.groups.length,1);assert.equal(accepted.groups[0].members.length,5);assert.equal(accepted.groups[0].name,"Artist-reviewed assembly");assert.equal(accepted.art,before.art);
   await click("#undo");assert.deepEqual(await state(),before);
   await click("#redo");assert.deepEqual(await state(),accepted);
+  if(!touch){
+   await settings.click();
+   const pending=page.waitForEvent("download");await click("#diagnostics-export");
+   const downloaded=await pending,stream=await downloaded.createReadStream(),parts=[];
+   for await(const part of stream)parts.push(part);
+   const text=Buffer.concat(parts).toString("utf8"),report=JSON.parse(text);
+   assert.equal(downloaded.suggestedFilename(),"INKLITH-local-diagnostics.json");
+   assert.equal(await page.evaluate(async raw=>(await import("/diagnostic-core.mjs")).verifyDiagnosticBundle(raw),text),true);
+   assert.equal(await page.evaluate(async raw=>(await import("/diagnostic-core.mjs")).verifyDiagnosticBundle(raw),text.replace("sourceCount","privateCount")),false);
+   assert.equal(report.payload.manifest.sourceAttachments,false);
+   assert.ok(report.payload.events.some(e=>e.function==="semantic.context-review"&&e.metrics.alternativeCount===2));
+   assert.ok(report.payload.events.some(e=>e.function==="semantic.context-choice"&&e.metrics.chosenContainer===1));
+   assert.doesNotMatch(text,/Artist-reviewed assembly|Backdrop|Right mark|#eee|<svg|http|prompt/i);
+   await click("#diagnostics-stop");assert.equal(await at("#diagnostics-export").isDisabled(),true);
+   await settings.click();assert.deepEqual(await state(),accepted);
+   console.log("secure browser report, independent digest, tamper rejection and privacy PASS");
+  }
   await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
   await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   assert.deepEqual(await state(),accepted);

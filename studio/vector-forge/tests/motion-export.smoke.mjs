@@ -202,7 +202,7 @@ try{
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
  // Route through the new Illustration shortcut, retaining the original registered transfer.
  await page.locator('.workspaces button[data-workspace="studio"]').click();
- await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();await page.locator("#experience-tools > summary").click();
+ await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();await page.locator("#experience-tools > summary").click();
  assert.equal(await page.locator("body").getAttribute("data-active-workspace"),"studio");
  const opened=context.waitForEvent("page");await page.locator("#experience-animate-artwork").click();const direct=await opened;direct.on("dialog",d=>d.accept());
  await direct.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:45000});
