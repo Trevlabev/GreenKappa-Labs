@@ -199,3 +199,6 @@ try{
   }assert.deepEqual(errors,[]);console.log(name+" mocked Director proposal/apply, actual IndexedDB reload, PNG export passed");await ctx.close();
  }
 }finally{await browser.close();}
+
+// Run the opt-in contextual grouping workflow through the same packaged CI gate.
+await import("./semantic-context.smoke.mjs");

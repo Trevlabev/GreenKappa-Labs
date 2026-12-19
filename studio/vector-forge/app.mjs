@@ -1,3 +1,4 @@
+import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
 import {beginMotionHandoff} from "./motion-handoff.mjs";
 import {FORM_DETAILS} from "./contour-material.mjs";
 import {createSurfaceRenderer,CONTOUR_LIMIT} from "./surface-render.mjs";
@@ -833,15 +834,15 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function logicalSourceIds(svg){return regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>el.id);}
  function logicalRegistry(svg){return decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR));}
  function writeLogicalRegistry(svg,value){if(value.groups.length)svg.setAttribute(LOGICAL_GROUP_ATTR,encodeLogicalGroups(value));else svg.removeAttribute(LOGICAL_GROUP_ATTR);}
- let logicalProject=null,logicalDisplayKey=null,spatialSnapshot=null,groupingSnapshot=null;
+ let logicalProject=null,logicalDisplayKey=null,spatialSnapshot=null,groupingSnapshot=null,groupingEpoch=0;
  function clearGrouping(message){
   groupingSnapshot=null;$("logical-proposals").replaceChildren();$("logical-proposal-apply").disabled=true;$("logical-proposal-discard").disabled=true;$("logical-proposal-status").textContent=message;
  }
  function groupingCurrent(){
-  return groupingSnapshot&&groupingSnapshot.project===state.id&&groupingSnapshot.svg===state.svg&&groupingSnapshot.effects===state.effects;
+  return groupingSnapshot&&groupingSnapshot.project===state.id&&groupingSnapshot.svg===state.svg&&groupingSnapshot.effects===state.effects&&(!groupingSnapshot.contextual||groupingSnapshot.locks===layerLocks());
  }
  function refreshGrouping(){
-  if(groupingSnapshot&&!groupingCurrent())clearGrouping("Artwork changed. Generate fresh proposals.");
+  if(groupingSnapshot&&!groupingCurrent())clearGrouping("Artwork or layer locks changed. Generate fresh proposals.");
  }
  function refreshGroupingReview(){const rows=groupingCurrent()?groupingSnapshot.rows.filter(r=>r.choose.checked):[];$("logical-proposal-apply").disabled=!rows.length||rows.some(r=>r.members.filter(m=>m.check.checked).length<2);}
  $("logical-propose").onclick=()=>{
@@ -856,16 +857,28 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    // Preserve full-document paint indices even in a batch.
    const indices=new Map(elements.map((el,i)=>[el.id,i]));
    const measured=measureSemanticSources(svg,available,owners,state.effects);
-   const records=measured.records.map(r=>({...r,paintIndex:indices.get(r.id)}));
-   const result=proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value),method:$("logical-proposal-method").value});
+   const method=$("logical-proposal-method").value,contextual=method==="context-review";
+   const locked=new Set(contextual?available.filter(el=>{for(let e=el;e&&e!==svg;e=e.parentElement)if(isLayerLocked(e.id))return true;return false;}).map(el=>el.id):[]);
+   const records=measured.records.filter(r=>!locked.has(r.id)).map(r=>({...r,paintIndex:indices.get(r.id)}));
+   const revision="studio-review-"+(++groupingEpoch),live={revision,root:svg,elements:available,records};
+   const reviewSession=contextual?prepareContextReview(records,svg,available,{revision}):null;
+   const initial=reviewSession?.inspect()??proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value),method});
+   // Compute both read-only alternatives against the same connected source; detach it after analysis.
+   // An explicit choice and subsequent transaction still require the exact live editor snapshot.
+   const choices=initial.review?Object.fromEntries(["background","container"].map(interpretation=>[interpretation,reviewSession.choose({anchor:initial.review.anchor,interpretation},live)])):null;
    const names=new Map(available.map(el=>[el.id,label(el)])),roles=new Map(available.map(el=>[el.id,el.getAttribute("data-vf-art-role")]));
-   const rows=result.proposals.map((p,i)=>{
+   const target=$("logical-proposals"),rowsHost=document.createElement("div");
+   const snapshot={project:state.id,svg:state.svg,effects:state.effects,contextual,locks:contextual?layerLocks():null,rows:[],result:initial,available:records.filter(r=>r.owner===null).map(r=>r.id)};
+   groupingSnapshot=snapshot;
+   const showRows=result=>{
+   snapshot.result=result;rowsHost.replaceChildren();
+   snapshot.rows=result.proposals.map((p,i)=>{
     const box=document.createElement("fieldset"),legend=document.createElement("legend"),choose=document.createElement("input"),pick=document.createElement("label"),title=document.createElement("input"),detail=document.createElement("p");
     legend.textContent="Candidate "+(i+1)+(p.minimumAffinity<result.threshold?" · expanded fragment":"")+(p.ambiguous?" · competing relationship":"");
     choose.type="checkbox";pick.append(choose,document.createTextNode(" Accept candidate"));box.append(legend,pick);
     title.type="text";title.maxLength=80;title.value="Semantic object "+(i+1);title.setAttribute("aria-label","Candidate "+(i+1)+" name");box.append(title);
     const kind=document.createElement("select");kind.setAttribute("aria-label","Candidate "+(i+1)+" object kind");kind.replaceChildren(...OBJECT_KINDS.map(value=>new Option(value,value)));kind.value="other";box.append(kind);
-    detail.className="hint";detail.textContent=p.members.length+" regions · minimum affinity "+p.minimumAffinity.toFixed(2)+" · competing affinity "+p.competingAffinity.toFixed(2);box.append(detail);
+    detail.className="hint";detail.textContent=p.members.length+(contextual?" regions · sampled contour hypothesis; not an ownership decision":" regions · minimum affinity "+p.minimumAffinity.toFixed(2)+" · competing affinity "+p.competingAffinity.toFixed(2));box.append(detail);
     const members=p.members.map(id=>{const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;check.dataset.sourceId=id;check.setAttribute("aria-label","Include "+(names.get(id)||id)+" in candidate "+(i+1));label.append(check,document.createTextNode(" "+(names.get(id)||id)+(roles.get(id)?" · declared role: "+roles.get(id):"")));box.append(label);return {id,check};});
     const inspect=document.createElement("button"),review=document.createElement("p");inspect.type="button";inspect.textContent="Select checked members";inspect.setAttribute("aria-label","Select checked members of candidate "+(i+1));review.className="hint";review.setAttribute("role","status");box.append(inspect,review);
     const checked=()=>members.filter(m=>m.check.checked).map(m=>m.id);
@@ -897,20 +910,35 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
      }catch(e){evidence.replaceChildren();evidenceStatus.textContent=e.message||"Contour evidence unavailable.";}finally{evidenceHost?.remove();}
     };
     choose.onchange=update;for(const m of members)m.check.onchange=()=>{update();refreshEvidenceScope();};review.textContent=members.length+" of "+members.length+" checked";refreshEvidenceScope();
-    $("logical-proposals").append(box);return {choose,title,kind,members};
+    rowsHost.append(box);return {choose,title,kind,members};
    });
-   groupingSnapshot={project:state.id,svg:state.svg,effects:state.effects,result,rows,available:records.filter(r=>r.owner===null).map(r=>r.id)};
-   $("logical-proposal-status").textContent=(result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Select checked members to inspect on canvas; object kind is your decision. Batch scope is captured at analysis.";
+   $("logical-proposal-status").textContent=(contextual?"Contextual contour review · ":result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+(measured.excluded.length+locked.size)+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. "+(contextual?"Overlapping contours do not establish ownership. "+result.unsupported.length+" regions lack contour samples. ":"Affinity is not probability. ")+"Select checked members to inspect on canvas; object kind is your decision. Batch scope is captured at analysis.";
+   refreshGroupingReview();
+   };
+   if(choices){
+    const label=document.createElement("label"),choice=document.createElement("select"),hint=document.createElement("p");
+    label.textContent="Interpret "+(names.get(initial.review.anchor)||initial.review.anchor)+" ";
+    choice.id="logical-context-choice";choice.replaceChildren(new Option("Choose an interpretation",""),new Option("Background — keep contained branches separate","background"),new Option("One object — include the container and its parts","container"));
+    hint.className="hint";hint.textContent="Changing interpretation clears all candidate checks. Nothing is applied until you approve.";
+    label.append(choice);target.append(label,hint);
+    const display=()=>{
+     if(!groupingCurrent()||groupingSnapshot!==snapshot)return clearGrouping("Artwork changed. Generate fresh proposals.");
+     if(Object.hasOwn(choices,choice.value))showRows(choices[choice.value]);
+     else {snapshot.rows=[];rowsHost.replaceChildren();refreshGroupingReview();$("logical-proposal-status").textContent="Choose how to interpret the outer contour before selecting candidates.";}
+    };
+    choice.onchange=display;target.append(rowsHost);display();
+   }else{target.append(rowsHost);showRows(initial);}
    $("logical-proposal-discard").disabled=false;
   }catch(e){clearGrouping(e.message);}finally{host.remove();}
  };
- for(const id of ["logical-proposal-method","logical-proposal-scope","logical-proposal-threshold"])$(id).onchange=()=>{if(groupingSnapshot)clearGrouping("Grouping settings changed. Generate fresh proposals.");};
+ for(const id of ["logical-proposal-method","logical-proposal-scope","logical-proposal-threshold"])$(id).onchange=()=>{$("logical-proposal-threshold").disabled=$("logical-proposal-method").value==="context-review";if(groupingSnapshot)clearGrouping("Grouping settings changed. Generate fresh proposals.");};
  $("logical-proposal-discard").onclick=()=>clearGrouping("Proposals discarded; no changes applied.");
  $("logical-proposal-apply").onclick=()=>{
   try{
    if(!groupingCurrent())throw Error("Proposal is stale. Generate fresh proposals.");
    const snap=groupingSnapshot,svg=parse(state.svg),available=new Set(logicalSourceIds(svg));
    const groups=snap.rows.flatMap((row,i)=>row.choose.checked?[{proposalIndex:i,id:"soi-"+uid().slice(3),name:row.title.value,kind:row.kind.value,members:row.members.filter(m=>m.check.checked).map(m=>m.id)}]:[]);
+   if(snap.contextual&&groups.some(g=>g.members.some(id=>{for(let e=lookup(svg,id);e&&e!==svg;e=e.parentElement)if(isLayerLocked(e.id))return true;return false;})))throw Error("A candidate includes a newly locked region. Generate fresh proposals.");
    const next=applyReviewedLogicalGroups(logicalRegistry(svg),groups,snap.available.filter(id=>available.has(id)),snap.result.proposals);
    writeLogicalRegistry(svg,next);clearGrouping("Reviewed proposals applied; paint order unchanged.");
    commit({...state,svg:serial(svg)},selected);
