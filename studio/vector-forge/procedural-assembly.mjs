@@ -1,5 +1,6 @@
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
+import {poseAssembly} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
 export function exampleAssemblyRecipe(){
  const part=(id,parent,construction)=>({id,parent,rotation:identity,offset:zero,...(parent?{parentAnchor:"top",childAnchor:"base"}:{}),...construction});
@@ -10,8 +11,15 @@ export function exampleAssemblyRecipe(){
   part("head","stem",{recipe:shape("crystal",{radius:.16,height:.46,sides:6,tip:.3},[.71,.43,.24,1]),pivot:[0,-.23,0]})
  ]},null,2);
 }
-export function compileAssemblyStudy(text){
- const assembly=evaluateFramedJSON(text);
+export function compileAssemblyStudy(text,pose=null){
+ const rest=evaluateFramedJSON(text);
+ let assembly=rest;
+ if(pose!==null){
+  const {partId,axis,degrees}=pose, direction=["x","y","z"].indexOf(axis);
+  if(typeof partId!=="string"||!rest.nodes.some(n=>n.id===partId)||direction<0||!Number.isFinite(degrees)||Math.abs(degrees)>180)throw new RangeError("Choose a part, axis and angle from -180° to 180°.");
+  const a=degrees*Math.PI/360,q=[0,0,0,Math.cos(a)];q[direction]=Math.sin(a);
+  assembly=poseAssembly(rest,new Map([[partId,q]]));
+ }
  if(assembly.faces>24000||assembly.vertices>12000)throw new RangeError("Assembly exceeds the preview budget.");
  const glb=exportAssembly(assembly);
  const positions=[],faces=[],faceMaterials=[];
@@ -20,5 +28,5 @@ export function compileAssemblyStudy(text){
   for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));
   for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(part.asset.recipe.material);}
  }
- return {glb,source:JSON.parse(text),asset:{mesh:{positions,faces,faceMaterials},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
+ return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }

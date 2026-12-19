@@ -32,13 +32,14 @@ function render(canvas,asset){
 export function installProceduralGeometry(root,download,diagnostics,sourceOutline){
  const at=id=>root.querySelector("#"+id),family=at("procedural-geometry-family"),controls=at("procedural-geometry-parameters"),color=at("procedural-geometry-color"),build=at("procedural-geometry-build"),cancel=at("procedural-geometry-cancel"),save=at("procedural-geometry-glb"),source=at("procedural-geometry-source"),canvas=at("procedural-geometry-preview"),status=at("procedural-geometry-status");
  const assembly=at("procedural-assembly-controls"),recipeText=at("procedural-assembly-recipe"),loadExample=at("procedural-assembly-example"),singleColor=color.closest("label");
- let worker=null,result=null,handle=null;
+ const poseBox=at("procedural-assembly-pose"),posePart=at("procedural-pose-part"),poseAxis=at("procedural-pose-axis"),poseDegrees=at("procedural-pose-degrees"),posePreview=at("procedural-pose-preview"),poseRest=at("procedural-pose-rest");
+ let worker=null,result=null,handle=null,validatedText=null;
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
- const controlsState=()=>{build.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;};
+ const controlsState=()=>{build.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;};
  const clear=()=>{worker?.terminate();worker=null;end("cancelled","CANCELLED");result=null;controlsState();};
  const invalidate=()=>{clear();status.textContent="Settings changed. Build a new preview.";};
  function setup(){
-  clear();const isAssembly=family.value==="linked-assembly",spec=defaults[family.value];
+  validatedText=null;clear();const isAssembly=family.value==="linked-assembly",spec=defaults[family.value];
   assembly.hidden=!isAssembly;singleColor.hidden=isAssembly;
   controls.replaceChildren(...Object.entries(spec).map(([key,value])=>{
    const label=document.createElement("label"),input=document.createElement("input");
@@ -47,16 +48,29 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
    label.append(input);return label;
   }));status.textContent=isAssembly?"Edit the example or paste a version 2 recipe, then build.":family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
  }
- family.onchange=setup;controls.oninput=color.oninput=recipeText.oninput=invalidate;
- loadExample.onclick=()=>{recipeText.value=exampleAssemblyRecipe();invalidate();recipeText.focus();};
+ family.onchange=setup;controls.oninput=color.oninput=invalidate;
+ recipeText.oninput=()=>{validatedText=null;invalidate();};
+ loadExample.onclick=()=>{recipeText.value=exampleAssemblyRecipe();recipeText.oninput();recipeText.focus();};
+ const changedPose=()=>{if(worker||result?.pose)invalidate();};
+ posePart.onchange=poseAxis.onchange=poseDegrees.oninput=changedPose;
+ posePreview.onclick=()=>{
+  if(validatedText!==recipeText.value)return;
+  if(!poseDegrees.validity.valid||!Number.isFinite(poseDegrees.valueAsNumber)){status.textContent="Enter an angle from -180° to 180°.";return;}
+  dispatch({family:"linked-assembly",text:validatedText,pose:{partId:posePart.value,axis:poseAxis.value,degrees:poseDegrees.valueAsNumber}});
+ };
+ poseRest.onclick=()=>{if(validatedText===recipeText.value)dispatch({family:"linked-assembly",text:validatedText});};
  build.onclick=()=>{
-  clear();
+  validatedText=null;clear();
   const inputs=[...controls.querySelectorAll("input")],parameters=Object.fromEntries(inputs.map(input=>[input.dataset.parameter,input.valueAsNumber]));
   if(inputs.some(i=>!i.validity.valid||!Number.isFinite(i.valueAsNumber)))return status.textContent="Enter a valid number for each parameter.";
   const material=[1,3,5].map(i=>parseInt(color.value.slice(i,i+2),16)/255).concat(1);
   let recipe;
   try{recipe=family.value==="linked-assembly"?{family:family.value,text:recipeText.value}:family.value==="artwork-extrusion"?artworkExtrusionRecipe(sourceOutline(),{...parameters,material}):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
   catch(e){status.textContent=e.message;return;}
+  dispatch(recipe);
+ };
+ function dispatch(recipe){
+  clear();
   try{
    if(diagnostics.enabled("TRACE"))handle=diagnostics.begin("geometry.build");
    const current=new Worker(new URL("./procedural-geometry-worker.mjs",import.meta.url),{type:"module"});worker=current;controlsState();status.textContent="Building and checking the mesh…";
@@ -66,18 +80,23 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
     if(data.error){end("rejected","VALIDATION_FAILED");status.textContent=data.error;controlsState();return;}
     try{
      render(canvas,data.asset);result=data;
+     if(data.partIds){
+      const prior=posePart.value;posePart.replaceChildren(...data.partIds.map(id=>new Option(id,id)));
+      if(data.partIds.includes(prior))posePart.value=prior;
+      validatedText=recipe.text;
+     }
      const {partCount,vertexCount,faceCount}=result.asset.report;
      end("success","OK",{vertexCount,faceCount,byteCount:result.glb.byteLength});
-     status.textContent=partCount?partCount+" linked parts · "+faceCount+" faces. Artwork unchanged.":vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
+     status.textContent=data.pose?"Pose: "+data.pose.partId+" at "+data.pose.degrees+"° on "+data.pose.axis.toUpperCase()+". Rest recipe unchanged.":partCount?partCount+" linked parts · "+faceCount+" faces. Artwork unchanged.":vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
     }catch{end("failed","INTERNAL");status.textContent="Could not preview this mesh.";}
     controlsState();
    };
    current.onerror=()=>{if(worker===current){current.terminate();worker=null;end("failed","INTERNAL");controlsState();status.textContent="The local geometry worker could not start.";}};
    current.postMessage(recipe);
   }catch{clear();status.textContent="The local geometry worker could not start.";}
- };
+ }
  cancel.onclick=()=>{clear();status.textContent="Build cancelled. Artwork unchanged.";};
- save.onclick=()=>{if(result)download(new Blob([result.glb],{type:"model/gltf-binary"}),result.asset.recipe.id+".glb");};
+ save.onclick=()=>{if(result)download(new Blob([result.glb],{type:"model/gltf-binary"}),result.asset.recipe.id+(result.pose?"-posed":"")+".glb");};
  source.onclick=()=>{if(result)download(new Blob([JSON.stringify(result.source??result.asset,null,2)],{type:"application/json"}),result.asset.recipe.id+(result.source?".assembly":"")+".json");};
  window.addEventListener("pagehide",clear);setup();
  return ()=>{if(family.value==="artwork-extrusion"&&(worker||result))invalidate();};

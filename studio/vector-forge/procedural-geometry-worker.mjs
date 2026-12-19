@@ -3,7 +3,7 @@ import {evaluateRecipe,exportGLB} from "./procedural-geometry-core.mjs";
 import {compileAssemblyStudy} from "./procedural-assembly.mjs";
 self.onmessage=({data})=>{
  try{
-  const result=data?.family==="linked-assembly"?compileAssemblyStudy(data.text):(()=>{const asset=evaluateRecipe(data);return {asset,glb:exportGLB(asset)};})();
+  const result=data?.family==="linked-assembly"?compileAssemblyStudy(data.text,data.pose??null):(()=>{const asset=evaluateRecipe(data);return {asset,glb:exportGLB(asset)};})();
   const {glb}=result;
   if(glb.byteLength>8_000_000)throw RangeError("Geometry export budget exceeded");
   self.postMessage(result,[glb.buffer]);

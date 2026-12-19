@@ -73,6 +73,22 @@ try{
    const glb=await grab("#procedural-geometry-glb"), decoded=JSON.parse(glb.toString("utf8",20,20+glb.readUInt32LE(12)));
    assert.deepEqual(decoded.nodes.map(n=>[n.name,n.children??[]]),[["base",[1]],["stem",[2]],["head",[]]]);
    assert.deepEqual(JSON.parse(await grab("#procedural-geometry-source")),JSON.parse(recipe));
+   if(name==="desktop"){
+    await at("#procedural-pose-part").selectOption("stem");
+    await at("#procedural-pose-axis").selectOption("z");
+    await at("#procedural-pose-degrees").fill("45");
+    await click("#procedural-pose-preview");
+    await status.filter({hasText:"Pose: stem at 45° on Z"}).waitFor({state:"visible"});
+    const posed=await grab("#procedural-geometry-glb"),nodes=JSON.parse(posed.toString("utf8",20,20+posed.readUInt32LE(12))).nodes;
+    assert.deepEqual(nodes[0],decoded.nodes[0]);assert.notDeepEqual(nodes[1].rotation,decoded.nodes[1].rotation);
+    assert.deepEqual(JSON.parse(await grab("#procedural-geometry-source")),JSON.parse(recipe));
+    await at("#procedural-pose-degrees").fill("60");
+    assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
+    await click("#procedural-pose-rest");
+    await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
+    assert.deepEqual(await grab("#procedural-geometry-glb"),glb);
+    console.log("Desktop assembly pose: targeted rotation, stale export cleared, rest GLB exact, source recipe immutable PASS");
+   }
    const edit=JSON.parse(recipe);edit.parts[2].recipe.parameters.radius=.22;
    await field.fill(JSON.stringify(edit));assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
    await click("#procedural-geometry-build");await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
