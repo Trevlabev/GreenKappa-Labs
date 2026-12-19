@@ -1,3 +1,4 @@
+import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
 import {beginMotionHandoff} from "./motion-handoff.mjs";
@@ -834,6 +835,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Local and transient; never send reports through the share or Director audit paths.
  const diagnosticLabel=document.querySelector(".ik-edition em");
  const diagnosticCore=createDiagnosticCore({level:"OFF",version:diagnosticLabel?.textContent.trim().split(" ")[0],sourceRevision:diagnosticLabel?.title.match(/^Build ([a-f0-9]{40})$/)?.[1]});
+ installProceduralGeometry($("procedural-geometry"),download,diagnosticCore);
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};

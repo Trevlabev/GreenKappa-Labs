@@ -202,3 +202,5 @@ try{
 
 // Run the opt-in contextual grouping workflow through the same packaged CI gate.
 await import("./semantic-context.smoke.mjs");
+
+await import("./procedural-geometry.smoke.mjs");

@@ -369,3 +369,5 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 #shape-picker-dialog .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 #shape-picker-dialog button{min-height:44px}
 #shape-picker-cancel{width:100%}
+
+#procedural-geometry-preview {width:100%;height:auto;background:#182224;border-radius:6px;}
