@@ -63,6 +63,26 @@ try{
    assert.deepEqual(errors,[]);
    console.log("Selected source extrusion, parent scale, actual GLB download, preserved SVG and unsupported curve PASS");
   }
+  if(name!=="tablet"){
+   await at("#procedural-geometry-family").selectOption("linked-assembly");
+   await click("#procedural-assembly-example");
+   const field=at("#procedural-assembly-recipe"),recipe=await field.inputValue(),svg=await snapshot();
+   await click("#procedural-geometry-build");
+   await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
+   assert.ok(await at("#procedural-geometry-preview").evaluate(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v)));
+   const glb=await grab("#procedural-geometry-glb"), decoded=JSON.parse(glb.toString("utf8",20,20+glb.readUInt32LE(12)));
+   assert.deepEqual(decoded.nodes.map(n=>[n.name,n.children??[]]),[["base",[1]],["stem",[2]],["head",[]]]);
+   assert.deepEqual(JSON.parse(await grab("#procedural-geometry-source")),JSON.parse(recipe));
+   const edit=JSON.parse(recipe);edit.parts[2].recipe.parameters.radius=.22;
+   await field.fill(JSON.stringify(edit));assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
+   await click("#procedural-geometry-build");await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
+   assert.notDeepEqual(await grab("#procedural-geometry-glb"),glb);
+   await field.fill("{");await click("#procedural-geometry-build");
+   await status.filter({hasText:"Invalid assembly recipe"}).waitFor({state:"visible"});
+   assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
+   assert.equal(await snapshot(),svg);assert.deepEqual(errors,[]);
+   console.log(name+" linked assembly: preview, editable recipe, named GLB hierarchy, rejected invalid input, original artwork unchanged PASS");
+  }
   console.log(name+" geometry preview, six-family matrix, real downloads, invalidation and cancel PASS");
   await page.close();
  }

@@ -1,6 +1,8 @@
+import {exampleAssemblyRecipe} from "./procedural-assembly.mjs";
 import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
+ "linked-assembly":{},
  "artwork-extrusion":{width:.2,depth:.02},
  plate:{width:1.2,length:.8,depth:.14,chamfer:.12,bevel:.15},
  gear:{radius:.55,root:.78,depth:.12,teeth:16},
@@ -18,39 +20,42 @@ function render(canvas,asset){
  const bounds=[0,1].map(i=>points.reduce(([lo,hi],p)=>[Math.min(lo,p[i]),Math.max(hi,p[i])],[Infinity,-Infinity]));
  const scale=.83*Math.min(w/(bounds[0][1]-bounds[0][0]||1),h/(bounds[1][1]-bounds[1][0]||1));
  const projected=points.map(p=>[w/2+scale*(p[0]-(bounds[0][0]+bounds[0][1])/2),h/2+scale*(p[1]-(bounds[1][0]+bounds[1][1])/2),p[2]]);
- const order=asset.mesh.faces.map(f=>[f,f.reduce((n,i)=>n+points[i][2],0)]).sort((a,b)=>a[1]-b[1]);
- for(const [[i,j,k]] of order){
+ const order=asset.mesh.faces.map((f,i)=>[f,f.reduce((n,i)=>n+points[i][2],0),i]).sort((a,b)=>a[1]-b[1]);
+ for(const [[i,j,k],,index] of order){
   const a=projected[i],b=projected[j],c=projected[k],cross=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   if(cross<=0)continue;
-  const shade=.6+.26*Math.min(1,Math.sqrt(cross)/24),rgb=asset.recipe.material.slice(0,3).map(x=>Math.round(255*Math.min(1,x*shade+.12)));
+  const shade=.6+.26*Math.min(1,Math.sqrt(cross)/24),rgb=(asset.mesh.faceMaterials?.[index]??asset.recipe.material).slice(0,3).map(x=>Math.round(255*Math.min(1,x*shade+.12)));
   ctx.fillStyle="rgb("+rgb.join(",")+")";ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.45;
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke();
  }
 }
 export function installProceduralGeometry(root,download,diagnostics,sourceOutline){
  const at=id=>root.querySelector("#"+id),family=at("procedural-geometry-family"),controls=at("procedural-geometry-parameters"),color=at("procedural-geometry-color"),build=at("procedural-geometry-build"),cancel=at("procedural-geometry-cancel"),save=at("procedural-geometry-glb"),source=at("procedural-geometry-source"),canvas=at("procedural-geometry-preview"),status=at("procedural-geometry-status");
+ const assembly=at("procedural-assembly-controls"),recipeText=at("procedural-assembly-recipe"),loadExample=at("procedural-assembly-example"),singleColor=color.closest("label");
  let worker=null,result=null,handle=null;
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
  const controlsState=()=>{build.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;};
  const clear=()=>{worker?.terminate();worker=null;end("cancelled","CANCELLED");result=null;controlsState();};
  const invalidate=()=>{clear();status.textContent="Settings changed. Build a new preview.";};
  function setup(){
-  clear();const spec=defaults[family.value];
+  clear();const isAssembly=family.value==="linked-assembly",spec=defaults[family.value];
+  assembly.hidden=!isAssembly;singleColor.hidden=isAssembly;
   controls.replaceChildren(...Object.entries(spec).map(([key,value])=>{
    const label=document.createElement("label"),input=document.createElement("input");
    label.textContent=labels[key]??key[0].toUpperCase()+key.slice(1);input.type="number";
    input.step=["teeth","sides","segments","profileSegments"].includes(key)?"1":"any";input.value=String(value);input.dataset.parameter=key;
    label.append(input);return label;
-  }));status.textContent=family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
+  }));status.textContent=isAssembly?"Edit the example or paste a version 2 recipe, then build.":family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
  }
- family.onchange=setup;controls.oninput=color.oninput=invalidate;
+ family.onchange=setup;controls.oninput=color.oninput=recipeText.oninput=invalidate;
+ loadExample.onclick=()=>{recipeText.value=exampleAssemblyRecipe();invalidate();recipeText.focus();};
  build.onclick=()=>{
   clear();
   const inputs=[...controls.querySelectorAll("input")],parameters=Object.fromEntries(inputs.map(input=>[input.dataset.parameter,input.valueAsNumber]));
   if(inputs.some(i=>!i.validity.valid||!Number.isFinite(i.valueAsNumber)))return status.textContent="Enter a valid number for each parameter.";
   const material=[1,3,5].map(i=>parseInt(color.value.slice(i,i+2),16)/255).concat(1);
   let recipe;
-  try{recipe=family.value==="artwork-extrusion"?artworkExtrusionRecipe(sourceOutline(),{...parameters,material}):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
+  try{recipe=family.value==="linked-assembly"?{family:family.value,text:recipeText.value}:family.value==="artwork-extrusion"?artworkExtrusionRecipe(sourceOutline(),{...parameters,material}):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
   catch(e){status.textContent=e.message;return;}
   try{
    if(diagnostics.enabled("TRACE"))handle=diagnostics.begin("geometry.build");
@@ -61,9 +66,9 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
     if(data.error){end("rejected","VALIDATION_FAILED");status.textContent=data.error;controlsState();return;}
     try{
      render(canvas,data.asset);result=data;
-     const {vertexCount,faceCount}=result.asset.report;
+     const {partCount,vertexCount,faceCount}=result.asset.report;
      end("success","OK",{vertexCount,faceCount,byteCount:result.glb.byteLength});
-     status.textContent=vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
+     status.textContent=partCount?partCount+" linked parts · "+faceCount+" faces. Artwork unchanged.":vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
     }catch{end("failed","INTERNAL");status.textContent="Could not preview this mesh.";}
     controlsState();
    };
@@ -73,7 +78,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  };
  cancel.onclick=()=>{clear();status.textContent="Build cancelled. Artwork unchanged.";};
  save.onclick=()=>{if(result)download(new Blob([result.glb],{type:"model/gltf-binary"}),result.asset.recipe.id+".glb");};
- source.onclick=()=>{if(result)download(new Blob([JSON.stringify(result.asset)],{type:"application/json"}),result.asset.recipe.id+".json");};
+ source.onclick=()=>{if(result)download(new Blob([JSON.stringify(result.source??result.asset,null,2)],{type:"application/json"}),result.asset.recipe.id+(result.source?".assembly":"")+".json");};
  window.addEventListener("pagehide",clear);setup();
  return ()=>{if(family.value==="artwork-extrusion"&&(worker||result))invalidate();};
 }
