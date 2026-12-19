@@ -21,6 +21,37 @@ try{
   await click("#procedural-geometry > summary");
   const snapshot=()=>at("#stage svg").evaluate(el=>el.outerHTML),before=await snapshot();
   const grab=async id=>{const wait=page.waitForEvent("download");await click(id);const d=await wait;if(process.env.INKLITH_GEOMETRY_EVIDENCE){await mkdir(process.env.INKLITH_GEOMETRY_EVIDENCE,{recursive:true});await d.saveAs(process.env.INKLITH_GEOMETRY_EVIDENCE+"/"+d.suggestedFilename());}const bytes=[];for await(const b of await d.createReadStream())bytes.push(b);return Buffer.concat(bytes);};
+  // Once each real download route is proven, check repeated exports at the
+  // download boundary without relying on host Chromium's repeated-download policy.
+  const repeatGLB=async()=>{
+   await page.evaluate(()=>{
+    delete window.__geometryExportBytes;
+    const create=URL.createObjectURL;
+    let output=null;
+    URL.createObjectURL=function(value){
+     const url=create.call(this,value);
+     if(value instanceof Blob&&value.type==="model/gltf-binary")output={url,value};
+     return url;
+    };
+    const capture=event=>{
+     const anchor=event.target.closest?.('a[download][href^="blob:"]');
+     if(!anchor||output?.url!==anchor.href)return;
+     event.preventDefault();
+     URL.createObjectURL=create;
+     document.removeEventListener("click",capture,true);
+     window.__geometryExportBytes=output.value.arrayBuffer().then(bytes=>Array.from(new Uint8Array(bytes)));
+    };
+    document.addEventListener("click",capture,true);
+   });
+   await click("#procedural-geometry-glb");
+   const bytes=await page.evaluate(async()=>{
+    if(!window.__geometryExportBytes)throw Error("Export did not create a downloadable Blob.");
+    const bytes=await window.__geometryExportBytes;
+    delete window.__geometryExportBytes;
+    return bytes;
+   });
+   return Buffer.from(bytes);
+  };
   for(const family of families){
    await at("#procedural-geometry-family").selectOption(family);
    await click("#procedural-geometry-build");
@@ -86,13 +117,13 @@ try{
     assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
     await click("#procedural-pose-rest");
     await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
-    assert.deepEqual(await grab("#procedural-geometry-glb"),glb);
+    assert.deepEqual(await repeatGLB(),glb);
     console.log("Desktop assembly pose: targeted rotation, stale export cleared, rest GLB exact, source recipe immutable PASS");
    }
    const edit=JSON.parse(recipe);edit.parts[2].recipe.parameters.radius=.22;
    await field.fill(JSON.stringify(edit));assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
    await click("#procedural-geometry-build");await status.filter({hasText:"3 linked parts"}).waitFor({state:"visible"});
-   assert.notDeepEqual(await grab("#procedural-geometry-glb"),glb);
+   assert.notDeepEqual(await repeatGLB(),glb);
    await field.fill("{");await click("#procedural-geometry-build");
    await status.filter({hasText:"Invalid assembly recipe"}).waitFor({state:"visible"});
    assert.equal(await at("#procedural-geometry-glb").isDisabled(),true);
