@@ -182,7 +182,7 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
  return true;
  }catch(e){candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}

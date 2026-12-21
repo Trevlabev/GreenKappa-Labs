@@ -46,6 +46,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
  const source={artworkSHA256:await sourceDigest(artworkBytes),manifestSHA256:await sourceDigest(manifestBytes)};
  const scene=sceneFromManifest(manifest,source),{width:W,height:H}=scene.source;
  const families=sourceFamilies(manifest.layers);
+ const partial=manifest.range.start!==1||manifest.range.end!==manifest.totalComponents;
  const pixels=scene.objects.reduce((n,o)=>n+o.asset.width*o.asset.height,0);
  require(pixels+2*W*H<=maxDecodePixels,"Decoded artwork exceeds preview pixel budget; export at lower resolution");
  const images=new Map(),whiteFields=[];let master=null,a=null,b=null,disposed=false;
@@ -71,7 +72,10 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
  }
  try{
   for(const o of scene.objects)images.set(o.id,await decode(o.asset.png,o.asset.width,o.asset.height));
-  master=await decode("master.png",W,H);
+  // A batch must still carry the full master for source recovery. Verify its header
+  // without decoding an extra canvas, and compare the batch to its independent render.
+  if(partial)imageBytes(zip,"master.png",W,H);
+  master=await decode(partial?"selected-reference.png":"master.png",W,H);
   // Exact full-artboard solid-white assets only. Never infer background from a name,
   // automatically discard a layer or alter the verified source composite.
   const sample=document.createElement("canvas");sample.width=sample.height=32;
@@ -81,7 +85,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
   let bad=0,maxError=0;
   for(let y=0;y<H;y+=64){const h=Math.min(64,H-y),p=actual.getImageData(0,y,W,h).data,q=expected.getImageData(0,y,W,h).data;
    for(let i=0;i<p.length;i+=4){let error=Math.abs(p[i+3]-q[i+3]);for(let k=0;k<3;k++)error=Math.max(error,Math.abs(p[i+k]*p[i+3]-q[i+k]*q[i+3])/255);maxError=Math.max(maxError,error);if(error>6)bad++;}}
-  const comparison={maxError,badFraction:bad/(W*H)};require(comparison.badFraction<=.005,"Registered layers do not reproduce the original artwork within tolerance");
+  const comparison={maxError,badFraction:bad/(W*H)};require(comparison.badFraction<=.005,partial?"Registered layers do not reproduce the selected artwork within tolerance":"Registered layers do not reproduce the original artwork within tolerance");
   // Read-only registered drawing access for the dual-artwork transformation workspace.
   // No decoded bitmap or mutable original scene is returned.
   function drawRegistered(ctx,ids){
@@ -90,7 +94,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
    const selected=new Set(ids);
    for(const o of scene.objects)if(selected.has(o.id))ctx.drawImage(images.get(o.id),o.origin[0],o.origin[1]);
   }
-  return Object.freeze({initial:()=>structuredClone(scene),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
+  return Object.freeze({initial:()=>structuredClone(scene),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),partial,whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

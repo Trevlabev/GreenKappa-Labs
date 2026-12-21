@@ -11,9 +11,9 @@ test("registered assets preserve crop placement and local pivot",()=>{
  assert.equal(s.objects[1].id,"layer-00002");assert.deepEqual(validateMotionScene(JSON.parse(JSON.stringify(s))),s);
  assert.throws(()=>assertSource(s,{...source,manifestSHA256:"c".repeat(64)}),/source changed/);assertSource(s,source);
 });
-test("reject malformed hierarchy, duplicate tracks, invalid paths and partial manifests",()=>{
+test("reject malformed hierarchy, duplicate tracks, invalid paths and inconsistent ranges",()=>{
  const s=fresh();assert.throws(()=>validateMotionScene({...s,version:2}),/version/);
- assert.throws(()=>sceneFromManifest({...manifest,range:{start:2,end:2}},source),/Full/);
+ assert.throws(()=>sceneFromManifest({...manifest,range:{start:2,end:2}},source),/range/i);
  const bad=structuredClone(s);bad.objects[0].asset.png="layers/../bad.png";assert.throws(()=>validateMotionScene(bad),/asset/);
  bad.objects[0].asset.png=s.objects[0].asset.png;bad.objects[0].parentId=bad.objects[0].id;assert.throws(()=>validateMotionScene(bad),/Cyclic/);
  const t=editMotion(s,key(s.objects[0].id,"x",0,0));t.tracks.push(structuredClone(t.tracks[0]));assert.throws(()=>validateMotionScene(t),/Duplicate/);
@@ -50,4 +50,13 @@ test("KappaMotion candidate compatibility is a limit check, not an import claim"
 });
 test("SHA256 binds exact bytes",async()=>{
  assert.equal(await sourceDigest(new TextEncoder().encode("abc")),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+test("a registered subset keeps the selected original geometry and refuses incomplete ranges",()=>{
+ const m={...manifest,totalComponents:300,range:{start:270,end:270},layers:[{...manifest.layers[1],index:269}]};
+ const scene=sceneFromManifest(m,source);
+ assert.equal(scene.objects.length,1);
+ assert.deepEqual(scene.objects[0].origin,[70,40]);
+ assert.equal(scene.objects[0].id,"layer-00001");
+ assert.throws(()=>sceneFromManifest({...m,range:{start:269,end:270}},source),/range/i);
+ assert.throws(()=>sceneFromManifest({...m,layers:[{...m.layers[0],index:268}]},source),/registration/i);
 });

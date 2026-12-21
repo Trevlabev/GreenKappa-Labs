@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
-import {crc32} from "../motion-export.mjs";
+import {crc32,createMotionZip} from "../motion-export.mjs";
 import {securityHeaders} from "../worker/auth.mjs";
 function unzip(bytes){
  const entries=new Map();let at=0;
@@ -56,6 +56,38 @@ try{
  assert.deepEqual(verification.before,[255,0,0,255]);assert.deepEqual(verification.after,[0,0,0,0]);assert.deepEqual(verification.moved,[255,0,0,255]);assert.equal(verification.sourceTracks,0);assert.equal(verification.rejected,true);assert.ok(verification.comparison.badFraction<=.005);
  console.log("Motion Assist preview PASS: actual exported ZIP, independent master recomposition, animated pixels, sidecar roundtrip and source mismatch refusal.");
  await page.locator("#motion-start").fill("2");await page.locator("#motion-end").fill("1");await page.locator("#export-motion").click();await page.locator("#motion-status").filter({hasText:"Motion package failed"}).waitFor();assert.equal(await page.locator("#export-motion").isEnabled(),true);
+ // Export a real batch, then verify the subset against its own SVG raster, never the full master.
+ await page.locator("#motion-end").fill("2");
+ const batchDownload=page.waitForEvent("download",{timeout:45000});await page.locator("#export-motion").click();
+ const batch=await readFile(await (await batchDownload).path()),batchEntries=unzip(batch);
+ const batchManifest=JSON.parse(batchEntries.get("manifest.json"));
+ assert.deepEqual(batchManifest.range,{start:2,end:2});
+ assert.equal(batchManifest.layers[0].index,1);
+ assert.deepEqual(batchEntries.get("artwork.json"),entries.get("artwork.json"));
+ const invalidZip=createMotionZip();
+ for(const [name,bytes] of batchEntries)invalidZip.add(name,name==="selected-reference.png"?batchEntries.get("master.png"):bytes);
+ const invalidBatch=Buffer.from(await invalidZip.finish().arrayBuffer());
+ const batchResult=await page.evaluate(async([b,invalid,full])=>{
+  const {openMotionPackage,readMotionSidecar,writeMotionSidecar}=await import("./motion-preview.mjs");
+  const session=await openMotionPackage(Uint8Array.from(b));
+  const whole=await openMotionPackage(Uint8Array.from(full));
+  try{
+   const scene=session.initial(),canvas=document.createElement("canvas");canvas.width=canvas.height=1000;
+   session.renderer(scene).render(canvas,0);
+   const pixels=canvas.getContext("2d");
+   const sidecar=new Uint8Array(await writeMotionSidecar(scene,session).arrayBuffer());
+   const reopened=readMotionSidecar(sidecar,session);
+   let rejectsFull=false,refusal="";
+   try{readMotionSidecar(sidecar,whole);}catch{rejectsFull=true;}
+   try{const unexpected=await openMotionPackage(Uint8Array.from(invalid));unexpected.dispose();}catch(e){refusal=e.message;}
+   return {partial:session.partial,count:reopened.objects.length,origin:reopened.objects[0].origin,
+    omitted:[...pixels.getImageData(150,250,1,1).data],kept:[...pixels.getImageData(350,450,1,1).data],rejectsFull,refusal};
+  }finally{session.dispose();whole.dispose();}
+ },[[...batch],[...invalidBatch],[...originalBytes]]);
+ assert.equal(batchResult.partial,true);assert.equal(batchResult.count,1);assert.deepEqual(batchResult.origin,[300,400]);
+ assert.deepEqual(batchResult.omitted,[0,0,0,0]);assert.deepEqual(batchResult.kept,[0,0,255,255]);
+ assert.equal(batchResult.rejectsFull,true);assert.match(batchResult.refusal,/do not reproduce the selected artwork/);
+ console.log("Selected Motion batch PASS: rendered scoped pixels, unchanged editable source, exact sidecar and bad reference refusal.");
  const editor=await context.newPage();const editorErrors=[],exportDiagnostics=[];editor.on("pageerror",e=>editorErrors.push(e.message));editor.on("console",m=>{if(m.type()==="error")exportDiagnostics.push(m.text());});editor.on("dialog",d=>d.accept());
  // Apply the production response header as well as the page's own meta CSP.
  await editor.route("**/motion-assist.html",async route=>{const upstream=await route.fetch();const policy=securityHeaders(new Response(null),{motionMedia:true}).headers;await route.fulfill({response:upstream,headers:{...upstream.headers(),"content-security-policy":policy.get("content-security-policy")}});});
@@ -93,6 +125,8 @@ try{
    if(await editor.locator("#cancel-video").isVisible()){await editor.locator("#cancel-video").click();await editor.locator("#cancel-video").waitFor({state:"hidden",timeout:20000});}
   }
  }
+ await editor.locator("#package-file").setInputFiles({name:"selected-layers.zip",mimeType:"application/zip",buffer:batch});
+ await editor.locator("#motion-notice").filter({hasText:"Selected layers verified against the batch preview. 1 layers loaded locally."}).waitFor({timeout:30000});
  await editor.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});
  await editor.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor({timeout:30000});
  await editor.locator('#motion-workspaces button[data-workspace="export"]').click();

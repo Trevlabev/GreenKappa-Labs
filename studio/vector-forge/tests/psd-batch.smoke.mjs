@@ -32,5 +32,11 @@ try{
  const a=await downloadBatch(1,2,1000),b=await downloadBatch(3,4,1000);assert.match(a,/components-1-2\.psd$/);assert.match(b,/components-3-4\.psd$/);
  await selection(1,4,1500);await page.locator("#export-psd").click();await status.filter({hasText:"Fixed component batch exceeds the mobile memory budget"}).waitFor({state:"attached",timeout:45000});assert.equal(await link.isVisible(),false);assert.equal(await edge.inputValue(),"1500");
  await downloadBatch(1,4,750);
+ await page.locator("#psd-layer-mode").selectOption("compact");
+ await page.locator("#resolution").selectOption("3000");
+ await page.locator("#export-psd").click();await link.waitFor({state:"visible",timeout:45000});
+ assert.match(await status.textContent(),/Requested 3000 × 3000 px; rendered 1500 × 1500 px to fit the PSD pixel budget/);
+ const capped=page.waitForEvent("download");await link.click();const compact=await readFile(await (await capped).path());
+ assert.equal(compact.readUInt32BE(14),1500);assert.equal(compact.readUInt32BE(18),1500);
  assert.deepEqual(errors,[]);console.log("PSD batch browser PASS: same 1000px registration, independent names, explicit 1500px budget refusal, 750px recovery.");
 }finally{await browser.close()}

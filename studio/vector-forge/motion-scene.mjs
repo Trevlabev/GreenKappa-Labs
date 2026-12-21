@@ -78,10 +78,13 @@ export function sceneFromManifest(m,{artworkSHA256,manifestSHA256,durationMs=400
  check(m?.format==="inklith.motion-package"&&m.version===1&&m.layerOrder==="back-to-front","Unsupported INKLITH motion manifest");
  const {width:W,height:H}=m.artboard||{};
  check(integer(W,1,16384)&&integer(H,1,16384)&&W*H<=16000000&&m.artboard.units==="pixels"&&m.artboard.origin==="top-left","Invalid registered artboard");
- check(Array.isArray(m.layers)&&m.layers.length>0&&m.layers.length<=LIMITS.objects&&m.range?.start===1&&m.range.end===m.totalComponents&&m.totalComponents===m.layers.length,"Full registered package required");
+ const {start,end}=m.range||{},total=m.totalComponents;
+ check(Number.isSafeInteger(total)&&total>0&&integer(start,1,total)&&integer(end,start,total)&&Array.isArray(m.layers)&&m.layers.length>0&&m.layers.length<=LIMITS.objects&&m.layers.length===end-start+1,"Invalid registered layer range");
+ // IDs remain package-local, including batches with source ordinals above the scene budget.
+ // The exact manifest bytes bind the batch to its saved scene sidecar.
  const objects=[],paths=new Set();
  for(const [i,l] of m.layers.entries()){
-  check(l.index===i&&text(l.name,1000)&&path(l.png)&&!paths.has(l.png)&&integer(l.x,0,W-1)&&integer(l.y,0,H-1)&&integer(l.width,1,W-l.x)&&integer(l.height,1,H-l.y),"Invalid layer registration");paths.add(l.png);
+  check(l?.index===start-1+i&&text(l.name,1000)&&path(l.png)&&!paths.has(l.png)&&integer(l.x,0,W-1)&&integer(l.y,0,H-1)&&integer(l.width,1,W-l.x)&&integer(l.height,1,H-l.y),"Invalid layer registration");paths.add(l.png);
   if(l.empty===true)continue;
   const p=pair(l.pivot,-100000,100000)?l.pivot:[l.x+l.width/2,l.y+l.height/2];
   objects.push({id:"layer-"+String(i+1).padStart(5,"0"),name:l.name.slice(0,150),kind:"layer",parentId:null,origin:[l.x,l.y],pivot:[p[0]-l.x,p[1]-l.y],asset:{png:l.png,index:i,width:l.width,height:l.height},pose:{},visible:true});

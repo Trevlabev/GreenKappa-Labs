@@ -3244,7 +3244,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(!count)throw Error("Canvas is empty.");
    if(count>(mode==="components"?PSD_COMPONENT_LIMIT:PSD_MAX_LAYERS))throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
    const resolution=requested==="components"?Number($("psd-component-edge").value):Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
-   let result,master,downsized=false;
+   let result,master;
    for(let attempt=0;attempt<5;attempt++){
     say(rangeLabel+"Preparing "+count+" "+mode+" at "+w+" × "+h+" px…");
     const full=await rasterCanvas(svg.cloneNode(true),w,h);
@@ -3256,7 +3256,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
      const edge=Math.max(w,h),ratio=vb[2]/vb[3],areaFactor=Math.min(ratio,1/ratio);
      const safeEdge=Math.floor(Math.sqrt(PSD_STACK_PIXEL_BUDGET/((count+2)*areaFactor)));
      const next=attempt===3?Math.min(edge-1,safeEdge):Math.min(edge-1,Math.floor(edge*Math.min(.8,Math.sqrt(PSD_STACK_PIXEL_BUDGET/e.estimatedPixels)*.90)));
-     [w,h]=componentExportSize(vb,resolution,Math.max(1,next));downsized=true;
+     [w,h]=componentExportSize(vb,resolution,Math.max(1,next));
     }
    }
    if(!result)throw Error("Component export could not complete within the mobile pixel budget.");
@@ -3273,7 +3273,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const blob=new Blob([await writeVerifiedPSD(w,h,result.layers,result.rebuilt)],{type:"image/vnd.adobe.photoshop"});
    lastExport={blob,name};$("share-last").disabled=false;link.href=URL.createObjectURL(blob);link.download=name;link.hidden=false;
    link.textContent=approximate?"Download separated PSD (appearance may differ)":"Download prepared PSD";
-   const metrics=rangeLabel+(downsized?"Resolution reduced to fit mobile memory. ":"")+(c.changedFraction*100).toFixed(2)+"% pixels differ by >5/255; "+(c.severeFraction*100).toFixed(2)+"% differ by >24/255.";
+   // Initial sizing and retry sizing both enforce the budget; disclose either reduction.
+   const [requestedW,requestedH]=exportSize(vb,resolution);
+   const reduction=Math.max(w,h)<resolution?"Requested "+requestedW+" × "+requestedH+" px; rendered "+w+" × "+h+" px to fit the PSD pixel budget. ":"";
+   const metrics=rangeLabel+reduction+(c.changedFraction*100).toFixed(2)+"% pixels differ by >5/255; "+(c.severeFraction*100).toFixed(2)+"% differ by >24/255.";
    if(approximate){
     preparedPSDReference={w,h,rgba:master,name:name.replace(/\.psd$/i,"-exact-appearance.psd")};exact.hidden=false;
     say("Layered PSD prepared with "+result.layers.length+" layers ("+result.mode+"), "+w+" × "+h+" px. Appearance warning: "+metrics+" Download the separated file to retain editing, or the exact appearance PSD for a single transparent layer.");
