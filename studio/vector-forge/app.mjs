@@ -6,7 +6,7 @@ import {importProjectAttachments} from "./motion-project-store.mjs";
 import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
 import {installSkinReference} from "./skin-reference-ui.mjs";
 import {installPigmentInventory} from "./pigment-ui.mjs";
-import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "./semantic-edit.mjs";
+import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan,readSemanticGradient,planSemanticTransform,applySemanticTransformPlan} from "./semantic-edit.mjs";
 import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
@@ -1099,9 +1099,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const portion=count=>count+" "+(count===1?"component":"components");
  function updateSemanticEditScope(){
   const label=$("logical-edit-target"),note=$("logical-edit-scope-note"),button=$("logical-edit-preview");
-  const move=$("logical-edit-channel").value==="move";
-  $("logical-edit-color-field").hidden=move;$("logical-edit-offsets").hidden=!move;
-  $("logical-edit-operation-hint").textContent=move?"Preview moves only matching components in artboard units. Positive values move right or down. Locked, masked, clipped, and effect-owned components stay protected.":"Preview is safe to discard. Paint edits use solid colors; masks, gradients, effects and locks are protected.";
+  const kind=$("logical-edit-channel").value,move=kind==="move",rotate=kind==="rotate",scale=kind==="scale";
+  $("logical-edit-color-field").hidden=move||rotate||scale;$("logical-edit-offsets").hidden=!move;
+  $("logical-edit-rotation").hidden=!rotate;$("logical-edit-scale").hidden=!scale;
+  $("logical-edit-operation-hint").textContent=move?"Preview moves only matching components in artboard units. Positive values move right or down. Locked, masked, clipped, and effect-owned components stay protected.":rotate||scale?"Rotate or scale only the matching components around their combined artboard envelope center. Protected components block the edit.":"Preview is safe to discard. Paint edits use solid colors or local gradient recoloring that preserves shading. Unsupported gradients, masks, effects and locks stay protected.";
   if(!semanticEditTarget){
    label.textContent="Choose an object first.";note.textContent="Select one from the Objects list, or select an assigned layer in the canvas.";button.disabled=true;return;
   }
@@ -1126,7 +1127,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }
  }
  $("layer-object-quick-open").onclick=openSemanticFromSelection;
- const editNoun=(kind,count)=>(kind==="move"?"component":kind)+(count===1?"":"s");
+ const editNoun=(kind,count)=>(["move","rotate","scale"].includes(kind)?"component":kind)+(count===1?"":"s");
  const editRole=$("logical-edit-role");
  for(const role of ART_ROLES)editRole.append(new Option(role[0].toUpperCase()+role.slice(1),role));
  function clearSemanticEdit(message){
@@ -1166,18 +1167,26 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    for(const m of a.value.matchAll(/url\(\s*["']?#([\w-]+)["']?\s*\)/g))referenced.add(m[1]);
   }
   const kind=$("logical-edit-channel").value,scope=$("logical-edit-scope").value,role=$("logical-edit-role").value;
+  const registry=logicalRegistry(svg),geometric=["move","rotate","scale"].includes(kind),measured=new Map();
+  if(kind==="rotate"||kind==="scale"){
+   const o=logicalReferenceIndex(registry).object(ref),ids=scope==="direct"?o.directMembers:o.descendantMembers,host=node("svg",{width:1,height:1});
+   if(ids.length>48)throw Error("Choose at most 48 source components.");
+   host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";host.append(svg);document.body.append(host);
+   try{const elements=ids.map(id=>lookup(svg,id)).filter(el=>el&&(role==="all"||el.getAttribute("data-vf-art-role")===role));for(const row of measureSemanticSources(svg,elements).records)measured.set(row.id,row.bounds);}
+   finally{host.remove();}
+  }
   const source=id=>{
    const el=sourceIds.has(id)?lookup(svg,id):null;if(!el)return null;
    const blocked=lockChain(el,svg).some(n=>isLayerLocked(n.id)||referenced.has(n.id)||n.hasAttribute("mask")||n.hasAttribute("clip-path")||n.hasAttribute("filter")||n.hasAttribute("data-vf-owner")||n.getAttribute("display")==="none"||["hidden","collapse"].includes(n.getAttribute("visibility"))||Object.hasOwn(projectState.effects,n.id));
    const part={id,shape:el.localName,role:el.getAttribute("data-vf-art-role"),fill:el.getAttribute("fill"),stroke:el.getAttribute("stroke"),protected:blocked};
-   if(kind==="move"&&!blocked&&(role==="all"||part.role===role)){
-    part.parent=semanticParentMatrix(el,svg);part.transform=el.getAttribute("transform");
+   if(!geometric&&!blocked)part.gradient=readSemanticGradient(svg,part[kind]);
+   if(geometric&&!blocked&&(role==="all"||part.role===role)){
+    part.parent=semanticParentMatrix(el,svg);part.transform=el.getAttribute("transform");part.bounds=measured.get(id);
    }
    return part;
   };
-  const registry=logicalRegistry(svg);
-  const plan=kind==="move"?planSemanticMove(registry,ref,scope,role,$("logical-edit-x").valueAsNumber,$("logical-edit-y").valueAsNumber,source):planSemanticColor(registry,ref,scope,role,$("logical-edit-fill").value,source,kind);
-  (kind==="move"?applySemanticMovePlan:applySemanticColorPlan)(plan,id=>lookup(svg,id));
+  const plan=kind==="move"?planSemanticMove(registry,ref,scope,role,$("logical-edit-x").valueAsNumber,$("logical-edit-y").valueAsNumber,source):geometric?planSemanticTransform(registry,ref,scope,role,{kind,angle:$("logical-edit-angle").valueAsNumber,sx:$("logical-edit-scale-x").valueAsNumber/100,sy:$("logical-edit-scale-y").valueAsNumber/100},source):planSemanticColor(registry,ref,scope,role,$("logical-edit-fill").value,source,kind);
+  (kind==="move"?applySemanticMovePlan:geometric?applySemanticTransformPlan:applySemanticColorPlan)(plan,id=>lookup(svg,id),svg);
   const draft={...projectState,svg:serial(svg)};
   assertLayerLocks(projectState,draft);
   return {draft,signature:JSON.stringify([kind,plan]),kind,count:plan.length};
@@ -1193,8 +1202,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    semanticEdit={state,id:$("logical-group").value,locks:layerLocks(),signature:result.signature,urls};
    $("logical-edit-before").src=urls[0];$("logical-edit-after").src=urls[1];
    $("logical-edit-compare").hidden=false;$("logical-edit-apply").disabled=$("logical-edit-discard").disabled=false;
-   $("logical-edit-apply").textContent=(result.kind==="move"?"Move ":"Apply ")+result.count+" "+editNoun(result.kind,result.count);
-   $("logical-edit-status").textContent=result.count+" "+editNoun(result.kind,result.count)+(result.kind==="move"?" would move. Paint order, paths and unrelated objects stay unchanged.":" would change. Paint order, paths and other objects stay as they are.");
+   $("logical-edit-apply").textContent=(result.kind==="move"?"Move ":result.kind==="rotate"?"Rotate ":result.kind==="scale"?"Scale ":"Apply ")+result.count+" "+editNoun(result.kind,result.count);
+   $("logical-edit-status").textContent=result.count+" "+editNoun(result.kind,result.count)+(result.kind==="move"?" would move. Paint order, paths and unrelated objects stay unchanged.":["rotate","scale"].includes(result.kind)?" would "+(result.kind==="rotate"?"rotate":"scale")+". Paint order, paths and unrelated objects stay unchanged.":" would change. Paint order, paths and other objects stay as they are.");
    $("logical-edit-status").focus();
   }catch(e){for(const url of urls)URL.revokeObjectURL(url);clearSemanticEdit(e.message);}
  };
@@ -1204,11 +1213,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(!expected||!semanticEditMatches(expected,id))throw Error("Artwork or layer locks changed. Preview again.");
    const current=semanticDraft();if(current.signature!==expected.signature)throw Error("Edit targets changed. Preview again.");
    clearSemanticEdit("");commit(current.draft,selected);refreshLogicalGroups(parse(state.svg),id);
-   $("logical-edit-status").textContent=(current.kind==="move"?"Moved ":"Applied ")+current.count+" "+editNoun(current.kind,current.count)+" in one undoable edit.";
+   $("logical-edit-status").textContent=(current.kind==="move"?"Moved ":current.kind==="rotate"?"Rotated ":current.kind==="scale"?"Scaled ":"Applied ")+current.count+" "+editNoun(current.kind,current.count)+" in one undoable edit.";
   }catch(e){clearSemanticEdit(e.message);}
  };
  $("logical-edit-discard").onclick=()=>clearSemanticEdit("Preview discarded. Artwork unchanged.");
- for(const id of ["logical-edit-scope","logical-edit-role","logical-edit-fill","logical-edit-channel","logical-edit-x","logical-edit-y"])$(id).addEventListener("input",()=>{if(semanticEdit)clearSemanticEdit("Edit settings changed. Preview again.");updateSemanticEditScope();});
+ for(const id of ["logical-edit-scope","logical-edit-role","logical-edit-fill","logical-edit-channel","logical-edit-x","logical-edit-y","logical-edit-angle","logical-edit-scale-x","logical-edit-scale-y"])$(id).addEventListener("input",()=>{if(semanticEdit)clearSemanticEdit("Edit settings changed. Preview again.");updateSemanticEditScope();});
  window.addEventListener("pagehide",()=>{if(semanticEdit)clearSemanticEdit("");});
 
  function refreshLogicalGroups(svg,preferred){

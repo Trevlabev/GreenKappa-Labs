@@ -15,7 +15,9 @@ try{
  const status=at("#procedural-geometry-status"),project=at("#geometry-project-status");
  for(const depth of ["0.03","0.07"]){
   await at('#procedural-geometry-parameters [data-parameter="depth"]').fill(depth);await at("#procedural-geometry-build").click();await status.filter({hasText:"closed solid"}).waitFor({timeout:15000});
-  await at("#geometry-save-project").click();await project.filter({hasText:"Editable study saved"}).waitFor();
+  await at("#geometry-save-project").click();await at("#procedural-geometry").evaluate(e=>e.dispatchEvent(new Event("toggle")));await project.filter({hasText:"Editable study saved"}).waitFor();
+  // A queued list refresh must not erase the successful save or its selection.
+  await page.waitForTimeout(350);assert.match(await project.textContent(),/Editable study saved/);assert.ok(await at("#geometry-project-studies").inputValue());
  }
  assert.equal(await at("#geometry-project-studies option").count(),3);
  await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});

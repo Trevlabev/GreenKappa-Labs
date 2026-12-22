@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {composeFlash} from "../creative-composer.mjs";
 import {planStructuredLayout} from "../quality.mjs";
 import {artworkRevolutionRecipe,evaluateRecipe,exportGLB} from "../procedural-geometry-core.mjs";
-test("three distinct editable subjects retain named structures, palette and valid contours at bounded variation extremes",()=>{
- const fixtures=[["moth","Forewing"],["vessel","Vessel silhouette"],["mask","Face silhouette"]];
+test("four distinct editable subjects retain named structures, palette and valid contours at bounded variation extremes",()=>{
+ const fixtures=[["moth","Forewing"],["vessel","Vessel silhouette"],["mask","Face silhouette"],["orchid","Curved orchid stem"]];
  for(const [subject,label] of fixtures)for(const variation of [0,.5,1])for(const palette of ["botanical","nocturne","monochrome"]){
   const a=composeFlash({subject,variation,palette}),plan=planStructuredLayout(a,()=>0);
   assert.ok(plan.elements.length>=15&&plan.elements.length<=32);
@@ -15,6 +15,7 @@ test("three distinct editable subjects retain named structures, palette and vali
  }
  const face=composeFlash({subject:"mask"}),left=face.elements.find(e=>e.key==="iris-l"),right=face.elements.find(e=>e.key==="iris-r");assert.ok(left.x+left.w<240&&right.x>240);
  assert.notDeepEqual(composeFlash({subject:"moth",variation:0}),composeFlash({subject:"moth",variation:1}));
+ assert.notDeepEqual(composeFlash({subject:"orchid",variation:0}),composeFlash({subject:"orchid",variation:1}));
  assert.throws(()=>composeFlash({subject:"unbounded"}));
 });
 test("explicit bilateral silhouette becomes watertight volumetric geometry not a flat extrusion",()=>{

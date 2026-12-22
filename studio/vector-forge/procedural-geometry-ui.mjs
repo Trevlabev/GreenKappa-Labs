@@ -37,26 +37,34 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  const poseBox=at("procedural-assembly-pose"),posePart=at("procedural-pose-part"),poseAxis=at("procedural-pose-axis"),poseDegrees=at("procedural-pose-degrees"),posePreview=at("procedural-pose-preview"),poseRest=at("procedural-pose-rest");
  const curveOption=at("procedural-geometry-curve-option"),sampleCurves=at("procedural-geometry-curves");
  const fromParts=at("procedural-assembly-from-parts"),fromOutline=at("procedural-assembly-from-outline"),baseWidth=at("procedural-assembly-base-width"),baseDepth=at("procedural-assembly-base-depth");
- let worker=null,result=null,handle=null,validatedText=null,importedProfile=null,studyGeneration=0,studyTimer=null,studyBusy=false,studies=[],studyKey=null;
+ let worker=null,result=null,handle=null,validatedText=null,importedProfile=null,studyGeneration=0,studyTimer=null,studyBusy=false,studies=[],studyKey=null,studyNotice=null;
  const projectSave=at("geometry-save-project"),projectLoad=at("geometry-load-project"),studyList=at("geometry-project-studies"),studyStatus=at("geometry-project-status");
  const studyControls=()=>{projectSave.disabled=studyBusy||!result||!projectIdentity;projectLoad.disabled=studyBusy||!!worker||!studyList.value;};
  studyList.onchange=studyControls;
  async function refreshStudies(preferred=null){
-  if(!projectIdentity)return;const generation=++studyGeneration;
-  try{const identity=await projectIdentity(),data=await readProjectGeometry(identity);if(generation!==studyGeneration)return;
-   studies=data;studyKey=projectMotionKey(identity);const chosen=preferred||studyList.value;studyList.replaceChildren(new Option("Choose saved study",""),...studies.map((x,i)=>new Option((i+1)+". "+x.label,x.id)));if(studies.some(x=>x.id===chosen))studyList.value=chosen;
-   studyStatus.textContent=studies.length+" saved local "+(studies.length===1?"study":"studies")+" for this artwork revision.";
-  }catch(e){if(generation===studyGeneration){studies=[];studyKey=null;studyList.replaceChildren(new Option("No saved study available",""));studyStatus.textContent="Local geometry storage unavailable. Export the editable source instead.";}}
+  if(!projectIdentity)return false;const generation=++studyGeneration;
+  try{const identity=await projectIdentity(),data=await readProjectGeometry(identity);if(generation!==studyGeneration)return false;
+   studies=data;studyKey=projectMotionKey(identity);if(studyNotice&&studyNotice.key!==studyKey)studyNotice=null;const chosen=preferred||studyList.value||studyNotice?.id;studyList.replaceChildren(new Option("Choose saved study",""),...studies.map((x,i)=>new Option((i+1)+". "+x.label,x.id)));if(studies.some(x=>x.id===chosen))studyList.value=chosen;
+   const count=studies.length+" saved local "+(studies.length===1?"study":"studies")+" for this artwork revision.";
+   studyStatus.textContent=studyNotice?.key===studyKey&&studies.some(x=>x.id===studyNotice.id)?studyNotice.message+" "+count:count;return true;
+  }catch(e){if(generation===studyGeneration){studies=[];studyKey=null;studyList.replaceChildren(new Option("No saved study available",""));studyStatus.textContent="Local geometry storage unavailable. Export the editable source instead.";}return false;}
   finally{studyControls();}
  }
- function queueStudies(){studyGeneration++;clearTimeout(studyTimer);studyList.replaceChildren(new Option("Checking project studies…",""));studyControls();studyTimer=setTimeout(()=>refreshStudies(),150);}
+ function queueStudies(){studyGeneration++;clearTimeout(studyTimer);const prior=studyList.value;studyList.replaceChildren(new Option("Checking project studies…",""));studyControls();studyTimer=setTimeout(()=>refreshStudies(prior),150);}
  root.addEventListener("toggle",()=>{if(root.open)queueStudies();});
  projectSave.onclick=async()=>{
-  if(!result||!projectIdentity||studyBusy)return;const snapshot=result;studyBusy=true;studyStatus.textContent="Saving editable study locally…";studyControls();
-  try{const identity=await projectIdentity();if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);await refreshStudies(id);studyStatus.textContent="Editable study saved to this artwork revision. Export the Studio ZIP to carry this saved study with the project.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
+  if(!result||!projectIdentity||studyBusy)return;const snapshot=result;studyBusy=true;studyNotice=null;studyGeneration++;clearTimeout(studyTimer);studyStatus.textContent="Saving editable study locally…";studyControls();
+  try{const identity=await projectIdentity(),key=projectMotionKey(identity);if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);
+   if(projectMotionKey(await projectIdentity())!==key){await refreshStudies();return;}
+   studyNotice={key,id,message:"Editable study saved to this artwork revision. Export the Studio ZIP to carry this saved study with the project."};
+   // A delayed toggle/read must not erase the completed transaction receipt
+   // or the newly selected study. Renew the current revision list exactly once.
+   studyGeneration++;clearTimeout(studyTimer);const refreshed=await refreshStudies(id);
+   if(!refreshed&&projectMotionKey(await projectIdentity())===key)studyStatus.textContent="Editable study saved; reopen the panel to refresh its saved-study list.";
+  }catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
  };
  projectLoad.onclick=async()=>{
-  if(studyBusy||!studyList.value)return;const item=studies.find(x=>x.id===studyList.value);if(!item)return;studyBusy=true;studyControls();
+  if(studyBusy||!studyList.value)return;const item=studies.find(x=>x.id===studyList.value);if(!item)return;studyBusy=true;studyNotice=null;studyControls();
   try{if(studyKey!==projectMotionKey(await projectIdentity()))throw Error("Artwork revision changed. Reopen the study from its original artwork.");restoreRecipe(JSON.parse(item.recipe),item.pose);studyStatus.textContent="Rebuilding saved editable study locally.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
  };
  // Default-family thumbnails are rendered by the same validated geometry engine.

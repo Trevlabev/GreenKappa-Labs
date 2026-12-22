@@ -8,8 +8,8 @@ const palettes={
 };
 const round=x=>Math.round(x*1000)/1000;
 export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
- if(!["moth","vessel","mask"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
- const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask"};
+ if(!["moth","vessel","mask","orchid"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
+ const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
   const x=Math.min(...points.map(p=>p[0]))-.02,y=Math.min(...points.map(p=>p[1]))-.02,w=Math.max(...points.map(p=>p[0]))-x+.02,h=Math.max(...points.map(p=>p[1]))-y+.02;
@@ -55,6 +55,31 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    shape("petal-"+i,"flower","Flower petal "+(i+1),[["M",240,224],["C",220,209,224,190,240,188],["C",256,190,260,209,240,224]],gold,2,tx);}
   ellipse("flower","medallion","Flower center",240,225,10*width,10,main,2);
   shape("foot","vessel","Foot band",[["M",194,405],["C",220,409,260,409,286,405],["L",286,416],["L",299,427],["L",181,427],["L",194,416]],green,3,t);
+ }else if(subject==="orchid"){
+  // Asymmetric branch grammar: independent stems, organic lobes and articulated
+  // flower/leaf subtrees. Variation changes both bend and individual petal silhouettes.
+  const lean=22*(variation-.5),bend=([x,y])=>[x+lean*(1-y/460),y];
+  shape("stem",null,"Curved orchid stem",[
+   ["M",214,444],["C",213,358,241,277,255,196],["C",263,157,257,136,258,126],["L",265,125],["C",272,160,266,195,260,224],["C",251,302,231,374,223,445]],green,2.6,bend);
+  shape("branch","stem","Secondary flowering branch",[["M",245,280],["C",214,261,185,242,147,245],["L",147,239],["C",190,235,221,253,248,272]],green,2,bend);
+  shape("bud-stem","stem","Budding branch",[["M",258,216],["C",286,192,310,174,333,174],["L",335,180],["C",300,185,286,207,258,224]],green,1.8,bend);
+  for(const [i,x,y,angle,len] of [[0,222,393,-65,1.14],[1,232,353,55,1.08],[2,246,301,-80,.92],[3,259,246,72,.62]]){
+   const a=angle*Math.PI/180,span=len*(.88+.24*variation),tx=([u,v])=>bend([x+(u*Math.cos(a)-v*Math.sin(a))*span,y+(u*Math.sin(a)+v*Math.cos(a))*span]);
+   shape("leaf-"+i,"stem","Orchid leaf "+(i+1),[["M",0,0],["C",-25,-31,-31,-67,-7,-115],["C",1,-127,7,-135,11,-139],["C",35,-90,25,-37,0,0]],green,2.8,tx);
+   shape("leaf-vein-"+i,"leaf-"+i,"Leaf midrib "+(i+1),[["M",0,-5],["C",6,-43,9,-89,11,-129],["C",14,-92,12,-45,2,-5]],gold,.6,tx);
+  }
+  for(const [prefix,cx,cy,scale,rotation,parent] of [["primary",265,125,1,12,"stem"],["secondary",149,240,.66,-33,"branch"]]){
+   const petalScale=.90+.20*variation,tx=(angle)=>{const a=(rotation+angle)*Math.PI/180;return ([u,v])=>bend([cx+scale*(u*Math.cos(a)-v*Math.sin(a)),cy+scale*(u*Math.sin(a)+v*Math.cos(a))]);};
+   for(let i=0;i<5;i++){
+    const polar=[-76,-144,-10,128,60][i],spread=(i%2?.91:1.07)*petalScale,n=8*Math.sin(i*2.3+variation*3);
+    shape(prefix+"-petal-"+i,prefix+"-center","Orchid petal "+(i+1),[["M",0,3],["C",-22*spread,-7,-47*spread,-39,-36*spread,-64+n],["C",-19*spread,-88+n,15*spread,-94+n,35*spread,-65+n],["C",51*spread,-40,23*spread,-7,0,3]],i%2?paper:main,2.8,tx(polar));
+    if(prefix==="primary")shape(prefix+"-vein-"+i,prefix+"-petal-"+i,"Petal fold "+(i+1),[["M",0,-1],["C",-3,-23,-13,-48,-4,-68+n],["C",-9,-48,4,-20,3,-1]],i%2?gold:paper,.6,tx(polar));
+   }
+   shape(prefix+"-lip",prefix+"-center","Orchid lip",[["M",-17,-5],["C",-27,17,-34,38,-13,44],["C",-3,50,3,36,14,43],["C",37,37,31,14,17,-5],["C",9,13,-9,13,-17,-5]],gold,2.2,tx(0));
+   const c=bend([cx,cy]);ellipse(prefix+"-center",parent,"Orchid flower "+prefix,c[0],c[1],11*scale,12*scale,green,2);
+  }
+  shape("bud","bud-stem","Unopened orchid bud",[["M",333,181],["C",305,163,316,131,340,124],["C",359,132,365,158,333,181]],main,2.6,bend);
+  shape("bud-fold","bud","Bud fold",[["M",333,177],["C",327,160,332,141,340,132],["C",337,149,342,164,333,177]],paper,1,bend);
  }else{
   const width=.85+.24*variation,t=([x,y])=>[240+(x-240)*width,y];
   for(const [s,sign] of [["l",-1],["r",1]]){const tx=([x,y])=>t([240+sign*(x-240),y]);
@@ -84,6 +109,8 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    e.kind="anatomy";e.role=/-(fore|hind)$|^(body|thorax|head)$/.test(k)?"base":/panel|mark|segment/.test(k)?"plane":/shadow/.test(k)?"shadow":/vein|antenna$|rim/.test(k)?"contour":/tip/.test(k)?"highlight":"detail";
   }else if(subject==="vessel"){
    e.kind=/leaf|petal|flower|stem|medallion/.test(k)?"ornament":"accessory";e.role=k==="vessel"?"base":/handle|neck|foot/.test(k)?"plane":k==="stem"?"contour":/medallion/.test(k)?"plane":"detail";
+  }else if(subject==="orchid"){
+   e.kind="ornament";e.role=/petal|^leaf-\d+$|^bud$/.test(k)?"base":/center|lip/.test(k)?"plane":/vein|fold/.test(k)?"highlight":"contour";
   }else{
    e.kind=/earring|jewel|wisp|crown/.test(k)?"ornament":"mask";e.role=k==="face"?"base":/cheek/.test(k)?"shadow":/wisp|eye|nose/.test(k)&&!/iris|pupil/.test(k)?"plane":/brow/.test(k)?"contour":/jewel-core/.test(k)?"highlight":"detail";
   }

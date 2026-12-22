@@ -15,6 +15,13 @@ try{
  await at("#creative-finish").selectOption("directional");await at("#creative-preview").click();await at("#review-board").waitFor();assert.equal(await at("#stage svg").evaluate(e=>e.outerHTML),flat);await at("#review-apply").click();
  assert.ok(await at("#stage svg linearGradient").count()>10);assert.ok(await at('#stage [data-vf-art-role="detail"]').count()>4);
  if(process.env.INKLITH_EVIDENCE_DIR)await p.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-dimensional-composition.png"});
+ // The new shading must be editable in the actual semantic workflow and survive Motion registration.
+ await at('.tabs button[data-tab="layers"]').click();if(!await at("#layer-artistic-objects").evaluate(e=>e.open))await at("#layer-artistic-objects > summary").click();
+ const selectedWing=await at("#stage svg").evaluate(s=>{const id=s.querySelector('[data-vf-label="Left Forewing"]').id,g=JSON.parse(s.getAttribute("data-vf-logical-groups")).groups.find(g=>g.members.includes(id));return {id,object:g.id};});
+ await at("#logical-group").selectOption(selectedWing.object);if(!await at("#logical-edit").evaluate(e=>e.open))await at("#logical-edit > summary").click();
+ const originalPaint=await at("#stage #"+selectedWing.id).getAttribute("fill");await at("#logical-edit-fill").fill("#4b96d1");await at("#logical-edit-preview").click();await at("#logical-edit-status").filter({hasText:"1 fill would change"}).waitFor();await at("#logical-edit-apply").click();
+ const newPaint=await at("#stage #"+selectedWing.id).getAttribute("fill");assert.notEqual(newPaint,originalPaint);assert.ok(newPaint.startsWith("url(#vf-semantic-"));
+ if(process.env.INKLITH_EVIDENCE_DIR)await p.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.88-moth-exact-gradient-edit.png"});
  await at('.workspaces button[data-workspace="production"]').click();await at('.tabs button[data-tab="export"]').click();const pending=c.waitForEvent("page",{timeout:45000});await at("#open-motion-assist").click();const m=await pending,q=s=>m.locator(s);m.on("dialog",d=>d.accept());await q("#motion-project-status").filter({hasText:/Save Motion here/}).waitFor({state:"attached",timeout:45000});
  await q('#motion-workspaces [data-workspace="advanced"]').click();await q("#advanced-motion > summary").click();
  const pivotTarget=await q("#object option").filter({hasText:"Segmented body"}).first().getAttribute("value");await q("#object").selectOption(pivotTarget);

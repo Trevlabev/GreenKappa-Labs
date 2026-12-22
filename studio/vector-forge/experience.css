@@ -692,7 +692,7 @@ body.experience .experience-choice{justify-content:flex-start}
 body.experience .studio-action-group h3{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 body.experience .ik-visual-choices{display:grid;gap:6px;margin:4px 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 body:not(.experience) .ik-visual-choices,body:not(.experience) .ik-light-value{display:none}
-body.experience .ik-subject-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.experience .ik-subject-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 body.experience .ik-palette-choices{grid-template-columns:minmax(0,1fr)}
 body.experience .ik-visual-choice{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:5px;padding:5px;font-size:11px;min-width:0;overflow-wrap:anywhere;background:var(--input);color:var(--ink)}
 body.experience .ik-visual-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--ink);background:var(--raised)}

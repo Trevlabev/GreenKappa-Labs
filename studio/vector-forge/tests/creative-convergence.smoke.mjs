@@ -29,12 +29,16 @@ try{
  if(evidence)await writeFile(evidence+"/multi-shell-result.json",JSON.stringify(grouping,null,2));await cap("multi-shell-contour-review");
  await page.evaluate(()=>[...document.querySelectorAll("body>div")].find(e=>e.querySelector("#vf-shell-0"))?.remove());
  await click('.workspaces button[data-workspace="studio"]');await click('.tabs button[data-tab="geometry"]');
- const compose=async(subject,palette)=>{const panel=at("details.inspector-module").filter({has:at("summary").filter({hasText:"Compose editable artwork"})});if(!await panel.evaluate(e=>e.open))await panel.locator(":scope > summary").click();
-  await at("#creative-subject").selectOption(subject);await at("#creative-palette").selectOption(palette);
+ const compose=async(subject,palette,finish="flat")=>{const panel=at("details.inspector-module").filter({has:at("summary").filter({hasText:"Compose editable artwork"})});if(!await panel.evaluate(e=>e.open))await panel.locator(":scope > summary").click();
+  await at("#creative-subject").selectOption(subject);await at("#creative-palette").selectOption(palette);await at("#creative-finish").selectOption(finish);
   const before=await at("#stage svg").evaluate(e=>e.outerHTML);
   await click("#creative-preview");await at("#review-board").waitFor({state:"visible"});assert.equal(await at("#stage svg").evaluate(e=>e.outerHTML),before);
   await click("#review-apply");await at("#review-board").waitFor({state:"hidden"});await at("#stage svg [data-vf-label]").first().waitFor({state:"attached"});await cap("composed-"+subject);
  };
+ await compose("orchid","botanical","directional");
+ const orchid=await at("#stage svg").evaluate(s=>{const g=JSON.parse(s.getAttribute("data-vf-logical-groups"));return {groups:g.groups.length,paths:s.querySelectorAll("path[data-vf-art-role]").length,gradients:s.querySelectorAll("linearGradient").length,parents:g.groups.filter(a=>a.parentId).length};});
+ assert.ok(orchid.groups>=26&&orchid.paths>=24&&orchid.gradients>=14&&orchid.parents>=25,JSON.stringify(orchid));
+ if(evidence){await at("#stage svg").screenshot({path:evidence+"/orchid-editable-dimensional.png"});await writeFile(evidence+"/orchid-source.svg",await at("#stage svg").evaluate(s=>s.outerHTML));}
  await compose("vessel","botanical");
  const id=await at('#stage [data-vf-label="Vessel silhouette"]').getAttribute("id");
  await at("#regions").evaluate((e,id)=>{e.value=id;e.dispatchEvent(new Event("change",{bubbles:true}));},id);
@@ -74,5 +78,5 @@ try{
  await click("#undo");assert.notEqual(await at("#stage #"+wingId).getAttribute("fill"),"#3d6d79");
  await click("#redo");assert.equal(await at("#stage #"+wingId).getAttribute("fill"),"#3d6d79");
  await cap("working-selection-and-history-restored");
- assert.deepEqual(errors,[]);console.log("Three editable subjects, multi-shell contour review, watertight symmetric amphora volume and source edit, cervical placement UV, exact-ID reusable rig across changed artwork PASS.");
+ assert.deepEqual(errors,[]);console.log("Four editable subjects, multi-shell contour review, watertight symmetric amphora volume and source edit, cervical placement UV, exact-ID reusable rig across changed artwork PASS.");
 }finally{await browser.close();}

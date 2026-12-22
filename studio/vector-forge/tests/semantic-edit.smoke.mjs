@@ -129,6 +129,15 @@ try{
   );
   await click("#undo");assert.deepEqual(await svg(),after);
   await click("#redo");assert.deepEqual(await svg(),moved);
+  if(!touch){
+   await at("#logical-edit-scope").selectOption("tree");await at("#logical-edit-role").selectOption("base");
+   const points=()=>at("#stage svg").evaluate(s=>{const inv=s.getScreenCTM().inverse();return ["A base","B highlight","C child","Unrelated"].map(label=>{const e=s.querySelector('[data-vf-label="'+label+'"]'),b=e.getBBox(),m=inv.multiply(e.getScreenCTM()),pt=s.createSVGPoint();pt.x=b.x+b.width/2;pt.y=b.y+b.height/2;const p=pt.matrixTransform(m);return {x:p.x,y:p.y,transform:e.getAttribute("transform")};});});
+   const original=await points();await at("#logical-edit-channel").selectOption("rotate");await at("#logical-edit-angle").fill("35");await click("#logical-edit-preview");await at("#logical-edit-status").filter({hasText:"2 components would rotate"}).waitFor();assert.deepEqual(await svg(),moved);await click("#logical-edit-apply");const rotated=await points();assert.deepEqual(rotated[1],original[1]);assert.deepEqual(rotated[3],original[3]);const distance=q=>Math.hypot(q[0].x-q[2].x,q[0].y-q[2].y);assert.ok(Math.abs(distance(rotated)-distance(original))<.001);
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/semantic-scoped-rotation.png"});
+   await click("#undo");assert.deepEqual(await svg(),moved);
+   await at("#logical-edit-channel").selectOption("scale");await at("#logical-edit-scale-x").fill("140");await at("#logical-edit-scale-y").fill("70");await click("#logical-edit-preview");await at("#logical-edit-status").filter({hasText:"2 components would scale"}).waitFor();await click("#logical-edit-apply");const scaled=await points();assert.deepEqual(scaled[1],original[1]);assert.deepEqual(scaled[3],original[3]);assert.ok(Math.abs((scaled[0].x-scaled[2].x)/(original[0].x-original[2].x)-1.4)<.001);assert.ok(Math.abs((scaled[0].y-scaled[2].y)/(original[0].y-original[2].y)-.7)<.001);
+   await click("#undo");assert.deepEqual(await svg(),moved);
+  }
   await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
   await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
   assert.deepEqual(await svg(),moved);
@@ -143,3 +152,5 @@ try{
   assert.deepEqual(errors,[]);await page.close();console.log(name+" semantic color and move, scope/stale protection, undo and reopen PASS");
  }
 }finally{await browser.close();}
+
+await import("./semantic-gradient.smoke.mjs");

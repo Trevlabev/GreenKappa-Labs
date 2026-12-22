@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "../semantic-edit.mjs";
+import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan,planSemanticTransform,applySemanticTransformPlan,recolorGradientStops} from "../semantic-edit.mjs";
 const registry={version:2,groups:[
  {id:"soi-parent",name:"Parent",kind:"character",members:["vf-a","vf-b"],parentId:null},
  {id:"soi-child",name:"Child",kind:"other", members:["vf-c"],parentId:"soi-parent"}
@@ -67,4 +67,20 @@ test("object move rejects locked, invalid, unsupported, singular and zero shifts
  assert.throws(()=>move(1,2,id=>({...source(id),shape:"use"})),/vector/);
  assert.throws(()=>move(1,2,id=>({...source(id),parent:[1,0,0,0,0,0]})),/Singular/);
  assert.throws(()=>move(1,2,id=>({...source(id),parent:null})),/coordinate system/);
+});
+
+test("semantic rotation and scale preserve authored transforms in different parents and refuse protected or stale targets",()=>{
+ const source=id=>({...parts[id],transform:id==="vf-a"?"skewX(15)":null,parent:id==="vf-a"?[0,2,-3,0,7,8]:[1,0,0,1,0,0],bounds:id==="vf-a"?{x:0,y:0,width:10,height:10}:{x:30,y:0,width:10,height:10}});
+ const p=planSemanticTransform(registry,"soi-parent","tree","base",{kind:"rotate",angle:90},source);
+ assert.deepEqual(p.map(x=>x.id),["vf-a","vf-c"]);assert.match(p[0].to,/skewX\(15\)$/);assert.equal(p[1].to,"matrix(0 1 -1 0 25 -15)");
+ const scale=planSemanticTransform(registry,"soi-parent","tree","base",{kind:"scale",sx:2,sy:.5},source);assert.equal(scale[1].to,"matrix(2 0 0 0.5 -20 2.5)");
+ const nodes=Object.fromEntries(scale.map(q=>[q.id,{id:q.id,localName:parts[q.id].shape,value:q.from,getAttribute(){return this.value},setAttribute(k,v){this.value=v}}]));
+ nodes["vf-c"].value="translate(1)";assert.throws(()=>applySemanticTransformPlan(scale,id=>nodes[id]),/source changed/);assert.equal(nodes["vf-a"].value,"skewX(15)");nodes["vf-c"].value=null;assert.equal(applySemanticTransformPlan(scale,id=>nodes[id]),2);
+ assert.throws(()=>planSemanticTransform(registry,"soi-parent","tree","base",{kind:"scale",sx:1,sy:1},source),/at least one/);
+ assert.throws(()=>planSemanticTransform(registry,"soi-parent","tree","base",{kind:"rotate",angle:90},id=>({...source(id),protected:id==="vf-c"})),/protected/);
+});
+test("gradient recoloring has an exact selected anchor and preserves contrasting native stops",()=>{
+ const g={stops:[{color:"#eee"},{color:"#999999"},{color:"#333333"}],offsets:[0,.5,1]};
+ for(const color of ["#4b96d1","#ffffff","#000000"]){const stops=recolorGradientStops(g,color);assert.equal(stops[1],color);assert.ok(new Set(stops).size>1);}
+ assert.throws(()=>recolorGradientStops(g,"url(#a)"),/Invalid gradient/);
 });
