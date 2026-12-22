@@ -7,7 +7,7 @@ const OPERATIONS=Object.freeze({
  'semantic.context-review':'semantic','semantic.context-choice':'semantic',
  'geometry.build':'geometry','geometry.validate':'geometry','geometry.export':'geometry','recipe.evaluate':'geometry',
  'asset.match':'asset','reconstruction.propose':'reconstruction','motion.export':'motion',
- 'motion.evaluate':'motion','body.project':'body','export.decode':'export','diagnostic.capture':'diagnostic'
+ 'motion.evaluate':'motion','body.project':'body','body.skin-reference':'body','pigment.inventory':'pigment','pigment.match':'pigment','pigment.compare':'pigment','export.decode':'export','diagnostic.capture':'diagnostic'
 });
 const CODES=Object.freeze(['OK','INVALID_INPUT','UNSUPPORTED','STALE_REVIEW','CANCELLED','RESOURCE_LIMIT','VALIDATION_FAILED','INTERNAL','AMBIGUOUS','ARTIST_REVIEW','SOURCE_PRESERVED','SOURCE_CHANGED','CAPTURE_EXPIRED']);
 const METRICS=Object.freeze(['sourceCount','eligibleCount','protectedCount','degenerateCount','proposalCount','unassignedCount','unsupportedCount','ambiguousCount','alternativeCount','scopeCount','branchCount','chosenBackground','chosenContainer','maskBytes','omittedGroups','validationCount','vertexCount','faceCount','boundaryEdgeCount','nonManifoldEdgeCount','degenerateFaceCount','durationMs','frameCount','byteCount','sourceUnchanged','rejectedCount']);

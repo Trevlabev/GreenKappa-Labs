@@ -654,10 +654,10 @@ export function installExperience(doc=document){
  const cameraZoom=BODY_TOOLS.camera.filter(([,id])=>id.startsWith("native-zoom-")||id==="native-camera-reset");
  for(const [name,items] of [["Camera movement",cameraModes],["Preset views",cameraViews],["Zoom & fit",cameraZoom]])
   actionGroup(bodyCamera.content,name,items.map(([label,id])=>bodyCommand(label,id)));
- actionGroup(bodyTattoo.content,"Add artwork",[bodyCommand("Add current artwork","native-uv-capture"),button("Import tattoo image",()=>{closeMenus(true);inspector(true);$("native-uv-image").click();})]);
+ actionGroup(bodyTattoo.content,"Add artwork",[bodyCommand("Add current artwork","native-uv-capture"),button("Import tattoo or existing tattoo image",()=>{closeMenus(true);inspector(true);$("native-uv-image").click();})]);
  actionGroup(bodyTattoo.content,"Place & reshape",[...BODY_TOOLS.tattoo.map(([label,id])=>bodyCommand(label,id)),
   button("Size & rotation",()=>{closeMenus();inspector(true);bodySize.open=true;bodySize.scrollIntoView({block:"nearest"});bodySize.querySelector("summary")?.focus({preventScroll:true});})]);
- actionGroup(bodyMore.content,"Change presentation",[button("Photo mockup",()=>route("placement",true,true)),button("Anatomy settings",()=>{closeMenus();inspector(true,true);})]);
+ actionGroup(bodyMore.content,"Change presentation",[button("Photo mockup",()=>route("placement",true,true)),button("Anatomy settings",()=>{closeMenus();inspector(true,true);}),button("Client skin reference",()=>{closeMenus();inspector(true,true);bodyAppearance.open=true;const box=$("client-skin-reference");if(box){box.open=true;box.scrollIntoView({block:"nearest"});}})]);
  actionGroup(bodyMore.content,"Edit history",[bodyCommand("Undo tattoo edit","native-undo"),bodyCommand("Redo tattoo edit","native-redo")]);
  actionGroup(bodyMore.content,"Save & export",[bodyCommand("Save placement layout","native-uv-save"),bodyCommand("Export preview PNG","native-uv-view-export")]);
  const photoBack=button("3D anatomy",()=>route("body3d",false),"experience-direct");photoBack.id="experience-photo-back";bar.append(photoBack);

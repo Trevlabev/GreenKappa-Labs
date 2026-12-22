@@ -17,7 +17,11 @@ export function prepareReview(records,root,elements,{revision,signal}={}){
  for(const [id,edges] of incoming){signal?.throwIfAborted();edges.sort((a,b)=>a.area-b.area||b.strength-a.strength||order.get(a.container)-order.get(b.container));if(edges.length>1&&edges[1].area<edges[0].area*1.12){unresolved.add(id);continue;}parents.set(id,edges[0].container);}
  const children=new Map();for(const [id,p] of parents){if(!children.has(p))children.set(p,[]);children.get(p).push(id);}
  const boxes=eligible.map(r=>r.bounds),envelope=(Math.max(...boxes.map(b=>b.x+b.width))-Math.min(...boxes.map(b=>b.x)))*(Math.max(...boxes.map(b=>b.y+b.height))-Math.min(...boxes.map(b=>b.y)));
- const shells=eligible.filter(r=>envelope>0&&area(r.bounds)>=.90*envelope&&(children.get(r.id)?.length??0)>=2).sort((a,b)=>area(b.bounds)-area(a.bounds)||a.paintIndex-b.paintIndex);
+ const sortShells=(a,b)=>area(b.bounds)-area(a.bounds)||a.paintIndex-b.paintIndex;
+ const sceneShells=eligible.filter(r=>envelope>0&&area(r.bounds)>=.90*envelope&&(children.get(r.id)?.length??0)>=2);
+ // Keep established scene-wide review behavior. If none applies, surface
+ // a foreground container whose actual fill evidence supports disjoint branches.
+ const shells=(sceneShells.length?sceneShells:eligible.filter(r=>baseline.suspectContainers.includes(r.id))).sort(sortShells);
  const descendants=id=>{const out=[],stack=[id],seen=new Set();while(stack.length){const x=stack.pop();if(seen.has(x))throw Error('Containment cycle');seen.add(x);out.push(x);stack.push(...(children.get(x)??[]));}return sorted(out,order);};
  let choices=null,affected=new Set(),safe=baseline.proposals.map(p=>proposal([...p.members]));
  if(shells.length){

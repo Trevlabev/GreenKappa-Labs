@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 460">
+<title>Original CALIBER botanical crest</title>
+<g stroke="#24212b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path id="vf-halo" data-vf-label="Crescent halo" d="M210 24C99 24 27 109 27 207C27 305 105 379 203 379C250 379 291 359 323 327C285 341 257 340 223 330C142 305 105 230 119 161C129 104 158 58 210 24Z" fill="#d0a45a"/>
+  <path id="vf-leaf-left" data-vf-label="Left leaf" d="M205 325C142 334 105 289 83 238C149 246 196 272 205 325Z" fill="#41634e"/>
+  <path id="vf-leaf-left-vein" data-vf-label="Left leaf vein" d="M101 256Q154 291 195 315" fill="none" stroke="#d6ba77" stroke-width="3"/>
+  <path id="vf-leaf-right" data-vf-label="Right leaf" d="M213 306C238 251 281 230 341 237C315 291 270 318 213 306Z" fill="#41634e"/>
+  <path id="vf-leaf-right-vein" data-vf-label="Right leaf vein" d="M225 302Q282 279 327 247" fill="none" stroke="#d6ba77" stroke-width="3"/>
+  <path id="vf-stem" data-vf-label="Stem" d="M210 223C205 280 214 329 210 405" fill="none" stroke="#24212b" stroke-width="10"/>
+  <path id="vf-petal-east" data-vf-label="East petal" d="M210 202C236 137 296 112 342 153C381 191 347 253 276 263C245 265 222 241 210 202Z" fill="#b75858"/>
+  <path id="vf-petal-west" data-vf-label="West petal" d="M210 202C184 137 124 112 78 153C39 191 73 253 144 263C175 265 198 241 210 202Z" fill="#b75858"/>
+  <path id="vf-petal-north" data-vf-label="North petal" d="M210 212C159 169 145 108 177 74C195 53 225 53 243 74C275 108 261 169 210 212Z" fill="#de8676"/>
+  <path id="vf-petal-south" data-vf-label="South petal" d="M140 223C163 186 191 199 210 225C229 199 257 186 280 223C309 270 251 309 210 325C169 309 111 270 140 223Z" fill="#de8676"/>
+  <path id="vf-center" data-vf-label="Flower center" d="M210 172C232 172 252 190 252 212C252 236 233 255 210 255C187 255 168 236 168 212C168 190 188 172 210 172Z" fill="#d0a45a"/>
+  <circle id="vf-heart" data-vf-label="Central dot" cx="210" cy="212" r="17" fill="#24212b" stroke="none"/>
+  <path id="vf-diamond" data-vf-label="Hanging diamond" d="M210 383L230 411L210 441L190 411Z" fill="#d0a45a"/>
+</g>
+</svg>

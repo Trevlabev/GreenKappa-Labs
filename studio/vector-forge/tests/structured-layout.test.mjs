@@ -21,3 +21,11 @@ test("layout refuses text overflow, unsupported characters, nonfinite metrics an
  assert.throws(()=>planStructuredLayout({...fixture(),elements:Array.from({length:33},(_,i)=>({...panel,key:"p"+i}))},measure));
  assert.throws(()=>planStructuredLayout({...fixture(),elements:[panel,...Array.from({length:13},(_,i)=>({...text,key:"t"+i}))]},measure));
 });
+test("structured artwork plans support bounded editable contour commands without arbitrary SVG",()=>{
+ const wing={key:"wing",parent:"base",label:"Curved wing",type:"path",x:10,y:10,w:120,h:100,fill:"#557a60",stroke:"none",strokeWidth:0,d:"M10 50 Q40 10 100 10 C130 40 100 110 10 50 Z"};
+ const f={...fixture(),elements:[panel,wing]},plan=planStructuredLayout(f,measure);
+ assert.equal(plan.elements[1].d,wing.d);assert.equal(plan.elements[1].parent,"base");
+ for(const d of ["M10 50 Q40 0 100 10 L10 50 Z","M10 10 l20 20 L30 10 Z","M10 10 L20 20 Z M30 30 L40 40 Z","M10 10 A20 20 0 0 1 50 50 Z","M10 10 L20 20","M10 10 L20 20 Z<script>"]){
+  assert.throws(()=>planStructuredLayout({...f,elements:[panel,{...wing,d}]},measure));
+ }
+});

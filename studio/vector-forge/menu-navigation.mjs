@@ -64,6 +64,33 @@ function focusWorkspace(b){
  const target=heading||$("#studio-preview-anchor");
  if(target){target.setAttribute("tabindex","-1");target.focus();}
 }
+// Discover the existing workflow controls from any workspace, including a collapsed inspector.
+const workflowTools=[
+ ["Edit semantic objects","Select and edit logical artwork regions","layers","#logical-edit > summary"],
+ ["Create structured artwork","Editable local contours and layout JSON","geometry","#structured-layout-json"],
+ ["Build editable 3D geometry","Extrude artwork, procedural shapes and assemblies","geometry","#procedural-geometry > summary"],
+ ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
+ ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
+ ["Place existing tattoo","Import isolated tattoo reference on anatomical surface","body3d","#native-uv-image"],
+ ["Animate artwork from layers","Send editable artwork to Motion Assist","export","#open-motion-assist","animate"]
+];
+function revealWorkflow(panel,selector,intent){
+ const tab=$('.tabs button[data-tab="'+panel+'"]');if(!tab)return;
+ tab.click();
+ requestAnimationFrame(()=>{
+ if(matchMedia("(max-width:600px)").matches)$('#phone-sheet [data-sheet="controls"]')?.click();
+ else if(matchMedia("(max-width:900px)").matches){if(document.body.classList.contains("mobile-controls-closed"))$("#mobile-controls")?.click();}
+ else{
+  if(document.body.classList.contains("focus"))$("#focus-mode")?.click();
+  if(document.body.classList.contains("inspector-collapsed"))$("#inspector-toggle")?.click();
+ }
+ if(panel==="layers"&&document.body.classList.contains("experience"))$("#layer-view-switch [data-layer-view=objects]")?.click();
+ if(intent&&document.body.classList.contains("experience"))$('[data-production-intent="'+intent+'"]')?.click();
+ requestAnimationFrame(()=>{const target=$(selector);if(!target)return;
+ for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;
+ if(!visible(target)){focusWorkspace(tab);return;}target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});});
+ });
+}
 if(entry&&dialog){
  const results=$("#studio-menu-results"),search=$("#studio-menu-search"),message=$("#studio-menu-message");
  const groups=()=> {
@@ -80,7 +107,8 @@ if(entry&&dialog){
   })):[];
   const files=motion&&$("#motion-file-menu > summary");
   const project=files?[{title:"Project files",detail:"Open a motion scene to resume, or save a scene, PNG frame, or source ZIP.",run(){files.parentElement.open=true;files.focus();}}]:[];
-  return [["Workspaces",routes],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections]];
+  const workflows=motion?[]:workflowTools.filter(([, ,panel,selector])=>$(selector)&&$('.tabs button[data-tab="'+panel+'"]')).map(([title,detail,panel,selector,intent])=>({title,detail,run(){revealWorkflow(panel,selector,intent);}}));
+  return [["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections]];
  };
  function refresh(){
   const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);let count=0;

@@ -1,3 +1,6 @@
+import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
+import {installSkinReference} from "./skin-reference-ui.mjs";
+import {installPigmentInventory} from "./pigment-ui.mjs";
 import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "./semantic-edit.mjs";
 import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
@@ -232,14 +235,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function beginDocumentSession(){
   const id=state.id,seed=documentSeed?.id===id?documentSeed:null,prior=draftQueue,session={id,data:null,changed:new Set(),failed:false,artwork:structuredClone(state)};documentSeed=null;documentSession=session;documentReady=false;
   documentStatus("Loading project settings and composition…");applySettings(DEFAULT_SETTINGS);
-  session.load=(async()=>{try{let doc=seed;if(!doc){await prior.catch(()=>{});const stored=await readLocalDocument(await db(),id);if(stored){doc=readDocument(stored,normalized);if(doc.id!==id)throw Error("Stored project identity mismatch");}else{const legacy=await compositionStore.get(id);doc=makeDocument(session.artwork,{anatomy:legacy?validateSurfaceLayout(JSON.parse(legacy)):null});}}
-   session.data={anatomy:doc.anatomy,settings:session.changed.size?mergeSettingChanges(doc.settings,session.pendingSettings,session.changed):doc.settings};if(documentSession===session){documentReady=true;applySettings(session.data.settings);documentStatus("Unified local project ready"+(doc.anatomy?" · tattoo composition retained":""));}return session.data;
-  }catch(e){session.failed=true;if(documentSession===session){documentReady=false;documentStatus("Project recovery unavailable — existing data protected. "+e.message);}throw e;}})();session.load.catch(()=>{});return session;
+  session.load=(async()=>{const trace=startGroupingDiagnostic("document.reopen");try{let doc=seed;if(!doc){await prior.catch(()=>{});const stored=await readLocalDocument(await db(),id);if(stored){doc=readDocument(stored,normalized);if(doc.id!==id)throw Error("Stored project identity mismatch");}else{const legacy=await compositionStore.get(id);doc=makeDocument(session.artwork,{anatomy:legacy?validateSurfaceLayout(JSON.parse(legacy)):null});}}
+   session.data={anatomy:doc.anatomy,settings:session.changed.size?mergeSettingChanges(doc.settings,session.pendingSettings,session.changed):doc.settings};if(documentSession===session){documentReady=true;applySettings(session.data.settings);documentStatus("Unified local project ready"+(doc.anatomy?" · tattoo composition retained":""));}finishGroupingDiagnostic(trace,"success","OK");return session.data;
+  }catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");session.failed=true;if(documentSession===session){documentReady=false;documentStatus("Project recovery unavailable — existing data protected. "+e.message);}throw e;}})();session.load.catch(()=>{});return session;
  }
  function settingsChanged(event){if(documentApplying||!documentSession||documentSession.failed)return;const settings=readSettings(),session=documentSession;const ids=event?.target?.id?[event.target.id]:ASSET_FIELDS.concat(["asset-material-strength","asset-light-angle","asset-dither-strength"]);for(const id of ids)session.changed.add(id);session.pendingSettings=session.pendingSettings?mergeSettingChanges(session.pendingSettings,settings,ids):settings;if(session.data)session.data={...session.data,settings:mergeSettingChanges(session.data.settings,settings,ids)};saveDraft();}
  function documentCapture(project,session){const extras=session?.data;if(!session||session.id!==project.id)return Promise.reject(Error("Project document is not initialized"));return (extras?Promise.resolve(extras):session.load).then(data=>makeDocument(project,data));}
  function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence,session=documentSession;if(!session||session.id!==snapshot.id)return;const capture=documentCapture(snapshot,session);capture.catch(()=>{});$("save-state").textContent="Saving unified project…";
-  draftQueue=draftQueue.catch(()=>{}).then(async()=>{try{const doc=await capture;await writeLocalDocument(await db(),doc);if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
+  draftQueue=draftQueue.catch(()=>{}).then(async()=>{const trace=startGroupingDiagnostic("document.save");try{const doc=await capture;await writeLocalDocument(await db(),doc);finishGroupingDiagnostic(trace,"success","OK");if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
  function commit(next,select=selected,transformKey=null){
   if(next.svg!==state.svg&&next.svg.includes(LOGICAL_GROUP_ATTR))next={...next,svg:serial(parse(next.svg))};
   try{assertLayerLocks(state,next);}catch(e){render();status(e.message);throw e;}
@@ -841,7 +844,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg), ids=currentObjectIds();
   if(ids.length!==1)throw Error("Select exactly one vector shape.");
   return precisionOperand(lookup(svg,ids[0]),svg);
- });
+ },()=>motionProjectIdentity(structuredClone(state)));
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -855,7 +858,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!diagnosticCore.configure("TRACE",{ttlMs:diagnosticTTL}))return diagnosticStatus("Local capture could not start.");
   diagnosticEpoch++;diagnosticHasCapture=true;
   $("diagnostics-start").disabled=true;$("diagnostics-stop").disabled=false;$("diagnostics-export").disabled=false;
-  diagnosticStatus("Capturing grouping activity locally for five minutes.");
+  diagnosticStatus("Capturing diagnostic activity locally for five minutes.");
   clearTimeout(diagnosticTimer);
   diagnosticTimer=setTimeout(()=>{
    if(!diagnosticHasCapture)return;
@@ -1572,7 +1575,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  });
  $("stage").addEventListener("pointermove",e=>{if(moveRasterStroke(e)||moveSculptDrag(e)||moveTransformGesture(e))return;if(brushActive){moveBrush(e);return;}if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
  $("stage").addEventListener("pointerup",e=>{if(finishLayerPick(e))return;if(finishRasterStroke(e)||finishSculptDrag(e)||finishTransformGesture(e))return;if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const g=draw,d=penOutline(g.points,Number($("pen-width").value)),opacity=g.opacity??1;g.path.remove();draw=null;if(!d)return;try{if(g.base!==state)throw Error("Artwork changed during drawing.");const svg=parse(state.svg),id=uid();drawingParent(svg,g.layer).append(node("path",{...g.compensation,id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");}catch(err){render();status(err.message);}});
- $("stage").addEventListener("lostpointercapture",e=>{if(layerPickGesture?.id===e.pointerId)layerPickGesture=null;if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);});
+ $("stage").addEventListener("lostpointercapture",e=>{
+  if(layerPickGesture?.id===e.pointerId)layerPickGesture=null;
+  if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}
+  if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);
+  // iPad/pen capture can disappear during OS interruption or a palm contact.
+  // Only cancel the owned transient edit; ordinary pointerup has already committed.
+  let interrupted=false;
+  if(draw?.id===e.pointerId){draw.path.remove();draw=null;interrupted=true;}
+  if(drag?.id===e.pointerId){drag=null;interrupted=true;}
+  if(brushActive?.pointer===e.pointerId){cancelBrush();interrupted=true;}
+  if(interrupted){render();status("Interrupted canvas edit cancelled. Artwork unchanged.");}
+ });
  $("stage").addEventListener("pointercancel",e=>{layerPickGesture=null;if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
  $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>{wholeTransformIds=null;if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
@@ -3144,13 +3158,31 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function exportMotionPackage(direct=false){
   const btn=$("export-motion"),notice=$("motion-status"),launch=$("open-motion-assist");
   if(btn.disabled)return;btn.disabled=launch.disabled=true;
+  const trace=startGroupingDiagnostic("motion.export");
   let handoff=null;
-  if(direct){try{handoff=beginMotionHandoff();}catch(e){notice.textContent=e.message;btn.disabled=launch.disabled=false;return;}}
+  if(direct){try{handoff=beginMotionHandoff();}catch(e){finishGroupingDiagnostic(trace,"failed","INTERNAL");notice.textContent=e.message;btn.disabled=launch.disabled=false;return;}}
 
   const say=m=>{notice.textContent=m;status(m);};
   let composite=null,full=null,layer=null,crop=null;
   try{
-   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
+   const source=structuredClone(state);
+   let projectContext=null,storedMotion=null;
+   if(handoff&&globalThis.crypto?.subtle){
+    try{
+     const identity=await motionProjectIdentity(source);
+     storedMotion=await readProjectMotion(identity);projectContext={identity,scene:null,token:null};
+    }catch(e){
+     // Local storage errors never replace or discard a previous scene.
+     say("Local Motion recovery unavailable. Preparing a fresh package without replacing saved Motion.");
+    }
+    if(storedMotion){
+     say("Resuming saved Motion for this exact artwork revision…");
+     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token});
+     finishGroupingDiagnostic(trace,"success","OK",{byteCount:storedMotion.package.size});
+     say("Saved Motion reopened. Original artwork unchanged.");return;
+    }
+   }
+   const svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
    const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
    const sourceRefs=logicalReferenceIndex(logicalRegistry(parse(source.svg)));
    const [w,h]=componentExportSize(vb,Number($("motion-edge").value),direct?1000:1500);
@@ -3190,10 +3222,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    zip.add("manifest.json",JSON.stringify({format:"inklith.motion-package",version:1,sourceName:source.name,artboard:{width:w,height:h,viewBox:vb,origin:"top-left",units:"pixels"},layerOrder:"back-to-front",mode,totalComponents:atoms.length,range:{start,end},comparison,provenance:{method:"INKLITH materialized document layer isolation",sourceImageOrigin:"not inferred",occludedGeometry:"not reconstructed by export",aiDetector:"not evaluated"},layers:records},null,2));
    zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
    const blob=zip.finish(),packageName=prefix+"-"+start+"-"+end+".zip";
-   if(handoff){say("Sending registered artwork locally to Motion Assist…");try{await handoff.deliver(blob,packageName);say("Artwork opened in Motion Assist. Original artwork unchanged.");return;}catch(e){download(blob,packageName);say(e.message+" A ZIP download was requested instead.");return;}}
+   finishGroupingDiagnostic(trace,"success",comparison.acceptable?"OK":"AMBIGUOUS",{sourceCount:records.length,byteCount:blob.size});
+   if(handoff){say("Sending registered artwork locally to Motion Assist…");try{await handoff.deliver(blob,packageName,projectContext);say("Artwork opened in Motion Assist. Original artwork unchanged.");return;}catch(e){download(blob,packageName);say(e.message+" A ZIP download was requested instead.");return;}}
    download(blob,packageName);
    say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
-  }catch(e){say("Motion package failed: "+e.message);}
+  }catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");say("Motion package failed: "+e.message);}
   finally{handoff?.close();for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=launch.disabled=false;}
  }
  $("export-motion").onclick=()=>exportMotionPackage(false);
@@ -3683,7 +3716,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
      let members;
      if(e.type==="text"){const b=graphicOutlineBlock(e.block,canvas,ctx,font);svg.append(b.g);members=b.members;}
      else{
-      const id=uid(),geometry=e.type==="rect"?{x:e.x,y:e.y,width:e.w,height:e.h,rx:e.radius}:{cx:e.x+e.w/2,cy:e.y+e.h/2,rx:e.w/2,ry:e.h/2};
+      const id=uid(),geometry=e.type==="rect"?{x:e.x,y:e.y,width:e.w,height:e.h,rx:e.radius}:e.type==="path"?{d:e.d,"stroke-linejoin":"round","stroke-linecap":"round"}:{cx:e.x+e.w/2,cy:e.y+e.h/2,rx:e.w/2,ry:e.h/2};
       svg.append(node(e.type,{id,...geometry,fill:e.fill,stroke:e.stroke,"stroke-width":e.strokeWidth,"data-vf-label":e.label,"data-vf-art-role":"base"}));members=[id];
      }
      groups.push({id:semanticIds.get(e.key),parentId:e.parent===null?root:semanticIds.get(e.parent),name:e.label,kind:"other",members});
@@ -3841,6 +3874,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  bindFile("palette-import-json",async f=>{if(f.size>100000)throw Error("Palette JSON exceeds 100 KB.");const p=JSON.parse(await f.text());if(!Array.isArray(p.colors))throw Error("Expected a colors array.");const colors=paletteText(p.colors.join(", "));$("palette-custom").value=colors.join(", ");if(/^#[0-9a-f]{6}$/i.test(p.base||""))$("ramp-base").value=p.base;const c=p.curve||{};for(const [id,k,mult] of [["curve-stops","stops",1],["curve-shadow","shadow",100],["curve-light","light",100],["ramp-shift","shift",1],["curve-highlight-shift","highlightShift",1],["ramp-chroma","chroma",100],["curve-shape","shape",100],["curve-shadow-chroma","shadowChroma",100],["curve-light-chroma","lightChroma",100]])if(Number.isFinite(c[k]))$(id).value=c[k]*mult;if(Number.isFinite(p.angle))$("curve-angle").value=p.angle;if(["linear","radial"].includes(p.type))$("curve-type").value=p.type;renderCustomPalette();showRamp();status("Palette and compatible curve settings imported.");});
  refreshColorLibrary();
  renderCustomPalette();showRamp();
+ installPigmentInventory({panel:document.querySelector('[data-panel="color"]'),getPalette:()=>paletteText($("palette-custom").value),extractArtwork:async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,320);if(JSON.stringify(state)!==JSON.stringify(base))throw Error("Artwork changed during sampling; try again.");return extractPalette(sample.rgba,Number($("palette-count").value));},applySwatch:hex=>{
+  const svg=parse(state.svg),el=lookup(svg,selected);
+  if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
+  el.setAttribute("fill",hex);commit({...state,svg:serial(parse(serial(svg)))},selected);status("Selected vector fill updated from pigment inventory. Other artwork unchanged.");
+ },download,diagnostics:diagnosticCore});
+
  // Local procedural 3D templates; no external assets, client images or AI calls.
 
  let bodyViewer=null,bodyToken=0,bodyBusy=false,placements=[],activePlacement=null,atlasDirty=true;const bodyCanvas=$("body3d-canvas"),atlas=$("body3d-atlas");
@@ -4027,7 +4066,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("family-unlink").onclick=()=>edit(el=>{el.removeAttribute("data-vf-family");el.removeAttribute("data-vf-role");},"Removed selected color link; current fill retained.");
  // Surface placement: anchor in geometry, bake into native atlas only for rendering/export.
  let nativeJoints=null,nativeMesh=null,nativeFull=null,nativeBuckets=null,nativeViewer=null,nativePlacements=[],nativeActive=null,nativeBusy=false,nativeOrbit=null,nativeDirty=true,nativeFrame=0,nativeMode="move",nativePanX=0,nativePanY=0,nativeWarpIndex=4,nativeWarpDrag=null,nativeWarpHandles=[],nativeDiagnosticKey="";
- const compositionStore=createCompositionStore(),compositionHistory=createCompositionHistory(),encodedArtwork=new WeakMap();let compositionOwner=null,compositionReady=false,compositionEpoch=0,compositionLoad=null,compositionRestoring=false,compositionStorageFailed=false;
+ const compositionStore=createCompositionStore(),compositionHistory=createCompositionHistory(),encodedArtwork=new WeakMap();let skinReference=null,compositionOwner=null,compositionReady=false,compositionEpoch=0,compositionLoad=null,compositionRestoring=false,compositionStorageFailed=false;
  const nativeAtlas=$("native-uv-atlas"),nativeGuide=$("native-uv-guide"),nativeCanvas=$("native-uv-preview");
  const nativeStatus=s=>{$("native-uv-status").textContent=s;status(s);};
  const nativeCurrent=()=>nativePlacements.find(p=>p.id===nativeActive);
@@ -4036,7 +4075,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function compositionPersist(snapshot){const session=documentSession;if(!session||session.id!==compositionOwner||!compositionReady||compositionStorageFailed||!session.data)return;session.data={...session.data,anatomy:validateSurfaceLayout(JSON.parse(snapshot))};$("native-save-state").textContent="Saving composition with unified project…";saveDraft();}
  function compositionCommit(){if(!compositionReady||compositionRestoring||compositionOwner!==state.id)return;try{const snapshot=compositionSnapshot();if(compositionHistory.record(snapshot))compositionPersist(snapshot);compositionButtons();}catch(e){$("native-save-state").textContent="Composition not saved — "+e.message;}}
  async function compositionApply(snapshot,epoch){const data=validateSurfaceLayout(JSON.parse(snapshot)),next=[];try{for(const p of data.placements){if(!surfaceAnchor(surfaceTopology(nativeFull),p.u,p.v))throw Error("Saved placement is outside the original anatomical surface.");const im=await imageFromURL(p.image);if(im.width>768||im.height>768)throw Error("Invalid anatomy artwork dimensions.");const image=reducedImage(im);encodedArtwork.set(image,p.image);next.push({...p,image});}if(epoch!==compositionEpoch){next.forEach(p=>releaseImage(p.image));return false;}nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=next;nativeActive=null;$("native-uv-region").value=data.region;$("native-uv-skin").value=data.skin;$("native-uv-height").value=(data.bodyHeight/INCH_CM).toFixed(2);nativeDirty=true;nativeSelectRegion();return true;}catch(e){next.forEach(p=>releaseImage(p.image));throw e;}}
- function nativeProjectChanged(){compositionEpoch++;compositionOwner=null;compositionReady=false;compositionRestoring=false;compositionStorageFailed=false;compositionLoad=null;compositionHistory.reset();nativeOrbit=null;nativeWarpDrag=null;nativeWarpHandles=[];nativeDiagnosticKey="";nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=[];nativeActive=null;nativeDirty=true;nativeMesh=null;resetBend();$("native-warp-overlay").setAttribute("hidden","");$("native-warp-overlay").replaceChildren();nativeList();compositionButtons();$("native-save-state").textContent="Load Body Studio to restore this project's local composition";if(document.body.classList.contains("anatomy-workspace"))nativeLoad().catch(e=>nativeStatus(e.message));}
+ function nativeProjectChanged(){skinReference?.clear();compositionEpoch++;compositionOwner=null;compositionReady=false;compositionRestoring=false;compositionStorageFailed=false;compositionLoad=null;compositionHistory.reset();nativeOrbit=null;nativeWarpDrag=null;nativeWarpHandles=[];nativeDiagnosticKey="";nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=[];nativeActive=null;nativeDirty=true;nativeMesh=null;resetBend();$("native-warp-overlay").setAttribute("hidden","");$("native-warp-overlay").replaceChildren();nativeList();compositionButtons();$("native-save-state").textContent="Load Body Studio to restore this project's local composition";if(document.body.classList.contains("anatomy-workspace"))nativeLoad().catch(e=>nativeStatus(e.message));}
  async function compositionTravel(direction){if(!compositionReady||compositionRestoring||nativeBusy)return;const epoch=compositionEpoch,snapshot=compositionHistory[direction]();if(!snapshot)return;compositionRestoring=true;compositionButtons();try{if(await compositionApply(snapshot,epoch))compositionPersist(snapshot);}catch(e){if(epoch===compositionEpoch){compositionHistory[direction==="undo"?"redo":"undo"]();nativeStatus("Could not restore composition: "+e.message);}}finally{if(epoch===compositionEpoch){compositionRestoring=false;compositionButtons();nativeList();}}}
  $("native-undo").onclick=()=>compositionTravel("undo");$("native-redo").onclick=()=>compositionTravel("redo");
 
@@ -4121,7 +4160,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function nativeLoadGeometry(){if(nativeFull)return;const src=await (await coreFetch("vendor/makehuman/base.obj")).text();if(nativeFull)return;const full=parseAnatomyUV(src),joints=anatomyLandmarks(src),buckets=anatomyRegions(full,joints);nativeJoints=joints;nativeFull=full;nativeBuckets=buckets;const select=$("native-uv-region");select.replaceChildren();for(const [id,name] of Object.entries(REGION_NAMES)){const o=document.createElement("option");o.value=id;o.textContent=name;select.append(o);}select.value="l-forearm";select.disabled=false;$("native-uv-load").textContent="Anatomical model loaded";$("native-uv-load").disabled=true;nativeDirty=true;}
  async function nativeLoad(){if(compositionReady&&compositionOwner===state.id)return;if(compositionLoad)return compositionLoad;const owner=state.id,epoch=compositionEpoch;const run=(async()=>{await nativeLoadGeometry();if(epoch!==compositionEpoch)return;compositionOwner=owner;compositionRestoring=true;compositionStorageFailed=false;try{const session=documentSession;if(!session||session.id!==owner)throw Error("Project document changed.");const data=await session.load,snapshot=data.anatomy?JSON.stringify(data.anatomy):null;if(epoch!==compositionEpoch)return;$("native-uv-region").value="l-forearm";$("native-uv-skin").value="#c3987c";$("native-uv-height").value="66.93";if(snapshot){await compositionApply(snapshot,epoch);if(epoch!==compositionEpoch)return;}else nativeSelectRegion();compositionHistory.reset(compositionSnapshot());compositionReady=true;$("native-save-state").textContent=snapshot?"Restored unified composition":"Composition autosave ready";}catch(e){if(epoch!==compositionEpoch)return;compositionStorageFailed=true;nativeSelectRegion();compositionHistory.reset(compositionSnapshot());compositionReady=true;$("native-save-state").textContent="Local recovery unavailable — export layout; existing saved data not overwritten";nativeStatus(e.message);}finally{if(epoch===compositionEpoch){compositionRestoring=false;compositionButtons();nativeList();}}})();compositionLoad=run;try{await run;}finally{if(compositionLoad===run)compositionLoad=null;}}
  $("native-uv-load").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;try{await nativeLoad();}catch(e){nativeStatus(e.message);}finally{nativeBusy=false;}};
- $("native-uv-capture").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;const epoch=compositionEpoch;let image;try{await nativeLoad();if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),768);image=await rasterCanvas(svg,w,h);if(epoch!==compositionEpoch)throw Error("Project changed during capture.");nativeAdd(image,state.name);image=null;nativeStatus("Artwork added as a separate tattoo. Drag it to move; use Resize to adjust its dimensions.");}catch(e){nativeStatus(e.message);}finally{if(image)releaseImage(image);nativeBusy=false;}};
+ $("native-uv-capture").onclick=async()=>{if(nativeBusy)return;nativeBusy=true;const trace=startGroupingDiagnostic("body.project");const epoch=compositionEpoch;let image;try{await nativeLoad();if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");const svg=materialize(state.svg,state.effects),[w,h]=exportSize(parseViewBox(svg.getAttribute("viewBox")),768);image=await rasterCanvas(svg,w,h);if(epoch!==compositionEpoch)throw Error("Project changed during capture.");nativeAdd(image,state.name);image=null;finishGroupingDiagnostic(trace,"success","OK",{sourceCount:nativePlacements.length});nativeStatus("Artwork added as a separate tattoo. Drag it to move; use Resize to adjust its dimensions.");}catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");nativeStatus(e.message);}finally{if(image)releaseImage(image);nativeBusy=false;}};
  bindFile("native-uv-image",async f=>{if(nativeBusy)return;if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>15000000)throw Error("Choose PNG/JPEG/WebP under 15 MB.");nativeBusy=true;const epoch=compositionEpoch,url=URL.createObjectURL(f);let image;try{await nativeLoad();if(nativePlacements.length>=12)throw Error("Maximum 12 anatomical tattoos.");image=reducedImage(await imageFromURL(url));if(epoch!==compositionEpoch)throw Error("Project changed during import.");nativeAdd(image,f.name.replace(/\.[^.]+$/,""));image=null;nativeStatus("Artwork added as a separate tattoo. Drag to move.");}finally{if(image)releaseImage(image);nativeBusy=false;URL.revokeObjectURL(url);}});
  $("native-uv-region").onchange=()=>{nativeSelectRegion();compositionCommit();};$("native-uv-list").onchange=()=>{nativeActive=$("native-uv-list").value||null;const p=nativeCurrent();if(p){$("native-uv-region").value=p.region;nativeSelectRegion(true);}else {nativeList();nativeSchedule();}};
  $("native-uv-visible").onchange=()=>{const p=nativeCurrent();if(p){p.visible=$("native-uv-visible").checked;nativeList();nativeSchedule(true);compositionCommit();}};
@@ -4135,6 +4174,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const mode of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+mode).onclick=()=>nativeSetMode(mode);
  $("native-uv-height").onchange=()=>{$("native-uv-height").value=(nativeHeight()/INCH_CM).toFixed(2);const p=nativeCurrent();if(p)nativeWrite(p);nativeSchedule();compositionCommit();};
  $("native-uv-skin").onchange=compositionCommit;
+ skinReference=installSkinReference({skinInput:$("native-uv-skin"),getProjectId:()=>state.id,canApply:()=>compositionReady&&!compositionRestoring&&compositionOwner===state.id,diagnostics:diagnosticCore});
  for(const id of ["native-uv-skin","native-uv-yaw","native-uv-pitch","native-material","native-detail","native-zoom"])$(id).addEventListener("input",()=>nativeSchedule());
  function nativeZoom(delta){$("native-zoom").value=Math.max(50,Math.min(250,Number($("native-zoom").value)+delta));nativeSchedule();}
  $("native-zoom-in").onclick=()=>nativeZoom(15);$("native-zoom-out").onclick=()=>nativeZoom(-15);$("native-camera-reset").onclick=()=>{nativePanX=nativePanY=0;$("native-zoom").value=100;nativeSchedule();};

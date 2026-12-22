@@ -1,3 +1,4 @@
+import {normalizePathData} from "./svg-path.mjs";
 // Shared preflight helpers. Limits describe current contracts, not target architecture.
 export const LIMITS=Object.freeze({localSvg:3000000,remoteSvg:180000,sharedSvg:600000,sharedBytes:850000,sharedEffects:1500,sharedEffectChars:70000,prompt:8000});
 export function documentBudget(project){
@@ -80,6 +81,20 @@ export function planCardWording(slot,wording,fill,measure){
  return planGraphicCard(input,measure).blocks[i];
 }
 
+// Path authoring is a numeric, bounded contour contract, not an SVG input
+// escape hatch. Bézier controls are within the declared box, so the curve
+// remains inside it by convex-hull containment.
+function structuredContour(e){
+ if(typeof e.d!=="string"||e.d.length>4096)throw Error("Contour path exceeds 4,096 characters.");
+ let d;try{d=normalizePathData(e.d);}catch{throw Error("Invalid closed contour in "+e.label+".");}
+ const commands=d.split(/ (?=[MmLlHhVvCcSsQqTtAaZz])/u);
+ if(commands.length<4||commands.length>97||commands[0][0]!=="M"||commands.at(-1)!=="Z"||commands.slice(1,-1).some(t=>!/^[LCQ]/.test(t)))throw Error("Use one closed absolute M/L/Q/C/Z contour in "+e.label+".");
+ for(const cmd of commands.slice(0,-1)){
+  const n=cmd.slice(1).split(" ").map(Number);
+  for(let i=0;i<n.length;i+=2)if(n[i]<e.x||n[i]>e.x+e.w||n[i+1]<e.y||n[i+1]>e.y+e.h)throw Error("Contour control point outside declared bounds in "+e.label+".");
+ }
+ return d;
+}
 // Bounded authoring input, not a persisted artwork schema. Array order is physical paint order.
 // Semantic parent references are independent and may refer forward in the array.
 export function planStructuredLayout(input,measure){
@@ -92,9 +107,9 @@ export function planStructuredLayout(input,measure){
  if(!exact(input,"version,name,width,height,elements")||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>32)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–32 elements.");
  const byId=new Map(),elements=[];let textCount=0,lineCount=0,wordingChars=0;
  for(const e of input.elements){
-  if(!object(e)||!key(e.key)||byId.has(e.key)||!name(e.label)||e.parent!==null&&!key(e.parent)||!["rect","ellipse","text"].includes(e.type))throw Error("Invalid or duplicate layout element identity.");
+  if(!object(e)||!key(e.key)||byId.has(e.key)||!name(e.label)||e.parent!==null&&!key(e.parent)||!["rect","ellipse","text","path"].includes(e.type))throw Error("Invalid or duplicate layout element identity.");
   const common="key,parent,label,type,x,y,w,h,fill";
-  if(!exact(e,common+(e.type==="rect"?",radius,stroke,strokeWidth":e.type==="ellipse"?",stroke,strokeWidth":",wording,maxSize,minSize,weight")))throw Error("Unexpected or missing fields in "+e.label+".");
+  if(!exact(e,common+(e.type==="rect"?",radius,stroke,strokeWidth":e.type==="ellipse"?",stroke,strokeWidth":e.type==="path"?",d,stroke,strokeWidth":",wording,maxSize,minSize,weight")))throw Error("Unexpected or missing fields in "+e.label+".");
   if(!number(e.x,0,input.width)||!number(e.y,0,input.height)||!number(e.w,1,input.width)||!number(e.h,1,input.height)||e.x+e.w>input.width||e.y+e.h>input.height||!hex(e.fill))throw Error("Invalid bounds or color in "+e.label+".");
   let item={...e};
   if(e.type==="text"){
@@ -104,6 +119,7 @@ export function planStructuredLayout(input,measure){
    item={...item,block};
   }else{
    if(!(e.stroke==="none"||hex(e.stroke))||!number(e.strokeWidth,0,Math.min(40,e.w,e.h))||e.stroke==="none"&&e.strokeWidth!==0||e.stroke!=="none"&&(e.x-e.strokeWidth/2<0||e.y-e.strokeWidth/2<0||e.x+e.w+e.strokeWidth/2>input.width||e.y+e.h+e.strokeWidth/2>input.height)||e.type==="rect"&&!number(e.radius,0,Math.min(e.w,e.h)/2))throw Error("Invalid radius, stroke or stroked bounds in "+e.label+".");
+   if(e.type==="path")item={...item,d:structuredContour(e)};
   }
   byId.set(e.key,item);elements.push(item);
  }

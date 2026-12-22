@@ -1,0 +1,55 @@
+import {readPigmentCatalog,mergePigmentCatalog,pigmentEnvelope,rankPigments,comparePigmentPair,suggestPigmentPair} from "./pigment-inventory.mjs";
+const KEY="inklith-lite-pigment-inventory-v1";
+export function installPigmentInventory({panel,getPalette,extractArtwork,applySwatch,download,diagnostics,storage=localStorage}){
+ const view=document.createElement("details");view.className="inspector-module";view.id="pigment-inventory";
+ view.innerHTML=`<summary>Pigment inventory &amp; artwork matching</summary><p class="hint">Add catalog swatches or import a catalog you have permission to use. Screen colors are reference values, not measured ink or healed-skin predictions. Everything stays on this device unless exported.</p>
+ <label>Brand <input id="pigment-brand" maxlength="80" autocomplete="off"></label><label>Ink name <input id="pigment-name" maxlength="80" autocomplete="off"></label><label>Catalog swatch <input id="pigment-hex" type="color" value="#123456"></label><label><input id="pigment-owned" type="checkbox" checked> In my inventory</label><button type="button" id="pigment-save" class="primary">Save pigment</button>
+ <label>Inventory <select id="pigment-select"></select></label><button type="button" id="pigment-apply-fill">Apply selected owned swatch to selected artwork fill</button><p class="hint">Select a single solid vector component first. This changes only its digital fill; Undo restores the original.</p><button type="button" id="pigment-edit">Edit selected</button><button type="button" id="pigment-remove">Remove selected</button>
+ <label>Import catalog or inventory JSON <input type="file" id="pigment-import" accept=".json,application/json"></label><p class="hint">Import version 1 JSON with an inks array of brand, name, hex, and optional owned. Existing ownership survives catalog refresh when owned is omitted.</p><button type="button" id="pigment-export">Export inventory / catalog template</button>
+ <hr><button type="button" id="pigment-match-artwork" class="primary">Match colors from current artwork</button><button type="button" id="pigment-match-palette">Match workshop palette</button><label><input type="checkbox" id="pigment-owned-only" checked> Only inks in my inventory</label><div id="pigment-matches"></div>
+ <h3>Experimental digital color comparison</h3><p class="hint">Compare two owned swatches in digital color space. This is not a physical mixing ratio, tattoo recommendation or healed-result simulation.</p><label>Target artwork color <select id="pigment-target"></select></label><button id="pigment-suggest" type="button">Suggest a digital comparison pair</button><label>Swatch A <select id="pigment-mix-a"></select></label><label>Swatch B <select id="pigment-mix-b"></select></label><label>Digital blend weight <input type="range" id="pigment-mix-ratio" min="0" max="100" step="5" value="50"></label><div id="pigment-mix-result"></div><p id="pigment-status" role="status" aria-live="polite" class="hint"></p>`;
+ (panel.querySelector(".ik-panel-heading")||panel.firstElementChild).after(view);const $=id=>view.querySelector("#"+id);
+ const status=message=>{$("pigment-status").textContent=message;};
+ let rows=[],lastPalette=null,unreadable=false;
+ const saved=()=>{const raw=storage.getItem(KEY);return raw?mergePigmentCatalog([],readPigmentCatalog(JSON.parse(raw))):[];};
+ function persist(next){if(unreadable)throw Error("Inventory cannot be read. Export/recover the original before changes.");storage.setItem(KEY,JSON.stringify(pigmentEnvelope(next)));rows=next;refresh();}
+ function guard(fn,operation){return async()=>{const token=operation&&diagnostics?.enabled("TRACE")?diagnostics.begin(operation):null;try{await fn();if(token)diagnostics.finish(token,{status:"success",metrics:{sourceCount:rows.length}});}catch(e){if(token)diagnostics.finish(token,{status:"rejected",code:"INVALID_INPUT"});status(e.message||"Pigment operation failed.");}};}
+ function swatch(hex,label){const el=document.createElement("span");el.textContent=label;const color=document.createElement("span");color.style.cssText="display:inline-block;width:16px;height:16px;border:1px solid currentColor;margin-right:6px;vertical-align:middle;background:"+hex;el.prepend(color);return el;}
+ function refresh(){
+  for(const [id,items] of [["pigment-select",rows],["pigment-mix-a",rows.filter(x=>x.owned)],["pigment-mix-b",rows.filter(x=>x.owned)]]){
+   const el=$(id),prior=el.value;el.replaceChildren(new Option("Choose pigment",""),...items.map(x=>new Option(x.brand+" · "+x.name+(x.owned?" · owned":""),x.id)));if(items.some(x=>x.id===prior))el.value=prior;
+  }
+  status(rows.filter(x=>x.owned).length+" owned of "+rows.length+" catalog pigments.");
+  if(lastPalette)showMatches(lastPalette);mix();
+ }
+ function showMatches(colors){
+  lastPalette=colors;
+  const wanted=$("pigment-target"),prior=wanted.value;wanted.replaceChildren(...colors.map(hex=>new Option(hex,hex)));if(colors.includes(prior))wanted.value=prior;
+  const result=$("pigment-matches");result.replaceChildren();
+  for(const row of rankPigments(colors,rows,{ownedOnly:$("pigment-owned-only").checked})){
+   const line=document.createElement("div");line.className="hint";line.append(swatch(row.target,"Artwork "+row.target),document.createElement("br"));
+   if(!row.matches.length)line.append("No matching inventory entries. Add swatches or turn off owned-only.");
+   for(const x of row.matches){const entry=document.createElement("div");entry.append(swatch(x.hex,x.brand+" · "+x.name+" "+x.hex+(x.owned?" · owned":" · not owned")+" · distance "+x.distance.toFixed(3)));line.append(entry);}
+   result.append(line);
+  }
+ }
+ function mix(){
+  const target=$("pigment-mix-result"),a=rows.find(x=>x.id===$("pigment-mix-a").value),b=rows.find(x=>x.id===$("pigment-mix-b").value),n=Number($("pigment-mix-ratio").value);target.replaceChildren();
+  if(!a||!b||!a.owned||!b.owned){target.textContent="Select two owned swatches.";return;}
+  const color=comparePigmentPair(a.hex,b.hex,n/100);target.append(swatch(color,color+" · digital "+(100-n)+":"+n));
+ }
+ try{rows=saved();refresh();}catch(e){unreadable=true;status(e.message+" Original inventory retained.");}
+ $("pigment-save").onclick=guard(()=>{persist(mergePigmentCatalog(rows,readPigmentCatalog({version:1,inks:[{brand:$("pigment-brand").value,name:$("pigment-name").value,hex:$("pigment-hex").value,owned:$("pigment-owned").checked}]})));},"pigment.inventory");
+ $("pigment-apply-fill").onclick=guard(()=>{const x=rows.find(p=>p.id===$("pigment-select").value);if(!x?.owned)throw Error("Choose an owned pigment.");if(typeof applySwatch!=="function")throw Error("No editable artwork is open.");applySwatch(x.hex);status("Digital swatch applied to the selected component only. Undo restores its original color.");},"pigment.match");
+ $("pigment-edit").onclick=guard(()=>{const x=rows.find(p=>p.id===$("pigment-select").value);if(!x)throw Error("Choose a pigment.");$("pigment-brand").value=x.brand;$("pigment-name").value=x.name;$("pigment-hex").value=x.hex;$("pigment-owned").checked=x.owned;});
+ $("pigment-remove").onclick=guard(()=>{const x=rows.find(p=>p.id===$("pigment-select").value);if(!x)throw Error("Choose a pigment.");if(confirm("Remove "+x.brand+" / "+x.name+" from this local catalog?"))persist(rows.filter(p=>p.id!==x.id));});
+ $("pigment-import").onchange=guard(async()=>{const f=$("pigment-import").files?.[0];$("pigment-import").value="";if(!f)return;if(f.size>250000)throw Error("Catalog exceeds 250 KB.");persist(mergePigmentCatalog(rows,readPigmentCatalog(JSON.parse(await f.text()))));},"pigment.inventory");
+ $("pigment-export").onclick=guard(()=>{const raw=unreadable?storage.getItem(KEY):JSON.stringify(pigmentEnvelope(rows),null,2);download(new Blob([raw||""],{type:"application/json"}),"inklith-pigment-inventory.json");});
+ $("pigment-match-artwork").onclick=guard(async()=>showMatches(await extractArtwork()),"pigment.match");
+ $("pigment-suggest").onclick=guard(()=>{const target=$("pigment-target").value;if(!target)throw Error("Match artwork or a workshop palette first.");const best=suggestPigmentPair(target,rows);if(!best)throw Error("At least two owned pigments are needed.");$("pigment-mix-a").value=best.a.id;$("pigment-mix-b").value=best.b.id;$("pigment-mix-ratio").value=String(best.fraction*100);mix();status("Digital comparison closest among sampled pairs: "+best.hex+" · distance "+best.distance.toFixed(3)+". Not an ink mixing recipe.");},"pigment.compare");
+
+ $("pigment-match-palette").onclick=guard(()=>showMatches(getPalette()),"pigment.match");
+ $("pigment-owned-only").onchange=guard(()=>{if(lastPalette)showMatches(lastPalette);});
+ for(const id of ["pigment-mix-a","pigment-mix-b","pigment-mix-ratio"])$(id).oninput=mix;
+ return view;
+}

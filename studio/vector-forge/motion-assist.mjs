@@ -1,3 +1,5 @@
+import {motionProjectIdentity,writeProjectMotion,projectMotionKey} from "./motion-project-store.mjs";
+import {readMotionZip} from "./motion-preview.mjs";
 import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-preview.mjs";
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {PRESETS,presetChannels,presetScene} from "./motion-presets.mjs";
@@ -20,8 +22,31 @@ import {mountMotionWorkspace,motionTargetLabels,mountPreviewBackgrounds} from ".
 import {mountTransformWorkspace} from "./motion-transform-workspace.mjs";
 import {auditRenderedMotion,auditTimes,changedPixels} from "./motion-visibility.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
+import {createDiagnosticCore} from "./diagnostic-core.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
-let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
+const motionDiagnostic=createDiagnosticCore({level:"OFF"}),captureButton=$("motion-diag-capture"),reportButton=$("motion-diag-export"),diagnosticCaptureStatus=$("motion-diag-status");
+let captureTimer=null,captureEpoch=0,captureActive=false;
+function clearMotionDiagnostic(){
+ captureEpoch++;clearTimeout(captureTimer);captureActive=false;motionDiagnostic.configure("OFF");
+ captureButton.textContent="Start 5-minute capture";reportButton.disabled=true;diagnosticCaptureStatus.textContent="Off. Report cleared.";
+}
+captureButton.onclick=()=>{
+ if(captureActive){clearMotionDiagnostic();return;}
+ motionDiagnostic.configure("OFF");if(!motionDiagnostic.configure("TRACE",{ttlMs:300000}))return;
+ captureEpoch++;captureActive=true;captureButton.textContent="Stop and clear";reportButton.disabled=false;diagnosticCaptureStatus.textContent="Capturing local redacted outcomes for five minutes.";
+ captureTimer=setTimeout(()=>{diagnosticCaptureStatus.textContent="Capture ended. Download or clear the report.";},300000);
+};
+reportButton.onclick=async()=>{
+ const epoch=captureEpoch;reportButton.disabled=true;
+ try{const report=await motionDiagnostic.exportBundle();if(epoch!==captureEpoch)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:"application/json"})),a=document.createElement("a");
+  a.href=url;a.download="INKLITH-motion-local-diagnostics.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch{diagnosticCaptureStatus.textContent="Diagnostic report could not be generated.";}finally{if(epoch===captureEpoch)reportButton.disabled=false;}
+};
+window.addEventListener("pagehide",clearMotionDiagnostic);
+const motionTrace=operation=>motionDiagnostic.enabled("TRACE")?motionDiagnostic.begin(operation):null;
+const motionFinish=(trace,status,code,metrics)=>{if(trace)motionDiagnostic.finish(trace,{status,code,metrics});};
+let projectMotion=null,sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
 const workspace=mountMotionWorkspace();
 mountPreviewBackgrounds();
 let displayLabels=new Map();const targetLabel=o=>displayLabels.get(o.id)||o.name;
@@ -43,7 +68,7 @@ function availability(){
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
  $("export-download").setAttribute("aria-disabled",String(busy||!exportedAnimation));$("export-share").disabled=busy||!exportedAnimation;
- $("save-package").disabled=busy||!sourcePackage;
+ $("save-package").disabled=busy||!sourcePackage; $("save-project-motion").disabled=busy||!sourcePackage||!projectMotion;
  $("perform-arm").disabled=busy||!session||!$("perform-target").value||scene.durationMs<1000||scene.durationMs>30000;
  $("perform-cancel").hidden=!performanceCapture;
  $("route-draw").disabled=$("perform-arm").disabled;$("route-load").disabled=$("perform-arm").disabled;
@@ -178,14 +203,15 @@ function install(next,initial,name){
 }
 async function loadFile(file,kind){
  if(!file||busy||!askReplace())return;
- if(file.size>(kind==="package"?MOTION_MAX_BYTES:LIMITS.bytes)){notice("File exceeds the local import budget.",true);return;}
+ const trace=motionTrace(kind==="package"?"motion.evaluate":"document.reopen");
+ if(file.size>(kind==="package"?MOTION_MAX_BYTES:LIMITS.bytes)){motionFinish(trace,"rejected","RESOURCE_LIMIT");notice("File exceeds the local import budget.",true);return;}
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;projectMotion=null;$("motion-project-status").textContent="Opened standalone artwork. Export ZIP and scene to keep it.";transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
- return true;
- }catch(e){candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}
+ motionFinish(trace,"success","OK",{sourceCount:scene.objects.length});return true;
+ }catch(e){motionFinish(trace,"failed","VALIDATION_FAILED");candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}
 }
 $("package-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"package");});
 $("scene-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"scene");});
@@ -644,11 +670,12 @@ $("export-format").onchange=()=>{
  $("export-fps").disabled=busy||!session||$("export-format").value==="gif";$("video-hint").textContent=$("export-format").value==="gif"?"GIF · 12 fps, maximum 480 px, choose opaque or transparent. Transparent uses 255 colors and a 50% alpha cutoff.":"Automatic prefers frame-by-frame MP4 when available; compatibility capture needs a visible tab.";};
 $("export-video").onclick=async()=>{
  if(!session||busy||aiPending)return;stop();
+ const trace=motionTrace("motion.export");
  let motion;
  try{motion=inspectExportMotion(scene,renderer,$("video-background").value);}
- catch(e){exportStatus("failed","Source-motion check failed: "+e.message);notice(e.message,true);return;}
+ catch(e){motionFinish(trace,"failed","VALIDATION_FAILED");exportStatus("failed","Source-motion check failed: "+e.message);notice(e.message,true);return;}
  if(!motion.motion&&!confirm("No visible movement was detected in the committed scene ("+motion.samples+" sampled frames). Export a possibly static animation anyway? Cancel to return to Direct and apply or create movement.")){
-  exportStatus("idle","No visible source motion detected. Apply animation in Direct or add movement before exporting.");notice("Export not started: no visible movement detected in committed scene.",true);return;
+  motionFinish(trace,"cancelled","CANCELLED");exportStatus("idle","No visible source motion detected. Apply animation in Direct or add movement before exporting.");notice("Export not started: no visible movement detected in committed scene.",true);return;
  }
  clearExportResult();busy=true;videoAbort=new AbortController();const status=$("export-status");status.dataset.attempt=String(Number(status.dataset.attempt)+1);exportStatus("rendering","Rendering animation locally…");availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Rendering animation locally. Keep this tab open.");
  try{
@@ -657,8 +684,9 @@ $("export-video").onclick=async()=>{
   exportStatus("verifying","Checking encoded animation…");notice("Checking encoded animation…");
   const verification=await verifyExport(result,renderer,scene.durationMs,background,videoAbort.signal,motion);
   $("video-progress").value=1;setExportResult(result,verification);
+  motionFinish(trace,"success","OK",{sourceCount:scene.objects.length,byteCount:result.blob.size});
   exportStatus("ready","Animation ready. Preview, then download or share.");notice("Animation ready. Play the exported file below, then select Download or Share.");
- }catch(e){exportStatus("failed",e.message);notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}
+ }catch(e){motionFinish(trace,videoAbort?.signal.aborted?"cancelled":"failed",videoAbort?.signal.aborted?"CANCELLED":"VALIDATION_FAILED");exportStatus("failed",e.message);notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}
  finally{videoAbort=null;busy=false;$("cancel-video").hidden=true;$("video-progress").hidden=true;availability();$("export-format").onchange();}
 };
 $("cancel-video").onclick=()=>videoAbort?.abort();
@@ -714,4 +742,31 @@ window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.retu
 window.addEventListener("pagehide",e=>{aiAbort?.abort();videoAbort?.abort();stop();if(!e.persisted){clearExportResult();session?.dispose();}});
 availability();
 $("export-format").onchange();
-if(receiveMotionHandoff(file=>loadFile(file,"package"),message=>notice(message,true)))notice("Receiving artwork from INKLITH…");
+$("save-project-motion").onclick=async()=>{
+ if(!projectMotion||!scene||!sourcePackage||busy)return;
+ const current=projectMotion,snapshot=serialize(),file=sourcePackage;
+ try{
+  $("save-project-motion").disabled=true;
+  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename},current.token);
+  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export files for portable backup.";}
+ }catch(e){notice(e.message,true);$("motion-project-status").textContent="Local save failed. Export the matching ZIP and scene; previous saved data was not removed.";}
+ finally{availability();}
+};
+async function receiveProjectMotion(file,context){
+ let accepted=null;
+ if(context?.identity){
+  try{
+   const bytes=new Uint8Array(await file.arrayBuffer()),zip=readMotionZip(bytes);
+   const artwork=JSON.parse(new TextDecoder().decode(zip.read("artwork.json"))),identity=await motionProjectIdentity(artwork);
+   if(projectMotionKey(identity)!==projectMotionKey(context.identity))throw Error("Motion project identity mismatch.");
+   accepted={identity,token:typeof context.token==="string"?context.token:null};
+  }catch(e){notice("Project association could not be verified: "+e.message,true);return false;}
+ }
+ if(!await loadFile(file,"package"))return false;
+ if(accepted&&typeof context.scene==="string"){
+  if(!await loadFile(new File([context.scene],"saved-project.motion.json",{type:"application/json"}),"scene"))return false;
+ }
+ if(accepted){projectMotion=accepted;$("motion-project-status").textContent=context.scene?"Recovered saved Motion for this artwork revision.":"Save Motion here to resume this artwork without exporting and importing a ZIP.";availability();}
+ return true;
+}
+if(receiveMotionHandoff(receiveProjectMotion,message=>notice(message,true)))notice("Receiving artwork from INKLITH…");

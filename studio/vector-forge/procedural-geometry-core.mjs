@@ -34,14 +34,55 @@ const paramDefs=Object.freeze({
  torus:{radius:[.1,2],tube:[.015,.7],segments:[16,96,'int'],profileSegments:[8,32,'int']},
  vessel:{radius:[.1,2],height:[.1,4],wall:[.005,.3],segments:[16,96,'int']}
 });
+// Bounded local approximation of one closed path. Use transformed control
+// points and a segment distance (not an infinite line) so a reversing curve
+// cannot be mistaken for a flat, forward segment.
+function sampledOutline(path,m){
+ const project=([x,y])=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+ let current=[0,0],start=null,segments=[];
+ for(const token of path.slice(0,-1)){
+  const raw=token[0],kind=raw.toUpperCase(),relative=raw!==kind,v=token.slice(1).split(" ").map(Number);
+  const point=(x,y)=>[x+(relative?current[0]:0),y+(relative?current[1]:0)];
+  let controls;
+  if(kind==="M"){current=point(v[0],v[1]);start=project(current);continue;}
+  if(kind==="H")controls=[[v[0]+(relative?current[0]:0),current[1]]];
+  else if(kind==="V")controls=[[current[0],v[0]+(relative?current[1]:0)]];
+  else {controls=[];for(let i=0;i<v.length;i+=2)controls.push(point(v[i],v[i+1]));}
+  segments.push([project(current),...controls.map(project)]);current=controls.at(-1);
+ }
+ const hull=segments.flat(),width=Math.max(...hull.map(p=>p[0]))-Math.min(...hull.map(p=>p[0]));
+ check(width>1e-8&&Number.isFinite(width),"Outline has no width.");
+ const tolerance=width*.0015,points=[start];
+ const distance=(p,a,b)=>{const d=sub(b,a),v=sub(p,a),den=dot(d,d),t=den?Math.max(0,Math.min(1,dot(v,d)/den)):0;return mag(sub(v,d.map(x=>x*t)));};
+ function append(p){if(mag(sub(p,points.at(-1)))<=width*1e-10)return;check(points.length<MAX_PROFILE+1,"Sampled contour exceeds 128 vertices. Simplify the selected outline.");points.push(p);}
+ function flatten(c,depth=0){
+  const a=c[0],b=c.at(-1);
+  if(c.length===2||c.slice(1,-1).every(p=>distance(p,a,b)<=tolerance)){append(b);return;}
+  check(depth<12,"Curve approximation did not converge.");
+  const l=[a],r=[b];let row=c;
+  while(row.length>1){row=row.slice(0,-1).map((p,i)=>p.map((x,k)=>(x+row[i+1][k])/2));l.push(row[0]);r.unshift(row.at(-1));}
+  flatten(l,depth+1);flatten(r,depth+1);
+ }
+ for(const segment of segments)flatten(segment);
+ if(points.length>3&&mag(sub(points[0],points.at(-1)))<=width*1e-10)points.pop();
+ // Remove only numerical exact-line vertices inside the segment; ignore neither
+ // reversals nor self-intersections. The existing mesh validator remains final.
+ let again=true;while(again&&points.length>3){again=false;for(let i=0;i<points.length;i++){
+  const a=points[(i+points.length-1)%points.length],p=points[i],b=points[(i+1)%points.length];
+  if(distance(p,a,b)<=width*1e-10&&dot(sub(p,a),sub(b,p))>=0){points.splice(i,1);again=true;break;}
+ }}
+ check(points.length<=MAX_PROFILE,"Sampled contour exceeds 128 vertices.");
+ return points;
+}
 // Convert one explicit planar contour. No inferred surfaces, holes or baked effects.
-export function artworkExtrusionRecipe({d,matrix:m},{width,depth,material}){
+export function artworkExtrusionRecipe({d,matrix:m},{width,depth,material,sampleCurves=false}){
  check(finite(width,.01,4)&&finite(depth,.001,1),"Width or depth is outside the allowed range.");
  check(typeof d==="string"&&d.length<=12000&&Array.isArray(m)&&m.length===6&&m.every(x=>finite(x,-1e6,1e6))&&Math.abs(m[0]*m[3]-m[1]*m[2])>=1e-12,"Invalid outline or transform.");
  let path;try{path=normalizePathData(d).split(/ (?=[MmLlHhVvCcSsQqTtAaZz])/u);}catch{throw new RangeError("Invalid outline.");}
- check(path.length>=4&&path.length<=MAX_PROFILE+2&&/^[Mm]/.test(path[0])&&/^[Zz]$/.test(path.at(-1))&&path.slice(1,-1).every(t=>/^[LlHhVv]/.test(t)),"Select a single closed straight-edged outline without holes or curves.");
+ const curved=sampleCurves===true&&path?.some(t=>/^[CcQq]/.test(t));
+ check(path.length>=(curved?3:4)&&path.length<=MAX_PROFILE+2&&/^[Mm]/.test(path[0])&&/^[Zz]$/.test(path.at(-1))&&path.slice(1,-1).every(t=>(curved?/^[LlHhVvCcQq]/:/^[LlHhVv]/).test(t)),curved?"Select a single closed outline with lines, quadratic or cubic curves (no holes or arcs).":"Select a single closed straight-edged outline without holes or curves.");
  let x=0,y=0;
- const points=path.slice(0,-1).map(t=>{
+ const points=curved?sampledOutline(path,m):path.slice(0,-1).map(t=>{
   const cmd=t[0],kind=cmd.toUpperCase(),rel=cmd!==kind,[a,b]=t.slice(1).split(" ").map(Number);
   if(kind!=="V")x=(rel?x:0)+a;if(kind!=="H")y=(rel?y:0)+(kind==="V"?a:b);
   return [m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];

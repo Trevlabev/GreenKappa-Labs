@@ -85,7 +85,7 @@ export function infer(records,root,elements,{method="joint",signal}={}){
   if(candidates.length>1&&candidates[1].area<candidates[0].area*1.12){uncertain.add(child.r.id);continue}
   if(candidates.length)parents.set(child.r.id,candidates[0].container);
  }
- // A scene-wide common shell can connect distinct supported child branches.
+ // A common shell, even inside a composition, can connect distinct supported child branches.
  // Abstain rather than silently label the shell a background or merge its descendants.
  const boxes=nodes.map(n=>n.b), minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y));
  const maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));
@@ -94,9 +94,14 @@ export function infer(records,root,elements,{method="joint",signal}={}){
  const disjoint=(a,b)=>a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y;
  for(const [container,parts] of children){
   signal?.throwIfAborted();
-  if(!(envelopeArea>0)||area(rows.get(container).b)<.90*envelopeArea)continue;
+  if(!(envelopeArea>0))continue;
   const supported=parts.filter(id=>children.has(id));
   if(supported.some((a,i)=>supported.slice(i+1).some(b=>disjoint(rows.get(a).b,rows.get(b).b))))suspectContainers.add(container);
+ }
+ // Prefer the outermost ambiguous shell. Descendant ambiguity is still
+ // reviewed in the existing branch alternatives rather than bridging groups.
+ for(const id of [...suspectContainers]){
+  for(let p=parents.get(id);p;p=parents.get(p)){if(suspectContainers.has(p)){suspectContainers.delete(id);break;}}
  }
  const branchOf=new Map();
  for(const id of rows.keys()){
