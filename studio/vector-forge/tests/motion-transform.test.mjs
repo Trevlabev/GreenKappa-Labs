@@ -38,3 +38,35 @@ function tests(){
  return "EDT oracle, endpoints, interpolation, determinism, immutability, bounds, full/empty masks, plan binding, timing, ownership and reveal events passed.";
 }
 test("local transformation kernel and source-bound plan",()=>tests());
+
+test("correspondence proposes exact registered identities only, respects existing mappings and ambiguity",async()=>{
+ const {suggestTransformCorrespondence,applyTransformCorrespondence}=await import("../motion-transform.mjs");
+ const assert=(await import("node:assert/strict")).default,source={artworkSHA256:"a".repeat(64),manifestSHA256:"b".repeat(64),width:100,height:100},target={...source,artworkSHA256:"c".repeat(64)};
+ const scene=(s,ids)=>({source:s,objects:ids.map(id=>({id,kind:"layer"}))}),S=scene(source,["a","b","c"]),T=scene(target,["x","y","z"]),family=(objectId,id,region)=>({objectId,name:"Same display name",count:1,members:[{id,region}]});
+ const A=[family("soi-a","a","vf-a"),family("soi-b","b","vf-b"),family("soi-c","c","vf-c")],B=[family("soi-b","x","vf-b"),family("soi-a","y","vf-a"),family("soi-d","z","vf-c")];
+ const review=suggestTransformCorrespondence(S,T,A,B);
+ assert.deepEqual(review.candidates.map(x=>[x.sourceId,x.targetId]),[["a","y"],["b","x"]]);assert.equal(review.unmatchedSource,1);assert.equal(review.unmatchedTarget,1);
+ const plan=applyTransformCorrespondence(null,S,T,review,[review.candidates[0].key],{durationMs:1000,startMs:0,endMs:1000});assert.equal(plan.clips.length,1);assert.deepEqual(plan.clips[0].targetIds,["y"]);
+ const remaining=suggestTransformCorrespondence(S,T,A,B,plan);assert.equal(remaining.remaining,15);assert.deepEqual(remaining.candidates.map(x=>x.sourceId),["b"]);
+ assert.throws(()=>applyTransformCorrespondence(plan,S,T,remaining,["bad"],{durationMs:1000,startMs:0,endMs:1000}),/changed/);
+ const ambiguous=suggestTransformCorrespondence(S,T,[...A,family("soi-a","c","vf-a")],B);assert.deepEqual(ambiguous.candidates.map(x=>x.sourceId),["b"]);
+ assert.throws(()=>applyTransformCorrespondence(null,S,T,review,[review.candidates[0].key,review.candidates[0].key],{durationMs:1000,startMs:0,endMs:1000}),/budget/);
+});
+
+test("changed complete contiguous semantic families can be reviewed as one-to-many; noncontiguous families cannot",async()=>{
+ const {suggestTransformCorrespondence}=await import("../motion-transform.mjs"),assert=(await import("node:assert/strict")).default;
+ const scene=ids=>({objects:ids.map(id=>({id,kind:"layer"}))}),family=(ids,regions)=>({objectId:"soi-flower",name:"Flower",count:ids.length,members:ids.map((id,i)=>({id,region:regions[i]}))});
+ const S=scene(["a","b"]),T=scene(["x","y","z"]),A=[family(["a"],["vf-a"])],B=[family(["x","y"],["vf-new","vf-second"])];
+ const r=suggestTransformCorrespondence(S,T,A,B);assert.equal(r.candidates.length,1);assert.deepEqual(r.candidates[0].sourceIds,["a"]);assert.deepEqual(r.candidates[0].targetIds,["x","y"]);assert.equal(r.candidates[0].mode,"whole-object");
+ assert.equal(suggestTransformCorrespondence(S,scene(["x","z","y"]),A,B).candidates.length,0);
+ assert.equal(suggestTransformCorrespondence(S,T,A,B,{clips:[{sourceIds:["a"],targetIds:["z"]}]}).candidates.length,0);
+});
+
+test("bounded native contour interpolation preserves exact commands and rejects incompatible topology",async()=>{
+ const {parseMorphPath,compileVectorPathMorph}=await import("../motion-transform.mjs"),assert=(await import("node:assert/strict")).default;
+ const a=parseMorphPath("M10 20 Q20 5 40 20 Q40 50 10 20Z","#bd553d"),b=parseMorphPath("M20 30 Q40 0 70 30 Q70 65 20 30Z","#527bd5");
+ const m=compileVectorPathMorph(a,b);assert.ok(m);assert.equal(m.sample(0).d,a.d);assert.equal(m.sample(1).d,b.d);assert.notEqual(m.sample(.5).d,a.d);assert.equal(m.sample(.5).fill,"#886889");
+ assert.equal(parseMorphPath("M0 0 L10 0 L10 10Z","url(#gradient)"),null);
+ assert.equal(compileVectorPathMorph(a,parseMorphPath("M0 0 L10 0 L10 10Z","#527bd5")),null);
+ assert.equal(compileVectorPathMorph(parseMorphPath("M0 0 L10 0 L10 10 L0 10Z","#bd553d"),parseMorphPath("M0 0 L0 10 L10 10 L10 0Z","#527bd5")),null);
+});

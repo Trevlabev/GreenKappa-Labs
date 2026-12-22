@@ -390,3 +390,5 @@ try{
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}
+
+await import("./motion-correspondence.smoke.mjs");

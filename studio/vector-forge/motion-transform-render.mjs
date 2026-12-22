@@ -1,5 +1,5 @@
 // Two verified immutable package snapshots; no network, no scene-schema mutation.
-import {compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent} from "./motion-transform.mjs";
+import {compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent,compileVectorPathMorph,parseMorphPath} from "./motion-transform.mjs";
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const mix=(a,b,t)=>a+(b-a)*t;
 export const TRANSFORM_GRID=320;
@@ -63,8 +63,13 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
   for(const c of plan.clips){
    check(contiguousGroup(S,c.sourceIds)&&contiguousGroup(T,c.targetIds),"Each mapped group must be contiguous in original layer order; split nonadjacent groups into separate mappings.");
    const sb=registeredBounds(S,c.sourceIds),tb=registeredBounds(T,c.targetIds);
-   const engine=compileMorph(normalized(sourceSession,c.sourceIds,sb),normalized(targetSession,c.targetIds,tb));
-   groups.push({clip:c,engine,a:fittedBounds(sb,fitS),b:fittedBounds(tb,fitT),rankA:rank(S,c.sourceIds),rankB:rank(T,c.targetIds)});
+   let vector=null;
+   if(c.interpolation==="native-when-compatible"&&c.sourceIds.length===1&&c.targetIds.length===1&&sourceSession.vectorPath&&targetSession.vectorPath){
+    const a=sourceSession.vectorPath(c.sourceIds[0]),b=targetSession.vectorPath(c.targetIds[0]),map=(p,f)=>p&&parseMorphPath(p.d,p.color,[f.scale,0,0,f.scale,f.x,f.y]);
+    vector=compileVectorPathMorph(map(a,fitS),map(b,fitT));
+   }
+   const engine=vector?null:compileMorph(normalized(sourceSession,c.sourceIds,sb),normalized(targetSession,c.targetIds,tb));
+   groups.push({clip:c,engine,vector,a:fittedBounds(sb,fitS),b:fittedBounds(tb,fitT),rankA:rank(S,c.sourceIds),rankB:rank(T,c.targetIds)});
    c.sourceIds.forEach(id=>usedS.add(id));c.targetIds.forEach(id=>usedT.add(id));
   }
  }catch(e){scratch.width=scratch.height=1;throw e;}
@@ -75,7 +80,14 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
  const leftovers=(scene,used,fit)=>scene.objects.flatMap((o,i)=>used.has(o.id)?[]:[{id:o.id,z:i/scene.objects.length,bounds:fittedBounds(registeredBounds(scene,[o.id]),fit)}]);
  const leftoverS=leftovers(S,usedS,fitS),leftoverT=leftovers(T,usedT,fitT);
  let disposed=false;
- return Object.freeze({durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
+ const nativeCount=groups.filter(g=>g.vector).length;
+ function editableFrame(ms){
+  check(!disposed&&nativeCount>0&&Number.isFinite(ms)&&ms>=0&&ms<=plan.durationMs,"No editable native contour frame available");
+  const shapes=groups.filter(g=>g.vector).map(g=>{const {progress:p,offset,rotation}=sampleTransformClip(g.clip,ms),q=g.vector.sample(p),b=interpolatedBounds(g.a,g.b,p,offset),cx=b.x+b.width/2,cy=b.y+b.height/2,nums=[cx,cy,offset[0],offset[1],rotation].map(v=>Number(v.toFixed(6))),transform="rotate("+nums[4]+" "+nums[0]+" "+nums[1]+") translate("+nums[2]+" "+nums[3]+")";
+   return {z:mix(g.rankA,g.rankB,p),svg:'<path id="vf-morph-'+g.clip.id+'" data-vf-label="Matched path '+g.clip.id+'" d="'+q.d+'" fill="'+q.fill+'" transform="'+transform+'"/>'};}).sort((a,b)=>a.z-b.z);
+  return {svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'"><title>Editable matched contour frame — excludes raster mappings and unmapped artwork</title>'+shapes.map(s=>s.svg).join("")+'</svg>',count:nativeCount,total:groups.length};
+ }
+ return Object.freeze({nativeCount,editableFrame,durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
   check(!disposed&&Number.isFinite(ms)&&ms>=0&&ms<=plan.durationMs,"Invalid Transform render time");
   check(out.width>0&&out.height>0&&out.width*out.height<=16000000,"Invalid Transform canvas");
   const ctx=out.getContext("2d"),fit=containFit({width,height},out.width,out.height);
@@ -97,9 +109,10 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
     items.push({z:mix(g.rankA,g.rankB,p),paint(){
      if(p===0){draw(ctx,sourceSession,g.clip.sourceIds,fitS);return;}
      if(p===1){draw(ctx,targetSession,g.clip.targetIds,fitT);return;}
-     const b=interpolatedBounds(g.a,g.b,p,offset),r=g.engine.render(p);
-     scratchCtx.putImageData(new ImageData(r.data,r.width,r.height),0,0);
-     ctx.save();try{ctx.translate(b.x+b.width/2,b.y+b.height/2);ctx.rotate(rotation*Math.PI/180);ctx.drawImage(scratch,-b.width/2,-b.height/2,b.width,b.height);}finally{ctx.restore();}
+     const b=interpolatedBounds(g.a,g.b,p,offset),cx=b.x+b.width/2,cy=b.y+b.height/2;
+     if(g.vector){const q=g.vector.sample(p);ctx.save();try{ctx.translate(cx,cy);ctx.rotate(rotation*Math.PI/180);ctx.translate(-cx+offset[0],-cy+offset[1]);ctx.fillStyle=q.fill;ctx.fill(new Path2D(q.d));}finally{ctx.restore();}return;}
+     const r=g.engine.render(p);scratchCtx.putImageData(new ImageData(r.data,r.width,r.height),0,0);
+     ctx.save();try{ctx.translate(cx,cy);ctx.rotate(rotation*Math.PI/180);ctx.drawImage(scratch,-b.width/2,-b.height/2,b.width,b.height);}finally{ctx.restore();}
     }});
    }
    items.sort((a,b)=>a.z-b.z);for(const item of items)item.paint();

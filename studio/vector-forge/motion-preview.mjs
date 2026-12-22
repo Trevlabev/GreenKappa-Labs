@@ -5,6 +5,7 @@ import {crc32,MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {sceneFromManifest,sourceDigest,validateMotionScene,assertSource,compileMotion,LIMITS} from "./motion-scene.mjs";
 import {cameraFrameRect,cameraTransform} from "./motion-camera.mjs";
 import {multiply} from "./transform-tools.mjs";
+import {parseMorphPath} from "./motion-transform.mjs";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const decoder=new TextDecoder("utf-8",{fatal:true});
 const safeName=s=>s.length<=240&&/^[-a-zA-Z0-9_./]+$/.test(s)&&s.split("/").every(x=>x&&x!=="."&&x!=="..");
@@ -94,7 +95,33 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
    const selected=new Set(ids);
    for(const o of scene.objects)if(selected.has(o.id))ctx.drawImage(images.get(o.id),o.origin[0],o.origin[1]);
   }
-  return Object.freeze({initial:()=>structuredClone(scene),sourceFamilies:()=>structuredClone(families),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),partial,whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
+  // Read the trusted registered project as data only; never attach or render
+  // embedded SVG. A bounded direct native path may be reconstructed from
+  // numeric commands and must reproduce its registered PNG before use.
+  let vectorDocument=null,readVectorDocument=false;const vectorCache=new Map();
+  function vectorPath(id){
+   if(vectorCache.has(id))return structuredClone(vectorCache.get(id));let result=null;
+   try{
+    const o=scene.objects.find(x=>x.id===id),hint=families.flatMap(g=>g.members).find(x=>x.id===id);
+    if(!o||!hint||W*H>2000000||o.asset.width*o.asset.height>1000000)throw Error("Unsupported native source");
+    if(!readVectorDocument){readVectorDocument=true;const art=json(artworkBytes,4000000);if(typeof art.svg!=="string"||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(art.svg))throw Error("Unsupported SVG source");const parsed=new DOMParser().parseFromString(art.svg,"image/svg+xml");if(parsed.querySelector("parsererror"))throw Error("Invalid SVG");vectorDocument={root:parsed.documentElement,effects:art.effects||{}};}
+    const root=vectorDocument?.root,els=root?[...root.children].filter(e=>e.id===hint.region):[];
+    if(els.length!==1||Object.hasOwn(vectorDocument.effects,hint.region))throw Error("Unsupported native source");
+    const e=els[0],rootSafe=["viewBox","width","height","id","version","data-vf-logical-groups"],shapeSafe=["id","d","fill","stroke","stroke-width","stroke-linejoin","stroke-linecap","data-vf-label","data-vf-art-role","data-vf-object-kind"];
+    if(root.localName!=="svg"||root.namespaceURI!=="http://www.w3.org/2000/svg"||e.localName!=="path"||e.namespaceURI!==root.namespaceURI||[...root.attributes].some(a=>a.namespaceURI!=="http://www.w3.org/2000/xmlns/"&&!rootSafe.includes(a.name))||[...e.attributes].some(a=>a.namespaceURI||!shapeSafe.includes(a.name))||e.getAttribute("stroke")&&e.getAttribute("stroke")!=="none")throw Error("Unsupported native path");
+    const vb=root.getAttribute("viewBox")?.trim().split(/[ ,]+/).map(Number);
+    if(!vb||vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0||JSON.stringify(vb)!==JSON.stringify(manifest.artboard.viewBox))throw Error("Unsupported SVG registration");
+    const scale=Math.min(W/vb[2],H/vb[3]),matrix=[scale,0,0,scale,(W-vb[2]*scale)/2-vb[0]*scale,(H-vb[3]*scale)/2-vb[1]*scale];
+    const descriptor=parseMorphPath(e.getAttribute("d"),e.getAttribute("fill"),matrix);if(!descriptor)throw Error("Unsupported native path");
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    try{const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.fillStyle=descriptor.color;ctx.fill(new Path2D(descriptor.d));
+     const actual=ctx.getImageData(0,0,cv.width,cv.height).data;ctx.resetTransform();ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(images.get(id),o.origin[0],o.origin[1]);const expected=ctx.getImageData(0,0,cv.width,cv.height).data;let bad=0;for(let i=0;i<actual.length;i+=4){let error=Math.abs(actual[i+3]-expected[i+3]);for(let k=0;k<3;k++)error=Math.max(error,Math.abs(actual[i+k]*actual[i+3]-expected[i+k]*expected[i+3])/255);if(error>20)bad++;}
+     if(bad/(o.asset.width*o.asset.height)<=.005)result=descriptor;
+    }finally{cv.width=cv.height=1;}
+   }catch{/* Safe fallback: existing registered raster only. */}
+   vectorCache.set(id,result);return structuredClone(result);
+  }
+  return Object.freeze({vectorPath,initial:()=>structuredClone(scene),sourceFamilies:()=>structuredClone(families),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),partial,whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

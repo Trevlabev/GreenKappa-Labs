@@ -1,3 +1,5 @@
+import {normalizePathData} from "./svg-path.mjs";
+import {artworkOutlineSample,normalizeProfile} from "./procedural-geometry-core.mjs";
 // Motion Transform M01/M02: local raster morph kernel and separate source-bound plan. No DOM, network or dependencies.
 const MORPH_MAX_EDGE=512;
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -92,12 +94,12 @@ export function validateTransformPlan(raw,sourceScene,targetScene){
  const num=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
  const id=v=>typeof v==="string"&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
  const identity=(actual,expected)=>obj(actual,["artworkSHA256","manifestSHA256","width","height"])&&["artworkSHA256","manifestSHA256"].every(k=>typeof actual[k]==="string"&&/^[a-f0-9]{64}$/.test(actual[k])&&actual[k]===expected?.[k])&&["width","height"].every(k=>int(actual[k],1,16384)&&actual[k]===expected?.[k])&&actual.width*actual.height<=16000000;
- check([1,2].includes(raw?.version)&&obj(raw,["format","version","source","target","durationMs","fps","clips",...(raw.version===2?["events"]:[])])&&raw.format==="inklith.motion-transform","Unsupported transformation plan");
+ check([1,2,3].includes(raw?.version)&&obj(raw,["format","version","source","target","durationMs","fps","clips",...(raw.version>=2?["events"]:[])])&&raw.format==="inklith.motion-transform","Unsupported transformation plan");
  check(identity(raw.source,sourceScene?.source)&&identity(raw.target,targetScene?.source),"Transformation artwork snapshot mismatch");
  check(int(raw.durationMs,1,30000)&&int(raw.fps,1,60)&&Array.isArray(raw.clips)&&raw.clips.length>0&&raw.clips.length<=16,"Transformation budget exceeded");
  const known=[sourceScene,targetScene].map(s=>new Set(s.objects.filter(o=>o.kind==="layer").map(o=>o.id))),used=[new Set(),new Set()],clipIds=new Set();
  for(const c of raw.clips){
-  check(obj(c,["id","sourceIds","targetIds","startMs","endMs","ease","arc","rotation"])&&id(c.id)&&!clipIds.has(c.id),"Invalid or duplicate transformation clip");clipIds.add(c.id);
+  check(obj(c,["id","sourceIds","targetIds","startMs","endMs","ease","arc","rotation",...(raw.version===3?["interpolation"]:[])])&&(raw.version!==3||["raster","native-when-compatible"].includes(c.interpolation))&&id(c.id)&&!clipIds.has(c.id),"Invalid or duplicate transformation clip");clipIds.add(c.id);
   for(const [i,k] of ["sourceIds","targetIds"].entries()){
    check(Array.isArray(c[k])&&c[k].length>0&&c[k].length<=64,"Invalid component group");
    for(const v of c[k]){check(id(v)&&known[i].has(v)&&!used[i].has(v),"Unknown or multiply mapped layer");used[i].add(v);}
@@ -105,7 +107,7 @@ export function validateTransformPlan(raw,sourceScene,targetScene){
   check(int(c.startMs,0,raw.durationMs-1)&&int(c.endMs,c.startMs+1,raw.durationMs)&&["linear","smooth"].includes(c.ease),"Invalid transformation timing");
   check(Array.isArray(c.arc)&&c.arc.length===2&&c.arc.every(v=>num(v,-100000,100000))&&num(c.rotation,-360,360),"Invalid transformation movement");
  }
- if(raw.version===2)validateTransformEvents(raw.events,raw.durationMs,known,used,clipIds);
+ if(raw.version>=2)validateTransformEvents(raw.events,raw.durationMs,known,used,clipIds);
  return JSON.parse(JSON.stringify(raw));
 }
 
@@ -113,4 +115,84 @@ export function sampleTransformClip(clip,ms){
  check(typeof ms==="number"&&Number.isFinite(ms),"Invalid transformation time");
  const q=clamp((ms-clip.startMs)/(clip.endMs-clip.startMs)),p=clip.ease==="smooth"?q*q*(3-2*q):q,s=p===0||p===1?0:Math.sin(Math.PI*p);
  return {progress:p,offset:[clip.arc[0]*s,clip.arc[1]*s],rotation:clip.rotation*s};
+}
+
+// Reviewed correspondence between independently verified packages. Names are
+// display-only; only exact registered Illustration object AND region identities
+// may propose a pairing. No inferred pairing or automatic plan mutation.
+export function suggestTransformCorrespondence(sourceScene,targetScene,sourceFamilies,targetFamilies,plan=null){
+ const S=sourceScene,T=targetScene,scenes=[S,T],families=[sourceFamilies,targetFamilies];
+ check(families.every(Array.isArray)&&families.every(x=>x.length<=256),"Correspondence scope exceeds budget");
+ const used=[new Set(),new Set()];
+ for(const clip of plan?.clips||[]){for(const id of clip.sourceIds)used[0].add(id);for(const id of clip.targetIds)used[1].add(id);}
+ for(const event of plan?.events||[])used[event.side==="source"?0:1].add(event.layerId);
+ const rows=families.map((groups,i)=>{
+  const known=new Set(scenes[i].objects.filter(o=>o.kind==="layer").map(o=>o.id)),map=new Map(),ambiguous=new Set(),seen=new Set();
+  for(const g of groups){
+   if(!/^soi-[\w-]{1,100}$/.test(g?.objectId||"")||!Array.isArray(g.members)||g.members.length!==g.count||g.count<1||g.count>256)continue;
+   for(const m of g.members){
+    if(!known.has(m.id)||!/^vf-[\w-]{1,150}$/.test(m.region||""))continue;
+    const key=g.objectId+"/"+m.region;if(map.has(key)||seen.has(m.id)){ambiguous.add(key);for(const [k,r] of map)if(r.id===m.id)ambiguous.add(k);}
+    seen.add(m.id);map.set(key,{id:m.id,objectId:g.objectId,region:m.region,name:g.name||g.objectId});
+   }
+  }
+  for(const key of ambiguous)map.delete(key);
+  return map;
+ });
+ const candidates=[],whole=new Set(),byObject=families.map(groups=>{
+  const counts=new Map();for(const g of groups)counts.set(g?.objectId,(counts.get(g?.objectId)||0)+1);return new Map(groups.filter(g=>counts.get(g?.objectId)===1).map(g=>[g.objectId,g]));
+ });
+ const complete=(g,map,scene,usedIds)=>{
+  if(!g||!Array.isArray(g.members)||g.members.length!==g.count||!g.count||g.count>64||g.members.some(m=>map.get(g.objectId+"/"+m.region)?.id!==m.id||usedIds.has(m.id)))return null;
+  const ids=new Set(g.members.map(m=>m.id)),indices=scene.objects.flatMap((o,i)=>ids.has(o.id)?[i]:[]);
+  return indices.length===ids.size&&indices.length&&indices.at(-1)-indices[0]+1===indices.length?indices.map(i=>scene.objects[i].id):null;
+ };
+ // An unchanged exact object identity can support an explicit whole-object
+ // one-to-many mapping when its complete direct member set changed.
+ // Noncontiguous, incomplete or already mapped families remain unresolved.
+ for(const [objectId,a] of byObject[0]){
+  const b=byObject[1].get(objectId);if(!a||!b||!Array.isArray(a.members)||!Array.isArray(b.members))continue;
+  const aRegions=a.members.map(m=>m.region).sort(),bRegions=b.members.map(m=>m.region).sort();
+  if(JSON.stringify(aRegions)===JSON.stringify(bRegions))continue;
+  const sourceIds=complete(a,rows[0],S,used[0]),targetIds=complete(b,rows[1],T,used[1]);if(!sourceIds||!targetIds)continue;
+  whole.add(objectId);candidates.push({key:"object/"+objectId,sourceIds,targetIds,name:a.name,targetName:b.name,region:objectId,mode:"whole-object"});
+ }
+ for(const [key,a] of rows[0]){const b=rows[1].get(key);if(b&&!whole.has(a.objectId)&&!used[0].has(a.id)&&!used[1].has(b.id))candidates.push({key,sourceId:a.id,targetId:b.id,sourceIds:[a.id],targetIds:[b.id],name:a.name,targetName:b.name,region:a.region,mode:"exact-region"});}
+ const remaining=Math.max(0,16-(plan?.clips?.length||0)),matched=[new Set(candidates.flatMap(c=>c.sourceIds)),new Set(candidates.flatMap(c=>c.targetIds))];
+ return {candidates,remaining,unmatchedSource:sourceScene.objects.filter(o=>o.kind==="layer"&&!used[0].has(o.id)&&!matched[0].has(o.id)).length,unmatchedTarget:targetScene.objects.filter(o=>o.kind==="layer"&&!used[1].has(o.id)&&!matched[1].has(o.id)).length};
+}
+
+export function applyTransformCorrespondence(current,sourceScene,targetScene,review,keys,{durationMs,startMs,endMs}){
+ check(Array.isArray(keys)&&keys.length>0&&new Set(keys).size===keys.length&&keys.length<=review.remaining,"Choose reviewed matches within the mapping budget");
+ const byKey=new Map(review.candidates.map(c=>[c.key,c])),clips=(current?.clips||[]).map(c=>({...c,interpolation:c.interpolation||"raster"})),events=current?.events||[],reserved=new Set([...clips,...events].map(c=>c.id));
+ for(const key of keys){const c=byKey.get(key);check(c,"Correspondence changed; review again");let id="semantic-"+(clips.length+1);while(reserved.has(id))id+="x";reserved.add(id);clips.push({id,sourceIds:[...c.sourceIds],targetIds:[...c.targetIds],startMs,endMs,ease:"smooth",arc:[0,0],rotation:0,interpolation:"native-when-compatible"});}
+ return validateTransformPlan({format:"inklith.motion-transform",version:3,source:sourceScene.source,target:targetScene.source,durationMs:current?.durationMs??durationMs,fps:current?.fps??30,clips,events},sourceScene,targetScene);
+}
+
+// Optional native path interpolation only for a single closed, same-command
+// contour. Coordinates are finite, absolute and sampled for simple topology;
+// no SVG markup is executed. Everything else uses the established raster SDF.
+const nativePaint=/^#[0-9a-f]{6}$/i;
+const pathText=commands=>commands.map(([k,...values])=>k+values.map(v=>Number(v.toFixed(6))).join(" ")).join(" ");
+export function parseMorphPath(d,color,matrix=[1,0,0,1,0,0]){
+ if(typeof d!=="string"||d.length>12000||!nativePaint.test(color)||!Array.isArray(matrix)||matrix.length!==6||!matrix.every(Number.isFinite))return null;
+ try{
+  const tokens=normalizePathData(d).split(/ (?=[A-Za-z])/),cmds=tokens.map(token=>[token[0],...token.slice(1).trim().split(/ +/).filter(Boolean).map(Number)]);
+  if(cmds.length<3||cmds.length>64||cmds[0][0]!=="M"||cmds.at(-1)[0]!=="Z"||cmds.slice(1,-1).some(c=>!["L","Q","C"].includes(c[0])))return null;
+  const [a,b,c,e,x,y]=matrix;
+  const commands=cmds.map(([k,...v])=>[k,...v.flatMap((_,i)=>i%2?[]:[a*v[i]+c*v[i+1]+x,b*v[i]+e*v[i+1]+y])]);
+  if(commands.some(row=>row.slice(1).some(x=>!Number.isFinite(x)||Math.abs(x)>100000)))return null;
+  return {commands,color:color.toLowerCase(),d:pathText(commands)};
+ }catch{return null;}
+}
+function topology(d){
+ try{const {points,center,span}=artworkOutlineSample({d,matrix:[1,0,0,1,0,0]},{sampleCurves:true}),scale=1/span,p=points.map(v=>v.map((x,i)=>(x-center[i])*scale));normalizeProfile(p);return Math.sign(p.reduce((total,a,i)=>{const b=p[(i+1)%p.length];return total+a[0]*b[1]-b[0]*a[1];},0));}catch{return 0;}
+}
+export function compileVectorPathMorph(a,b){
+ if(!a||!b||a.commands.length!==b.commands.length||a.commands.some((c,i)=>c[0]!==b.commands[i][0]||c.length!==b.commands[i].length))return null;
+ const color=(t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.color.slice(i,i+2),16)*(1-t)+parseInt(b.color.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+ const sample=t=>{if(!Number.isFinite(t)||t<0||t>1)throw Error("Invalid vector morph progress");const commands=a.commands.map(([k,...values],i)=>[k,...values.map((v,j)=>v+(b.commands[i][j+1]-v)*t)]);return {d:pathText(commands),fill:color(t)};};
+ const orientation=topology(a.d);if(!orientation)return null;
+ for(let i=1;i<=8;i++)if(topology(sample(i/8).d)!==orientation)return null;
+ return Object.freeze({sample});
 }
