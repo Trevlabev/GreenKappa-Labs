@@ -494,7 +494,7 @@ export function installExperience(doc=document){
  const gallery=$("project-stage"),galleryActions=gallery.querySelector(".project-stage-actions"),galleryHeading=gallery.querySelector("h1");
  const galleryCard=make("div","experience-current-project");galleryCard.hidden=true;
  const activeInfo=make("div","experience-current-info"),activeName=make("strong"),activeStatus=make("small");activeInfo.append(make("span","experience-current-kicker","CURRENT ARTWORK"),activeName,activeStatus);
- galleryCard.append(activeInfo,button("Continue editing",()=>route("layers",false)),button("Rename project",()=>invoke("rename-project")),button("Project settings",()=>inspector(true)));
+ const currentArtwork=make("div","experience-current-thumbnail");currentArtwork.id="experience-current-thumbnail";currentArtwork.setAttribute("aria-label","Current artwork preview");galleryCard.append(currentArtwork,activeInfo,button("Continue editing",()=>route("layers",false)),button("Rename project",()=>invoke("rename-project")),button("Project settings",()=>inspector(true)));
  galleryActions.before(galleryCard);
  const galleryImports=make("details","experience-gallery-imports"),importSummary=make("summary","","Import artwork or project"),importHost=make("div","experience-import-grid");
  galleryImports.dataset.menuCollapse="";
@@ -524,7 +524,7 @@ export function installExperience(doc=document){
   activeName.textContent=$("project-heading").textContent;activeStatus.textContent=$("save-state").textContent;
   const records=[...$("library").querySelectorAll("[data-project-name]")],shown=records.filter(row=>!row.hidden).length;
   galleryCount.textContent=shown+" saved "+(shown===1?"project":"projects")+(shown!==records.length?" of "+records.length:"");
-  homeWorkspaces.hidden=!enabled;
+  homeWorkspaces.hidden=!enabled;if(active)doc.dispatchEvent(new Event("inklith-gallery-preview"));
  }
  const homeWorkspaces=make("section","experience-home-workspaces");homeWorkspaces.id="experience-home-workspaces";homeWorkspaces.hidden=true;
  homeWorkspaces.append(make("h2","","Creative workspaces"));
@@ -762,7 +762,14 @@ export function installExperience(doc=document){
  const summary=make("div","experience-body-summary");summary.id="experience-body-summary";
  const selectionTitle=make("strong"),selectionSize=make("small"),selectionHint=make("small");summary.append(selectionTitle,selectionSize,selectionHint);$("native-layer-stack").before(summary);
  const activeMode=make("div","experience-body-mode");activeMode.id="experience-body-mode";activeMode.setAttribute("role","status");
- const modeName=make("strong"),modeHint=make("small");activeMode.append(modeName,modeHint);$("native-stage").querySelector(".native-stage-model").before(activeMode);
+ const modeName=make("strong"),modeHint=make("small"),modeTools=make("div","ik-body-direct-tools");
+ modeTools.setAttribute("role","group");modeTools.setAttribute("aria-label","Direct body tools");
+ for(const [label,id] of [["Orbit","native-mode-orbit"],["Pan","native-mode-pan"],["Move","native-mode-move"],["Resize","native-mode-stretch"],["Rotate","native-mode-rotate"],["Warp","native-mode-warp"]]){
+  const b=bodyCommand(label,id);delete b.dataset.bodyCommand;b.dataset.directBodyCommand=id;b.classList.add("ik-body-direct");modeTools.append(b);
+ }
+ const cameraGizmo=make("div","ik-camera-gizmo");cameraGizmo.setAttribute("role","group");cameraGizmo.setAttribute("aria-label","Camera view presets");
+ for(const [label,id] of [["Front","native-uv-front"],["Left","native-uv-left"],["Right","native-uv-right"],["Back","native-uv-back"]]){const b=bodyCommand(label,id);delete b.dataset.bodyCommand;b.dataset.directBodyCommand=id;cameraGizmo.append(b);}
+ activeMode.append(modeName,modeTools,modeHint,cameraGizmo);$("native-stage").querySelector(".native-stage-model").before(activeMode);
  function syncBodyLayout(){
   const enabled=body.classList.contains("experience"),anatomy=enabled&&body.dataset.activePanel==="body3d",photo=enabled&&body.dataset.activePanel==="placement";
   for(const el of [bodyCamera.d,bodyTattoo.d,bodyMore.d,bodyLayers])el.hidden=!anatomy;

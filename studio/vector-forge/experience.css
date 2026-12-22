@@ -748,3 +748,24 @@ body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-wo
 }
 body.experience #selection-count{display:block;flex:none;overflow:hidden;text-overflow:ellipsis;padding-inline:2px}
 body.experience[data-selection-method=semantic] #stage .vf-selected{filter:drop-shadow(0 0 1px #8756c9) drop-shadow(0 0 2px #8756c9)}
+
+/* Contextual body tools and current artwork are independent of saved document state. */
+body.experience .experience-current-thumbnail{width:100px;height:100px;flex:none;background:#f3efe8;border-radius:6px;display:grid;place-items:center;overflow:hidden;color:#29292e;font-size:11px;text-align:center}
+.experience-current-thumbnail svg{max-width:100%;max-height:100%;width:100%;height:100%;pointer-events:none}
+body.experience .ik-body-direct-tools,body.experience .ik-camera-gizmo{display:flex;gap:4px;flex-wrap:wrap}
+body.experience .ik-body-direct-tools button,body.experience .ik-camera-gizmo button{flex:0 1 auto;min-width:64px;min-height:44px;padding:5px 12px;font-size:12px}
+body.experience .ik-body-direct-tools button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--raised)}
+body.experience .ik-camera-gizmo{position:absolute;right:8px;top:8px;z-index:2;max-width:150px;padding:4px;border-radius:6px;background:#141417d9}
+body.experience .ik-camera-gizmo button{flex:1 1 45%;min-height:36px}
+body.experience .experience-body-mode{position:relative;padding-right:166px}
+.ik-geometry-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0}
+.ik-geometry-choice{display:flex;flex-direction:column;align-items:stretch;min-width:0;text-align:left;gap:3px;padding:5px;font-size:11px;white-space:normal}
+.ik-geometry-choice canvas{width:100%;height:auto;max-height:80px;object-fit:contain;background:#29292e;border-radius:4px}
+.ik-geometry-choice[aria-pressed=true]{border-color:#f26c48;color:var(--ink);box-shadow:inset 0 0 0 1px #f26c48}
+.ik-geometry-choice small{color:var(--muted);font-size:10px}
+@media(max-width:600px){body.experience .experience-body-mode{padding-right:10px}body.experience .ik-camera-gizmo{position:static;max-width:none;background:transparent;flex-wrap:nowrap;padding:0}body.experience .ik-camera-gizmo button{flex:1 1 auto}body.experience .experience-current-thumbnail{width:76px;height:76px}}
+
+@media(max-height:520px){body.experience .ik-body-direct-tools,body.experience .ik-camera-gizmo{display:none}body.experience .experience-body-mode{padding-right:10px}}
+.ik-geometry-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ik-geometry-choice[aria-pressed=true]{background:var(--raised,#29292e);color:var(--ink,#f3efe8)}
+@media(max-width:340px){.ik-geometry-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}

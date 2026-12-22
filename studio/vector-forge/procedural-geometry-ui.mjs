@@ -1,6 +1,6 @@
 import {readProjectGeometry,saveProjectGeometry,projectMotionKey} from "./motion-project-store.mjs";
 import {exampleAssemblyRecipe,assemblyFromOutline,assemblyFromArtwork} from "./procedural-assembly.mjs";
-import {artworkRevolutionRecipe,artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
+import {artworkRevolutionRecipe,artworkExtrusionRecipe,evaluateRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
  "linked-assembly":{},
@@ -59,12 +59,24 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   if(studyBusy||!studyList.value)return;const item=studies.find(x=>x.id===studyList.value);if(!item)return;studyBusy=true;studyControls();
   try{if(studyKey!==projectMotionKey(await projectIdentity()))throw Error("Artwork revision changed. Reopen the study from its original artwork.");restoreRecipe(JSON.parse(item.recipe),item.pose);studyStatus.textContent="Rebuilding saved editable study locally.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
  };
+ // Default-family thumbnails are rendered by the same validated geometry engine.
+ const choiceHost=document.createElement("div");choiceHost.className="ik-geometry-choices";choiceHost.setAttribute("role","group");choiceHost.setAttribute("aria-label","Geometry construction types");family.closest("label").after(choiceHost);
+ let choicesReady=false;const choiceButtons=[];
+ function syncChoices(){for(const b of choiceButtons){b.setAttribute("aria-pressed",String(b.dataset.family===family.value));b.disabled=family.disabled;}}
+ function buildChoices(){if(choicesReady)return;choicesReady=true;
+  for(const option of family.options){const key=option.value,b=document.createElement("button");b.type="button";b.className="ik-geometry-choice";b.dataset.family=key;b.setAttribute("aria-label","Choose "+option.textContent);
+   if(["plate","gear","crystal","cylinder","torus","vessel"].includes(key)){const thumb=document.createElement("canvas");thumb.width=120;thumb.height=90;thumb.setAttribute("aria-hidden","true");try{render(thumb,evaluateRecipe({version:1,id:"preview-"+key,family:key,parameters:{...defaults[key]},material:[.35,.62,.62,1]}));b.append(thumb);}catch{/* Text label remains usable. */}}
+   else{const hint=document.createElement("small");hint.textContent=key==="linked-assembly"?"Combine parts":key==="artwork-extrusion"?"Depth from outline":"Spin silhouette";b.append(hint);}
+   const name=document.createElement("strong");name.textContent=option.textContent;b.append(name);b.onclick=()=>{if(family.disabled)return;family.value=key;family.dispatchEvent(new Event("change",{bubbles:true}));};choiceHost.append(b);choiceButtons.push(b);
+  }syncChoices();
+ }
+ root.addEventListener("toggle",()=>{if(root.open)buildChoices();});family.addEventListener("change",syncChoices);if(root.open)buildChoices();
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
  const controlsState=()=>{build.disabled=fromOutline.disabled=fromParts.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;studyControls();};
  const clear=()=>{worker?.terminate();worker=null;end("cancelled","CANCELLED");result=null;controlsState();};
  const invalidate=()=>{clear();status.textContent="Settings changed. Build a new preview.";};
  function setup(){
-  validatedText=null;importedProfile=null;clear();const isAssembly=family.value==="linked-assembly",spec=defaults[family.value];
+  syncChoices();validatedText=null;importedProfile=null;clear();const isAssembly=family.value==="linked-assembly",spec=defaults[family.value];
   assembly.hidden=!isAssembly;singleColor.hidden=isAssembly;curveOption.hidden=family.value!=="artwork-extrusion";sampleCurves.checked=false;
   controls.replaceChildren(...Object.entries(spec).map(([key,value])=>{
    const label=document.createElement("label"),input=document.createElement("input");

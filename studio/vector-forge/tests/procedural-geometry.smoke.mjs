@@ -53,7 +53,7 @@ try{
    return Buffer.from(bytes);
   };
   for(const family of families){
-   await at("#procedural-geometry-family").selectOption(family);
+   await at('.ik-geometry-choice[data-family="'+family+'"]').click();assert.equal(await at("#procedural-geometry-family").inputValue(),family);assert.ok(await at('.ik-geometry-choice[data-family="'+family+'"] canvas').evaluate(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)));if(process.env.INKLITH_EVIDENCE_DIR&&name==="desktop"&&family==="gear"){await at(".ik-geometry-choices").scrollIntoViewIfNeeded();await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.87-geometry-picker.png"});}
    await click("#procedural-geometry-build");
    await status.filter({hasText:"closed solid"}).waitFor({state:"visible"});
    assert.ok(await at("#procedural-geometry-preview").evaluate(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x)));

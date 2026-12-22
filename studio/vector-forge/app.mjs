@@ -1867,6 +1867,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }
   return svg;
  }
+ let galleryPreviewSource=null,galleryPreviewEffects=null;
+ document.addEventListener("inklith-gallery-preview",()=>{
+  const host=document.querySelector(".experience-current-thumbnail");if(!host||!state||galleryPreviewSource===state.svg&&galleryPreviewEffects===state.effects&&host.firstChild)return;
+  galleryPreviewSource=state.svg;galleryPreviewEffects=state.effects;
+  try{if(state.svg.length>180000){host.textContent="Artwork preview available in canvas";return;}const preview=reviewClone(state,"current-project-preview-");preview.setAttribute("aria-hidden","true");host.replaceChildren(preview);}catch{host.textContent="Preview unavailable";}
+ });
  function openReview(){
   reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;syncAuditExports();
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");

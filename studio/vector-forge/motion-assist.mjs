@@ -1,3 +1,4 @@
+import {apply,inverse,multiply} from "./transform-tools.mjs";
 import {proposeSemanticArticulation,applySemanticArticulation} from "./semantic-articulation.mjs";
 import {makeMotionRig,applyMotionRig} from "./motion-rig.mjs";
 import {motionProjectIdentity,writeProjectMotion,projectMotionKey} from "./motion-project-store.mjs";
@@ -16,7 +17,7 @@ import {programEdit,programTarget,retimeProgram} from "./motion-program.mjs";
 import {detachProgram} from "./motion-scene.mjs";
 import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene,localMotionOrganization,canOrganizeMotionGroups,prepareOrganizationInput,validateOrganizationProposal,applyMotionOrganization,previewMotionOrganization} from "./motion-director.mjs";
 import {approveSourceFamily,ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
-import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
+import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions,cameraFrameRect,cameraTransform} from "./motion-camera.mjs";
 import {LINK_MODES,setLink,removeLink,linkFamily,familyFollowers} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
@@ -155,11 +156,50 @@ function stop(reason){
 }
 function seek(ms){if(!clock)return false;stop();position=clock.seek(Math.max(0,Math.min(scene.durationMs,ms)),performance.now());return draw(true);}
 function newClock(){clock=createPlaybackClock(scene.durationMs,{loop:$("loop").checked});clock.seek(Math.min(position,scene.durationMs),performance.now());}
+// Viewport-only rig guides. All pivot commits still pass the existing source/policy guards.
+const rigStage=$("motion-preview-stage"),rigToggle=document.createElement("button"),rigOverlay=document.createElement("div"),rigLines=document.createElementNS("http://www.w3.org/2000/svg","svg"),rigHandle=document.createElement("button");
+rigToggle.type=rigHandle.type="button";rigToggle.id="motion-viewport-rig";rigToggle.textContent="Rig handles";rigToggle.setAttribute("aria-pressed","false");
+rigOverlay.className="ik-rig-overlay";rigOverlay.hidden=true;rigLines.setAttribute("aria-hidden","true");rigHandle.className="ik-rig-handle";rigHandle.setAttribute("aria-label","Move selected artwork pivot");rigHandle.title="Drag to edit the pivot; linked or protected pivots are read-only.";rigHandle.textContent="✛";
+rigOverlay.append(rigLines,rigHandle);rigStage.append(rigOverlay);rigStage.parentElement.querySelector(".preview-top").append(rigToggle);
+let rigDrag=null,rigView=null,rigPolicyScene=null,rigPolicyObject=null,rigPolicyError="";
+function rigGuide(){
+ const enabled=rigToggle.getAttribute("aria-pressed")==="true";
+ if(!enabled||!scene||!compiled||busy||aiPending||canvas.hidden||!canvas.getBoundingClientRect().width){rigOverlay.hidden=true;return;}
+ const o=scene.objects.find(o=>o.id===activeObject);if(o?.kind!=="layer"){rigOverlay.hidden=true;return;}
+ if(rigPolicyScene!==scene||rigPolicyObject!==o.id){rigPolicyScene=scene;rigPolicyObject=o.id;rigPolicyError="";try{setLayerPivot(scene,o.id,[o.pivot[0]/o.asset.width,o.pivot[1]/o.asset.height]);}catch(e){rigPolicyError=e.message;}}
+ rigHandle.setAttribute("aria-disabled",String(!!rigPolicyError));rigHandle.title=rigPolicyError||"Drag or use arrow keys to move the selected pivot.";
+ rigHandle.setAttribute("aria-label",rigPolicyError?"Selected artwork pivot (read-only)":"Move selected artwork pivot");
+ const frames=compiled.evaluate(position),f=frames.find(x=>x.id===o.id);if(!f?.visible||!f.opacity){rigOverlay.hidden=true;return;}
+ const box=canvas.getBoundingClientRect(),host=rigStage.getBoundingClientRect(),scale=Math.min(box.width/canvas.width,box.height/canvas.height);
+ const width=canvas.width*scale,height=canvas.height*scale,left=box.left-host.left+(box.width-width)/2,top=box.top-host.top+(box.height-height)/2;
+ Object.assign(rigOverlay.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px"});
+ rigLines.setAttribute("viewBox","0 0 "+canvas.width+" "+canvas.height);rigLines.replaceChildren();
+ const frame=cameraFrameRect(scene,canvas.width,canvas.height);
+ const matrix=(object,visible)=>multiply(cameraTransform(scene,frame,position,scene.camera?.depth.find(d=>d.id===object.id)?.value||0),visible.matrix);
+ const m=matrix(o,f),p=apply(m,{x:o.pivot[0],y:o.pivot[1]});
+ rigView={o,m,scale,frame,scene,session,position};
+ if(!rigDrag){rigHandle.style.left=100*p.x/canvas.width+"%";rigHandle.style.top=100*p.y/canvas.height+"%";}
+ rigHandle.hidden=p.x<frame.x||p.x>frame.x+frame.width||p.y<frame.y||p.y>frame.y+frame.height;
+ for(const link of scene.links?.items||[]){if(link.leader!==o.id&&link.follower!==o.id)continue;const other=scene.objects.find(x=>x.id===(link.leader===o.id?link.follower:link.leader)),g=frames.find(x=>x.id===other?.id);if(!other||!g?.visible||!g.opacity)continue;
+  const q=apply(matrix(other,g),{x:other.pivot[0],y:other.pivot[1]}),line=document.createElementNS(rigLines.namespaceURI,"line");for(const [k,v] of Object.entries({x1:p.x,y1:p.y,x2:q.x,y2:q.y}))line.setAttribute(k,String(v));line.setAttribute("class","ik-rig-link");rigLines.append(line);
+ }
+ rigOverlay.hidden=false;
+}
+rigToggle.onclick=()=>{rigToggle.setAttribute("aria-pressed",String(rigToggle.getAttribute("aria-pressed")!=="true"));rigGuide();};
+new ResizeObserver(rigGuide).observe(rigStage);
+rigHandle.onpointerdown=e=>{
+ if(e.button!==0||rigDrag||!rigView||busy||aiPending)return;
+ stop();try{const v=rigView;setLayerPivot(scene,v.o.id,[v.o.pivot[0]/v.o.asset.width,v.o.pivot[1]/v.o.asset.height]);rigDrag={id:e.pointerId,...v,x:e.clientX,y:e.clientY,point:null};rigHandle.setPointerCapture(e.pointerId);e.preventDefault();}catch(err){notice(err.message,true);}
+};
+rigHandle.onpointermove=e=>{const d=rigDrag;if(!d||d.id!==e.pointerId||d.scene!==scene||d.session!==session)return;const p=apply(d.m,{x:d.o.pivot[0],y:d.o.pivot[1]}),q=apply(inverse(d.m),{x:p.x+(e.clientX-d.x)/d.scale,y:p.y+(e.clientY-d.y)/d.scale});d.point=[Math.max(0,Math.min(1,q.x/d.o.asset.width)),Math.max(0,Math.min(1,q.y/d.o.asset.height))];const v=apply(d.m,{x:d.point[0]*d.o.asset.width,y:d.point[1]*d.o.asset.height});rigHandle.style.left=100*v.x/canvas.width+"%";rigHandle.style.top=100*v.y/canvas.height+"%";};
+rigHandle.onpointerup=e=>{const d=rigDrag;if(!d||d.id!==e.pointerId)return;rigDrag=null;try{if(d.point&&d.scene===scene&&d.session===session&&d.o.id===activeObject)commitScene(setLayerPivot(scene,d.o.id,d.point),"Animation pivot updated. Source artwork unchanged.");}catch(err){notice(err.message,true);}rigGuide();};
+rigHandle.onpointercancel=rigHandle.onlostpointercapture=()=>{rigDrag=null;rigGuide();};
+rigHandle.onkeydown=e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)||!rigView||busy||aiPending)return;e.preventDefault();const {o}=rigView,step=e.shiftKey?10:1,x=o.pivot[0]+(e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0),y=o.pivot[1]+(e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0);try{commitScene(setLayerPivot(scene,o.id,[Math.max(0,Math.min(1,x/o.asset.width)),Math.max(0,Math.min(1,y/o.asset.height))]),"Animation pivot updated. Source artwork unchanged.");}catch(err){notice(err.message,true);}};
 function draw(updateInputs=false){
  if(!renderer)return false;
  try{const reviewing=aiPending?.baseScene===scene&&aiPending.session===session,view=$("motion-ai-view").value;
   (reviewing?(view==="original"?aiPending.originalRenderer:aiPending.candidateRenderer):renderer).render(canvas,position);
-  $("proposal-stage-label").hidden=!reviewing;
+  rigGuide();$("proposal-stage-label").hidden=!reviewing;
   if(reviewing){$("proposal-stage-label").textContent=view==="original"?"CURRENT ANIMATION · comparison":aiPending.localTest?"LOCAL PLAYBACK TEST · not applied":"PROPOSAL PREVIEW · not applied";const c=$("motion-ai-preview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(canvas,0,0,c.width,c.height);$("motion-ai-scrub").value=Math.round(position);$("motion-ai-time").textContent=(position/1000).toFixed(2)+" s";$("motion-ai-play").textContent=clock?.playing?"Pause preview":"Play preview";}
  }catch(e){stop();playbackMessage("render-error","Preview rendering failed: "+e.message);notice("Preview unavailable: "+e.message,true);if(aiPending)motionAIStatus("Proposal preview failed: "+e.message);return false;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
  for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";

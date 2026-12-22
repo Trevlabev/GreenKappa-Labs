@@ -16,6 +16,13 @@ try{
  assert.ok(await at("#stage svg linearGradient").count()>10);assert.ok(await at('#stage [data-vf-art-role="detail"]').count()>4);
  if(process.env.INKLITH_EVIDENCE_DIR)await p.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-dimensional-composition.png"});
  await at('.workspaces button[data-workspace="production"]').click();await at('.tabs button[data-tab="export"]').click();const pending=c.waitForEvent("page",{timeout:45000});await at("#open-motion-assist").click();const m=await pending,q=s=>m.locator(s);m.on("dialog",d=>d.accept());await q("#motion-project-status").filter({hasText:/Save Motion here/}).waitFor({state:"attached",timeout:45000});
+ await q('#motion-workspaces [data-workspace="advanced"]').click();await q("#advanced-motion > summary").click();
+ const pivotTarget=await q("#object option").filter({hasText:"Segmented body"}).first().getAttribute("value");await q("#object").selectOption(pivotTarget);
+ await q("#motion-viewport-rig").click();const pivot=q(".ik-rig-handle");await pivot.waitFor({state:"visible"});const beforePivot=await q("#object-info").textContent();
+ await pivot.press("ArrowRight");assert.notEqual(await q("#object-info").textContent(),beforePivot);
+ await q("#undo-motion").click();assert.equal(await q("#object-info").textContent(),beforePivot);
+ const pb=await pivot.boundingBox();await m.mouse.move(pb.x+pb.width/2,pb.y+pb.height/2);await m.mouse.down();await m.mouse.move(pb.x+pb.width/2+8,pb.y+pb.height/2,{steps:5});await m.mouse.up();assert.notEqual(await q("#object-info").textContent(),beforePivot);await q("#undo-motion").click();assert.equal(await q("#object-info").textContent(),beforePivot);
+ await q("#motion-viewport-rig").click();
  await q("#studio-menu-open").click();await q("#studio-menu-search").fill("authored articulation");await m.getByRole("button",{name:"Suggest authored articulation",exact:true}).click();await q("#semantic-articulation-propose").click();
  const count=await q("#semantic-articulation-list input").count();assert.ok(count>15,String(await q("#semantic-articulation-status").textContent()));await q("#semantic-articulation-none").click();assert.equal(await q("#semantic-articulation-apply").isDisabled(),true);await q("#semantic-articulation-all").click();assert.equal(await q("#semantic-articulation-apply").isEnabled(),true);assert.ok((await q("#semantic-articulation-list").boundingBox()).height<=260);
  if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-semantic-relationship-review.png"});
@@ -24,9 +31,9 @@ try{
  assert.ok(await preview.locator("canvas").evaluateAll(cs=>cs.every(c=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data).some((v,i)=>i%4===3&&v>0))),"relationship preview must contain actual registered pixels");
  if(process.env.INKLITH_EVIDENCE_DIR){await preview.scrollIntoViewIfNeeded();await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/motion-relationship-preview.png"});}
 
- await q('#motion-workspaces [data-workspace="advanced"]').click();await q("#advanced-motion > summary").click();
+ await q('#motion-workspaces [data-workspace="advanced"]').click();if(!await q("#advanced-motion").evaluate(e=>e.open))await q("#advanced-motion > summary").click();
  const body=await q("#object option").filter({hasText:"Segmented body"}).first().getAttribute("value");assert.ok(body);
- await q("#object").selectOption(body);await q("#channel").selectOption("rotation");
+ await q("#object").selectOption(body);await q("#motion-viewport-rig").click();assert.ok(await q(".ik-rig-link").count()>0);if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.87-viewport-rig.png"});await q("#motion-viewport-rig").click();await q("#channel").selectOption("rotation");
  for(const [ms,v] of [[0,0],[1000,12],[2000,0]]){await q("#key-time").fill(String(ms));await q("#key-value").fill(String(v));await q("#set-key").click();}
  await q("#timeline-collapse").click();assert.equal(await q("#tracks").isVisible(),false);await q("#timeline-collapse").click();
  const marker=q('.track-row').filter({has:q('.track-label').filter({hasText:/^Rotation$/})}).locator('[data-key-ms="1000"]');

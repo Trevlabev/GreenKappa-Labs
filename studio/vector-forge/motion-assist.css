@@ -125,3 +125,19 @@ header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #383
 @media(min-width:901px) and (min-height:740px){
  main:has(#advanced-timeline:not([hidden]) #tracks[hidden])>.preview .stage canvas{max-height:58dvh}
 }
+
+#motion-preview-stage{position:relative}
+.ik-rig-overlay{position:absolute;pointer-events:none;overflow:hidden;z-index:2}
+.ik-rig-overlay[hidden]{display:none}
+.ik-rig-overlay svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ik-rig-link{stroke:#32b9af;stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.ik-rig-handle{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;min-height:36px;padding:0;border:2px solid #32b9af;border-radius:50%;color:#f3efe8;background:#141417c9;pointer-events:auto;touch-action:none;cursor:grab;font-size:22px}
+.ik-rig-handle[hidden]{display:none}
+#motion-viewport-rig[aria-pressed=true]{border-color:#32b9af;color:#32b9af}
+
+@media(min-width:901px) and (min-height:740px){
+ main:has(#advanced-timeline:not([hidden]))>.preview #motion-preview-stage{grid-template-rows:minmax(0,1fr)}
+ main:has(#advanced-timeline:not([hidden]))>.preview #motion-preview-stage canvas{height:100%;min-height:0;max-height:100%;object-fit:contain}
+}
+
+.ik-rig-handle[aria-disabled=true]{cursor:default;border-style:dashed;color:#b7b7bf}

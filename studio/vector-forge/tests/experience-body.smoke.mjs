@@ -10,11 +10,12 @@ try{
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached",timeout:30000});
   const open=async id=>page.locator("#"+id+" > summary").click();
-  await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator('[data-home-tab="body"]').click();assert.equal(await page.locator('[data-home-tab="body"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
+  await page.locator('#experience-mode [data-destination="gallery"]').click();await page.locator("#experience-current-thumbnail svg").waitFor({state:"attached"});if(process.env.INKLITH_EVIDENCE_DIR&&width===1366)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.87-current-artwork.png"});await page.locator('[data-home-tab="body"]').click();assert.equal(await page.locator('[data-home-tab="body"]').getAttribute("aria-pressed"),"true");assert.equal(await page.locator('#experience-mode [data-destination="gallery"]').getAttribute("aria-current"),"page");
   await page.locator("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached",timeout:30000});
   assert.ok(await page.locator("#native-uv-preview").isVisible());
   assert.equal(await page.locator(".native-stage-toolbar").isVisible(),false);
   assert.equal(await page.locator("#studio-inspector").isVisible(),false);
+  await page.locator('[data-direct-body-command="native-mode-orbit"]').click();assert.equal(await page.locator("#native-mode-orbit").getAttribute("aria-pressed"),"true");if(process.env.INKLITH_EVIDENCE_DIR&&width===1366)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.87-body-tools.png"});
   await open("experience-body-camera");
   const camera=page.locator("#experience-body-camera");
   await camera.getByRole("group",{name:"Body region & pose"}).getByLabel("Focus area",{exact:true}).waitFor({state:"visible"});
