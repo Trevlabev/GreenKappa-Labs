@@ -183,7 +183,7 @@ try{
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);assert.equal(await direct.isVisible(),false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
   assert.ok(await page.locator("#experience-home-workspaces").isVisible());
-  assert.equal(await page.locator("#experience-home-workspaces [data-home-workspace]").count(),4);
+  assert.equal(await page.locator("#experience-home-workspaces [data-home-workspace]").count(),8);
   await page.locator('#experience-home-workspaces [data-home-workspace="assets"]').click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"assets");
   assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await page.locator('[data-home-tab="assets"]').getAttribute("aria-pressed"),"true");

@@ -32,6 +32,14 @@ try{
  if(experience){await at("#experience-body-more > summary").click();await at("#experience-body-more").getByRole("button",{name:"Compare skin & tattoo appearance",exact:true}).click();}else await at("#native-appearance-open").click();
  await at("#body-appearance-dialog").waitFor({state:"visible"});assert.equal(await at("#body-appearance-a-skin").inputValue(),"#a36f55");assert.equal(await at("#body-appearance-a-coverage").inputValue(),"70");await at("#body-appearance-status").filter({hasText:"Three actual rendered views"}).waitFor();
  const current=await at("#body-appearance-current").evaluate(c=>c.toDataURL()),studyA=await at("#body-appearance-a").evaluate(c=>c.toDataURL()),studyB=await at("#body-appearance-b").evaluate(c=>c.toDataURL());assert.notEqual(current,studyB);
+ await at("#body-appearance-frame").selectOption("tattoo");
+ await at("#body-appearance-status").filter({hasText:"Tattoo close-up"}).waitFor();
+ assert.notEqual(await at("#body-appearance-current").evaluate(c=>c.toDataURL()),current);
+ assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),before);
+ if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/body-appearance-close-up-"+(experience?"experience":"classic")+".png"});
+ await at("#body-appearance-frame").selectOption("camera");await at("#body-appearance-status").filter({hasText:"Three actual rendered views"}).waitFor();
+ assert.equal(await at("#body-appearance-current").evaluate(c=>c.toDataURL()),current);
+
  await at("#body-appearance-a-skin").fill("#3d2020");await at("#body-appearance-use-color").click();assert.equal(await at("#body-appearance-a-skin").inputValue(),"#a36f55");await at("#body-appearance-a-skin").fill("#70472e");await at("#body-appearance-a-coverage").fill("75");await at("#body-appearance-a-saturation").fill("60");assert.ok(await at("#body-appearance-export").isDisabled());await at("#body-appearance-render").click();await at("#body-appearance-status").filter({hasText:"Three actual rendered views"}).waitFor();assert.notEqual(await at("#body-appearance-a").evaluate(c=>c.toDataURL()),studyA);
  assert.equal(await at("#native-uv-atlas").evaluate(c=>c.toDataURL()),before);assert.equal(await at("#native-uv-skin").inputValue(),"#f3cfb5");
  const comparison=await save("body-appearance-export");assert.equal(comparison.subarray(1,4).toString(),"PNG");assert.equal(comparison.readUInt32BE(16),1800);

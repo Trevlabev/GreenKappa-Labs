@@ -42,6 +42,15 @@ try{
  await m.locator("#motion-geometry-editor summary").click();
  if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/dimensional-motion-original-tracks.png"});
  await m.locator("#motion-geometry-part").selectOption("vf-wing");
+ const beforeHighlight=await m.locator("#motion-geometry-canvas").evaluate(c=>c.toDataURL());
+ await m.locator("#motion-geometry-highlight").check();assert.notEqual(await m.locator("#motion-geometry-canvas").evaluate(c=>c.toDataURL()),beforeHighlight);
+ const highlightGLB=await mediaGrab("#motion-geometry-glb");assert.deepEqual(highlightGLB,glb);assert.deepEqual(await mediaGrab("#motion-geometry-png"),shot);
+ if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/dimensional-part-highlight.png"});
+ await m.locator("#motion-geometry-highlight").uncheck();assert.equal(await m.locator("#motion-geometry-canvas").evaluate(c=>c.toDataURL()),beforeHighlight);
+ assert.match(await m.locator("#motion-geometry-part option:checked").innerText(),/Wing/);
+ await m.locator("#motion-geometry-part-label").fill("Left wing hinge");await m.locator("#motion-geometry-rename-part").click();assert.match(await m.locator("#motion-geometry-part option:checked").innerText(),/Left wing hinge/);
+ await m.locator("#motion-geometry-undo").click();assert.match(await m.locator("#motion-geometry-part option:checked").innerText(),/Wing/);
+
  await m.locator("#motion-geometry-duration").fill("3");await m.locator("#motion-geometry-retime").click();
  await m.locator("#motion-geometry-add-key").click();
  const editableKeys=m.locator("#motion-geometry-keys .geometry-motion-key");
@@ -58,15 +67,16 @@ try{
  const revisedGlb=await mediaGrab("#motion-geometry-glb");assert.notDeepEqual(revisedGlb,glb);
  const editorRect=await m.locator("#motion-geometry-editor").boundingBox(),renderRect=await m.locator("#motion-geometry-canvas").boundingBox();assert.ok(renderRect.x+renderRect.width<=editorRect.x+2);assert.ok(renderRect.y>=0&&renderRect.y+renderRect.height<=900);
  if(process.env.INKLITH_EVIDENCE_DIR){await m.locator("#motion-geometry-time").fill("2.25");await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/dimensional-motion-four-keys.png"});await writeFile(process.env.INKLITH_EVIDENCE_DIR+"/dimensional-motion-revised.glb",revisedGlb);}
+ await m.locator("#motion-geometry-part-label").fill("Left wing hinge");await m.locator("#motion-geometry-rename-part").click();assert.equal(await m.locator("#motion-geometry-part").inputValue(),"vf-wing");assert.deepEqual(await mediaGrab("#motion-geometry-glb"),revisedGlb);
  await m.locator("#motion-geometry-save-variation").click();await m.locator("#motion-geometry-edit-status").filter({hasText:"Variation saved alongside"}).waitFor();
  assert.equal(await m.locator("#motion-geometry-study option").count(),3);
  await m.locator("#motion-geometry-study").selectOption({index:1});assert.deepEqual(await mediaGrab("#motion-geometry-glb"),glb);
- await m.locator("#motion-geometry-study").selectOption({index:2});assert.deepEqual(await mediaGrab("#motion-geometry-glb"),revisedGlb);
+ await m.locator("#motion-geometry-study").selectOption({index:2});assert.deepEqual(await mediaGrab("#motion-geometry-glb"),revisedGlb);assert.match(await m.locator("#motion-geometry-part option[value=vf-wing]").textContent(),/Left wing hinge/);
  await m.locator("#motion-geometry-close").click();await m.close();
  // Both revisions use the same authoritative geometry store and are portable.
  await route(q);await q.locator("#geometry-project-status").filter({hasText:"2 saved local studies"}).waitFor();
  await q.locator("#geometry-project-studies").selectOption({index:2});await q.locator("#geometry-load-project").click();await q.locator("#geometry-motion-status").filter({hasText:"restored"}).waitFor();
- const revisedFromIllustration=q.waitForEvent("download");await q.locator("#geometry-motion-glb").click();assert.deepEqual(await readFile(await(await revisedFromIllustration).path()),revisedGlb);
+ const revisedFromIllustration=q.waitForEvent("download");await q.locator("#geometry-motion-glb").click();assert.deepEqual(await readFile(await(await revisedFromIllustration).path()),revisedGlb);assert.match(await q.locator("#geometry-motion-part option[value=vf-wing]").textContent(),/Left wing hinge/);
  assert.equal(await q.locator("#stage svg").evaluate(e=>e.outerHTML),original);
  await q.locator('#studio-menu-open').click();await q.locator('#studio-menu-search').fill('place existing tattoo');await q.getByRole('button',{name:'Place existing tattoo',exact:true}).click();await q.locator("#native-uv-image").setInputFiles({name:"3d-shot.png",mimeType:"image/png",buffer:shot});await q.locator("#native-uv-list option").nth(1).waitFor({state:"attached"});await q.locator("#native-uv-region-info").filter({hasText:"1/12 tattoos"}).waitFor({state:"attached"});
  if(process.env.INKLITH_EVIDENCE_DIR)await q.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/dimensional-shot-body-placement.png"});

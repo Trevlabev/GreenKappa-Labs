@@ -26,7 +26,7 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
   const id=p.id.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,40);if(!/^[a-z][a-z0-9-]{0,39}$/.test(id))throw Error("Invalid selected part identity.");
-  return {...p,id,sourceId:p.id,...artworkOutlineSample(p.outline,{sampleCurves:true})};
+  const label=typeof p.label==="string"?p.label.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100):"";return {...p,label,id,sourceId:p.id,...artworkOutlineSample(p.outline,{sampleCurves:true})};
  });
  if(new Set(data.map(p=>p.id)).size!==data.length)throw Error("Selected identities collide; rename parts before constructing.");
  const xmin=Math.min(...data.map(p=>p.ends[0][0])),xmax=Math.max(...data.map(p=>p.ends[0][1])),zmin=Math.min(...data.map(p=>p.ends[1][0])),zmax=Math.max(...data.map(p=>p.ends[1][1]));
@@ -44,7 +44,7 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
    const gray=values.map(v=>Math.round(hi-lo>=2?255*(v-lo)/(hi-lo):128).toString(16).padStart(2,"0")).join("");
    sculptField={surface:{frontShare:sculpt.frontShare,relief:sculpt.relief,heightField:{grid:f.grid,gray}}};
   }if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;

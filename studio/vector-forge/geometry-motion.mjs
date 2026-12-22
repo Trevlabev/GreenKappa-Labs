@@ -20,9 +20,9 @@ export function geometryMotionPose(rest,animation,time){
  for(const track of animation.tracks){const keys=track.keys,t=Math.max(0,Math.min(animation.duration,time));let i=keys.findIndex(k=>k.time>=t);if(i<1)i=1;const a=keys[i-1],b=keys[i],f=(t-a.time)/(b.time-a.time),deg=a.degrees+(b.degrees-a.degrees)*f,angle=deg*Math.PI/360,q=[0,0,0,Math.cos(angle)];q[["x","y","z"].indexOf(track.axis)]=Math.sin(angle);rotations.set(track.partId,q);}
  return poseAssembly(rest,rotations);
 }
-export function geometryMotionPreview(asset){
+export function geometryMotionPreview(asset,{highlight=null}={}){
  const positions=[],faces=[],faceMaterials=[],faceSmooth=[],vertexColors=[];
- for(const part of asset.nodes){const off=positions.length;for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3));}for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(geometryFaceColor(part.asset,f));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
+ for(const part of asset.nodes){const off=positions.length,tint=c=>!highlight?c:part.id===highlight?c.map((v,i)=>i<3?v*.38+[1,.66,.18][i]*.62:v):c.map((v,i)=>i<3?v*.31:v);for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(tint(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3)));}for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(tint(geometryFaceColor(part.asset,f)));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
  return {mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors},recipe:{id:asset.id,family:"linked-assembly"},report:{partCount:asset.nodes.length,vertexCount:positions.length,faceCount:faces.length}};
 }
 export function geometryMotionEnvelope(recipe,animation){validateGeometryMotion(recipe,animation);return {format:"inklith.geometry-motion",version:1,id:recipe.id+"-motion",recipe,animation};}
@@ -51,8 +51,9 @@ export function openGeometryMotionDraft(data){
  check(root,"Linked assembly has no root.");
  return geometryMotionEnvelope(recipe,{duration:2,tracks:[{partId:root.id,axis:"z",keys:[{time:0,degrees:0},{time:2,degrees:0}]}]});
 }
-export function reviseGeometryMotion(data,{duration=data.animation.duration,track=null,remove=null}={}){
+export function reviseGeometryMotion(data,{duration=data.animation.duration,track=null,remove=null,rename=null}={}){
  const source=openGeometryMotionDraft(data),old=source.animation;
+ if(rename){const part=source.recipe.parts.find(p=>p.id===rename.partId);check(part,"Choose an existing part.");check(typeof rename.label==="string"&&rename.label.trim().length>0&&rename.label.length<=100&&!/[\x00-\x1f\x7f]/.test(rename.label),"Enter a valid part label of 1–100 characters.");part.label=rename.label.trim();}
  check(Number.isFinite(duration)&&duration>=.25&&duration<=12,"Choose a duration of .25–12 seconds.");
  let tracks=old.tracks.map(t=>({...t,keys:t.keys.map((k,i)=>({...k,time:i===0?0:i===t.keys.length-1?duration:k.time/old.duration*duration}))}));
  if(remove!==null){check(tracks.some(t=>t.partId===remove),"Choose an existing track.");tracks=tracks.filter(t=>t.partId!==remove);}

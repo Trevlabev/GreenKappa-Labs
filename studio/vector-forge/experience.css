@@ -788,3 +788,21 @@ body.experience .experience-studio-destination:focus-visible{outline:2px solid v
 @media screen{
 body.experience .account-menu[open] .account-pop{z-index:80;max-height:min(72dvh,calc(100dvh - 92px));overflow-y:auto;overscroll-behavior:contain}
 }
+
+/* 0.97: semantic workflow discovery and consistent visual hierarchy. */
+body.experience #experience-studio-destinations button{display:grid;align-content:center;justify-items:center;gap:2px;padding:5px 8px;position:relative}
+body.experience .experience-studio-destination .experience-destination-hint{font-size:10px;font-weight:400;line-height:1.25;color:var(--muted);display:none}
+@media(min-width:1100px){body.experience .experience-studio-destination .experience-destination-hint{display:block}}
+body.experience .experience-studio-destination[aria-current=true]{background:color-mix(in srgb,var(--raised) 85%,var(--experience-accent) 15%)}
+body.experience .experience-home-workspace-card{min-height:92px;border-radius:10px;border-left:3px solid var(--edge)}
+body.experience .experience-home-workspace-card:hover,.experience-home-workspace-card:focus-visible{border-left-color:var(--experience-accent)}
+body.experience .experience-home-workspace-card[data-home-workspace=color],body.experience .experience-home-workspace-card[data-home-workspace=geometry],body.experience .experience-home-workspace-card[data-home-workspace=motion],body.experience .experience-home-workspace-card[data-home-workspace=guides]{border-left-color:var(--experience-accent)}
+body.experience .experience-body-workflow{margin:8px 0 10px}
+body.experience .experience-body-workflow h3{font-size:1rem}
+body.experience :is(.studio-feature-grid,.experience-production-grid) button{min-height:58px;border-radius:8px;align-content:center;text-align:left;line-height:1.25;white-space:normal}
+body.experience .studio-feature-grid button small{color:var(--ink);opacity:.86}
+body.experience main aside :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){min-height:44px}
+body.experience main aside :is(.inspector-module,.experience-body-section)>summary{min-height:44px;display:flex;align-items:center;gap:6px;line-height:1.25}
+body.experience main aside :is(.inspector-module,.experience-body-section)[open]>summary{color:var(--ink);border-bottom:1px solid var(--edge);text-decoration:none}
+body.experience main aside :is(.inspector-module,.experience-body-section)>summary:focus-visible{outline-offset:-2px}
+@media(max-width:600px){body.experience #studio-menu-open{font-size:11px;padding:4px 6px;white-space:normal;max-width:80px}body.experience .experience-home-workspace-card{min-height:84px;padding:9px}}

@@ -246,7 +246,7 @@ export function installExperience(doc=document){
   ["geometry","3D tools","Construct image volumes, editable geometry and 3D motion",reveal3DTools],
   ["motion","Motion Studio","Open registered artwork and saved 3D studies in Motion Studio",()=>{closeMenus();invoke("open-motion-assist");}],
   ["body","Body Studio","Place artwork on anatomy or a photo",()=>route("body3d",true)]
- ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;studioDestinations.append(b);return {id,b};});
+ ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;const hint=make("small","experience-destination-hint",({ink:"Match and plan pigments",geometry:"Images, shapes and volumes",motion:"Animate layers and 3D",body:"Place and preview tattoos"})[id]);hint.setAttribute("aria-hidden","true");b.append(hint);studioDestinations.append(b);return {id,b};});
  function syncStudioDestinations(){const panel=body.dataset.activePanel,active=panel==="color"?"ink":panel==="geometry"?"geometry":["body3d","placement"].includes(panel)?"body":null;for(const {id,b} of destinationButtons){b.setAttribute("aria-current",String(id===active));if(id==="motion")b.disabled=!!$("open-motion-assist")?.disabled;}}
  function actionGroup(parent,title,actions){
   const section=make("section","studio-action-group");section.setAttribute("role","group");section.setAttribute("aria-label",title);
@@ -544,13 +544,17 @@ export function installExperience(doc=document){
  const homeWorkspaces=make("section","experience-home-workspaces");homeWorkspaces.id="experience-home-workspaces";homeWorkspaces.hidden=true;
  homeWorkspaces.append(make("h2","","Creative workspaces"));
  const homeCards=make("div","experience-home-workspace-grid");
- for(const [name,description,panel,show,full] of [
+ for(const [name,description,panel,show,full,action] of [
   ["Director","Develop briefs and review creative proposals.","ai",true,true],
   ["Body Studio","Place artwork on anatomy or a private photo.","body3d",false,false],
   ["Asset library","Browse and apply reusable creative resources.","assets",false,false],
-  ["Production","Inspect, print and export the current artwork.","export",true,true]
- ]){
-  const card=button("",()=>route(panel,show,full),"experience-home-workspace-card");
+  ["Production","Inspect, print and export the current artwork.","export",true,true],
+  ["Ink & color","Find owned swatches, match artwork or plan a palette.","color",true,true,revealInkLibrary],
+  ["3D tools","Turn an isolated image into editable volumes or build shapes.","geometry",true,true,reveal3DTools],
+  ["Motion Studio","Animate registered layers or exact saved dimensional studies.","motion",false,false,()=>invoke("open-motion-assist")],
+  ["Workflow guides","Choose an artist goal and reveal each real tool step by step.","guides",false,false,()=>invoke("studio-menu-open")]
+ ].map(x=>x)){
+  const card=button("",action||(()=>route(panel,show,full)),"experience-home-workspace-card");
   card.dataset.homeWorkspace=panel;card.append(make("strong","",name),make("span","",description));homeCards.append(card);
  }
  homeWorkspaces.append(homeCards);$("library").after(homeWorkspaces);
@@ -790,7 +794,7 @@ export function installExperience(doc=document){
   for(const el of [bodyCamera.d,bodyTattoo.d,bodyMore.d,bodyLayers])el.hidden=!anatomy;
   for(const el of [photoBack,photoControls,photoExport])el.hidden=!photo;
   if(anatomy||photo){tools.d.hidden=layers.hidden=edit.d.hidden=true;view.d.hidden=true;}else view.d.hidden=enabled&&body.dataset.activeWorkspace==="production";
-  for(const el of [bodySize,bodyAppearance,summary,activeMode])el.hidden=!anatomy;
+  for(const el of [bodySize,bodyAppearance,summary,activeMode])el.hidden=!anatomy;const flow=$("experience-body-workflow");if(flow){flow.hidden=!anatomy;for(const b of flow.querySelectorAll("[data-body-workflow]"))b.disabled=!!$(b.dataset.bodyWorkflow)?.disabled;}
   for(const [records,host] of [[sizeNodes,bodySizeHost],[appearanceNodes,appearanceHost]])for(const {node,marker} of records){if(anatomy){if(node.parentNode!==host)host.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
   if(anatomy){if(regionNode.parentNode!==regionHost)regionHost.append(regionNode);}else if(regionMarker.nextSibling!==regionNode)regionMarker.after(regionNode);
   if(!anatomy){bodySize.open=false;bodyAppearance.open=false;return;}
@@ -807,6 +811,15 @@ export function installExperience(doc=document){
   syncRegionChoices();
   bodyTattoo.s.textContent=!cameraMode&&mode?"Tattoo · "+mode[0]:"Tattoo";
  }
+ // Visible anatomy task actions live with the inspector and invoke its
+ // authoritative controls; camera/gesture modes remain in the existing menus.
+ const bodyWorkflow=make("section","studio-feature-guide experience-body-workflow");bodyWorkflow.id="experience-body-workflow";bodyWorkflow.setAttribute("aria-label","Body Studio workflow");
+ bodyWorkflow.append(make("h3","","Build a tattoo composition"),make("p","hint","1. Choose anatomy · 2. Place and size artwork · 3. Compare and export."));
+ const bodyWorkflowGrid=make("div","studio-feature-grid");
+ for(const [title,detail,id] of [["Place artwork","Add the current editable artwork","native-uv-capture"],["Add reference","Import a separate existing tattoo","native-uv-image"],["Compare appearance","Same pose, skin and digital ink studies","native-appearance-open"],["Export preview","Render the actual anatomy as PNG","native-uv-view-export"]]){
+  const b=button(title,()=>{if(id==="native-uv-image"){inspector(true);invoke(id);}else invoke(id);},"experience-body-workflow-action");b.dataset.bodyWorkflow=id;b.append(make("small","",detail));bodyWorkflowGrid.append(b);
+ }
+ bodyWorkflow.append(bodyWorkflowGrid);bodyPanel.prepend(bodyWorkflow);
  const bodyObserver=new MutationObserver(syncBodyLayout);
  for(const {id} of bodyCommands)bodyObserver.observe($(id),{attributes:true,attributeFilter:["disabled","aria-pressed"]});
  for(const id of ["native-layer-stack","native-uv-list","native-gesture-hint","native-uv-region-info"])bodyObserver.observe($(id),{childList:true,subtree:true,characterData:true});

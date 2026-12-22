@@ -73,23 +73,25 @@ const workflowTools=[
  ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
  ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
  ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
- ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion","geometry","#procedural-geometry > summary"],
+ ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion models","geometry","#procedural-geometry > summary"],
  ["Find ink swatches","Browse manufacturer references and your owned pigments","color","#pigment-inventory > summary"],
  ["Sample an ink chart","Capture local reference screen colors with explicit provenance","color","#pigment-chart-sampler > summary"],
- ["Suggest multi-swatch color match","Compare owned references against a target; digital only","color","#pigment-multiple-blend > summary"],
+ ["Suggest multi-swatch color match","Compare owned references against a target; digital color only, not physical mixing","color","#pigment-multiple-blend > summary"],
  ["Preview artwork on skin color","Digital compositing with selected skin display reference","color","#pigment-artwork-skin-preview"],
  ["Export pigment reference sheet","Printable selected pigments, blends and palette","color","#pigment-export-reference"],
  ["Convert image to editable 3D volumes","Discover transparent image regions, choose surfaces, review colors and build","geometry","#procedural-image-workflow"],
  ["Build 3D from selected artwork","Rounded or inflated linked parts from editable components","geometry","#procedural-assembly-inflated"],
  ["Animate editable 3D parts","Build linked assembly and author part pivot tracks","geometry","#procedural-geometry > summary"],
  ["Reopen saved 3D study","Resume exact local project geometry or dimensional animation","geometry","#geometry-project-studies"],
+ ["Review artwork ink coverage","Measure the visible digital color share and compare owned or catalog references","color","#pigment-match-artwork"],
+ ["Match a custom color","Choose a target and compare digital ink references","color","#pigment-custom-hex"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
- ["Compare skin and tattoo appearance","Render the same anatomical placement with artist-controlled skin and ink display settings","body3d","#native-appearance-open"],
+ ["Compare skin and tattoo appearance","Render the same anatomical placement or selected tattoo close-up with artist-controlled skin tones and ink display settings; not a healed prediction","body3d","#native-appearance-open"],
  ["Place existing tattoo","Import isolated tattoo reference on anatomical surface","body3d","#native-uv-image"],
  ["Animate artwork from layers","Send editable artwork to Motion Assist","export","#open-motion-assist","animate"]
 ];
-function revealWorkflow(panel,selector,intent){
+function revealWorkflow(panel,selector,intent,guided=false){
  const tab=$('.tabs button[data-tab="'+panel+'"]');if(!tab)return;
  tab.click();
  requestAnimationFrame(()=>{
@@ -101,13 +103,98 @@ function revealWorkflow(panel,selector,intent){
  }
  if(panel==="layers"&&document.body.classList.contains("experience"))$("#layer-view-switch [data-layer-view=objects]")?.click();
  if(intent&&document.body.classList.contains("experience"))$('[data-production-intent="'+intent+'"]')?.click();
- requestAnimationFrame(()=>{if(["#procedural-image-workflow","#procedural-assembly-inflated"].includes(selector)){const family=$("#procedural-geometry-family");if(family&&family.value!=="linked-assembly"){family.value="linked-assembly";family.dispatchEvent(new Event("change",{bubbles:true}));}}const target=$(selector);if(!target)return;
+ requestAnimationFrame(()=>{if(selector.startsWith("#procedural-image-")||selector==="#procedural-assembly-inflated"){const family=$("#procedural-geometry-family");if(family&&family.value!=="linked-assembly"){family.value="linked-assembly";family.dispatchEvent(new Event("change",{bubbles:true}));}}const target=$(selector);if(!target)return;
  for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;
- if(!visible(target)){focusWorkspace(tab);return;}target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});});
+ if(!visible(target)){const fallback=guided&&target.closest("label");if(fallback&&visible(fallback)){fallback.tabIndex=-1;fallback.scrollIntoView({block:"center"});fallback.focus({preventScroll:true});return;}focusWorkspace(tab);return;}target.scrollIntoView({block:guided?"center":"nearest"});target.focus({preventScroll:true});});
  });
+}
+// Artist-intent guides share the exact router and controls used by Find Tools.
+// Each step navigates only; it never applies a change or sends a provider call.
+const artistGuides=motion?[
+ {id:"motion-2d",title:"Animate an illustration",note:"Choose a registered object and create a reversible 2D motion.",steps:[
+ ["Choose artwork","Open a registered Illustration project or artwork ZIP; preserve the original masters.","#package-file",null],
+ ["Set a keyframe","Choose an object, property and time, then set an explicit key.","#set-key","advanced"],
+ ["Link parts","Choose follower and leader, then review the relationship.","#link-panel > summary","relationships"],
+ ["Render animation","Preview motion, then export a supported GIF or video.","#export-video","export"]]},
+ {id:"motion-3d",title:"Animate editable 3D parts",note:"Open a saved assembly, set keyframes and keep a separate variation.",steps:[
+ ["Open a 3D study","Choose an exact saved linked assembly or editable JSON in 3D motion studies.","#motion-geometry-library",null,"click"],
+ ["Edit native keyframes","Open Edit 3D keyframes. Select the part, choose an axis, set time and angle values, then Apply track.","#motion-geometry-library",null,"click"],
+ ["Save or export a variation","Use Save variation to project, editable JSON, or native animated GLB. Your original stays intact.","#motion-geometry-library",null,"click"]]},
+ {id:"motion-rig",title:"Reuse an animation rig",note:"Transfer exact registered identities, pivots and tracks to compatible artwork.",steps:[
+ ["Open rig controls","In Project files, open Reusable Motion rig and review the matching exact parts.","#motion-rig-menu > summary",null],
+ ["Check source relationships","Review authored source-family relationships before applying.","#semantic-articulation > summary","relationships"],
+ ["Save the motion scene","Save the scene with its Illustration project or export the editable source.","#save-project-motion",null]]}
+]:[
+ {id:"artwork",title:"Create editable artwork",note:"Start with a composition or draw your own; edit independent parts.",steps:[
+ ["Choose a composition","Choose a subject, palette, direction and treatment, then review its editable preview.","#creative-preview","geometry"],
+ ["Draw or trace artwork","Import an image and review a local trace; preserve the source until Apply.","#trace-source","trace"],
+ ["Edit semantic objects","Select a named object, choose color or transform, preview the scoped change and Apply.","#logical-edit > summary","layers"]]},
+ {id:"ink",title:"Plan ink and color",note:"Use owned swatches and catalog references to make reviewable digital choices.",steps:[
+ ["Find owned ink","Browse, search or import your inventory and manufacturer references.","#pigment-inventory > summary","color"],
+ ["Review artwork colors","Select Match artwork to see measured visible color coverage and nearest owned/catalog references.","#pigment-match-artwork","color"],
+ ["Compare a custom color","Enter a target, review candidates, and explicitly apply only to the current selected fill.","#pigment-custom-hex","color"],
+ ["Plan an owned palette","Review distinct owned matches, then apply deliberately. Digital estimates, not ink quantities.","#pigment-plan-palette","color"],
+ ["Preview a skin reference","Choose a skin display color and coverage before transferring into Body Studio.","#pigment-artwork-skin-preview","color"]]},
+ {id:"image-3d",title:"Turn an image into 3D",note:"Review isolated visible silhouettes, build editable volumes and refine depth.",steps:[
+ ["Choose an isolated image","Use a transparent image or current artwork; background isolation is artist-controlled.","#procedural-image-workflow","geometry"],
+ ["Discover and review parts","Choose whole connected silhouettes or color regions; inspect inclusion, names and hierarchy.","#procedural-image-discover","geometry"],
+ ["Build reviewed volumes","Choose rounded or sculpted surface and depth, then Build. Unsupported contours are refused.","#procedural-image-build","geometry"],
+ ["Refine the part","Change depth, offset, material and pivot after building. Original artwork is unchanged.","#geometry-edit-part","geometry"],
+ ["Save the editable study","Save the study with this exact artwork revision. Export GLB if needed.","#geometry-save-project","geometry"]]},
+ {id:"body",title:"Place and study a tattoo",note:"Place artwork, fit the anatomy and compare digital appearance without changing the tattoo.",steps:[
+ ["Place current artwork","Choose a body region and Add current artwork; drag or resize the selected layer.","#native-uv-capture","body3d"],
+ ["Add a separate existing tattoo","Import an isolated reference tattoo and lock its layer if needed.","#native-uv-image","body3d"],
+ ["Articulate supported anatomy","Use the supported joint control. The actual UV placement stays attached.","#native-bend","body3d"],
+ ["Compare skin and tattoo appearance","With visible placement selected, open comparisons and choose camera or close-up. These are digital display studies.","#native-appearance-open","body3d"],
+ ["Export anatomical preview","Save the layout or export the actual preview PNG.","#native-uv-view-export","body3d"]]},
+ {id:"motion",title:"Animate artwork and 3D",note:"Open Motion Studio with registered layers and existing native studies.",steps:[
+ ["Open the current artwork in Motion","Use the direct handoff to recover the saved scene or build a registered one.","#open-motion-assist","export","animate"],
+ ["Save 3D geometry first","Build a linked assembly and save its exact editable study, then open 3D motion studies in Motion Studio.","#geometry-save-project","geometry"],
+ ["Reopen an existing geometry study","Select the original study or a saved motion variation for editing.","#geometry-project-studies","geometry"]]},
+ {id:"save",title:"Save and deliver a project",note:"Preserve editable artwork and studio state together.",steps:[
+ ["Export a complete Studio ZIP","Includes artwork, settings, Body and exact saved Motion/Geometry studies.","#export-studio-archive","export","archive"],
+ ["Restore a saved project","Open a Studio ZIP as a new local project, not an overwrite.","#import-complete","project"],
+ ["Prepare output formats","Choose editing, placement or production formats using the existing export panel.","#export-svg","export"]]}
+];
+function openGuideStep(step){
+ const [, ,selector,panel,intent]=step;
+ if(!motion){revealWorkflow(panel,selector,intent,true);return;}
+ if(intent==="click"){$(selector)?.click();return;}
+ if(panel)$('#motion-workspaces [data-workspace="'+panel+'"]')?.click();
+ requestAnimationFrame(()=>{const target=$(selector);if(!target)return;for(let p=target.parentElement;p;p=p.parentElement)if(p instanceof HTMLDetailsElement)p.open=true;const focus=visible(target)?target:target.closest("label");if(!focus)return;if(focus!==target)focus.tabIndex=-1;focus.scrollIntoView({block:"center"});focus.focus({preventScroll:true});});
 }
 if(entry&&dialog){
  const results=$("#studio-menu-results"),search=$("#studio-menu-search"),message=$("#studio-menu-message");
+ const guide=document.createElement("section");guide.id="studio-artist-guide";guide.setAttribute("aria-label","Guided creative workflows");
+ const guideHeading=document.createElement("h3");guideHeading.textContent="Start with a creative goal";
+ const guideIntro=document.createElement("p");guideIntro.className="hint";guideIntro.textContent="Choose a workflow for short, actionable steps. Every step opens the real control; nothing is applied automatically.";
+ const cards=document.createElement("div");cards.id="studio-guide-cards";
+ const steps=document.createElement("section");steps.id="studio-guide-steps";steps.hidden=true;
+ guide.append(guideHeading,guideIntro,cards,steps);results.before(guide);
+ const coach=document.createElement("section");coach.id="studio-guide-coach";coach.hidden=true;coach.setAttribute("aria-label","Current workflow guidance");
+ const coachHead=document.createElement("div");coachHead.className="studio-coach-head";const coachTitle=document.createElement("strong");coachTitle.id="studio-guide-current";coachTitle.setAttribute("role","status");const dismiss=button("Exit guide",()=>{coach.hidden=true;activeGuide=null;});dismiss.id="studio-guide-exit";dismiss.setAttribute("aria-label","Exit guide");coachHead.append(coachTitle,dismiss);
+ const coachNote=document.createElement("p");coachNote.className="hint";
+ const coachActions=document.createElement("div");coachActions.className="studio-coach-actions";
+ const previous=button("Previous",()=>showStep(activeGuide,index-1)),advance=button("Next step",()=>showStep(activeGuide,index+1)),overview=button("All steps",()=>{if(!activeGuide)return;search.value="";refresh();dialog.showModal();renderGuide(activeGuide.id);});
+ previous.id="studio-guide-previous";advance.id="studio-guide-next";previous.setAttribute("aria-label","Previous step");advance.setAttribute("aria-label","Next step");overview.setAttribute("aria-label","All guide steps");coachActions.append(previous,advance,overview);coach.append(coachHead,coachNote,coachActions);
+ const coachHost=motion?$("main aside"):$("#studio-inspector");coachHost?.prepend(coach);
+ let activeGuide=null,index=0;
+ function actionable(spec){return spec.steps.filter(([, ,selector])=>$(selector));}
+ function showStep(spec,atIndex){
+  if(!spec)return;const available=actionable(spec);if(atIndex<0||atIndex>=available.length)return;activeGuide=spec;index=atIndex;const step=available[index];coach.hidden=false;coachTitle.textContent=(index+1)+" / "+available.length+" · "+step[0];coachNote.textContent=step[1];previous.disabled=index===0;advance.disabled=index===available.length-1;
+  openGuideStep(step);
+ }
+
+ function renderGuide(id=null){
+  cards.hidden=!!id;steps.hidden=!id;results.hidden=!!id;steps.replaceChildren();if(!id)return;
+  const spec=artistGuides.find(g=>g.id===id);if(!spec)return;
+  const back=button("All workflows",()=>{renderGuide();cards.querySelector("[data-guide='"+id+"']")?.focus();});back.className="studio-guide-back";
+  const heading=document.createElement("h3");heading.textContent=spec.title;const description=document.createElement("p");description.className="hint";description.textContent=spec.note;
+  const list=document.createElement("ol");list.className="studio-guide-list";
+  for(const [stepIndex,step] of actionable(spec).entries()){const [title,detail]=step;const li=document.createElement("li"),b=button(title,()=>{dialog.close();showStep(spec,stepIndex);});b.className="studio-guide-step";b.setAttribute("aria-label",title);const small=document.createElement("small");small.textContent=detail;b.append(small);li.append(b);list.append(li);}
+  steps.append(back,heading,description,list);back.focus({preventScroll:true});
+ }
+ for(const g of artistGuides){const b=button(g.title,()=>renderGuide(g.id));b.dataset.guide=g.id;b.className="studio-guide-card";const detail=document.createElement("small");detail.textContent=g.note;b.append(detail);cards.append(b);}
  const groups=()=> {
   const routeNav=motion?$("#motion-workspaces"):$(".workspaces");
   const routes=all("button[data-workspace]",routeNav).filter(b=>!b.disabled).map(b=>{
@@ -136,27 +223,29 @@ if(entry&&dialog){
     const selector="#"+CSS.escape(summary.id);allFeatures.push({title:label(tab)+": "+title,detail:"Open this existing panel directly",run(){revealWorkflow(key,selector);}});
    }
   }
-  return [["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections],["Other studio features",allFeatures]];
+  return [["Guided workflows",artistGuides.map(g=>({title:g.title,detail:g.note+" · Step-by-step guide",guideId:g.id}))],["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections],["Other studio features",allFeatures]];
  };
  function refresh(){
   const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);let count=0;
+  guide.hidden=!!terms.length;if(!terms.length)renderGuide();else results.hidden=false;
   const body=document.createDocumentFragment();
   for(const [title,items] of groups()){
+   if(!terms.length&&!["Workspaces","Controls in this panel"].includes(title))continue;
    const matches=items.filter(x=>terms.every(t=>(x.title+" "+x.detail).toLocaleLowerCase().includes(t)));
    if(!matches.length)continue;
    const group=document.createElement("section"),heading=document.createElement("h3");heading.textContent=title;group.append(heading);
    const choices=document.createElement("ul");
    for(const item of matches){
-    const row=document.createElement("li"),b=button(item.title,()=>{dialog.close();item.run();});b.className="studio-menu-choice";b.setAttribute("aria-label",item.title);
+    const row=document.createElement("li"),b=button(item.title,()=>{if(item.guideId){search.value="";refresh();renderGuide(item.guideId);return;}dialog.close();item.run();});b.className="studio-menu-choice";b.setAttribute("aria-label",item.title);
     if(item.current)b.setAttribute("aria-current","page");
     if(item.detail){const desc=document.createElement("small");desc.textContent=item.detail;desc.id="studio-menu-choice-"+count;b.setAttribute("aria-describedby",desc.id);b.append(desc);}
     row.append(b);choices.append(row);count++;
    }
    group.append(choices);body.append(group);
   }
-  results.replaceChildren(body);message.textContent=count?(count===1?"1 destination":count+" destinations"):"No matches. Try a workspace name, like Color.";
+  results.replaceChildren(body);message.textContent=!terms.length?"Choose a guide below or type to search every tool.":count?(count===1?"1 destination":count+" destinations"):"No matches. Try a workspace name, like Color.";
  }
- entry.onclick=()=>{if(motionFiles)motionFiles.open=false;search.value="";refresh();dialog.showModal();search.focus();};
+ entry.textContent="Tools & guides";entry.onclick=()=>{if(motionFiles)motionFiles.open=false;search.value="";refresh();dialog.showModal();search.focus();};
  search.oninput=refresh;
  $("#studio-menu-close").onclick=()=>dialog.close();
  dialog.addEventListener("close",()=>{if(!document.activeElement||document.activeElement===document.body||dialog.contains(document.activeElement))entry.focus();});

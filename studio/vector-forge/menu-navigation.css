@@ -94,3 +94,46 @@ body.experience .studio-production-choices button {min-height:70px;min-width:0;p
 .motion-file-panel > details > summary {display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650;}
 .motion-file-panel > details > summary::before {content:"▸";margin-right:.5em;}
 .motion-file-panel > details[open] > summary::before{content:"▾";}
+
+/* Canvas-first, artist-led workflow discovery using the existing control routes. */
+.studio-menu-dialog{max-width:min(780px,calc(100% - 24px));padding:16px 18px;scroll-padding-top:65px}
+.studio-menu-dialog header{position:sticky;top:-16px;z-index:3;background:var(--panel,#202025);padding:10px 0;border-bottom:1px solid var(--edge,#666670)}
+#studio-artist-guide{margin:8px 0 14px;padding:12px;border:1px solid var(--edge,#666670);border-radius:12px;background:var(--raised,#27272d)}
+#studio-artist-guide h3{font-size:1rem;margin:2px 0}
+#studio-artist-guide p{line-height:1.45;margin:5px 0 12px}
+#studio-guide-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#studio-guide-cards[hidden],#studio-guide-steps[hidden],#studio-artist-guide[hidden]{display:none!important}
+.studio-guide-card,.studio-guide-step{display:grid;gap:5px;text-align:left;min-width:0;line-height:1.25;padding:12px;border-radius:9px;font-weight:650;white-space:normal;min-height:54px}
+.studio-guide-card small,.studio-guide-step small{font-size:.8rem;font-weight:400;line-height:1.35;color:var(--ink,#eae8e5);opacity:.85}
+.studio-guide-card:hover,.studio-guide-step:hover{border-color:var(--experience-accent,var(--accent,#53d1c0))}
+.studio-guide-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px;counter-reset:step}
+.studio-guide-list>li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;align-items:center;counter-increment:step}
+.studio-guide-list>li::before{content:counter(step);border:1px solid var(--edge,#666670);border-radius:50%;width:30px;height:30px;line-height:28px;text-align:center;font-weight:700;color:var(--ink,#fff)}
+.studio-guide-back{margin-bottom:8px;min-height:44px}
+@media(max-width:600px){.studio-menu-dialog{max-width:calc(100% - 16px);padding:12px;max-height:calc(100dvh - 16px)}.studio-menu-dialog header{top:-12px}#studio-guide-cards{grid-template-columns:1fr}.studio-guide-card{padding:10px}#studio-artist-guide{padding:9px}.studio-guide-list>li{grid-template-columns:28px minmax(0,1fr);gap:5px}.studio-guide-list>li::before{width:26px;height:26px;line-height:24px}}
+
+/* A non-modal guide stays with the existing inspector, never on top of artwork. */
+#studio-guide-coach{flex:none;min-width:0;background:var(--raised,#29292e);color:var(--ink,#f3efe8);border:1px solid var(--edge,#666670);border-inline-start:3px solid var(--experience-accent,var(--accent,#53d1c0));border-radius:8px;margin:6px 8px;padding:8px;display:grid;gap:5px}
+#studio-guide-coach[hidden]{display:none!important}
+#studio-guide-coach .studio-coach-head{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#studio-guide-current{font-size:.85rem;line-height:1.25}
+#studio-guide-coach button{min-height:44px;padding:5px 8px;font-size:.78rem;white-space:normal}
+#studio-guide-coach p{font-size:.8rem;line-height:1.35;margin:0}
+#studio-guide-coach .studio-coach-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+@media(max-height:520px){#studio-guide-coach .studio-coach-head{display:grid;grid-template-columns:minmax(0,1fr) auto}#studio-guide-coach p{max-height:34px;overflow:auto}#studio-guide-coach{padding:5px;margin:3px}}
+.studio-guide-card,.studio-guide-step,.studio-menu-choice{justify-items:start;justify-content:stretch;align-content:center;text-align:left}
+@media(min-width:700px){#studio-menu-results section:first-child ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* In short landscape, the guide is one compact 44px navigation strip;
+   the underlying inspector must retain a usable scrolling control area. */
+@media(max-height:520px) and (min-width:601px){
+ #studio-guide-coach{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;padding:2px;margin:2px 4px;min-height:50px}
+ #studio-guide-coach .studio-coach-head,#studio-guide-coach .studio-coach-actions{display:contents}
+ #studio-guide-coach p{display:none}
+ #studio-guide-current{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+ #studio-guide-coach button{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;font-size:0;flex:none}
+ #studio-guide-coach button::before{font-size:17px;line-height:1}
+ #studio-guide-previous{order:1}#studio-guide-previous::before{content:"‹"}
+ #studio-guide-next{order:2}#studio-guide-next::before{content:"›"}
+ #studio-guide-coach .studio-coach-actions button:last-child{order:3}#studio-guide-coach .studio-coach-actions button:last-child::before{content:"☰"}
+ #studio-guide-exit{order:4}#studio-guide-exit::before{content:"×"}
+}

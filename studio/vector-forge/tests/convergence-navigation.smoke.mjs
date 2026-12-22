@@ -24,6 +24,18 @@ try{
    assert.ok(focused,selector+" should receive focus");
   }
   if(experience){
+   // Artist-intent guide opens the same canonical control without applying edits.
+   await page.locator("#studio-menu-open").click();
+   await page.locator("#studio-guide-cards [data-guide=image-3d]").click();
+   await page.locator("#studio-guide-steps").getByRole("button",{name:"Choose an isolated image",exact:true}).click();
+   await page.locator("#procedural-image-workflow").waitFor({state:"visible"});
+   assert.equal(await page.locator("#procedural-geometry-family").inputValue(),"linked-assembly");
+   assert.equal(await page.locator("#studio-menu-dialog").isVisible(),false);
+   await page.locator("#studio-guide-current").filter({hasText:"1 / 5"}).waitFor({state:"visible"});await page.locator("#studio-guide-next").click();await page.locator("#procedural-image-discover").waitFor({state:"visible"});await page.locator("#studio-guide-current").filter({hasText:"2 / 5"}).waitFor({state:"visible"});await page.locator("#studio-guide-exit").click();
+
+   await page.locator("#studio-menu-open").click();await page.locator("#studio-guide-cards [data-guide=ink]").click();
+   await page.locator("#studio-guide-steps").getByRole("button",{name:"Review artwork colors",exact:true}).click();await page.locator("#pigment-match-artwork").waitFor({state:"visible"});
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/guided-ink-route-"+width+"x"+height+".png"});await page.locator("#studio-guide-exit").click();
    const $=s=>page.locator(s),strip=$("#experience-studio-destinations");
    await strip.waitFor();assert.equal(await strip.locator("button").count(),4);
    for(const b of await strip.locator("button").all()){const box=await b.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,"direct studio destinations have touch targets");}

@@ -44,3 +44,24 @@ test("start Motion from a saved linked assembly using an explicit zero-angle tra
  assert.deepEqual(motionCore.openGeometryMotionDraft(geometryMotionEnvelope(recipe,animation)),geometryMotionEnvelope(recipe,animation));
  assert.throws(()=>motionCore.openGeometryMotionDraft({version:1,family:"plate"}),/linked assembly/i);
 });
+
+test("artist-facing geometry labels retain stable identity and survive validated motion editing",()=>{
+ const labeled=structuredClone(recipe);labeled.parts[1].label="Ornamental stem";labeled.parts[2].label="Flower crown";
+ const draft=motionCore.openGeometryMotionDraft(labeled),checked=validateGeometryMotion(labeled,draft.animation);
+ assert.equal(checked.rest.nodes.find(n=>n.id==="stem").label,"Ornamental stem");
+ assert.deepEqual(checked.rest.nodes.map(n=>n.id),["base","stem","head"]);
+ const revised=reviseGeometryMotion(draft,{track:{partId:"stem",axis:"z",keys:[{time:0,degrees:0},{time:2,degrees:35}]}});
+ assert.equal(revised.recipe.parts[1].label,"Ornamental stem");
+ assert.throws(()=>validateGeometryMotion({...labeled,parts:labeled.parts.map((p,i)=>i===1?{...p,label:"x".repeat(101)}:p)},draft.animation),/part label/);
+});
+test("rename only the display label of an existing exact part without changing its mesh or tracks",()=>{
+ const original=geometryMotionEnvelope(recipe,animation),after=reviseGeometryMotion(original,{rename:{partId:"stem",label:"Stem hinge"}});
+ assert.equal(after.recipe.parts[1].label,"Stem hinge");assert.deepEqual(after.animation,original.animation);assert.equal(after.recipe.parts[1].id,"stem");assert.equal(original.recipe.parts[1].label,undefined);
+ assert.deepEqual(exportGeometryMotion(after.recipe,after.animation),exportGeometryMotion(original.recipe,original.animation));
+ assert.throws(()=>reviseGeometryMotion(original,{rename:{partId:"absent",label:"Wrong"}}),/part/);
+});
+test("selected-part preview highlighting preserves mesh topology and native export source",()=>{
+ const {rest}=validateGeometryMotion(recipe,animation),pose=geometryMotionPose(rest,animation,1),base=motionCore.geometryMotionPreview(pose),highlight=motionCore.geometryMotionPreview(pose,{highlight:"stem"});
+ assert.deepEqual(highlight.mesh.positions,base.mesh.positions);assert.deepEqual(highlight.mesh.faces,base.mesh.faces);
+ assert.notDeepEqual(highlight.mesh.vertexColors,base.mesh.vertexColors);assert.ok(highlight.mesh.faceMaterials.every(c=>c.every(Number.isFinite)&&c[3]===1));assert.deepEqual(motionCore.geometryMotionPreview(pose),base);
+});
