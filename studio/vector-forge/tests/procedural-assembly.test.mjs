@@ -92,3 +92,21 @@ test("artist-chosen image root preserves all rest positions with named parent hi
  const parts=[{id:"wing",parentId:"body",outline:{d:"M0 0 L40 0 L40 60 L0 60 Z",matrix:[1,0,0,1,0,0]},material:[.7,.4,.2,1]},{id:"body",outline:{d:"M50 0 L60 0 L60 60 L50 60 Z",matrix:[1,0,0,1,0,0]},material:[.3,.4,.2,1]},{id:"detail",parentId:"wing",outline:{d:"M10 10 L20 10 L20 20 L10 20 Z",matrix:[1,0,0,1,0,0]},material:[.9,.8,.2,1]}];
  const a=evaluateFramedJSON(assemblyFromArtwork(parts,{width:.5,depth:.15,rounded:true,rootId:"body"}));assert.equal(a.nodes[0].id,"body");assert.equal(a.nodes.find(n=>n.id==="detail").parent,"wing");assert.ok(a.nodes.find(n=>n.id==="wing").worldTranslation[0]<a.nodes[0].worldTranslation[0]);
 });
+
+test("pixel contour simplification remains in the original large artboard coordinates",async()=>{
+ const {smoothRasterVolumeContour}=await import("../procedural-assembly.mjs");
+ const raw=[[140,140],[170,140],[170,141],[180,141],[180,142],[190,142],[190,180],[188,180],[188,190],[140,190],[140,180],[139,180],[139,150],[140,150]];
+ const refined=smoothRasterVolumeContour(raw);
+ assert.ok(refined.length>=4&&refined.length<raw.length);
+ assert.ok(refined.every(([x,y])=>x>=138&&x<=191&&y>=139&&y<=191));
+ assert.throws(()=>smoothRasterVolumeContour(Array.from({length:4097},()=>[0,0])),/budget/);
+});
+
+test("flat background isolation preserves enclosed matching subject colors and input",async()=>{
+ const {isolateFlatBackground}=await import("../procedural-assembly.mjs"),w=9,h=9,rgba=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)rgba.set([255,255,255,255],(y*w+x)*4);
+ for(let y=2;y<7;y++)for(let x=2;x<7;x++)if(x===2||y===2||x===6||y===6)rgba.set([0,0,0,255],(y*w+x)*4);
+ const original=rgba.slice(),out=isolateFlatBackground({rgba,w,h},[255,255,255],0);
+ assert.equal(out.rgba[3],0);assert.equal(out.rgba[(4*w+4)*4+3],255);assert.deepEqual(rgba,original);
+ assert.throws(()=>isolateFlatBackground({rgba:new Uint8ClampedArray(4).fill(255),w:1,h:1},[255,255,255],0),/whole image/);
+});

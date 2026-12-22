@@ -233,6 +233,21 @@ export function installExperience(doc=document){
   homeNav.hidden=!tab;bar.classList.toggle("experience-home-bar",!!tab);bar.classList.toggle("experience-home-projects",tab==="projects"||tab==="assets");
   for(const [id,b] of homeButtons){b.setAttribute("aria-pressed",String(id===tab));b.setAttribute("aria-current",id===tab?"page":"false");}
  }
+ // Persistent high-value destinations, rather than nested technical menus.
+ // A direct click opens the canonical panel and reveals the workflow controls.
+ function revealStudioFeature(panel,id,prepare=null){
+  route(panel,true,true);requestAnimationFrame(()=>{if(prepare)prepare();const target=$(id);if(!target)return;for(let parent=target;parent;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;const focus=target instanceof HTMLDetailsElement?target.querySelector(":scope > summary"):target;focus?.scrollIntoView({block:"nearest"});focus?.focus({preventScroll:true});});
+ }
+ function revealInkLibrary(){revealStudioFeature("color","pigment-inventory");}
+ function reveal3DTools(){revealStudioFeature("geometry","geometry-feature-guide");}
+ const studioDestinations=make("nav","experience-studio-destinations");studioDestinations.id="experience-studio-destinations";studioDestinations.setAttribute("aria-label","Creative studio destinations");
+ const destinationButtons=[
+  ["ink","Ink & color","Ink inventory, artwork matching and digital palettes",revealInkLibrary],
+  ["geometry","3D tools","Construct image volumes, editable geometry and 3D motion",reveal3DTools],
+  ["motion","Motion Studio","Open registered artwork and saved 3D studies in Motion Studio",()=>{closeMenus();invoke("open-motion-assist");}],
+  ["body","Body Studio","Place artwork on anatomy or a photo",()=>route("body3d",true)]
+ ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;studioDestinations.append(b);return {id,b};});
+ function syncStudioDestinations(){const panel=body.dataset.activePanel,active=panel==="color"?"ink":panel==="geometry"?"geometry":["body3d","placement"].includes(panel)?"body":null;for(const {id,b} of destinationButtons){b.setAttribute("aria-current",String(id===active));if(id==="motion")b.disabled=!!$("open-motion-assist")?.disabled;}}
  function actionGroup(parent,title,actions){
   const section=make("section","studio-action-group");section.setAttribute("role","group");section.setAttribute("aria-label",title);
   section.append(make("h3","",title));
@@ -246,7 +261,7 @@ export function installExperience(doc=document){
  const edit=menu("experience-edit","Adjust");
  const createShortcut=button("Create editable artwork",()=>{route("geometry");const target=$("creative-preview");if(target){target.closest("details").open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});}},"experience-choice");
  createShortcut.id="experience-create-shortcut";
- actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",()=>{route("color");const target=$("pigment-inventory");if(target){target.open=true;target.scrollIntoView({block:"nearest"});}},"experience-choice"),button("3D construction",()=>{route("geometry");const target=$("procedural-geometry");if(target){target.open=true;target.scrollIntoView({block:"nearest"});}},"experience-choice")]);
+ actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",revealInkLibrary,"experience-choice"),button("3D construction",reveal3DTools,"experience-choice")]);
  for(const g of PANEL_GROUPS)actionGroup(edit.content,g.label,g.items.map(([label,panel])=>{const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;return b;}));
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
@@ -312,7 +327,7 @@ export function installExperience(doc=document){
 
  const labeled=(label,el)=>{const l=make("label","experience-field",label);l.append(el);return l;};
  ink.content.append(inkHeader,disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
- const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Advanced color & palettes",()=>route("color")));renderRecent();
+ const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Ink inventory & matching",revealInkLibrary),button("Advanced color & palettes",()=>route("color")));renderRecent();
  let inkSource=null,inkHSV=[0,0,0],lastInk=null;
  function renderInk(){
   const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;wheel.style.setProperty("--wheel-angle",h+"deg");sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
@@ -870,7 +885,7 @@ export function installExperience(doc=document){
  const themeChoice=make("select");themeChoice.setAttribute("aria-label","Illustrate interface theme");const themeSource=$("theme");for(const opt of themeSource.options)themeChoice.append(new Option(opt.textContent,opt.value));themeChoice.value=themeSource.value;themeChoice.addEventListener("change",()=>{themeSource.value=themeChoice.value;themeSource.dispatchEvent(new Event("change",{bubbles:true}));});themeSource.addEventListener("change",()=>{themeChoice.value=themeSource.value;});preferenceActions.append(labeled("Theme",themeChoice));
  view.d.addEventListener("toggle",()=>{if(view.d.open)themeChoice.value=themeSource.value;});
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
- bar.append(homeNav);legacy.after(bar);
+ bar.append(homeNav,studioDestinations);legacy.after(bar);
  const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";($("studio-appearance")||account).append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
@@ -889,7 +904,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   syncArtTools(artwork,active);
   layers.setAttribute("aria-expanded",String(layersVisible()));
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();syncStudioDestinations();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -898,7 +913,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate"||body.dataset.activePanel==="project")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls","experience-distraction-free");focusExit.hidden=true;}
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();syncStudioDestinations();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});

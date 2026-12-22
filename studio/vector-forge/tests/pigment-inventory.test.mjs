@@ -49,3 +49,20 @@ test("multiswatch reference, quoted manufacturer CSV and artwork skin preview st
  const src=new Uint8ClampedArray([255,0,0,255,0,0,0,0]);assert.deepEqual([...compositeArtworkSkin(src,2,1,"#806040",100)],[255,0,0,255,128,96,64,255]);assert.deepEqual([...compositeArtworkSkin(src,2,1,"#806040",0)],[128,96,64,255,128,96,64,255]);assert.deepEqual([...src],[255,0,0,255,0,0,0,0]);
  assert.throws(()=>readPigmentCSV("brand,name,hex\nA,B,nope"),/hex/);
 });
+
+test("owned multi-swatch digital search discovers three-color target and discloses nearest single",async()=>{
+ const {suggestPigmentMixture,comparePigmentMixture,readPigmentCatalog,normalizePigmentProject}=await import("../pigment-inventory.mjs");
+ const rows=readPigmentCatalog({version:1,inks:[{brand:"Fixture",name:"red",hex:"#ff0000",owned:true},{brand:"Fixture",name:"green",hex:"#00ff00",owned:true},{brand:"Fixture",name:"blue",hex:"#0000ff",owned:true},{brand:"Other",name:"unowned",hex:"#959595",owned:false}]});
+ const target=comparePigmentMixture(rows.slice(0,3).map((pigment,i)=>({pigment,weight:[30,30,40][i]}))).hex;
+ const best=suggestPigmentMixture(target,rows);
+ assert.equal(best.hex,target);assert.equal(best.ingredients.length,3);assert.equal(best.distance,0);assert.ok(best.single.distance>0);assert.ok(best.ingredients.every(x=>x.pigment.owned));
+ assert.deepEqual(suggestPigmentMixture(target,[...rows].reverse()),best);
+ const state=normalizePigmentProject({version:1,recipes:[{name:"reference",target,ingredients:best.ingredients}]});
+ assert.equal(state.recipes[0].target,target);
+});
+
+test("local chart median sample ignores transparent neighbors and rejects empty selections",async()=>{
+ const {samplePigmentReference}=await import("../pigment-inventory.mjs"),data=new Uint8ClampedArray(7*7*4);
+ for(let y=1;y<6;y++)for(let x=1;x<6;x++){const i=(y*7+x)*4;data.set([90,120,150,255],i);}
+ data.set([255,255,255,255],(3*7+3)*4);assert.equal(samplePigmentReference(data,7,7,3,3),"#5a7896");assert.throws(()=>samplePigmentReference(new Uint8Array(7*7*4),7,7,0,0),/opaque/);
+});

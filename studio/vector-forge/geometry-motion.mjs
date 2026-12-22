@@ -1,3 +1,4 @@
+import {geometryFaceColor} from "./procedural-geometry-core.mjs";
 // Native glTF node animation from the existing validated, editable assembly.
 // No skinning or inferred joints; sampled transform tracks preserve source pivots.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
@@ -21,7 +22,7 @@ export function geometryMotionPose(rest,animation,time){
 }
 export function geometryMotionPreview(asset){
  const positions=[],faces=[],faceMaterials=[],faceSmooth=[];
- for(const part of asset.nodes){const off=positions.length;for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(part.asset.recipe.material);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
+ for(const part of asset.nodes){const off=positions.length;for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(geometryFaceColor(part.asset,f));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
  return {mesh:{positions,faces,faceMaterials,faceSmooth},recipe:{id:asset.id,family:"linked-assembly"},report:{partCount:asset.nodes.length,vertexCount:positions.length,faceCount:faces.length}};
 }
 export function geometryMotionEnvelope(recipe,animation){validateGeometryMotion(recipe,animation);return {format:"inklith.geometry-motion",version:1,id:recipe.id+"-motion",recipe,animation};}

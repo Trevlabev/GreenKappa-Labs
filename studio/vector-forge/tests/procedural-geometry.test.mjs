@@ -24,3 +24,11 @@ test("contour-distance inflated concave surface uses local thickness with a shar
  assert.ok(asset.report.valid);assert.equal(asset.report.boundaryEdgeCount,0);assert.equal(asset.report.nonManifoldEdgeCount,0);assert.ok(asset.mesh.positions.some(p=>p[1]===0));assert.ok(asset.mesh.positions.some(p=>p[1]>0));assert.ok(asset.mesh.positions.some(p=>p[1]<0));assert.ok(Math.abs(asset.report.bounds[1][1]-.06)<1e-8);assert.equal(new TextDecoder().decode(exportGLB(asset).slice(0,4)),"glTF");
  const changed=evaluateRecipe({...recipe,parameters:{...recipe.parameters,subdivisions:3}});assert.ok(changed.report.vertexCount>asset.report.vertexCount&&changed.report.valid);
 });
+
+test("bounded planar source colors survive inflated mesh and native GLB vertex accessors",async()=>{
+ const {evaluateRecipe,exportGLB}=await import("../procedural-geometry-core.mjs");
+ const recipe={version:1,id:"painted",family:"artwork-inflated-volume",parameters:{profile:[[-.1,-.1],[.1,-.1],[.1,.1],[-.1,.1]],depth:.05,subdivisions:2,colorField:{grid:2,rgb:"ff000000ff000000ffffffff"}},material:[.3,.4,.5,1]};
+ const asset=evaluateRecipe(recipe);assert.ok(asset.report.valid);assert.equal(asset.mesh.vertexColors.length,asset.mesh.positions.length);assert.ok(new Set(asset.mesh.vertexColors.map(x=>x.map(v=>v.toFixed(3)).join(","))).size>8);
+ const b=exportGLB(asset),n=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(b.slice(20,20+n)));assert.equal(g.meshes[0].primitives[0].attributes.COLOR_0,3);assert.equal(g.accessors[3].type,"VEC3");assert.deepEqual(g.materials[0].pbrMetallicRoughness.baseColorFactor,[1,1,1,1]);
+ assert.throws(()=>evaluateRecipe({...recipe,parameters:{...recipe.parameters,colorField:{grid:17,rgb:"ffff"}}}),/Invalid recipe parameters/);
+});

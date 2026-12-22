@@ -769,3 +769,22 @@ body.experience .experience-body-mode{position:relative;padding-right:166px}
 .ik-geometry-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ik-geometry-choice[aria-pressed=true]{background:var(--raised,#29292e);color:var(--ink,#f3efe8)}
 @media(max-width:340px){.ik-geometry-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Persistent high-value destinations preserve the existing single workspace router. */
+body.experience #experience-studio-destinations{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-top:1px solid var(--edge);padding-top:4px;min-width:0}
+body.experience .experience-studio-destination{min-height:44px;min-width:0;font-size:12px;white-space:normal;line-height:1.15;padding:4px;border-color:var(--edge);background:var(--raised);font-weight:650}
+body.experience .experience-studio-destination[aria-current=true]{border-color:var(--experience-accent);box-shadow:inset 0 -2px var(--experience-accent);color:var(--ink)}
+body.experience .experience-studio-destination:focus-visible{outline:2px solid var(--experience-accent);outline-offset:1px}
+@media screen and (min-width:601px) and (max-width:900px){body.experience #experience-bar:not(.experience-illustrate-bar)>.experience-menu .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 111px) 8px!important;max-height:min(64dvh,calc(100dvh - 160px))}body.experience #experience-bar.experience-home-bar:not(.experience-illustrate-bar)>.experience-menu .experience-pop{bottom:calc(env(safe-area-inset-bottom) + 156px)!important;max-height:min(55dvh,calc(100dvh - 220px))}body.experience .experience-illustrate-bar .experience-art-tools .experience-pop{inset:152px 8px auto auto!important;max-height:calc(100dvh - 164px)}}
+@media screen and (max-width:600px){body.experience #experience-bar>.experience-menu .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 111px) 8px!important;max-height:min(64dvh,calc(100dvh - 160px))}body.experience #experience-bar.experience-illustrate-bar>.experience-menu .experience-pop,body.experience #experience-bar.experience-home-bar>.experience-menu .experience-pop,body.experience #experience-bar.experience-illustrate-bar .experience-art-tools .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 156px) 8px!important;max-height:min(55dvh,calc(100dvh - 220px))}body.experience #experience-studio-destinations button{font-size:11px}}
+@media screen and (max-width:600px){body.experience:has(.experience-illustrate-bar) .experience-shortcut-host .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 164px) 8px!important;max-height:min(58dvh,calc(100dvh - 230px));}body.experience .experience-paint-rail .experience-pop{bottom:calc(env(safe-area-inset-bottom) + 109px)!important}}
+/* Open QuickMenu must layer above the new destinations, especially when a
+   short landscape viewport cannot fit the popup entirely inside the canvas. */
+@media screen{body.experience .experience-shortcut-host:has(details[open]){z-index:60}}
+@media screen and (min-width:601px) and (max-width:900px) and (max-height:520px){body.experience .experience-shortcut-host .experience-pop{position:fixed;inset:8px 8px 8px 8px!important;max-height:calc(100dvh - 16px);width:auto}}
+
+/* Settings is a header-owned flyout, not a workspace menu. It must sit
+   above Home/Illustration navigation and open QuickMenu at every viewport. */
+@media screen{
+body.experience .account-menu[open] .account-pop{z-index:80;max-height:min(72dvh,calc(100dvh - 92px));overflow-y:auto;overscroll-behavior:contain}
+}

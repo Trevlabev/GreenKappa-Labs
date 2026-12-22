@@ -74,6 +74,15 @@ const workflowTools=[
  ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
  ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
  ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion","geometry","#procedural-geometry > summary"],
+ ["Find ink swatches","Browse manufacturer references and your owned pigments","color","#pigment-inventory > summary"],
+ ["Sample an ink chart","Capture local reference screen colors with explicit provenance","color","#pigment-chart-sampler > summary"],
+ ["Suggest multi-swatch color match","Compare owned references against a target; digital only","color","#pigment-multiple-blend > summary"],
+ ["Preview artwork on skin color","Digital compositing with selected skin display reference","color","#pigment-artwork-skin-preview"],
+ ["Export pigment reference sheet","Printable selected pigments, blends and palette","color","#pigment-export-reference"],
+ ["Convert image to editable 3D volumes","Discover transparent image regions, choose surfaces, review colors and build","geometry","#procedural-image-workflow"],
+ ["Build 3D from selected artwork","Rounded or inflated linked parts from editable components","geometry","#procedural-assembly-inflated"],
+ ["Animate editable 3D parts","Build linked assembly and author part pivot tracks","geometry","#procedural-geometry > summary"],
+ ["Reopen saved 3D study","Resume exact local project geometry or dimensional animation","geometry","#geometry-project-studies"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
  ["Place existing tattoo","Import isolated tattoo reference on anatomical surface","body3d","#native-uv-image"],
@@ -91,7 +100,7 @@ function revealWorkflow(panel,selector,intent){
  }
  if(panel==="layers"&&document.body.classList.contains("experience"))$("#layer-view-switch [data-layer-view=objects]")?.click();
  if(intent&&document.body.classList.contains("experience"))$('[data-production-intent="'+intent+'"]')?.click();
- requestAnimationFrame(()=>{const target=$(selector);if(!target)return;
+ requestAnimationFrame(()=>{if(["#procedural-image-workflow","#procedural-assembly-inflated"].includes(selector)){const family=$("#procedural-geometry-family");if(family&&family.value!=="linked-assembly"){family.value="linked-assembly";family.dispatchEvent(new Event("change",{bubbles:true}));}}const target=$(selector);if(!target)return;
  for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;
  if(!visible(target)){focusWorkspace(tab);return;}target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});});
  });
@@ -111,9 +120,22 @@ if(entry&&dialog){
    title:label(el),detail:"In the current panel",run(){el.closest("details").open=true;el.focus();}
   })):[];
   const files=motion&&$("#motion-file-menu > summary");
-  const project=files?[{title:"Project files",detail:"Open a motion scene to resume, or save a scene, PNG frame, or source ZIP.",run(){files.parentElement.open=true;files.focus();}}]:[];
+  const project=files?[{title:"Project files",detail:"Open a motion scene to resume, or save a scene, PNG frame, or source ZIP.",run(){files.parentElement.open=true;files.focus();}},...($("#motion-geometry-library")?[{title:"3D motion studies",detail:"Open saved dimensional project animation, preview or export native GLB, PNG, GIF and video",run(){$("#motion-geometry-library").click();}}]:[])]:[];
   const workflows=motion?[["Reusable Motion rig","Review and apply registered layer pivots, tracks and relationships","#motion-rig-menu"],["Local motion diagnostics","Capture redacted playback and export issues","#motion-diagnostics-menu"]].filter(([, ,selector])=>$(selector)).map(([title,detail,selector])=>({title,detail,run(){files.parentElement.open=true;const d=$(selector);d.open=true;d.querySelector("summary").focus();d.scrollIntoView({block:"nearest"});}})).concat($("#semantic-articulation")?[{title:"Suggest authored articulation",detail:"Review relationships from Illustration semantic hierarchy",run(){$('#motion-workspaces [data-workspace="relationships"]').click();const link=$("#link-panel"),detail=$("#semantic-articulation");link.open=true;detail.open=true;detail.querySelector("summary").focus();detail.scrollIntoView({block:"nearest"});}}]:[]).concat([["Find semantic transform matches","Review exact region and complete object identities between registered artwork packages","#transform-correspondence-review"],["Export editable matched path frame","Export compatible native contour portions of the current transformation","#transform-vector-frame"]].filter(([, ,selector])=>$(selector)).map(([title,detail,selector])=>({title,detail,run(){$('#motion-workspaces [data-workspace="transform"]').click();const control=$(selector);control.scrollIntoView({block:"nearest"});control.focus({preventScroll:true});}}))):workflowTools.filter(([, ,panel,selector])=>$(selector)&&$('.tabs button[data-tab="'+panel+'"]')).map(([title,detail,panel,selector,intent])=>({title,detail,run(){revealWorkflow(panel,selector,intent);}}));
-  return [["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections]];
+  // Search all authored inspector modules across inactive panels. Keep
+  // the unfiltered menu compact; indexing opens existing controls only.
+  const allFeatures=[];
+  if(!motion&&search.value.trim())for(const panel of all(".inspector section[data-panel]",rail)){
+   const key=panel.dataset.panel;if(key===document.body.dataset.activePanel)continue;
+   const tab=$('.tabs button[data-tab="'+CSS.escape(key)+'"]');if(!tab)continue;
+   for(const [i,summary] of all("details > summary",panel).entries()){
+    const title=label(summary);if(!title||title.length>120)continue;
+    let excluded=false;for(let p=summary;p&&p!==panel;p=p.parentElement)if(p.hidden){excluded=true;break;}if(excluded)continue;
+    if(!summary.id)summary.id="studio-feature-index-"+key+"-"+i;
+    const selector="#"+CSS.escape(summary.id);allFeatures.push({title:label(tab)+": "+title,detail:"Open this existing panel directly",run(){revealWorkflow(key,selector);}});
+   }
+  }
+  return [["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections],["Other studio features",allFeatures]];
  };
  function refresh(){
   const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);let count=0;

@@ -55,6 +55,26 @@ export function suggestPigmentPair(target,rows){
  return best;
 }
 
+// Bounded, reproducible selection of two or three owned reference colors.
+// Screen-space comparisons only: a linear-light RGB convex combination is
+// deliberately not an empirical model of real tattoo pigment mixing.
+export function suggestPigmentMixture(target,rows){
+ if(!validHex(target))throw Error("Choose a six-digit target color.");
+ const desired=lab(target),unique=new Map();for(const r of rows.filter(r=>r.owned).sort((a,b)=>a.id.localeCompare(b.id)))if(!unique.has(r.hex))unique.set(r.hex,r);
+ const ranked=[...unique.values()].map(pigment=>({pigment,d:distance(desired,lab(pigment.hex))})).sort((a,b)=>a.d-b.d||a.pigment.id.localeCompare(b.pigment.id)),pool=ranked.slice(0,18).map(x=>x.pigment);
+ if(pool.length<2)return null;
+ // Include all previous 25/50/75 pair comparisons over the nearest twenty
+ // candidates and a 10%-step pair/triple search over the nearest eighteen.
+ let best=null,checks=0;
+ const consider=ingredients=>{const {hex}=comparePigmentMixture(ingredients),d=distance(desired,lab(hex));checks++;if(!best||d<best.distance-1e-12||(Math.abs(d-best.distance)<1e-12&&ingredients.length<best.ingredients.length))best={ingredients,hex,distance:d};};
+ const pair=suggestPigmentPair(target,rows);if(pair)consider([{pigment:pair.a,weight:100-pair.fraction*100},{pigment:pair.b,weight:pair.fraction*100}]);
+ for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++){
+  for(let a=1;a<10;a++)consider([{pigment:pool[i],weight:10*a},{pigment:pool[j],weight:100-10*a}]);
+  for(let k=j+1;k<pool.length;k++)for(let a=1;a<=8;a++)for(let b=1;b<10-a;b++)consider([{pigment:pool[i],weight:10*a},{pigment:pool[j],weight:10*b},{pigment:pool[k],weight:100-10*a-10*b}]);
+ }
+ return {...best,single:{pigment:ranked[0].pigment,distance:ranked[0].d},compared:checks};
+}
+
 // Distinct digital swatch assignment: bounded rectangular Hungarian minimizer.
 // Independent nearest-neighbour matches can collapse different design colors.
 // Deduplicate identical display colors, then minimize total OKLab distance.
@@ -86,7 +106,7 @@ export function normalizePigmentProject(raw){
  const recipes=[];
  for(const row of Array.isArray(raw.recipes)?raw.recipes.slice(0,48):[]){
   const a=snapshot(row?.a),b=snapshot(row?.b),name=typeof row?.name==="string"?row.name.trim().slice(0,80):"",weight=row?.weight;
-  if(name&&Array.isArray(row?.ingredients)){const ingredients=row.ingredients.map(x=>({pigment:snapshot(x?.pigment),weight:x?.weight}));try{comparePigmentMixture(ingredients);recipes.push({name,ingredients});}catch{/* invalid reference remains omitted */}}
+  if(name&&Array.isArray(row?.ingredients)){const ingredients=row.ingredients.map(x=>({pigment:snapshot(x?.pigment),weight:x?.weight}));try{comparePigmentMixture(ingredients);recipes.push({name,ingredients,...(validHex(row.target)?{target:row.target.toLowerCase()}:{})});}catch{/* invalid reference remains omitted */}}
   else if(a&&b&&name&&Number.isInteger(weight)&&weight>=0&&weight<=100)recipes.push({name,a,b,weight});
  }
  const palette=[];
@@ -98,7 +118,7 @@ export function digitalSkinPreview(hex,skin,opacity){
 }
 export function pigmentReferenceSheet(raw){
  const p=normalizePigmentProject(raw),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const rows=[...p.palette.map(x=>({name:x.pigment.brand+" · "+x.pigment.name,hex:x.pigment.hex,note:"Artwork "+x.target+" · "+(x.pigment.reference||"custom reference")})),...p.recipes.map(x=>({name:x.name,hex:pigmentRecipeColor(x),note:pigmentRecipeLabel(x)+" (digital weights)"})),...(p.selected?[{name:p.selected.brand+" · "+p.selected.name,hex:p.selected.hex,note:p.selected.reference||"selected reference"}]:[])];
+ const rows=[...p.palette.map(x=>({name:x.pigment.brand+" · "+x.pigment.name,hex:x.pigment.hex,note:"Artwork "+x.target+" · "+(x.pigment.reference||"custom reference")})),...p.recipes.map(x=>({name:x.name,hex:pigmentRecipeColor(x),note:(x.target?"Target "+x.target+" · ":"")+pigmentRecipeLabel(x)+" (digital weights)"})),...(p.selected?[{name:p.selected.brand+" · "+p.selected.name,hex:p.selected.hex,note:p.selected.reference||"selected reference"}]:[])];
  const h=120+rows.length*55;
  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+h+'" viewBox="0 0 960 '+h+'"><rect width="100%" height="100%" fill="#fff"/><g font-family="sans-serif" fill="#202120"><text x="24" y="34" font-size="22">INKLITH · Pigment reference</text><text x="24" y="60" font-size="14">Display colors and digital blends only. Not physical ink ratios or healed tattoo predictions.</text><text x="24" y="83" font-size="13">Reference / digital skin preview ('+esc(p.skin)+', '+p.opacity+'% display weight)</text>'+rows.map((r,i)=>{const y=100+i*55;return '<rect x="24" y="'+y+'" width="42" height="42" fill="'+r.hex+'"/><rect x="73" y="'+y+'" width="42" height="42" fill="'+digitalSkinPreview(r.hex,p.skin,p.opacity)+'"/><text x="130" y="'+(y+15)+'" font-size="16">'+esc(r.name)+'</text><text x="130" y="'+(y+35)+'" font-size="12">'+esc(r.hex+' · '+r.note)+'</text>';}).join("")+'</g></svg>';
 }
@@ -126,4 +146,14 @@ export function readPigmentCSV(text){
  for(let i=0;i<=text.length;i++){let c=text[i]??"\n";if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=false;afterQuote=true;}else{field+=c;}continue;}if(c==='"'&&!field&&!afterQuote){quoted=true;continue;}if(afterQuote&&c!==","&&c!=="\r"&&c!=="\n")throw Error("Invalid CSV quote.");if(c===","){row.push(field);field="";afterQuote=false;}else if(c==="\r"||c==="\n"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";afterQuote=false;}else field+=c;}
  if(quoted)throw Error("Unclosed CSV quote.");const header=rows.shift()?.map(x=>x.trim().toLowerCase().replace(/^\uFEFF/,""))??[];if(!["brand","name","hex"].every(x=>header.includes(x))||new Set(header).size!==header.length)throw Error("CSV needs unique brand, name, hex columns.");
  return readPigmentCatalog({version:1,inks:rows.map(r=>{if(r.length!==header.length)throw Error("CSV row length differs from header.");const x=Object.fromEntries(header.map((k,i)=>[k,r[i].trim()]));let out={brand:x.brand,name:x.name,hex:x.hex};for(const k of ["reference","source"])if(x[k])out[k]=x[k];if(x.owned){if(!["true","false"].includes(x.owned.toLowerCase()))throw Error("Owned must be true or false.");out.owned=x.owned.toLowerCase()==="true";}return out;})});
+}
+
+// Artist-selected local reference sample. A small median neighborhood rejects
+// transparent areas and reduces JPEG/pixel noise; no calibration or optics.
+export function samplePigmentReference(rgba,w,h,x,y){
+ if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>768||h>768||rgba.length!==w*h*4||![x,y].every(Number.isFinite)||x<0||x>=w||y<0||y>=h)throw Error("Invalid reference sample.");
+ const c=[[],[],[]],cx=Math.floor(x),cy=Math.floor(y);
+ for(let j=Math.max(0,cy-2);j<=Math.min(h-1,cy+2);j++)for(let i=Math.max(0,cx-2);i<=Math.min(w-1,cx+2);i++){const k=(j*w+i)*4;if(rgba[k+3]<200)continue;for(let q=0;q<3;q++)c[q].push(rgba[k+q]);}
+ if(!c[0].length)throw Error("Choose an opaque area of the chart.");
+ return "#"+c.map(a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)].toString(16).padStart(2,"0")).join("");
 }

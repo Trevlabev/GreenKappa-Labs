@@ -1,3 +1,4 @@
+import {mountGeometryMotionLibrary} from "./geometry-motion-library.mjs";
 import {apply,inverse,multiply} from "./transform-tools.mjs";
 import {proposeSemanticArticulation,applySemanticArticulation} from "./semantic-articulation.mjs";
 import {makeMotionRig,applyMotionRig} from "./motion-rig.mjs";
@@ -57,6 +58,7 @@ const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage}
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
 let orgDraft=null,orgSuggestions=null,orgAbort=null;
+const geometryLibrary=mountGeometryMotionLibrary({getIdentity:()=>projectMotion?.identity,download:saveBlob,mayOpen:()=>{if(busy)return false;stop();return true;}});
 const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","source-family-apply","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","anchor-x","anchor-y","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
@@ -284,7 +286,7 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;projectMotion=null;$("motion-project-status").textContent="Opened standalone artwork. Export ZIP and scene to keep it.";transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){geometryLibrary.close();candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;projectMotion=null;$("motion-project-status").textContent="Opened standalone artwork. Export ZIP and scene to keep it.";transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
  motionFinish(trace,"success","OK",{sourceCount:scene.objects.length});return true;
  }catch(e){motionFinish(trace,"failed","VALIDATION_FAILED");candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}

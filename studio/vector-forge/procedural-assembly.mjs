@@ -1,6 +1,6 @@
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
-import {artworkExtrusionRecipe,artworkOutlineSample} from "./procedural-geometry-core.mjs";
+import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile} from "./procedural-geometry-core.mjs";
 import {poseAssembly} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
 export function exampleAssemblyRecipe(){
@@ -20,7 +20,7 @@ export function assemblyFromOutline(outline,{width,depth}){
 }
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
-export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false}){
+export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false}){
  if(!Array.isArray(parts)||parts.length<2||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 2–12 closed solid parts and bounded width/depth.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
@@ -37,7 +37,8 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
   if(parent&&parent.sourceId===self.sourceId)throw Error("A part cannot parent itself.");
   const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
   const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)/2:0)):self.position;
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:inflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:inflated?{profile,depth:self.thickness,subdivisions:2}:rounded?{profile,depth:self.thickness,rings:9}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  const field=preserveColor&&(inflated||rounded)&&p.colorField?{colorField:p.colorField}:{};
+  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:inflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:inflated?{profile,depth:self.thickness,subdivisions:2,...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;
@@ -57,7 +58,7 @@ export function compileAssemblyStudy(text,pose=null){
  for(const part of assembly.nodes){
   const offset=positions.length;
   for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));
-  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(part.asset.recipe.material);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}
+  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}
  }
  return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }
@@ -77,18 +78,55 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
    const data=new Uint8Array(w*h*4);for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i])data.set([...candidate.color,255],4*i);
    const t=traceRaster(data,w,h,{colors:2,minArea:1,returnContours:true,smoothing:false});
    if(t.contours.length!==1)throw Error("Compound region");
-   const sample=t.contours[0].map(p=>[...p]);
-   // Remove the least significant local turns, preserving the existing order
-   // and avoiding collinear resampling on straight raster boundary segments.
-   // Geometry validation still rejects any resulting self-crossing outline.
-   while(sample.length>3){
-    let min=Infinity,index=-1;
-    for(let i=0;i<sample.length;i++){const u=sample[(i+sample.length-1)%sample.length],v=sample[i],q=sample[(i+1)%sample.length],area=Math.abs((v[0]-u[0])*(q[1]-v[1])-(v[1]-u[1])*(q[0]-v[0]));if(area<min){min=area;index=i;}}
-    if(sample.length<=48&&min>1)break;sample.splice(index,1);
-   }
+   const sample=smoothRasterVolumeContour(t.contours[0]);
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
-   proposals.push({id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
+   const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
+   proposals.push({colorField,id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch{rejected++;}
  }
  return {proposals,rejected,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
+}
+
+// Capture spatial variation only from pixels assigned to this approved region.
+// Grid is bounded, contains no external URL or raw image payload. Empty grid
+// cells take the nearest occupied cell, never a different region's color.
+function sampleRegionColorField(rgba,w,h,candidate,points){
+ const grid=12,minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0])),minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1])),cells=Array.from({length:grid*grid},()=>[0,0,0,0]);
+ for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i]){const x=i%w,y=Math.floor(i/w),u=Math.max(0,Math.min(grid-1,Math.round((x+.5-minX)/(maxX-minX)*(grid-1)))),v=Math.max(0,Math.min(grid-1,Math.round((y+.5-minY)/(maxY-minY)*(grid-1)))),a=cells[v*grid+u];for(let c=0;c<3;c++)a[c]+=rgba[i*4+c];a[3]++;}
+ const filled=cells.map((a,i)=>a[3]?i:-1).filter(i=>i>=0);
+ if(!filled.length)throw Error("Region contains no sampled color");
+ const rgb=cells.map((a,i)=>{if(!a[3]){let best=filled[0],dist=Infinity;for(const j of filled){const d=(j%grid-i%grid)**2+(Math.floor(j/grid)-Math.floor(i/grid))**2;if(d<dist){best=j;dist=d;}}a=cells[best];}return a.slice(0,3).map(v=>Math.round(v/a[3]).toString(16).padStart(2,"0")).join("");}).join("");
+ return {grid,rgb};
+}
+
+// Simplify pixel stair-steps by bounded closed-contour distance, then soften
+// only subpixel local turns. Preserve coarse corners, keep artist review,
+// reject self-crossings and retain the previous valid contour if needed.
+export function smoothRasterVolumeContour(raw){
+ if(!Array.isArray(raw)||raw.length<3||raw.length>4096)throw Error("Source contour exceeds the bounded smoothing budget.");
+ let sample=raw.map(p=>[...p]);
+ const a=sample[0],far=sample.reduce((best,p,i)=>Math.hypot(p[0]-a[0],p[1]-a[1])>Math.hypot(sample[best][0]-a[0],sample[best][1]-a[1])?i:best,1);
+ const distanceToSegment=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],len=dx*dx+dy*dy,t=len?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+ function simplify(points){if(points.length<=2)return points;let max=0,at=0;for(let i=1;i<points.length-1;i++){let d=distanceToSegment(points[i],points[0],points.at(-1));if(d>max){max=d;at=i;}}return max<=.85?[points[0],points.at(-1)]:[...simplify(points.slice(0,at+1)).slice(0,-1),...simplify(points.slice(at))];}
+ if(raw.length>4){const reduced=simplify(sample.slice(0,far+1)).slice(0,-1).concat(simplify(sample.slice(far).concat([sample[0]])).slice(0,-1));if(reduced.length>=3)sample=reduced;}
+ while(sample.length>3){let min=Infinity,index=-1;for(let i=0;i<sample.length;i++){const u=sample[(i+sample.length-1)%sample.length],v=sample[i],q=sample[(i+1)%sample.length],area=Math.abs((v[0]-u[0])*(q[1]-v[1])-(v[1]-u[1])*(q[0]-v[0]));if(area<min){min=area;index=i;}}if(sample.length<=48&&min>1)break;sample.splice(index,1);}
+ const softened=sample.map((v,i)=>{const u=sample[(i+sample.length-1)%sample.length],q=sample[(i+1)%sample.length],du=[u[0]-v[0],u[1]-v[1]],dq=[q[0]-v[0],q[1]-v[1]],lu=Math.hypot(...du),lq=Math.hypot(...dq),cos=(du[0]*dq[0]+du[1]*dq[1])/(lu*lq||1);if(cos>-.6)return v;const delta=[(du[0]+dq[0])*.1,(du[1]+dq[1])*.1],scale=Math.min(1,.6/(Math.hypot(...delta)||1));return v.map((x,k)=>Number((x+delta[k]*scale).toFixed(4)));});
+ // normalizeProfile also validates winding and rejects geometry that crosses itself.
+ const check=points=>{const min=[0,1].map(i=>Math.min(...points.map(p=>p[i]))),max=[0,1].map(i=>Math.max(...points.map(p=>p[i]))),scale=Math.max(max[0]-min[0],max[1]-min[1]);if(!scale)throw Error("Empty contour");return normalizeProfile(points.map(p=>p.map((v,i)=>(v-min[i])/scale))).map(p=>p.map((v,i)=>Number((v*scale+min[i]).toFixed(4))));};
+ try{return check(softened);}catch{return check(sample);}
+}
+
+// Explicit foreground isolation for flat backgrounds only. Flood from the
+// perimeter through similar colors; an enclosed similarly-colored design is
+// never erased merely because it shares a color with the background.
+export function isolateFlatBackground({rgba,w,h},color,tolerance=18){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||rgba?.length!==w*h*4||!Array.isArray(color)||color.length!==3||!color.every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Number.isFinite(tolerance)||tolerance<0||tolerance>80)throw Error("Invalid flat-background isolation settings.");
+ const result=new Uint8ClampedArray(rgba),seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0,removed=0;
+ const eligible=i=>{const k=i*4;return rgba[k+3]<24||Math.hypot(rgba[k]-color[0],rgba[k+1]-color[1],rgba[k+2]-color[2])<=tolerance;};
+ const add=i=>{if(i<0||i>=w*h||seen[i]||!eligible(i))return;seen[i]=1;queue[tail++]=i;};
+ for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
+ while(head<tail){const i=queue[head++],k=i*4;if(result[k+3]){result[k+3]=0;removed++;}const x=i%w,y=Math.floor(i/w);if(x)add(i-1);if(x+1<w)add(i+1);if(y)add(i-w);if(y+1<h)add(i+w);}
+ if(!removed)throw Error("No matching boundary-connected background pixels. Pick a flat background color.");
+ if(!result.some((v,i)=>i%4===3&&v>=24))throw Error("Isolation would remove the whole image. Reduce tolerance or choose a different background.");
+ return {rgba:result,w,h,removed};
 }

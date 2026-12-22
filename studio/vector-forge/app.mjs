@@ -862,7 +862,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(/[Aa]/.test(outline.d)){const d=outline.d;if((d.match(/[Mm]/g)||[]).length!==1||!/[Zz]$/.test(d.trim()))throw Error("Split compound shapes before constructing volumes.");const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",d);const length=path.getTotalLength();if(!Number.isFinite(length)||length<=0)throw Error("Invalid closed contour.");outline.d=Array.from({length:64},(_,i)=>{const p=path.getPointAtLength(i*length/64);return (i?"L":"M")+p.x+" "+p.y;}).join(" ")+" Z";}
    return {id:el.id,outline,material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
   });
- },async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,240);if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during discovery. Try again.");return sample;});
+ },async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,240);if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during discovery. Try again.");return sample;},async(frame,name,identity)=>{
+  if(nativeBusy)throw Error("Wait for the current Body Studio operation.");
+  nativeBusy=true;const epoch=compositionEpoch;let image;
+  try{const exact=await motionProjectIdentity(structuredClone(state));if(exact.projectId!==identity.projectId||exact.revision!==identity.revision)throw Error("Artwork changed before placement.");await nativeLoad();if(epoch!==compositionEpoch)throw Error("Project changed before placement.");const check=await motionProjectIdentity(structuredClone(state));if(check.projectId!==identity.projectId||check.revision!==identity.revision||epoch!==compositionEpoch)throw Error("Artwork changed before placement.");image=reducedImage(frame);nativeAdd(image,name);image=null;setPanel("body3d");nativeStatus("Rendered 3D frame added as a separate tattoo. Drag to move; editable geometry is preserved.");}
+  finally{if(image)releaseImage(image);nativeBusy=false;}
+ });
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};

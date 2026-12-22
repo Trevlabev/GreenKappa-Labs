@@ -2,7 +2,7 @@ import {chromium} from "playwright";
 import assert from "node:assert/strict";
 const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
- for(const [width,height,experience] of [[1366,900,0],[1366,900,1],[390,844,1]]){
+ for(const [width,height,experience] of [[1366,900,0],[1366,900,1],[820,1180,1],[1180,820,1],[390,844,1]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,...(process.env.INKLITH_VIDEO_DIR&&experience&&width===1366?{recordVideo:{dir:process.env.INKLITH_VIDEO_DIR,size:{width:1280,height:720}}}:{})});const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:503,json:{error:"Offline fixture"}}));
   await page.goto("http://127.0.0.1:8765/index.html?experience="+experience);
@@ -22,6 +22,18 @@ try{
    const target=page.locator(selector);await target.waitFor({state:"visible"});
    let focused=false;for(let i=0;i<20;i++){focused=await target.evaluate(e=>document.activeElement===e);if(focused)break;await page.waitForTimeout(100);}
    assert.ok(focused,selector+" should receive focus");
+  }
+  if(experience){
+   const $=s=>page.locator(s),strip=$("#experience-studio-destinations");
+   await strip.waitFor();assert.equal(await strip.locator("button").count(),4);
+   for(const b of await strip.locator("button").all()){const box=await b.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,"direct studio destinations have touch targets");}
+   await $("#experience-destination-ink").click();await $("#pigment-inventory > summary").waitFor({state:"visible"});if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/ink-workflow-hub-"+width+"x"+height+".png"});await $('[data-pigment-shortcut="pigment-chart-file"]').click();await $("#pigment-chart-file").waitFor({state:"visible"});assert.equal(await $("body").getAttribute("data-active-panel"),"color");
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/accessible-ink-"+width+"x"+height+".png"});
+   await $("#experience-destination-geometry").click();await $('[data-geometry-shortcut="procedural-image-workflow"]').waitFor({state:"visible"});if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/3d-workflow-hub-"+width+"x"+height+".png"});await $('[data-geometry-shortcut="procedural-image-workflow"]').click();await $("#procedural-image-discover").waitFor({state:"visible"});assert.equal(await $("#procedural-geometry-family").inputValue(),"linked-assembly");assert.equal(await $("body").getAttribute("data-active-panel"),"geometry");
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/accessible-image-to-3d-"+width+"x"+height+".png"});
+   await $("#experience-destination-body").click();await $('body[data-active-panel="body3d"]').waitFor({state:"attached"});await $("#experience-destination-geometry").click();await $("#geometry-feature-guide").waitFor({state:"visible"});
+   if(width===1366){const open=page.waitForEvent("popup",{timeout:45000});await $("#experience-destination-motion").click();const m=await open;await m.locator("#motion-project-status").filter({hasText:/Save Motion here|Recovered saved Motion/}).waitFor({state:"attached",timeout:45000});await m.locator("#studio-menu-open").click();await m.locator("#studio-menu-search").fill("3d motion studies");await m.locator("#studio-menu-dialog").getByRole("button",{name:"3D motion studies",exact:true}).click();await m.locator("#motion-geometry-dialog").waitFor();await m.close();}
+   await page.locator("#studio-menu-open").click();await page.locator("#studio-menu-search").fill("semantic objects");await page.locator("#studio-menu-dialog").getByRole("button",{name:"Edit semantic objects",exact:true}).click();
   }
   if(experience&&width===1366){
    const $=s=>page.locator(s),before=await $("#stage svg").evaluate(e=>e.outerHTML);
