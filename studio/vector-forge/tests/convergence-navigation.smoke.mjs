@@ -29,6 +29,7 @@ try{
    await $(".ik-subject-choices [data-value=vessel]").click();assert.equal(await $("#creative-subject").inputValue(),"vessel");
    await $(".ik-palette-choices [data-value=nocturne]").click();assert.equal(await $("#creative-palette").inputValue(),"nocturne");
    await $(".ik-treatment-choices [data-value=directional]").click();assert.equal(await $("#creative-finish").inputValue(),"directional");
+   await page.getByRole("button",{name:"Light from upper right",exact:true}).click();assert.equal(await $("#creative-light").inputValue(),"135");assert.equal(await page.getByRole("button",{name:"Light from upper right",exact:true}).getAttribute("aria-pressed"),"true");
    assert.equal(await $(".ik-subject-choices [data-value=vessel]").getAttribute("aria-pressed"),"true");
    assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),before);
    if(process.env.INKLITH_EVIDENCE_DIR){await $(".ik-subject-choices").scrollIntoViewIfNeeded();await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/composition-visual-picker.png"});}

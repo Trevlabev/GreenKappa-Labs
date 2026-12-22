@@ -151,7 +151,22 @@ export function installVisualComposition(doc){
   const chip=make("span","ik-treatment-sample");chip.dataset.treatment=o.value;chip.setAttribute("aria-hidden","true");return chip;
  });
  const indicator=make("output","ik-light-value");light.after(indicator);
- function sync(){for(const [control,b] of choices){b.setAttribute("aria-pressed",String(control.value===b.dataset.value));b.disabled=control.disabled;}indicator.value=light.value+"°";}
+ const dial=make("div","ik-light-dial");dial.setAttribute("role","group");dial.setAttribute("aria-label","Light source direction");light.closest("label").after(dial);
+ const directions=[["↖","upper left",45],["↑","top",90],["↗","upper right",135],["←","left",0],null,["→","right",180],["↙","lower left",-45],["↓","bottom",-90],["↘","lower right",-135]];
+ const sample=make("span","ik-light-preview");sample.setAttribute("aria-hidden","true");
+ const directionButtons=[];
+ for(const d of directions){
+  if(!d){dial.append(sample);continue;}
+  const [glyph,name,angle]=d,b=make("button","ik-light-direction",glyph);b.type="button";b.title="Light from "+name;b.setAttribute("aria-label",b.title);
+  b.onclick=()=>{light.value=String(angle);light.dispatchEvent(new Event("input",{bubbles:true}));light.dispatchEvent(new Event("change",{bubbles:true}));};dial.append(b);directionButtons.push([angle,b]);
+ }
+ function sync(){
+  for(const [control,b] of choices){b.setAttribute("aria-pressed",String(control.value===b.dataset.value));b.disabled=control.disabled;}
+  indicator.value=light.value+"°";const angle=Number(light.value);
+  sample.style.background="linear-gradient("+(angle+90)+"deg,#f3e2bc,#b25b55 52%,#25212c)";
+  for(const [a,b] of directionButtons){b.setAttribute("aria-pressed",String(a===angle||a===180&&angle===-180));b.disabled=light.disabled;}
+  dial.hidden=finish.value!=="directional";
+ }
  for(const input of [subject,palette,finish,light])for(const event of ["input","change"])input.addEventListener(event,sync);
  sync();
 }

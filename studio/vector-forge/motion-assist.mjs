@@ -172,15 +172,41 @@ function draw(updateInputs=false){
  }
  return true;
 }
+function retimeKey(objectId,channel,fromMs,toMs,base){
+ if(busy||aiPending||scene!==base||fromMs===toMs||!canBake())return false;
+ stop();try{
+  scene=history.execute({type:"move-key",objectId,channel,fromMs,toMs});
+  activeObject=objectId;activeChannel=channel;keyPage=0;$("channel").value=channel;
+  refresh();seek(toMs);notice("Keyframe moved to "+toMs+" ms. Source artwork unchanged.");return true;
+ }catch(e){notice(e.message,true);return false;}
+}
+$("timeline-collapse").onclick=()=>{
+ const tracks=$("tracks"),button=$("timeline-collapse");tracks.hidden=!tracks.hidden;
+ button.setAttribute("aria-expanded",String(!tracks.hidden));button.textContent=tracks.hidden?"Expand tracks":"Collapse tracks";
+};
 function renderTracks(){
  const host=$("tracks");host.replaceChildren();
+ const ruler=document.createElement("div"),rulerLabel=document.createElement("span"),scale=document.createElement("div");
+ ruler.className="track-row ik-time-ruler";rulerLabel.textContent="Time";scale.className="ik-time-scale";scale.setAttribute("aria-label","Timeline time ruler");
+ for(let i=0;i<=4;i++){const tick=document.createElement("span");tick.textContent=(scene.durationMs*i/4000).toFixed(2).replace(/\.?0+$/,"")+"s";scale.append(tick);}
+ ruler.append(rulerLabel,scale);host.append(ruler);
  for(const channel of Object.keys(CHANNELS)){
   const row=document.createElement("div"),label=document.createElement("button"),lane=document.createElement("div"),head=document.createElement("div");
-  row.className="track-row";label.className="track-label";label.textContent=labels[channel];label.setAttribute("aria-pressed",String(channel===activeChannel));label.onclick=()=>{activeChannel=channel;keyPage=0;$("channel").value=channel;renderTracks();draw(true);};
+  row.className="track-row";row.dataset.channel=channel;label.className="track-label";label.textContent=labels[channel];label.setAttribute("aria-pressed",String(channel===activeChannel));label.onclick=()=>{activeChannel=channel;keyPage=0;$("channel").value=channel;renderTracks();draw(true);};
   lane.className="track-lane";head.className="playhead";lane.append(head);
   const track=scene.tracks.find(t=>t.objectId===activeObject&&t.channel===channel);
   const keys=track?.keys||[],stride=Math.max(1,Math.ceil(keys.length/MARKER_LIMIT));
-  for(const key of keys.filter((k,i)=>i%stride===0||i===keys.length-1)){const b=document.createElement("button");b.className="key-marker";b.textContent="◆";b.style.left=(100*key.ms/scene.durationMs)+"%";b.dataset.keyMs=key.ms;b.title=labels[channel]+" at "+key.ms+" ms: "+key.value;b.setAttribute("aria-label",b.title);b.onclick=()=>{activeChannel=channel;keyPage=Math.floor(keys.indexOf(key)/KEY_PAGE_SIZE);$("channel").value=channel;renderTracks();seek(key.ms);};lane.append(b);}
+  for(const key of keys.filter((k,i)=>i%stride===0||i===keys.length-1)){const b=document.createElement("button");b.className="key-marker";b.textContent="◆";b.style.left=(100*key.ms/scene.durationMs)+"%";b.dataset.keyMs=key.ms;b.title=labels[channel]+" at "+key.ms+" ms: "+key.value;b.setAttribute("aria-label",b.title);b.onclick=()=>{activeChannel=channel;keyPage=Math.floor(keys.indexOf(key)/KEY_PAGE_SIZE);$("channel").value=channel;renderTracks();seek(key.ms);};const objectId=activeObject,base=scene;
+   let drag=null,suppress=false;
+   b.onpointerdown=e=>{if(e.button!==0||busy||aiPending)return;drag={id:e.pointerId,x:e.clientX,ms:key.ms,moved:false};suppress=false;b.setPointerCapture(e.pointerId);};
+   b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>4)drag.moved=true;if(!drag.moved)return;drag.ms=Math.max(0,Math.min(base.durationMs,Math.round(key.ms+dx*base.durationMs/lane.getBoundingClientRect().width)));b.style.left=(100*drag.ms/base.durationMs)+"%";b.title=labels[channel]+" at "+drag.ms+" ms";b.classList.add("ik-retiming");};
+   function resetMarker(){b.style.left=(100*key.ms/base.durationMs)+"%";b.title=b.getAttribute("aria-label");b.classList.remove("ik-retiming");}
+   b.onpointercancel=()=>{drag=null;suppress=true;resetMarker();};
+   b.onlostpointercapture=()=>{if(drag){drag=null;suppress=true;resetMarker();}};
+   b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;if(d.moved){suppress=true;resetMarker();retimeKey(objectId,channel,key.ms,d.ms,base);}};
+   const selectKey=b.onclick;b.onclick=()=>{if(suppress){suppress=false;return;}selectKey();};
+   b.onkeydown=e=>{if(!e.altKey||!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();const ms=Math.max(0,Math.min(base.durationMs,key.ms+(e.key==="ArrowRight"?1:-1)*(e.shiftKey?100:10)));if(retimeKey(objectId,channel,key.ms,ms,base))host.querySelector('[data-channel="'+channel+'"] [data-key-ms="'+ms+'"]')?.focus();};
+   lane.append(b);}
   row.append(label,lane);host.append(row);
  }
  renderKeyList();

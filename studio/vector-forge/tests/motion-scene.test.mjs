@@ -60,3 +60,12 @@ test("a registered subset keeps the selected original geometry and refuses incom
  assert.throws(()=>sceneFromManifest({...m,range:{start:269,end:270}},source),/range/i);
  assert.throws(()=>sceneFromManifest({...m,layers:[{...m.layers[0],index:268}]},source),/registration/i);
 });
+
+test("retiming a key preserves easing, source, and atomic history; collisions fail closed",()=>{
+ const s=fresh(),id=s.objects[0].id,h=createMotionHistory(s);
+ h.execute(key(id,"rotation",100,12,"ease-in"));h.execute(key(id,"rotation",900,0));const before=h.snapshot();
+ const move=toMs=>({type:"move-key",objectId:id,channel:"rotation",fromMs:100,toMs});
+ assert.throws(()=>h.execute(move(900)),/already exists/);assert.throws(()=>h.execute(move(-1)),/Invalid/);assert.deepEqual(h.snapshot(),before);
+ const after=h.execute(move(400));assert.deepEqual(after.tracks[0].keys[0],{ms:400,value:12,ease:"ease-in"});assert.deepEqual(after.objects,before.objects);assert.deepEqual(after.source,before.source);
+ assert.deepEqual(h.undo(),before);assert.deepEqual(h.redo(),after);
+});

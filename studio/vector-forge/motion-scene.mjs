@@ -173,6 +173,14 @@ export function editMotion(raw,command){
   if(!t){t={objectId:command.objectId,channel:command.channel,keys:[]};s.tracks.push(t);}
   check(object(command.key),"Invalid key");t.keys=t.keys.filter(k=>k.ms!==command.key.ms);t.keys.push(clone(command.key));t.keys.sort((a,b)=>a.ms-b.ms);break;
  }
+ case"move-key":{
+  fields(command,["type","objectId","channel","fromMs","toMs"]);
+  const t=s.tracks.find(t=>t.objectId===command.objectId&&t.channel===command.channel),k=t?.keys.find(k=>k.ms===command.fromMs);
+  check(k,"Unknown keyframe");check(integer(command.toMs,0,s.durationMs),"Invalid keyframe time");
+  if(command.fromMs===command.toMs)break;
+  check(!t.keys.some(k=>k.ms===command.toMs),"A keyframe already exists at that time");
+  k.ms=command.toMs;t.keys.sort((a,b)=>a.ms-b.ms);break;
+ }
  case"delete-key":{
   fields(command,["type","objectId","channel","ms"]);const t=s.tracks.find(t=>t.objectId===command.objectId&&t.channel===command.channel);check(t&&t.keys.some(k=>k.ms===command.ms),"Unknown keyframe");t.keys=t.keys.filter(k=>k.ms!==command.ms);s.tracks=s.tracks.filter(t=>t.keys.length);break;
  }

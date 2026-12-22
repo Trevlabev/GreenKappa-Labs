@@ -28,6 +28,15 @@ try{
  const body=await q("#object option").filter({hasText:"Segmented body"}).first().getAttribute("value");assert.ok(body);
  await q("#object").selectOption(body);await q("#channel").selectOption("rotation");
  for(const [ms,v] of [[0,0],[1000,12],[2000,0]]){await q("#key-time").fill(String(ms));await q("#key-value").fill(String(v));await q("#set-key").click();}
+ await q("#timeline-collapse").click();assert.equal(await q("#tracks").isVisible(),false);await q("#timeline-collapse").click();
+ const marker=q('.track-row').filter({has:q('.track-label').filter({hasText:/^Rotation$/})}).locator('[data-key-ms="1000"]');
+ await marker.scrollIntoViewIfNeeded();const bb=await marker.boundingBox(),lane=await marker.locator("..").boundingBox();
+ await m.mouse.move(bb.x+bb.width/2,bb.y+bb.height/2);await m.mouse.down();await m.mouse.move(bb.x+bb.width/2+lane.width/8,bb.y+bb.height/2,{steps:8});await m.mouse.up();
+ const row=q('.track-row').filter({has:q('.track-label').filter({hasText:/^Rotation$/})});
+ const times=await row.locator('[data-key-ms]').evaluateAll(es=>es.map(e=>Number(e.dataset.keyMs)));
+ const expected=1000+Number(await q("#scrub").getAttribute("max"))/8;assert.ok(times.some(t=>Math.abs(t-expected)<=2),String(times));assert.ok(!times.includes(1000));
+ await q("#undo-motion").click();await row.locator('[data-key-ms="1000"]').waitFor();await q("#redo-motion").click();
+ if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.86-motion-retime.png"});
  await q("#motion-file-menu > summary").click();const dl=m.waitForEvent("download");await q("#save-scene").evaluate(e=>e.click());const scene=JSON.parse(await readFile(await(await dl).path()));assert.equal(scene.links.items.length,count);
  assert.ok(scene.links.items.every(l=>l.mode==="attach"));const wing=scene.links.items.find(l=>l.leader===body);assert.ok(wing);const compiled=compileMotion(scene);assert.notDeepEqual(compiled.evaluate(0).find(x=>x.id===wing.follower).matrix,compiled.evaluate(1000).find(x=>x.id===wing.follower).matrix);console.log("Authored semantic roles and "+count+" reviewed editable attachment links transferred from generated moth through real registered Motion package PASS.");
  if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-semantic-attachments.png"});

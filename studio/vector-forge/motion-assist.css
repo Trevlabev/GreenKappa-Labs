@@ -92,3 +92,36 @@ header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #383
 .ik-link-visual small{font-size:11px;color:#bcb9c0}
 .ik-link-visual strong{font-size:11px;overflow-wrap:anywhere;text-align:center;color:#f3efe8}
 .ik-link-visual>span{text-align:center;color:#32b9af;font-weight:700}
+
+/* Direct timeline manipulation; the source scene remains immutable until release. */
+.ik-time-ruler{min-height:24px;color:#b7b7bf;font-size:11px;font-variant-numeric:tabular-nums}
+.ik-time-scale{display:flex;justify-content:space-between;margin:0 19px;border-bottom:1px solid #45454c}
+.ik-time-scale span{white-space:nowrap}
+.key-marker{touch-action:none;cursor:grab}
+.key-marker.ik-retiming{cursor:grabbing;color:#32b9af;z-index:3}
+
+/* Keep the timeline in view while editing, with scroll contained in the inspector. */
+.timeline-header{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.timeline-header .hint{margin:0;flex:1;min-width:180px;text-align:right}
+#timeline-collapse{min-height:32px;padding:4px 8px;font-size:11px}
+#tracks[hidden]{display:none}
+@media(min-width:901px) and (min-height:740px){
+ body:has(#advanced-timeline:not([hidden])){height:100dvh;overflow:hidden}
+ main:has(#advanced-timeline:not([hidden])){min-height:0;grid-template-rows:minmax(0,1fr) auto}
+ main:has(#advanced-timeline:not([hidden]))>.preview{min-height:0;overflow:auto}
+ main:has(#advanced-timeline:not([hidden]))>.preview .stage{min-height:100px}
+ main:has(#advanced-timeline:not([hidden]))>.preview .stage canvas{max-height:32dvh}
+ main:has(#advanced-timeline:not([hidden]))>aside{min-height:0;max-height:none}
+ #advanced-timeline .track-row{min-height:34px}
+ #advanced-timeline .track-lane{height:30px}
+ #advanced-timeline .track-label{min-height:32px;padding:4px}
+ #advanced-timeline .ik-time-ruler{min-height:22px}
+}
+@media(max-width:760px){
+ main:has(#advanced-timeline:not([hidden]))>#advanced-timeline{grid-row:2}
+ main:has(#advanced-timeline:not([hidden]))>aside{grid-row:3}
+ .timeline-header .hint{text-align:left;flex-basis:100%}
+}
+@media(min-width:901px) and (min-height:740px){
+ main:has(#advanced-timeline:not([hidden]) #tracks[hidden])>.preview .stage canvas{max-height:58dvh}
+}

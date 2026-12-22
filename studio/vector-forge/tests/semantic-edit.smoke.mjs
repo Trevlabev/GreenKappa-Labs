@@ -7,6 +7,24 @@ const group=JSON.stringify({version:2,groups:[
 ]});
 const fixture=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" data-vf-logical-groups='${group}'><g transform="translate(12 4) rotate(90) scale(2 3)"><rect id="vf-a" transform="skewX(15)" data-vf-label="A base" data-vf-art-role="base" x="5" y="12" width="35" height="32" fill="#123456"/></g><rect id="vf-b" data-vf-label="B highlight" data-vf-art-role="highlight" x="47" y="12" width="35" height="32" fill="#abcdef" stroke="#883344" stroke-width="2"/><circle id="vf-c" data-vf-label="C child" data-vf-art-role="base" cx="110" cy="32" r="16" fill="#aabbcc"/><rect id="vf-d" data-vf-label="Unrelated" x="120" y="54" width="35" height="29" fill="#456789"/></svg>`;
 try{
+ // Direct semantic selection in the canvas-first experience, independent of classic editing.
+ for(const [name,width,height,touch] of [["desktop",1366,900,false],["tablet",820,1180,true],["tablet-landscape",1180,820,true],["phone",390,844,true]]){
+  const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch}),at=s=>page.locator(s);
+  page.on("dialog",d=>d.accept());await page.route("**/api/**",r=>r.fulfill({json:{}}));
+  await page.goto((process.env.INKLITH_TEST_ORIGIN||"http://127.0.0.1:8765")+"/index.html?experience=1");
+  await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+  await at("#import-svg").setInputFiles({name:"semantic.svg",mimeType:"image/svg+xml",buffer:Buffer.from(fixture)});
+  await at('#stage [data-vf-label="B highlight"]').waitFor({state:"attached"});
+  await at('#experience-mode [data-destination="illustrate"]').click();
+  await at("#experience-direct-select-mode").click();
+  await at('[data-selection-method="semantic"]').click();
+  await at('#stage [data-vf-label="B highlight"]').click();
+  assert.match(await at("#selection-count").textContent(),/3 selected · Parent/);
+  assert.deepEqual(await at("#stage .vf-selected").evaluateAll(es=>es.map(e=>e.getAttribute("data-vf-label")).sort()),["A base","B highlight","C child"]);
+  if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.86-semantic-"+name+".png"});
+  await at("#selection-edit-object").click();assert.equal(await at("#logical-group").inputValue(),"soi-parent");
+  await page.close();
+ }
  for(const [name,width,height,touch] of [["desktop",1366,900,false],["phone",390,844,true],["tablet",820,1180,true]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch}),errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
   await page.route("**/api/**",r=>r.fulfill({json:{}}));
