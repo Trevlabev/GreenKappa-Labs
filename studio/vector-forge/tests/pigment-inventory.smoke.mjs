@@ -21,6 +21,8 @@ try{
  await at("#pigment-matches").filter({hasText:"Forest"}).waitFor();
  assert.ok((await at("#pigment-matches").innerText()).includes("Ochre"));assert.match(await at("#pigment-matches").innerText(),/Artwork #557a60/);
  assert.ok(!(await at("#pigment-matches").innerText()).includes("Paper"));
+ const targetCard=at('[data-pigment-match-target="#557a60"]');await targetCard.getByRole("button",{name:"Select Synthetic fixture Forest reference",exact:true}).click();assert.equal(await at("#pigment-select option:checked").innerText(),"Synthetic fixture · Forest · owned");assert.equal(await at("#stage").innerHTML(),before);
+ await targetCard.getByRole("button",{name:"Compare digital blend for #557a60",exact:true}).click();await at("#pigment-blend-comparison").filter({hasText:"Target #557a60"}).waitFor();assert.equal(await at("#stage").innerHTML(),before);await at("#pigment-multiple-blend > summary").click();
  await at("#pigment-owned-only").uncheck();
  await at("#pigment-matches").filter({hasText:"Paper"}).waitFor();
  assert.equal(await at("#stage").innerHTML(),before,"Matching swatches does not change original artwork");
@@ -28,7 +30,7 @@ try{
  const id=await at('#stage path[fill="#557a60"]').first().getAttribute("id");
  await at('.workspaces button[data-workspace="studio"]').click();await at('.tabs button[data-tab="geometry"]').click();
  await at("#regions").evaluate((e,id)=>{e.value=id;e.dispatchEvent(new Event("change",{bubbles:true}));},id);
- await open();await at("#pigment-select").selectOption({label:"Synthetic fixture · Ochre · owned"});await at("#pigment-apply-fill").click();
+ await open();await at("[data-pigment-match-target]").first().getByRole("button",{name:"Apply Synthetic fixture Ochre reference to selected artwork fill",exact:true}).click();
  assert.equal(await at('#stage #'+id).getAttribute("fill"),"#d5ad64");
  await at("#pigment-select").selectOption({label:"Synthetic fixture · Paper"});await at("#pigment-apply-fill").click();
  await at("#pigment-status").filter({hasText:"Choose an owned pigment."}).waitFor();

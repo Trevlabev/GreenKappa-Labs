@@ -1,6 +1,6 @@
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
-import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile} from "./procedural-geometry-core.mjs";
+import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile,regionMaskTopology} from "./procedural-geometry-core.mjs";
 import {poseAssembly} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
 export function exampleAssemblyRecipe(){
@@ -21,7 +21,7 @@ export function assemblyFromOutline(outline,{width,depth}){
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
 export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false}){
- if(!Array.isArray(parts)||parts.length<2||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 2–12 closed solid parts and bounded width/depth.");
+ if(!Array.isArray(parts)||parts.length<1||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 1–12 closed solid parts and bounded width/depth.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
   const id=p.id.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,40);if(!/^[a-z][a-z0-9-]{0,39}$/.test(id))throw Error("Invalid selected part identity.");
@@ -38,7 +38,8 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
   const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
   const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)/2:0)):self.position;
   const field=preserveColor&&(inflated||rounded)&&p.colorField?{colorField:p.colorField}:{};
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:inflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:inflated?{profile,depth:self.thickness,subdivisions:2,...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  const useInflated=inflated||!!p.mask;if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
+  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:2,...(p.mask?{mask:p.mask}:{}),...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;
@@ -65,7 +66,7 @@ export function compileAssemblyStudy(text,pose=null){
 
 // Local color-region proposals from transparent image/artwork, not semantic
 // recognition or monocular depth estimation. Candidate boundaries use actual
-// occupied pixels; compound / perforated regions must be split explicitly.
+// occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
 export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
@@ -77,11 +78,24 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
   try{
    const data=new Uint8Array(w*h*4);for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i])data.set([...candidate.color,255],4*i);
    const t=traceRaster(data,w,h,{colors:2,minArea:1,returnContours:true,smoothing:false});
-   if(t.contours.length!==1)throw Error("Compound region");
-   const sample=smoothRasterVolumeContour(t.contours[0]);
+   if(!t.contours.length)throw Error("No contour");
+   let mask=null,holeCount=0,sample;
+   const b=candidate.bounds,original={w:b.w,h:b.h,bits:Array.from({length:b.w*b.h},(_,i)=>candidate.mask[(b.y+Math.floor(i/b.w))*w+b.x+i%b.w]?"1":"0").join("")};
+   const topology=regionMaskTopology(original);
+   if(t.contours.length===1&&!topology.holes)sample=smoothRasterVolumeContour(t.contours[0]);
+   else{
+    if(topology.components!==1||!topology.holes||topology.ambiguous)throw Error("Ambiguous compound region");
+    // Try bounded resolutions; never accept a sampled mask with a changed
+    // number of through-holes, disconnected material or diagonal pinches.
+    for(const side of [32,28,24,20,16]){const mw=Math.max(1,Math.round(side*b.w/Math.max(b.w,b.h))),mh=Math.max(1,Math.round(side*b.h/Math.max(b.w,b.h)));let bits="";
+     for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){let n=0,yes=0;for(let j=0;j<3;j++)for(let i=0;i<3;i++){const sx=Math.min(b.w-1,Math.floor((x+(i+.5)/3)*b.w/mw)),sy=Math.min(b.h-1,Math.floor((y+(j+.5)/3)*b.h/mh));yes+=Number(original.bits[sy*b.w+sx]);n++;}bits+=yes>n/2?"1":"0";}
+     const draft={w:mw,h:mh,bits},result=regionMaskTopology(draft);if(result.components===1&&result.holes===topology.holes&&!result.ambiguous){mask=draft;holeCount=result.holes;break;}
+    }if(!mask)throw Error("Cutout cannot be preserved within the mesh budget");
+    sample=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+   }
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
-   proposals.push({colorField,id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
+   proposals.push({colorField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch{rejected++;}
  }
  return {proposals,rejected,remaining:discovery.remaining,omitted:discovery.omitted,w,h};

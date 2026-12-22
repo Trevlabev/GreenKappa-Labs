@@ -110,3 +110,31 @@ test("flat background isolation preserves enclosed matching subject colors and i
  assert.equal(out.rgba[3],0);assert.equal(out.rgba[(4*w+4)*4+3],255);assert.deepEqual(rgba,original);
  assert.throws(()=>isolateFlatBackground({rgba:new Uint8ClampedArray(4).fill(255),w:1,h:1},[255,255,255],0),/whole image/);
 });
+
+test("one isolated subject becomes an editable single-root dimensional study",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork,compileAssemblyStudy}=await import("../procedural-assembly.mjs");
+ const w=60,h=60,rgba=new Uint8Array(w*h*4);for(let y=10;y<50;y++)for(let x=14;x<46;x++)rgba.set([70,135,115,255],(y*w+x)*4);
+ const {proposals}=rasterVolumeProposals({rgba,w,h});assert.equal(proposals.length,1);
+ const recipe=assemblyFromArtwork(proposals,{width:.4,depth:.08,rounded:true,inflated:true,rootId:proposals[0].id});
+ const result=compileAssemblyStudy(recipe);assert.equal(result.source.parts.length,1);assert.equal(result.source.parts[0].parent,null);assert.equal(result.asset.report.partCount,1);
+});
+
+test("perforated image region retains real open hole, editable depth and native solid",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork,compileAssemblyStudy}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const w=100,h=100,rgba=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const r=Math.hypot(x-50,y-50);if(r<37&&r>17)rgba.set([190,120,55,255],(y*w+x)*4);}
+ const image=rasterVolumeProposals({rgba,w,h});assert.equal(image.proposals.length,1);assert.equal(image.proposals[0].holeCount,1);
+ const text=assemblyFromArtwork(image.proposals,{width:.4,depth:.08,rounded:true,inflated:true,preserveColor:true});
+ const a=evaluateFramedJSON(text).nodes[0].asset;assert.ok(a.report.valid);assert.equal(a.report.euler,0);assert.equal(a.report.boundaryEdgeCount,0);
+ // Nothing spans the open central cut-out; its rays must not contact either surface.
+ assert.ok(a.mesh.faces.every(f=>{const points=f.map(i=>a.mesh.positions[i]);return !(Math.min(...points.map(p=>p[0]))<=0&&Math.max(...points.map(p=>p[0]))>=0&&Math.min(...points.map(p=>p[2]))<=0&&Math.max(...points.map(p=>p[2]))>=0);}));
+ const changed=JSON.parse(text);changed.parts[0].recipe.parameters.depth=.12;
+ const c=evaluateFramedJSON(JSON.stringify(changed)).nodes[0].asset;assert.equal(c.report.euler,0);assert.ok(c.report.valid);assert.ok(c.report.bounds[1][1]>a.report.bounds[1][1]);
+ assert.equal(new TextDecoder().decode(compileAssemblyStudy(text).glb.slice(0,4)),"glTF");
+});
+
+test("perforated mask refuses topology changes and invalid serialized input",async()=>{
+ const {evaluateRecipe}=await import("../procedural-geometry-core.mjs");
+ const r={version:1,id:"cutout",family:"artwork-inflated-volume",parameters:{profile:[[-.2,-.2],[.2,-.2],[.2,.2],[-.2,.2]],depth:.1,subdivisions:2,mask:{w:3,h:3,bits:"111101111"}},material:[.2,.4,.8,1]};
+ const a=evaluateRecipe(r);assert.equal(a.report.euler,0);assert.equal(a.provenance,"perforated-mask-distance-field-volume");
+ for(const mask of [null,{w:3,h:3,bits:"111111111"},{w:3,h:3,bits:"101010101"},{w:3,h:3,bits:"11110111x"},{w:33,h:1,bits:"1".repeat(33)}])assert.throws(()=>evaluateRecipe({...r,parameters:{...r.parameters,mask}}));
+});

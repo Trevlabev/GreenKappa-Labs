@@ -53,6 +53,7 @@ try{
    await $("#experience-edit > summary").click();await page.getByRole("button",{name:"Color & ink library",exact:true}).click();
    await $("#pigment-import").setInputFiles({name:"synthetic-palette.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks:[{brand:"Fixture",name:"Forest",hex:"#557a60",owned:true},{brand:"Fixture",name:"Ochre",hex:"#d5ad64",owned:false}]}))});
    await $(".ik-pigment-card").first().waitFor();
+   await $("#pigment-library-owned").check();assert.equal(await $(".ik-pigment-card").count(),1);await $("#pigment-library-owned").uncheck();assert.equal(await $(".ik-pigment-card").count(),2);
    await page.getByRole("searchbox",{name:"Search pigment library"}).fill("forest");assert.equal(await $(".ik-pigment-card").count(),1);
    await $(".ik-pigment-card").click();assert.equal(await $(".ik-pigment-card").getAttribute("aria-pressed"),"true");
    assert.match(await $("#pigment-select option:checked").textContent(),/Forest/);

@@ -25,16 +25,16 @@ export function installPigmentInventory({panel,getPalette,extractArtwork,sampleF
  const metadata=document.createElement("div");metadata.innerHTML='<label>Manufacturer reference code (optional)<input id="pigment-reference" maxlength="160"></label><label>Reference provenance (optional)<input id="pigment-source" maxlength="160"></label>';$("pigment-hex").closest("label").after(metadata);
 
  const guide=document.createElement("section");guide.className="studio-feature-guide";guide.setAttribute("aria-label","Ink workflow shortcuts");guide.innerHTML='<h3>Choose an ink workflow</h3><div class="studio-feature-grid"></div>';
- for(const [title,hint,id] of [["Find ink","Browse owned and manufacturer swatches","pigment-select"],["Sample chart","Pick local reference colors","pigment-chart-file"],["Match artwork","Compare artwork colors to catalog","pigment-match-artwork"],["Plan palette","Review distinct owned colors","pigment-plan-palette"],["Digital blend","Compare multiple owned swatches","pigment-blend-suggest"],["Skin preview","View actual artwork on reference color","pigment-artwork-skin-preview"],["Reference sheet","Export saved swatches and recipes","pigment-export-reference"]]){const b=document.createElement("button");b.type="button";b.dataset.pigmentShortcut=id;b.textContent=title;const detail=document.createElement("small");detail.textContent=hint;b.append(detail);b.onclick=()=>{const target=$(id);if(!target)return;for(let p=target.parentElement;p;p=p.parentElement)if(p instanceof HTMLDetailsElement)p.open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});};guide.querySelector(".studio-feature-grid").append(b);}view.querySelector(":scope > summary").after(guide);
+ for(const [title,hint,id] of [["Find ink","Browse owned and manufacturer swatches","pigment-library-search"],["Sample chart","Pick local reference colors","pigment-chart-file"],["Match artwork","Compare artwork colors to catalog","pigment-match-artwork"],["Plan palette","Review distinct owned colors","pigment-plan-palette"],["Digital blend","Compare multiple owned swatches","pigment-blend-suggest"],["Skin preview","View actual artwork on reference color","pigment-artwork-skin-preview"],["Reference sheet","Export saved swatches and recipes","pigment-export-reference"]]){const b=document.createElement("button");b.type="button";b.dataset.pigmentShortcut=id;b.textContent=title;const detail=document.createElement("small");detail.textContent=hint;b.append(detail);b.onclick=()=>{const target=id==="pigment-library-search"&&!document.body.classList.contains("experience")?$("pigment-select"):$(id);if(!target)return;for(let p=target.parentElement;p;p=p.parentElement)if(p instanceof HTMLDetailsElement)p.open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});};guide.querySelector(".studio-feature-grid").append(b);}view.querySelector(":scope > summary").after(guide);
  const browser=document.createElement("div");browser.className="ik-pigment-browser";
- const search=document.createElement("input");search.type="search";search.placeholder="Search inks by name, brand or hex";search.setAttribute("aria-label","Search pigment library");
+ const search=document.createElement("input");search.type="search";search.id="pigment-library-search";search.placeholder="Search inks by name, brand, color or reference";search.setAttribute("aria-label","Search pigment library");
  const cards=document.createElement("div");cards.className="ik-pigment-cards";cards.setAttribute("role","group");cards.setAttribute("aria-label","Catalog swatches");
  const more=document.createElement("button");more.type="button";more.textContent="Show more";
- browser.append(search,cards,more);$("pigment-brand").closest("label").before(browser);
+ const ownedLabel=document.createElement("label"),ownedFilter=document.createElement("input");ownedFilter.type="checkbox";ownedFilter.id="pigment-library-owned";ownedLabel.append(ownedFilter,document.createTextNode(" Show only my inks"));browser.append(search,ownedLabel,cards,more);$("pigment-brand").closest("label").before(browser);
  let shown=36;
  function renderCards(){
   const query=search.value.trim().toLowerCase(),selected=$("pigment-select").value;
-  const matches=rows.filter(x=>[x.brand,x.name,x.hex].some(v=>v.toLowerCase().includes(query)));
+  const matches=rows.filter(x=>(!ownedFilter.checked||x.owned)&&[x.brand,x.name,x.hex,x.reference||""].some(v=>v.toLowerCase().includes(query)));
   cards.replaceChildren();for(const x of matches.slice(0,shown)){
    const b=document.createElement("button");b.type="button";b.className="ik-pigment-card";b.dataset.pigment=x.id;b.setAttribute("aria-pressed",String(x.id===selected));
    const chip=document.createElement("span");chip.className="ik-pigment-chip";chip.style.backgroundColor=x.hex;
@@ -42,7 +42,7 @@ export function installPigmentInventory({panel,getPalette,extractArtwork,sampleF
    b.append(chip,name,meta);b.onclick=()=>{$("pigment-select").value=x.id;$("pigment-select").dispatchEvent(new Event("change",{bubbles:true}));};cards.append(b);
   }more.hidden=matches.length<=shown;if(!matches.length){const empty=document.createElement("p");empty.className="hint";empty.textContent=query?"No matching inks.":"Add or import pigments to build your library.";cards.append(empty);}
  }
- search.oninput=()=>{shown=36;renderCards();};more.onclick=()=>{shown+=36;renderCards();};
+ search.oninput=ownedFilter.onchange=()=>{shown=36;renderCards();};more.onclick=()=>{shown+=36;renderCards();};
  $("pigment-select").addEventListener("change",()=>{for(const b of cards.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.pigment===$("pigment-select").value));});
  const status=message=>{$("pigment-status").textContent=message;};
  let rows=[],lastPalette=null,unreadable=false,palettePlan=null,project=normalizePigmentProject(null);
@@ -92,9 +92,12 @@ export function installPigmentInventory({panel,getPalette,extractArtwork,sampleF
   const wanted=$("pigment-target"),prior=wanted.value;wanted.replaceChildren(...colors.map(hex=>new Option(hex,hex)));if(colors.includes(prior))wanted.value=prior;
   const result=$("pigment-matches");result.replaceChildren();
   for(const row of rankPigments(colors,rows,{ownedOnly:$("pigment-owned-only").checked})){
-   const line=document.createElement("div");line.className="hint";line.append(swatch(row.target,"Artwork "+row.target),document.createElement("br"));
+   const line=document.createElement("div");line.className="hint pigment-match-card";line.dataset.pigmentMatchTarget=row.target;line.append(swatch(row.target,"Artwork "+row.target));
+   const compare=document.createElement("button");compare.type="button";compare.textContent="Compare digital blend";compare.setAttribute("aria-label","Compare digital blend for "+row.target);compare.disabled=rows.filter(p=>p.owned).length<2;compare.onclick=()=>{wanted.value=row.target;const panel=$("pigment-multiple-blend");panel.open=true;$("pigment-blend-suggest").click();panel.scrollIntoView({block:"nearest"});$("pigment-blend-suggest").focus({preventScroll:true});};line.append(compare);
    if(!row.matches.length)line.append("No matching inventory entries. Add swatches or turn off owned-only.");
-   for(const x of row.matches){const entry=document.createElement("div");entry.append(swatch(x.hex,x.brand+" · "+x.name+" "+x.hex+(x.owned?" · owned":" · not owned")+" · distance "+x.distance.toFixed(3)));line.append(entry);}
+   for(const x of row.matches){const entry=document.createElement("div");entry.className="pigment-match-entry";entry.append(swatch(x.hex,x.brand+" · "+x.name+" "+x.hex+(x.owned?" · owned":" · not owned")+" · distance "+x.distance.toFixed(3)));
+    const select=document.createElement("button");select.type="button";select.textContent="Select ink";select.setAttribute("aria-label","Select "+x.brand+" "+x.name+" reference");select.onclick=()=>{if(!rows.some(p=>p.id===x.id))return; $("pigment-select").value=x.id;$("pigment-select").dispatchEvent(new Event("change",{bubbles:true}));status("Selected "+x.name+" reference. Artwork unchanged.");};
+    const apply=document.createElement("button");apply.type="button";apply.textContent="Apply to selected fill";apply.setAttribute("aria-label","Apply "+x.brand+" "+x.name+" reference to selected artwork fill");apply.onclick=guard(()=>{const current=rows.find(p=>p.id===x.id);if(!current||current.hex!==x.hex)throw Error("Catalog changed; match colors again.");applySwatch(current.hex);updateProject({...project,selected:current});status("Digital reference applied to selected fill. Undo restores original color.");},"pigment.match");entry.append(select,apply);line.append(entry);}
    result.append(line);
   }
  }
