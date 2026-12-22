@@ -39,3 +39,13 @@ test('manufacturer digital references, snapshots and reference sheet preserve pr
  assert.ok(pigmentReferenceSheet(project).includes('&lt;warm &amp; cool&gt;'));assert.ok(pigmentReferenceSheet(project).includes('Not physical ink ratios'));assert.equal(digitalSkinPreview(a.hex,project.skin,0),project.skin);
  assert.equal(pigmentEnvelope([a]).inks[0].reference,a.reference);
 });
+
+test("multiswatch reference, quoted manufacturer CSV and artwork skin preview stay digital and portable",async()=>{
+ const {comparePigmentMixture,readPigmentCSV,normalizePigmentProject,pigmentRecipeColor,pigmentReferenceSheet,compositeArtworkSkin}=await import("../pigment-inventory.mjs");
+ const inks=readPigmentCSV('brand,name,hex,reference,source,owned\r\n"Studio, Inc.","Red ""A""",#ff0000,R1,"Artist reference",true\r\nStudio,Blue,#0000ff,B1,Custom,true\r\nStudio,White,#ffffff,W1,Custom,true');
+ assert.equal(inks[0].brand,"Studio, Inc.");assert.equal(inks[0].name,'Red "A"');assert.equal(inks[0].reference,"R1");
+ const ingredients=inks.map((pigment,i)=>({pigment,weight:i+1}));const result=comparePigmentMixture(ingredients);assert.ok(Math.abs(result.weights.reduce((a,b)=>a+b,0)-1)<1e-9);
+ const p=normalizePigmentProject({version:1,recipes:[{name:"Three colors",ingredients}]});assert.equal(pigmentRecipeColor(p.recipes[0]),result.hex);assert.ok(pigmentReferenceSheet(p).includes("Three colors")&&pigmentReferenceSheet(p).includes("parts"));
+ const src=new Uint8ClampedArray([255,0,0,255,0,0,0,0]);assert.deepEqual([...compositeArtworkSkin(src,2,1,"#806040",100)],[255,0,0,255,128,96,64,255]);assert.deepEqual([...compositeArtworkSkin(src,2,1,"#806040",0)],[128,96,64,255,128,96,64,255]);assert.deepEqual([...src],[255,0,0,255,0,0,0,0]);
+ assert.throws(()=>readPigmentCSV("brand,name,hex\nA,B,nope"),/hex/);
+});

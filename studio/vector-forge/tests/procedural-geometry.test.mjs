@@ -17,3 +17,10 @@ test("two measured section contours create a watertight editable nonuniform loft
  assert.throws(()=>artworkSectionLoftRecipe({d:"M0 0 L100 0 L100 20 L20 20 L20 100 L0 100Z",matrix:m},upper,opts),/radial silhouette/);
  assert.throws(()=>evaluateRecipe({...r,parameters:{...r.parameters,upper:[.3,.4]}}),/parameters/);
 });
+
+test("contour-distance inflated concave surface uses local thickness with a shared watertight boundary",async()=>{
+ const {evaluateRecipe,exportGLB}=await import("../procedural-geometry-core.mjs");
+ const profile=[[-.2,-.2],[.2,-.2],[.2,-.05],[0,-.05],[0,.2],[-.2,.2]],recipe={version:1,id:"inflated-test",family:"artwork-inflated-volume",parameters:{profile,depth:.12,subdivisions:2},material:[.3,.5,.6,1]};const asset=evaluateRecipe(recipe);
+ assert.ok(asset.report.valid);assert.equal(asset.report.boundaryEdgeCount,0);assert.equal(asset.report.nonManifoldEdgeCount,0);assert.ok(asset.mesh.positions.some(p=>p[1]===0));assert.ok(asset.mesh.positions.some(p=>p[1]>0));assert.ok(asset.mesh.positions.some(p=>p[1]<0));assert.ok(Math.abs(asset.report.bounds[1][1]-.06)<1e-8);assert.equal(new TextDecoder().decode(exportGLB(asset).slice(0,4)),"glTF");
+ const changed=evaluateRecipe({...recipe,parameters:{...recipe.parameters,subdivisions:3}});assert.ok(changed.report.vertexCount>asset.report.vertexCount&&changed.report.valid);
+});

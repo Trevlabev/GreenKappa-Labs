@@ -86,7 +86,8 @@ export function normalizePigmentProject(raw){
  const recipes=[];
  for(const row of Array.isArray(raw.recipes)?raw.recipes.slice(0,48):[]){
   const a=snapshot(row?.a),b=snapshot(row?.b),name=typeof row?.name==="string"?row.name.trim().slice(0,80):"",weight=row?.weight;
-  if(a&&b&&name&&Number.isInteger(weight)&&weight>=0&&weight<=100)recipes.push({name,a,b,weight});
+  if(name&&Array.isArray(row?.ingredients)){const ingredients=row.ingredients.map(x=>({pigment:snapshot(x?.pigment),weight:x?.weight}));try{comparePigmentMixture(ingredients);recipes.push({name,ingredients});}catch{/* invalid reference remains omitted */}}
+  else if(a&&b&&name&&Number.isInteger(weight)&&weight>=0&&weight<=100)recipes.push({name,a,b,weight});
  }
  const palette=[];
  for(const row of Array.isArray(raw.palette)?raw.palette.slice(0,32):[]){const pigment=snapshot(row?.pigment);if(pigment&&validHex(row.target))palette.push({target:row.target,pigment});}
@@ -97,7 +98,32 @@ export function digitalSkinPreview(hex,skin,opacity){
 }
 export function pigmentReferenceSheet(raw){
  const p=normalizePigmentProject(raw),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const rows=[...p.palette.map(x=>({name:x.pigment.brand+" · "+x.pigment.name,hex:x.pigment.hex,note:"Artwork "+x.target+" · "+(x.pigment.reference||"custom reference")})),...p.recipes.map(x=>({name:x.name,hex:comparePigmentPair(x.a.hex,x.b.hex,x.weight/100),note:x.a.name+" "+(100-x.weight)+"% / "+x.b.name+" "+x.weight+"% (digital weights)"})),...(p.selected?[{name:p.selected.brand+" · "+p.selected.name,hex:p.selected.hex,note:p.selected.reference||"selected reference"}]:[])];
+ const rows=[...p.palette.map(x=>({name:x.pigment.brand+" · "+x.pigment.name,hex:x.pigment.hex,note:"Artwork "+x.target+" · "+(x.pigment.reference||"custom reference")})),...p.recipes.map(x=>({name:x.name,hex:pigmentRecipeColor(x),note:pigmentRecipeLabel(x)+" (digital weights)"})),...(p.selected?[{name:p.selected.brand+" · "+p.selected.name,hex:p.selected.hex,note:p.selected.reference||"selected reference"}]:[])];
  const h=120+rows.length*55;
  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+h+'" viewBox="0 0 960 '+h+'"><rect width="100%" height="100%" fill="#fff"/><g font-family="sans-serif" fill="#202120"><text x="24" y="34" font-size="22">INKLITH · Pigment reference</text><text x="24" y="60" font-size="14">Display colors and digital blends only. Not physical ink ratios or healed tattoo predictions.</text><text x="24" y="83" font-size="13">Reference / digital skin preview ('+esc(p.skin)+', '+p.opacity+'% display weight)</text>'+rows.map((r,i)=>{const y=100+i*55;return '<rect x="24" y="'+y+'" width="42" height="42" fill="'+r.hex+'"/><rect x="73" y="'+y+'" width="42" height="42" fill="'+digitalSkinPreview(r.hex,p.skin,p.opacity)+'"/><text x="130" y="'+(y+15)+'" font-size="16">'+esc(r.name)+'</text><text x="130" y="'+(y+35)+'" font-size="12">'+esc(r.hex+' · '+r.note)+'</text>';}).join("")+'</g></svg>';
+}
+
+// Weighted linear-light screen mix, not a physical recipe. Relative weights
+// are normalized and preserved in the editable reference snapshot.
+export function comparePigmentMixture(ingredients){
+ if(!Array.isArray(ingredients)||ingredients.length<2||ingredients.length>5||ingredients.some(x=>!validHex(x?.pigment?.hex)||!Number.isFinite(x.weight)||x.weight<=0||x.weight>1000))throw Error("Choose 2–5 valid swatches with positive digital weights.");
+ const total=ingredients.reduce((s,x)=>s+x.weight,0),rgb=[0,0,0];for(const {pigment,weight} of ingredients)for(let c=0;c<3;c++)rgb[c]+=decode(parseInt(pigment.hex.slice(1+c*2,3+c*2),16)/255)*weight/total;
+ return {hex:"#"+rgb.map(x=>Math.round(255*encode(x)).toString(16).padStart(2,"0")).join(""),weights:ingredients.map(x=>x.weight/total)};
+}
+export function pigmentRecipeColor(recipe){return recipe.ingredients?comparePigmentMixture(recipe.ingredients).hex:comparePigmentPair(recipe.a.hex,recipe.b.hex,recipe.weight/100);}
+export function pigmentRecipeLabel(recipe){return recipe.ingredients?recipe.ingredients.map(x=>x.pigment.name+" "+x.weight+" parts").join(" / "):recipe.a.name+" "+(100-recipe.weight)+"% / "+recipe.b.name+" "+recipe.weight+"%";}
+export function compositeArtworkSkin(rgba,w,h,skin,opacity){
+ if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||rgba.length!==w*h*4||!validHex(skin)||!Number.isFinite(opacity)||opacity<0||opacity>100)throw Error("Invalid digital preview sample.");
+ const bg=[1,3,5].map(i=>decode(parseInt(skin.slice(i,i+2),16)/255)),lut=Array.from({length:256},(_,i)=>decode(i/255)),out=new Uint8ClampedArray(rgba.length);
+ for(let i=0;i<rgba.length;i+=4){const alpha=rgba[i+3]/255*opacity/100;for(let c=0;c<3;c++)out[i+c]=Math.round(255*encode(lut[rgba[i+c]]*alpha+bg[c]*(1-alpha)));out[i+3]=255;}
+ return out;
+}
+// RFC 4180-style bounded text catalog import. Manufacturer references are
+// optional factual fields; ownership absent must survive refresh.
+export function readPigmentCSV(text){
+ if(typeof text!=="string"||text.length>250000)throw Error("Catalog exceeds 250 KB.");
+ const rows=[];let row=[],field="",quoted=false,afterQuote=false;
+ for(let i=0;i<=text.length;i++){let c=text[i]??"\n";if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=false;afterQuote=true;}else{field+=c;}continue;}if(c==='"'&&!field&&!afterQuote){quoted=true;continue;}if(afterQuote&&c!==","&&c!=="\r"&&c!=="\n")throw Error("Invalid CSV quote.");if(c===","){row.push(field);field="";afterQuote=false;}else if(c==="\r"||c==="\n"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field="";afterQuote=false;}else field+=c;}
+ if(quoted)throw Error("Unclosed CSV quote.");const header=rows.shift()?.map(x=>x.trim().toLowerCase().replace(/^\uFEFF/,""))??[];if(!["brand","name","hex"].every(x=>header.includes(x))||new Set(header).size!==header.length)throw Error("CSV needs unique brand, name, hex columns.");
+ return readPigmentCatalog({version:1,inks:rows.map(r=>{if(r.length!==header.length)throw Error("CSV row length differs from header.");const x=Object.fromEntries(header.map((k,i)=>[k,r[i].trim()]));let out={brand:x.brand,name:x.name,hex:x.hex};for(const k of ["reference","source"])if(x[k])out[k]=x[k];if(x.owned){if(!["true","false"].includes(x.owned.toLowerCase()))throw Error("Owned must be true or false.");out.owned=x.owned.toLowerCase()==="true";}return out;})});
 }

@@ -380,3 +380,5 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 .layer-object-quick p {margin:4px 0 0;}
 .logical-edit-target {font-weight:650;overflow-wrap:anywhere;}
 #logical-edit select, #logical-edit button {min-height:44px;}
+
+#geometry-large-preview{width:min(94vw,1120px);max-height:94vh;padding:16px;background:#182224;color:#edf4f0;border:1px solid #4e6767;border-radius:12px;overflow:auto}#geometry-large-preview::backdrop{background:#080d10d9}#geometry-large-preview header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#geometry-large-canvas{display:block;width:100%;max-height:65vh;object-fit:contain;background:#101b1e;border-radius:8px}#geometry-large-preview label{display:block}#geometry-large-preview input[type=range]{width:100%}#geometry-large-preview button{min-height:44px}

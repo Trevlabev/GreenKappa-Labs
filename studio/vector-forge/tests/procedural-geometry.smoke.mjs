@@ -155,3 +155,5 @@ try{
 }finally{await browser.close();}
 
 await import("./section-loft.smoke.mjs");
+
+await import("./geometry-motion.smoke.mjs");

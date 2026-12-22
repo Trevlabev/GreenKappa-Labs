@@ -20,7 +20,7 @@ export function assemblyFromOutline(outline,{width,depth}){
 }
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
-export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false}){
+export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false}){
  if(!Array.isArray(parts)||parts.length<2||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 2–12 closed solid parts and bounded width/depth.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
@@ -29,17 +29,17 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false})
  });
  if(new Set(data.map(p=>p.id)).size!==data.length)throw Error("Selected identities collide; rename parts before constructing.");
  const xmin=Math.min(...data.map(p=>p.ends[0][0])),xmax=Math.max(...data.map(p=>p.ends[0][1])),zmin=Math.min(...data.map(p=>p.ends[1][0])),zmax=Math.max(...data.map(p=>p.ends[1][1]));
- const scale=width/(rounded?Math.max(xmax-xmin,zmax-zmin):xmax-xmin),center=[(xmin+xmax)/2,(zmin+zmax)/2],root=data[0];
- const map=new Map(data.map((p,i)=>[p.sourceId,{...p,thickness:rounded?Math.max(.001,depth*Math.min(1,Math.sqrt(p.span*(p.ends[1][1]-p.ends[1][0]))*scale/width)):depth,position:[(p.center[0]-center[0])*scale,i*depth*.16,(p.center[1]-center[1])*scale]}]));
+ const scale=width/((rounded||inflated)?Math.max(xmax-xmin,zmax-zmin):xmax-xmin),center=[(xmin+xmax)/2,(zmin+zmax)/2],root=rootId?data.find(p=>p.sourceId===rootId):data[0];if(!root)throw Error("Choose a root among the selected regions.");
+ const map=new Map(data.map((p,i)=>[p.sourceId,{...p,thickness:(rounded||inflated)?Math.max(.001,depth*Math.min(1,Math.sqrt(p.span*(p.ends[1][1]-p.ends[1][0]))*scale/width)):depth,position:[(p.center[0]-center[0])*scale,i*depth*.16,(p.center[1]-center[1])*scale]}]));
  const result=data.map((p,i)=>{
-  const self=map.get(p.sourceId),parent=i===0?null:map.get(p.parentId)||map.get(root.sourceId);
+  const self=map.get(p.sourceId),parent=p.sourceId===root.sourceId?null:map.get(p.parentId)||map.get(root.sourceId);
   // Explicit selected hierarchy can be used when available; no physical joints inferred.
   if(parent&&parent.sourceId===self.sourceId)throw Error("A part cannot parent itself.");
   const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
   const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)/2:0)):self.position;
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:rounded?"artwork-rounded-volume":"artwork-relief",parameters:rounded?{profile,depth:self.thickness,rings:9}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:inflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:inflated?{profile,depth:self.thickness,subdivisions:2}:rounded?{profile,depth:self.thickness,rings:9}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
- const text=JSON.stringify({version:2,id:rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
+ const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;
 }
 export function compileAssemblyStudy(text,pose=null){
@@ -53,13 +53,13 @@ export function compileAssemblyStudy(text,pose=null){
  }
  if(assembly.faces>24000||assembly.vertices>12000)throw new RangeError("Assembly exceeds the preview budget.");
  const glb=exportAssembly(assembly);
- const positions=[],faces=[],faceMaterials=[];
+ const positions=[],faces=[],faceMaterials=[],faceSmooth=[];
  for(const part of assembly.nodes){
   const offset=positions.length;
   for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));
-  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(part.asset.recipe.material);}
+  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(part.asset.recipe.material);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}
  }
- return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
+ return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }
 
 // Local color-region proposals from transparent image/artwork, not semantic

@@ -1,0 +1,39 @@
+// Native glTF node animation from the existing validated, editable assembly.
+// No skinning or inferred joints; sampled transform tracks preserve source pivots.
+import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
+import {poseAssembly} from "./pivot-pose.mjs";
+const check=(v,m)=>{if(!v)throw RangeError(m);};
+export function validateGeometryMotion(recipe,animation){
+ const rest=evaluateFramedJSON(JSON.stringify(recipe));check(rest.vertices<=12000&&rest.faces<=24000,"Assembly exceeds animation preview budget.");
+ const duration=animation?.duration,tracks=animation?.tracks,ids=new Set(rest.nodes.map(n=>n.id)),seen=new Set();
+ check(Number.isFinite(duration)&&duration>=.25&&duration<=12&&Array.isArray(tracks)&&tracks.length>0&&tracks.length<=12,"Choose 1–12 tracks and a duration of .25–12 seconds.");
+ for(const t of tracks){
+  check(ids.has(t?.partId)&&!seen.has(t.partId)&&["x","y","z"].includes(t.axis)&&Array.isArray(t.keys)&&t.keys.length>=2&&t.keys.length<=16,"Invalid track identity, axis or key count.");seen.add(t.partId);
+  check(t.keys[0].time===0&&t.keys.at(-1).time===duration,"Keys must start at zero and finish at the clip duration.");
+  for(let i=0;i<t.keys.length;i++){const k=t.keys[i];check(Number.isFinite(k.time)&&k.time>=0&&k.time<=duration&&(!i||k.time>t.keys[i-1].time)&&Number.isFinite(k.degrees)&&Math.abs(k.degrees)<=180,"Invalid animation key.");}
+ }
+ return {rest,animation:structuredClone(animation)};
+}
+export function geometryMotionPose(rest,animation,time){
+ const rotations=new Map();
+ for(const track of animation.tracks){const keys=track.keys,t=Math.max(0,Math.min(animation.duration,time));let i=keys.findIndex(k=>k.time>=t);if(i<1)i=1;const a=keys[i-1],b=keys[i],f=(t-a.time)/(b.time-a.time),deg=a.degrees+(b.degrees-a.degrees)*f,angle=deg*Math.PI/360,q=[0,0,0,Math.cos(angle)];q[["x","y","z"].indexOf(track.axis)]=Math.sin(angle);rotations.set(track.partId,q);}
+ return poseAssembly(rest,rotations);
+}
+export function geometryMotionPreview(asset){
+ const positions=[],faces=[],faceMaterials=[],faceSmooth=[];
+ for(const part of asset.nodes){const off=positions.length;for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(part.asset.recipe.material);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
+ return {mesh:{positions,faces,faceMaterials,faceSmooth},recipe:{id:asset.id,family:"linked-assembly"},report:{partCount:asset.nodes.length,vertexCount:positions.length,faceCount:faces.length}};
+}
+export function geometryMotionEnvelope(recipe,animation){validateGeometryMotion(recipe,animation);return {format:"inklith.geometry-motion",version:1,id:recipe.id+"-motion",recipe,animation};}
+export function exportGeometryMotion(recipe,animation){
+ const {rest}=validateGeometryMotion(recipe,animation),base=exportAssembly(rest),dv=new DataView(base.buffer,base.byteOffset,base.byteLength),jsonLength=dv.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(base.subarray(20,20+jsonLength))),original=base.subarray(28+jsonLength);
+ const count=Math.ceil(animation.duration*24)+1,times=Array.from({length:count},(_,i)=>animation.duration*i/(count-1)),append=[original];let offset=original.length;
+ function accessor(values,type,components,range=false){const array=new Float32Array(values),bytes=new Uint8Array(array.length*4),d=new DataView(bytes.buffer);for(let i=0;i<array.length;i++)d.setFloat32(i*4,array[i],true);const bv=json.bufferViews.push({buffer:0,byteOffset:offset,byteLength:bytes.length})-1;offset+=bytes.length;append.push(bytes);return json.accessors.push({bufferView:bv,componentType:5126,count:array.length/components,type,...(range?{min:[array[0]],max:[array.at(-1)]}:{})})-1;}
+ const time=accessor(times,"SCALAR",1,true),poses=times.map(t=>geometryMotionPose(rest,animation,t)),samplers=[],channels=[];
+ for(const track of animation.tracks){const node=rest.nodes.findIndex(n=>n.id===track.partId),rotations=[],translations=[];let prior=null;
+  for(const pose of poses){const n=pose.nodes[node];let q=n.rotation;if(prior&&q.reduce((sum,x,i)=>sum+x*prior[i],0)<0)q=q.map(x=>-x);prior=q;rotations.push(...q);translations.push(...n.translation);}
+  for(const [path,values,type,components] of [["rotation",rotations,"VEC4",4],["translation",translations,"VEC3",3]]){const output=accessor(values,type,components),sampler=samplers.push({input:time,output,interpolation:"LINEAR"})-1;channels.push({sampler,target:{node,path}});}
+ }
+ json.animations=[{name:"INKLITH authored part motion",samplers,channels,extras:{source:"artist-authored local pivot tracks",samplingFPS:24}}];json.buffers[0].byteLength=offset;
+ const j=new TextEncoder().encode(JSON.stringify(json)),len=Math.ceil(j.length/4)*4,out=new Uint8Array(28+len+offset),view=new DataView(out.buffer);[0x46546c67,2,out.length,len,0x4e4f534a].forEach((v,i)=>view.setUint32(i*4,v,true));out.fill(32,20,20+len);out.set(j,20);view.setUint32(20+len,offset,true);view.setUint32(24+len,0x004e4942,true);let pos=28+len;for(const bytes of append){out.set(bytes,pos);pos+=bytes.length;}check(out.length<=8_000_000,"Animated GLB exceeds export limit.");return out;
+}

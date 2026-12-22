@@ -73,7 +73,7 @@ const workflowTools=[
  ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
  ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
  ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
- ["Build editable 3D geometry","Extrude artwork, procedural shapes and assemblies","geometry","#procedural-geometry > summary"],
+ ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion","geometry","#procedural-geometry > summary"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
  ["Place existing tattoo","Import isolated tattoo reference on anatomical surface","body3d","#native-uv-image"],

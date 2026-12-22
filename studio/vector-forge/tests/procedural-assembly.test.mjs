@@ -86,3 +86,9 @@ test('transparent image region proposals preserve separate colors and refuse opa
  const built=compileAssemblyStudy(assemblyFromArtwork(proposals,{width:.5,depth:.15,rounded:true}));assert.equal(built.asset.report.partCount,2);
  for(let i=3;i<rgba.length;i+=4)rgba[i]=255;assert.throws(()=>rasterVolumeProposals({rgba,w,h}),/Isolate the subject/);
 });
+
+test("artist-chosen image root preserves all rest positions with named parent hierarchy",async()=>{
+ const {assemblyFromArtwork}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const parts=[{id:"wing",parentId:"body",outline:{d:"M0 0 L40 0 L40 60 L0 60 Z",matrix:[1,0,0,1,0,0]},material:[.7,.4,.2,1]},{id:"body",outline:{d:"M50 0 L60 0 L60 60 L50 60 Z",matrix:[1,0,0,1,0,0]},material:[.3,.4,.2,1]},{id:"detail",parentId:"wing",outline:{d:"M10 10 L20 10 L20 20 L10 20 Z",matrix:[1,0,0,1,0,0]},material:[.9,.8,.2,1]}];
+ const a=evaluateFramedJSON(assemblyFromArtwork(parts,{width:.5,depth:.15,rounded:true,rootId:"body"}));assert.equal(a.nodes[0].id,"body");assert.equal(a.nodes.find(n=>n.id==="detail").parent,"wing");assert.ok(a.nodes.find(n=>n.id==="wing").worldTranslation[0]<a.nodes[0].worldTranslation[0]);
+});

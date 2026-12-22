@@ -5,6 +5,7 @@ import {readMotionZip,openMotionPackage,readMotionSidecar} from "./motion-previe
 import {readDocument,MAX_DOCUMENT_BYTES} from "./document-model.mjs";
 import {motionProjectIdentity,projectMotionKey,readProjectMotion,readProjectGeometry} from "./motion-project-store.mjs";
 import {evaluateRecipe} from "./procedural-geometry-core.mjs";
+import {validateGeometryMotion} from "./geometry-motion.mjs";
 import {compileAssemblyStudy} from "./procedural-assembly.mjs";
 const enc=new TextEncoder(),dec=new TextDecoder("utf-8",{fatal:true});
 const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
@@ -21,7 +22,8 @@ async function verifyStudies(studies){
  for(const s of studies){
   if(!s||typeof s.id!=="string"||s.id.length>100||typeof s.label!=="string"||s.label.length>100||typeof s.recipe!=="string"||enc.encode(s.recipe).length>1_000_000)fail("Invalid portable geometry study.");
   const recipe=JSON.parse(s.recipe);
-  if(recipe.version===2&&Array.isArray(recipe.parts))compileAssemblyStudy(s.recipe,s.pose??null);
+  if(recipe.format==="inklith.geometry-motion"&&recipe.version===1){if(s.pose!==null)fail("Motion study cannot contain a separate pose.");validateGeometryMotion(recipe.recipe,recipe.animation);}
+  else if(recipe.version===2&&Array.isArray(recipe.parts))compileAssemblyStudy(s.recipe,s.pose??null);
   else{if(s.pose!==null)fail("Single geometry recipe cannot include an assembly pose.");evaluateRecipe(recipe);}
   await new Promise(r=>setTimeout(r,0));
  }
