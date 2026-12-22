@@ -20,7 +20,7 @@ export function assemblyFromOutline(outline,{width,depth}){
 }
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
-export function assemblyFromArtwork(parts,{width,depth,taper=.78}){
+export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false}){
  if(!Array.isArray(parts)||parts.length<2||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 2–12 closed solid parts and bounded width/depth.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
@@ -29,16 +29,17 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78}){
  });
  if(new Set(data.map(p=>p.id)).size!==data.length)throw Error("Selected identities collide; rename parts before constructing.");
  const xmin=Math.min(...data.map(p=>p.ends[0][0])),xmax=Math.max(...data.map(p=>p.ends[0][1])),zmin=Math.min(...data.map(p=>p.ends[1][0])),zmax=Math.max(...data.map(p=>p.ends[1][1]));
- const scale=width/(xmax-xmin),center=[(xmin+xmax)/2,(zmin+zmax)/2],root=data[0];
- const map=new Map(data.map((p,i)=>[p.sourceId,{...p,position:[(p.center[0]-center[0])*scale,i*depth*.16,(p.center[1]-center[1])*scale]}]));
+ const scale=width/(rounded?Math.max(xmax-xmin,zmax-zmin):xmax-xmin),center=[(xmin+xmax)/2,(zmin+zmax)/2],root=data[0];
+ const map=new Map(data.map((p,i)=>[p.sourceId,{...p,thickness:rounded?Math.max(.001,depth*Math.min(1,Math.sqrt(p.span*(p.ends[1][1]-p.ends[1][0]))*scale/width)):depth,position:[(p.center[0]-center[0])*scale,i*depth*.16,(p.center[1]-center[1])*scale]}]));
  const result=data.map((p,i)=>{
   const self=map.get(p.sourceId),parent=i===0?null:map.get(p.parentId)||map.get(root.sourceId);
   // Explicit selected hierarchy can be used when available; no physical joints inferred.
   if(parent&&parent.sourceId===self.sourceId)throw Error("A part cannot parent itself.");
   const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset:parent?self.position.map((v,k)=>v-parent.position[k]):self.position,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:"artwork-relief",parameters:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)/2:0)):self.position;
+  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:rounded?"artwork-rounded-volume":"artwork-relief",parameters:rounded?{profile,depth:self.thickness,rings:9}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
- const text=JSON.stringify({version:2,id:"artwork-relief-assembly",parts:result},null,2);
+ const text=JSON.stringify({version:2,id:rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;
 }
 export function compileAssemblyStudy(text,pose=null){
@@ -59,4 +60,35 @@ export function compileAssemblyStudy(text,pose=null){
   for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(part.asset.recipe.material);}
  }
  return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
+}
+
+// Local color-region proposals from transparent image/artwork, not semantic
+// recognition or monocular depth estimation. Candidate boundaries use actual
+// occupied pixels; compound / perforated regions must be split explicitly.
+import {discoverConnectedRegions} from "./semantic-trace.mjs";
+import {traceRaster} from "./trace-core.mjs";
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
+ const discovery=discoverConnectedRegions(rgba,w,h,{mode:"color",tolerance,edgeTolerance:tolerance,minArea:Math.max(14,Math.floor(w*h*.003)),limit});
+ if(discovery.opaque>w*h*.94)throw Error("Isolate the subject on transparent artwork first. An opaque photograph cannot establish hidden geometry or separate its background reliably.");
+ const proposals=[];let rejected=0;
+ for(const candidate of discovery.candidates){
+  try{
+   const data=new Uint8Array(w*h*4);for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i])data.set([...candidate.color,255],4*i);
+   const t=traceRaster(data,w,h,{colors:2,minArea:1,returnContours:true,smoothing:false});
+   if(t.contours.length!==1)throw Error("Compound region");
+   const sample=t.contours[0].map(p=>[...p]);
+   // Remove the least significant local turns, preserving the existing order
+   // and avoiding collinear resampling on straight raster boundary segments.
+   // Geometry validation still rejects any resulting self-crossing outline.
+   while(sample.length>3){
+    let min=Infinity,index=-1;
+    for(let i=0;i<sample.length;i++){const u=sample[(i+sample.length-1)%sample.length],v=sample[i],q=sample[(i+1)%sample.length],area=Math.abs((v[0]-u[0])*(q[1]-v[1])-(v[1]-u[1])*(q[0]-v[0]));if(area<min){min=area;index=i;}}
+    if(sample.length<=48&&min>1)break;sample.splice(index,1);
+   }
+   const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
+   proposals.push({id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
+  }catch{rejected++;}
+ }
+ return {proposals,rejected,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
 }

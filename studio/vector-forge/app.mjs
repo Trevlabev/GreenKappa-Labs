@@ -11,7 +11,7 @@ import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
 import {prepareReview as prepareContextReview} from "./semantic-context-review.mjs";
 import {beginMotionHandoff} from "./motion-handoff.mjs";
-import {FORM_DETAILS} from "./contour-material.mjs";
+import {FORM_DETAILS,planContourEngraving} from "./contour-material.mjs";
 import {createSurfaceRenderer,CONTOUR_LIMIT} from "./surface-render.mjs";
 import {generateProceduralSurface,PROCEDURAL_SURFACES} from "./procedural-surface.mjs";
 import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrokePlanner,rasterStampMask,drawRasterStamp,hasEmbeddedRaster,centerlineFrame} from "./raster-paint.mjs";
@@ -228,13 +228,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }return svg;
  }
  let draftSequence=0,draftQueue=Promise.resolve(),documentSession=null,documentSeed=null,documentApplying=false,documentReady=false;
- let readProductionSettings=()=>DEFAULT_SETTINGS.production,applyProductionSettings=()=>{};
+ let readProductionSettings=()=>DEFAULT_SETTINGS.production,applyProductionSettings=()=>{},pigmentUI=null;
  function readSettings(){
-  return normalizeSettings({production:readProductionSettings(),appearance:{background:$("background").value,gray:$("gray").checked,effects:$("show-effects").checked,material:$("native-material").value,detail:Number($("native-detail").value)},assets:Object.fromEntries(ASSET_FIELDS.map(id=>[id,$(id).value])),tools:{materialStrength:Number($("asset-material-strength").value),lightAngle:Number($("asset-light-angle").value),ditherStrength:Number($("asset-dither-strength").value)}});
+  return normalizeSettings({pigments:pigmentUI?.readProject(),production:readProductionSettings(),appearance:{background:$("background").value,gray:$("gray").checked,effects:$("show-effects").checked,material:$("native-material").value,detail:Number($("native-detail").value)},assets:Object.fromEntries(ASSET_FIELDS.map(id=>[id,$(id).value])),tools:{materialStrength:Number($("asset-material-strength").value),lightAngle:Number($("asset-light-angle").value),ditherStrength:Number($("asset-dither-strength").value)}});
  }
  function selectAssetReference(id,value){const el=$(id);if(value&&![...el.options].some(o=>o.value===value))el.append(new Option("Unavailable asset · "+value,value));el.value=value||"";}
  function applySettings(settings){
-  documentApplying=true;try{const q=normalizeSettings(settings);applyProductionSettings(q.production);$("background").value=q.appearance.background;$("background").onchange();$("gray").checked=q.appearance.gray;$("gray").onchange();$("show-effects").checked=q.appearance.effects;$("native-material").value=q.appearance.material;$("native-detail").value=q.appearance.detail;for(const id of ASSET_FIELDS)selectAssetReference(id,q.assets[id]);$("asset-material-strength").value=q.tools.materialStrength;$("asset-light-angle").value=q.tools.lightAngle;$("asset-dither-strength").value=q.tools.ditherStrength;showAssetPalette();showBrushSample();if(state)render();if(nativeMesh)nativeSchedule();}finally{documentApplying=false;}
+  documentApplying=true;try{const q=normalizeSettings(settings);applyProductionSettings(q.production);pigmentUI?.restoreProject(q.pigments);$("background").value=q.appearance.background;$("background").onchange();$("gray").checked=q.appearance.gray;$("gray").onchange();$("show-effects").checked=q.appearance.effects;$("native-material").value=q.appearance.material;$("native-detail").value=q.appearance.detail;for(const id of ASSET_FIELDS)selectAssetReference(id,q.assets[id]);$("asset-material-strength").value=q.tools.materialStrength;$("asset-light-angle").value=q.tools.lightAngle;$("asset-dither-strength").value=q.tools.ditherStrength;showAssetPalette();showBrushSample();if(state)render();if(nativeMesh)nativeSchedule();}finally{documentApplying=false;}
  }
  function documentStatus(message){$("document-status").textContent=message;}
  function beginDocumentSession(){
@@ -858,9 +858,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    let fill=el.getAttribute("fill")||"";if(!/^#[0-9a-f]{6}$/i.test(fill)||state.effects?.[el.id]||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Only editable solid-color components without baked effects are supported.");
    const ref=refs.owner(el.id);let parentId=null;
    if(i&&ref){const owner=owners.get(ref.object.id);if(owner!==el.id)parentId=owner;else if(refs.object(ref.object.id).parent)parentId=owners.get(refs.object(ref.object.id).parent)??null;}
-   return {id:el.id,outline:precisionOperand(el,svg),material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
+   const outline=precisionOperand(el,svg);
+   if(/[Aa]/.test(outline.d)){const d=outline.d;if((d.match(/[Mm]/g)||[]).length!==1||!/[Zz]$/.test(d.trim()))throw Error("Split compound shapes before constructing volumes.");const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",d);const length=path.getTotalLength();if(!Number.isFinite(length)||length<=0)throw Error("Invalid closed contour.");outline.d=Array.from({length:64},(_,i)=>{const p=path.getPointAtLength(i*length/64);return (i?"L":"M")+p.x+" "+p.y;}).join(" ")+" Z";}
+   return {id:el.id,outline,material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
   });
- });
+ },async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,240);if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during discovery. Try again.");return sample;});
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -1897,17 +1899,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function setBusy(b){directorBusy=b;syncCandidateGallery();if(b){$("ai-apply").disabled=true;$("ai-discard").disabled=true;$("ai-refine").disabled=true;}else{$("ai-discard").disabled=false;$("ai-apply").disabled=!aiCandidate;$("ai-refine").disabled=!aiCandidate||hasEmbeddedRaster(aiMaster?.svg);}if($("ai-workflow")){for(const id of ["ai-workflow","ai-engine","ai-design-intent","ai-image-aspect","ai-image-background","ai-image-quality","ai-image-allow-inputs","ai-plan-request","ai-plan-approve","ai-plan-text"])$(id).disabled=b;}if($("ai-finish")){$("ai-finish").disabled=b;$("ai-finish-renderer").disabled=b;$("ai-finish-view").disabled=b;if($("ai-master-export"))$("ai-master-export").disabled=b;} $("ai-submit").disabled=b;$("ai-status").disabled=b;$("ai-refine-mode").disabled=b;$("ai-construction-start").disabled=b;$("ai-plan-choice").disabled=b;$("ai-construction-pass").disabled=b;$("ai-submit").textContent=b?"Developing proposal…":"Generate proposal";$("review-apply").disabled=b;$("review-discard").disabled=b;$("review-refine").disabled=b||hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=b;if(!b){syncAIFinish();syncDirectorWorkflow();}}
 
  // Local material and pixel studies: no server request, no mutation until explicit approval.
- function finishStatus(message){$(localSourcePanel==="graphic-wording"?"graphic-wording-status":localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
+ function finishStatus(message){$(localSourcePanel==="engraving"?"engraving-status":localSourcePanel==="graphic-wording"?"graphic-wording-status":localSourcePanel==="geometry"?"geometry-study-status":localSourcePanel==="linework"?"line-status":localSourcePanel==="pixel"?"pixel-status":"whole-status").textContent=message;status(message);}
  function syncLineExports(){const ok=!!localCandidate&&localSourcePanel==="linework"&&JSON.stringify(state)===localBase;$("line-export-svg").disabled=!ok;$("line-export-png").disabled=!ok;if($("line-export-role"))$("line-export-role").disabled=!ok;if($("line-export-role-png"))$("line-export-role-png").disabled=!ok;}
  function showLocalFinish(next,base,panel,message){
   if(JSON.stringify(state)!==base)throw Error("Canvas changed while preparing the study. Preview again.");
   localCandidate=next;localBase=base;localSourcePanel=panel;reviewKind="local";syncCandidateGallery();$("review-board").classList.toggle("linework-review",panel==="linework");syncLineExports();
-  document.querySelector(".review-toolbar>strong").textContent=panel==="graphic-wording"?"Card wording revision":panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
+  document.querySelector(".review-toolbar>strong").textContent=panel==="engraving"?"Contour engraving":panel==="graphic-wording"?"Card wording revision":panel==="geometry"?"Geometry study":panel==="linework"?"Linework study":panel==="pixel"?"Pixel study":"Material study";
   $("review-refine").hidden=true;$("review-trace").hidden=true;syncAuditExports();$("review-apply").disabled=false;$("review-discard").disabled=false;
   $("review-before").replaceChildren(reviewClone(state,"local-before-"));
   $("review-after").replaceChildren(reviewClone(next,"local-after-"));
   $("viewport").hidden=true;$("review-board").hidden=false;setReviewView(window.innerWidth<=760?"candidate":"compare");
-  finishStatus(message+(panel==="graphic-wording"?" · Apply to revise this block in the current document, or discard.":" · Apply to create an editable study, or discard."));
+  finishStatus(message+(panel==="engraving"?" · Apply editable detail in one undoable edit, or discard.":panel==="graphic-wording"?" · Apply to revise this block in the current document, or discard.":" · Apply to create an editable study, or discard."));
  }
  function discardLocalFinish(){
   localCandidate=null;localBase=null;syncLineExports();closeReview();$("review-before").replaceChildren();$("review-after").replaceChildren();
@@ -1916,6 +1918,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function applyLocalFinish(){
   if(!localCandidate||JSON.stringify(state)!==localBase){discardLocalFinish();return finishStatus("Study is stale. Preview the current artwork again.");}
   const next=localCandidate;
+  if(localSourcePanel==="engraving"){
+   try{if(engravingLocks!==layerLocks())throw Error("Layer locks changed. Preview the current selection again.");assertLayerLocks(state,next);commit(next,selected);localCandidate=null;localBase=null;syncLineExports();closeReview();finishStatus("Editable contour detail applied. Undo restores the original artwork.");}
+   catch(e){finishStatus(e.message);}return;
+  }
   if(localSourcePanel==="graphic-wording"){
    try{assertLayerLocks(state,next);commit(next,null);localCandidate=null;localBase=null;syncLineExports();closeReview();finishStatus("Wording revised in the current project. Undo restores the original block. Load current card before another revision.");}
    catch(e){finishStatus("Wording not applied: "+e.message);}
@@ -3866,6 +3872,40 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){msg(e.message);status(e.message);}finally{localBusy=false;$("planar-preview").disabled=false;}};
  }
 
+ // Reviewed engraving detail uses actual connected source fill geometry.
+ let engravingLocks=null;
+ $("engraving-style").onchange=()=>{$("engraving-bend-field").hidden=$("engraving-style").value!=="flow";$("engraving-seed-field").hidden=$("engraving-style").value!=="stipple";};
+ $("engraving-preview").onclick=()=>{
+  if(localBusy||directorBusy)return;localBusy=true;const button=$("engraving-preview");button.disabled=true;let host=null;
+  try{
+   const base=structuredClone(state),key=JSON.stringify(state),svg=parse(base.svg),ids=currentObjectIds();
+   if(!ids.length||ids.length>12)throw Error("Select 1–12 visible filled vector components.");
+   engravingLocks=layerLocks();const registry=logicalRegistry(svg),refs=logicalReferenceIndex(registry),groups=registry.groups.map(g=>({...g,parentId:g.parentId??null})),pending=[];
+   const stroke=$("engraving-color").value,settings={angle:$("engraving-angle").valueAsNumber,spacing:$("engraving-spacing").valueAsNumber,width:$("engraving-width").valueAsNumber,style:$("engraving-style").value,bend:$("engraving-style").value==="flow"?$("engraving-bend").valueAsNumber/100:.35,seed:$("engraving-style").value==="stipple"?$("engraving-seed").valueAsNumber:42};
+   host=node("svg",{width:1,height:1});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";host.append(svg);document.body.append(host);
+   const selectedNodes=ids.map(id=>lookup(svg,id)),measured=measureSemanticSources(svg,selectedNodes.filter(Boolean)).records,byId=new Map(measured.map(r=>[r.id,r]));
+   const root=svg.getScreenCTM(),owned=new Set([...svg.querySelectorAll("[data-vf-owner]")].map(e=>e.getAttribute("data-vf-owner")));let probes=0,total=0;
+   for(const el of selectedNodes){
+    if(!el||!regions(svg).includes(el)||!["path","rect","circle","ellipse","polygon"].includes(el.localName)||!byId.has(el.id)||owned.has(el.id)||base.effects[el.id]||lockChain(el,svg).some(n=>isLayerLocked(n.id)||n.hasAttribute("mask")||n.hasAttribute("clip-path")||n.hasAttribute("filter")||n.hasAttribute("data-vf-owner")||n.hasAttribute("data-vf-sculpt")||["opacity","fill-opacity"].some(k=>n.hasAttribute(k)&&Number(n.getAttribute(k))!==1)))throw Error("Choose visible, unlocked, unmasked native fill components without baked effects.");
+    const raw=byId.get(el.id).fill,gradient=readSemanticGradient(svg,raw);if(!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(raw||"")&&(!gradient||gradient.stops.some(s=>Number(s.opacity)!==1)))throw Error("Choose a solid or opaque local-gradient fill.");
+    const matrix=el.getScreenCTM().inverse().multiply(root),q=svg.createSVGPoint(),contains=(x,y)=>{q.x=matrix.a*x+matrix.c*y+matrix.e;q.y=matrix.b*x+matrix.d*y+matrix.f;return el.isPointInFill(q);};
+    const plan=planContourEngraving({...settings,bounds:byId.get(el.id).bounds,contains});probes+=plan.probes;if(probes>180000)throw Error("Selection exceeds the engraving budget. Choose fewer components or increase spacing.");
+    if(!plan.markCount)continue;total+=plan.markCount;if(total>700)throw Error("Too much detail in this selection. Increase spacing.");
+    const parent=semanticParentMatrix(el,svg);if(!parent)throw Error("Unsupported parent coordinate system.");pending.push({el,plan,transform:svgMatrix(inverse(parent)),owner:refs.owner(el.id)?.object.id??null});
+   }
+   if(!pending.length)throw Error("No room for detail at these settings; reduce spacing or line width.");
+   host.remove();host=null;
+   for(const {el,plan,transform,owner} of pending){
+    const id=uid(),detail=node("path",{id,d:plan.d,...(plan.paintMode==="fill"?{fill:stroke,stroke:"none"}:{fill:"none",stroke,"stroke-width":plan.width,"stroke-linecap":"round"}),transform,"data-vf-label":(label(el)+" / engraving").slice(0,80),"data-vf-art-role":"detail"});
+    el.after(detail);let parent=owner;
+    if(!parent){parent="soi-"+uid().slice(3);groups.push({id:parent,parentId:null,name:label(el).slice(0,80),kind:"other",members:[el.id]});}
+    groups.push({id:"soi-"+uid().slice(3),parentId:parent,name:(label(el)+" engraving").slice(0,80),kind:"ornament",members:[id]});
+   }
+   writeLogicalRegistry(svg,{version:2,groups});const next={...base,svg:serial(parse(serial(svg)))};assertLayerLocks(state,next);if(!documentBudget(next).local)throw Error("Contour detail exceeds the local artwork budget.");
+   showLocalFinish(next,key,"engraving",total+" measured interior marks · "+pending.length+" editable detail layers · original source geometry retained");
+  }catch(e){$("engraving-status").textContent=e.message;status(e.message);}finally{host?.remove();localBusy=false;button.disabled=false;}
+ };
+
  // Geometry studies use a bounded alpha sampling grid and reconstruct editable paths.
  // Source geometry, material effects and project history remain unchanged until approval.
  if($("geometry-study-preview")){
@@ -3967,9 +4007,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  bindFile("palette-import-json",async f=>{if(f.size>100000)throw Error("Palette JSON exceeds 100 KB.");const p=JSON.parse(await f.text());if(!Array.isArray(p.colors))throw Error("Expected a colors array.");const colors=paletteText(p.colors.join(", "));$("palette-custom").value=colors.join(", ");if(/^#[0-9a-f]{6}$/i.test(p.base||""))$("ramp-base").value=p.base;const c=p.curve||{};for(const [id,k,mult] of [["curve-stops","stops",1],["curve-shadow","shadow",100],["curve-light","light",100],["ramp-shift","shift",1],["curve-highlight-shift","highlightShift",1],["ramp-chroma","chroma",100],["curve-shape","shape",100],["curve-shadow-chroma","shadowChroma",100],["curve-light-chroma","lightChroma",100]])if(Number.isFinite(c[k]))$(id).value=c[k]*mult;if(Number.isFinite(p.angle))$("curve-angle").value=p.angle;if(["linear","radial"].includes(p.type))$("curve-type").value=p.type;renderCustomPalette();showRamp();status("Palette and compatible curve settings imported.");});
  refreshColorLibrary();
  renderCustomPalette();showRamp();
- installPigmentInventory({panel:document.querySelector('[data-panel="color"]'),getPalette:()=>paletteText($("palette-custom").value),extractArtwork:async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,320);if(JSON.stringify(state)!==JSON.stringify(base))throw Error("Artwork changed during sampling; try again.");return extractPalette(sample.rgba,Number($("palette-count").value));},applySwatch:hex=>{
+ pigmentUI=installPigmentInventory({projectChanged:()=>settingsChanged({target:{id:"pigment-project-state"}}),panel:document.querySelector('[data-panel="color"]'),getPalette:()=>paletteText($("palette-custom").value),extractArtwork:async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,320);if(JSON.stringify(state)!==JSON.stringify(base))throw Error("Artwork changed during sampling; try again.");return extractPalette(sample.rgba,Number($("palette-count").value));},applySwatch:hex=>{
   const svg=parse(state.svg),el=lookup(svg,selected);
-  if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
+  if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||lockChain(el,svg).some(n=>isLayerLocked(n.id))||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
   el.setAttribute("fill",hex);commit({...state,svg:serial(parse(serial(svg)))},selected);status("Selected vector fill updated from pigment inventory. Other artwork unchanged.");
  },editablePalette:()=>{
   const svg=parse(state.svg),ids=[],colors=[];

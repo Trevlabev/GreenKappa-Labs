@@ -62,3 +62,27 @@ test("the example can use a selected outline as the base without changing any ot
  assert.deepEqual(operand,{d:"M0 0 H20 V40 H0 Z",matrix:[2,0,0,1,3,4]});
  assert.throws(()=>adapter.assemblyFromOutline({...operand,d:"M0 0 C2 2 4 4 4 0 L0 4 Z"},{width:.55,depth:.06}),RangeError);
 });
+
+test('rounded artwork parts retain centers, independent thickness and watertight volume',async()=>{
+ const {assemblyFromArtwork,compileAssemblyStudy}=await import('../procedural-assembly.mjs');
+ const {evaluateFramedJSON}=await import('../frames.mjs');
+ const parts=[{id:'body',outline:{d:'M0 0 L80 0 L80 65 L0 65 Z',matrix:[1,0,0,1,0,0]},material:[.2,.3,.5,1]},{id:'eye',parentId:'body',outline:{d:'M85 20 L105 20 L105 40 L85 40 Z',matrix:[1,0,0,1,0,0]},material:[.7,.2,.4,1]}];
+ const text=assemblyFromArtwork(parts,{width:.5,depth:.14,rounded:true}),recipe=JSON.parse(text),a=evaluateFramedJSON(text);
+ assert.equal(recipe.parts[1].parent,'body');assert.ok(recipe.parts[0].recipe.parameters.depth>recipe.parts[1].recipe.parameters.depth);
+ for(const n of a.nodes){assert.equal(n.asset.provenance,'symmetrically-rounded-from-artist-selected-silhouette');assert.ok(n.asset.report.valid);assert.equal(n.asset.report.boundaryEdgeCount,0);}
+ assert.ok(Math.abs((a.nodes[1].worldTranslation[0]-a.nodes[0].worldTranslation[0])-55*.5/105)<1e-8);
+ assert.ok(Math.abs(a.nodes[1].worldTranslation[1]-a.nodes[0].worldTranslation[1]-.14*.16)<1e-8);
+ const glb=compileAssemblyStudy(text).glb;assert.equal(new TextDecoder().decode(glb.slice(0,4)),'glTF');
+});
+
+test('transparent image region proposals preserve separate colors and refuse opaque photos',async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork,compileAssemblyStudy}=await import('../procedural-assembly.mjs');
+ const w=80,h=80,rgba=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(((x-22)/15)**2+((y-40)/25)**2<1)rgba.set([68,141,120,255],4*(y*w+x));
+  else if(((x-58)/14)**2+((y-40)/25)**2<1)rgba.set([180,116,54,255],4*(y*w+x));
+ }
+ const {proposals}=rasterVolumeProposals({rgba,w,h});assert.equal(proposals.length,2);assert.notEqual(proposals[0].hex,proposals[1].hex);
+ const built=compileAssemblyStudy(assemblyFromArtwork(proposals,{width:.5,depth:.15,rounded:true}));assert.equal(built.asset.report.partCount,2);
+ for(let i=3;i<rgba.length;i+=4)rgba[i]=255;assert.throws(()=>rasterVolumeProposals({rgba,w,h}),/Isolate the subject/);
+});

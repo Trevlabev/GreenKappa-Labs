@@ -15,3 +15,14 @@ test("continuous bands preserve bounds, adapt detail, and react to light without
  const wear=continuousContourPlan(bounds,{...o,mode:"wear"});assert.notDeepEqual(wear,continuousContourPlan(bounds,{...o,mode:"wear",seed:43}));assert.ok(wear.bands.every(b=>b.dash.every(d=>d>0)));
  const saved=parseMaterialRecipe(materialRecipe("Smooth bevel",surfaceSettings({recipe:"metal",formDetail:o})));assert.equal(saved.effect.formDetail.engine,"continuous");assert.equal(saved.effect.formDetail.quality,5);
 });
+
+test("contour engraving preserves gaps, is deterministic and refuses excessive sampling",async()=>{
+ const {planContourEngraving}=await import("../contour-material.mjs"),assert=(await import("node:assert/strict")).default;
+ const bounds={x:0,y:0,width:100,height:100},contains=(x,y)=>x>=0&&x<=100&&y>=0&&y<=100&&!(x>35&&x<65&&y>35&&y<65);
+ const settings={bounds,contains,angle:0,width:1,spacing:8,style:"even"},a=planContourEngraving(settings);
+ assert.ok(a.segments.length>10);assert.deepEqual(a,planContourEngraving(settings));assert.ok(a.segments.some(([p,q])=>p[1]>35&&p[1]<65&&q[0]<35));assert.ok(a.segments.some(([p,q])=>p[1]>35&&p[1]<65&&p[0]>65));
+ for(const [p,q] of a.segments)for(let i=0;i<=20;i++)assert.ok(contains(p[0]+(q[0]-p[0])*i/20,p[1]+(q[1]-p[1])*i/20));
+ const cross=planContourEngraving({...settings,style:"cross"});assert.ok(cross.segments.length>0);const flow=planContourEngraving({...settings,style:"flow",bend:.6});assert.ok(flow.curves.some(Boolean));assert.match(flow.d,/ Q/);const stipple=planContourEngraving({...settings,style:"stipple",seed:37,width:3});assert.ok(stipple.dots.length>20);assert.match(stipple.d,/ A/);assert.deepEqual(stipple,planContourEngraving({...settings,style:"stipple",seed:37,width:3}));assert.notDeepEqual(stipple.dots,planContourEngraving({...settings,style:"stipple",seed:38,width:3}).dots);for(const dot of stipple.dots)assert.ok(contains(dot.x,dot.y));
+ assert.throws(()=>planContourEngraving({...settings,bounds:{x:0,y:0,width:4000,height:4000},spacing:1,width:.3}),/lines|budget/);
+ assert.throws(()=>planContourEngraving({...settings,width:8}),/line width/);
+});

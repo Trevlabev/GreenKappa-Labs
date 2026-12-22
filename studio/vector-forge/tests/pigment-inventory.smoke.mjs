@@ -1,6 +1,6 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
+import {readFile,writeFile} from "node:fs/promises";
 const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
 try{
  const context=await browser.newContext({viewport:{width:1366,height:900},acceptDownloads:true});
@@ -45,5 +45,17 @@ try{
  await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await at('#stage path[fill="#557a60"]').first().waitFor({state:"attached"});await open();
  await at("#pigment-status").filter({hasText:"2 owned of 3"}).waitFor();
  await at("#pigment-match-artwork").click();await at("#pigment-matches").filter({hasText:"Forest"}).waitFor();
+
+ await at("#pigment-load-eternal").click();await at("#pigment-status").filter({hasText:"Manufacturer reference catalog loaded"}).waitFor();
+ await at("#pigment-select").selectOption({label:"Eternal Ink · Bright Orange"});await at("#pigment-toggle-owned").click();await at("#pigment-status").filter({hasText:"3 owned of 299"}).waitFor();
+ await at("#pigment-mix-a").selectOption({label:"Eternal Ink · Bright Orange · owned"});await at("#pigment-mix-b").selectOption({label:"Synthetic fixture · Forest · owned"});await at("#pigment-mix-ratio").fill("35");await at("#pigment-recipe-name").fill("Moth amber study");await at("#pigment-save-recipe").click();await at("#pigment-project-references").filter({hasText:"Moth amber study"}).waitFor();
+ await at("#pigment-project-skin").fill("#90654d");await at("#pigment-project-opacity").fill("65");await at("#pigment-project-references").filter({hasText:"digital skin preview"}).waitFor();
+ const refDownload=page.waitForEvent("download");await at("#pigment-export-reference").click();const sheet=await readFile(await(await refDownload).path(),"utf8");assert.ok(sheet.includes("Moth amber study")&&sheet.includes("digital weights")&&sheet.includes("#90654d"));
+ if(process.env.INKLITH_EVIDENCE_DIR){await at("#pigment-project-references").screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/pigment-project-reference.png"});await writeFile(process.env.INKLITH_EVIDENCE_DIR+"/pigment-reference-sheet.svg",sheet);}
+ await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await open();await at("#pigment-project-references").filter({hasText:"Moth amber study"}).waitFor();assert.equal(await at("#pigment-project-skin").inputValue(),"#90654d");
+ const cp=page.waitForEvent("download");await at("#export-complete").evaluate(e=>e.click());const doc=JSON.parse(await readFile(await(await cp).path(),"utf8"));assert.equal(doc.settings.pigments.recipes[0].name,"Moth amber study");
+ const zipPending=page.waitForEvent("download");await at("#export-studio-archive").evaluate(e=>e.click());const zipBytes=await readFile(await(await zipPending).path());
+ const fresh=await browser.newContext({viewport:{width:1366,height:900}}),freshPage=await fresh.newPage();freshPage.on("dialog",d=>d.accept());await freshPage.route("**/api/**",r=>r.fulfill({json:{}}));await freshPage.goto("http://127.0.0.1:8765/index.html?experience=0");await freshPage.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await freshPage.locator("#import-complete").setInputFiles({name:"pigment-project.inklith.zip",mimeType:"application/zip",buffer:zipBytes});await freshPage.locator("#stage path[fill='#557a60']").first().waitFor({state:"attached"});await freshPage.locator('.workspaces button[data-workspace="color"]').click();if(!await freshPage.locator("#pigment-inventory").evaluate(e=>e.open))await freshPage.locator("#pigment-inventory > summary").click();await freshPage.locator("#pigment-project-references").filter({hasText:"Moth amber study"}).waitFor();await fresh.close();
+ console.log("Manufacturer references, owned toggle, named digital blend, skin display approximation, export, local and cross-profile project recovery PASS");
  assert.deepEqual(errors,[]);console.log("Botanical moth: rendered palette extraction, catalog and ownership, color comparison, exact inventory export and browser reopen PASS");
 }finally{await browser.close();}

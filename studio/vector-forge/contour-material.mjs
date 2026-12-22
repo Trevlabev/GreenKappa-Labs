@@ -65,3 +65,62 @@ export function continuousContourPlan(bounds,raw,angle=315,intensity=1,rig=null)
  }
  return {axis,stops,bands,transform:"scale("+round(1/w)+" "+round(1/h)+") translate("+round(-x)+" "+round(-y)+")"};
 }
+
+// Artist-directed engraving that follows an arbitrary measured fill, not a
+// template. The caller supplies independent geometry membership; no opacity,
+// hidden-side or object identity is inferred.
+export function planContourEngraving({bounds,contains,angle=35,spacing=8,width=1.2,style="shadow",bend=.35,seed=42}={}){
+ const b=bounds||{},valid=[b.x,b.y,b.width,b.height,angle,spacing,width].every(Number.isFinite);
+ if(!valid||b.width<=0||b.height<=0||Math.max(Math.abs(b.x),Math.abs(b.y),b.width,b.height)>100000||typeof contains!=="function"||Math.abs(angle)>180||spacing<1||spacing>100||width<.15||width>Math.min(12,spacing*.6)||!["even","shadow","cross","flow","stipple"].includes(style)||!Number.isFinite(bend)||Math.abs(bend)>1||!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error("Choose a measurable contour, spacing 1–100, line width .15–12 and a valid direction.");
+ const margin=Math.max(width*1.5,spacing*.22),step=Math.max(.3,Math.min(spacing*.18,width*.75)),segments=[],curves=[];let probes=0;
+ const safe=(x,y,ux,uy,vx,vy)=>{
+  if(++probes>65000)throw Error("Engraving sample budget exceeded. Increase spacing or choose a smaller component.");
+  return [[0,0],[ux*margin,uy*margin],[-ux*margin,-uy*margin],[vx*margin,vy*margin],[-vx*margin,-vy*margin],
+   [(ux+vx)*margin*.707,(uy+vy)*margin*.707],[(ux-vx)*margin*.707,(uy-vy)*margin*.707],[(-ux+vx)*margin*.707,(-uy+vy)*margin*.707],[(-ux-vx)*margin*.707,(-uy-vy)*margin*.707]].every(([dx,dy])=>contains(x+dx,y+dy));
+ };
+ if(style==="stipple"){
+  const nx=Math.ceil(b.width/spacing),ny=Math.ceil(b.height/spacing);if(nx*ny>16000)throw Error("Stipple grid exceeds budget; increase spacing.");
+  const a=angle*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux,dots=[];
+  const v=[b.x*vx+b.y*vy,(b.x+b.width)*vx+b.y*vy,b.x*vx+(b.y+b.height)*vy,(b.x+b.width)*vx+(b.y+b.height)*vy],low=Math.min(...v),span=Math.max(...v)-low;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const k=j*nx+i,x=b.x+(i+.5+(random(k*3,seed)-.5)*.42)*spacing,y=b.y+(j+.5+(random(k*3+1,seed)-.5)*.42)*spacing,shade=(x*vx+y*vy-low)/span;
+   if(random(k*3+2,seed)>.20+.72*clamp(shade)||!safe(x,y,ux,uy,vx,vy))continue;
+   if(dots.length>=512)throw Error("Too many stipple dots; increase spacing.");
+   const r=Number((width*.5*(.40+.6*clamp(shade))).toFixed(4));dots.push({x:Number(x.toFixed(4)),y:Number(y.toFixed(4)),r});
+  }
+  const d=dots.map(({x,y,r})=>"M"+(x+r).toFixed(4)+" "+y+" A"+r+" "+r+" 0 1 0 "+(x-r).toFixed(4)+" "+y+" A"+r+" "+r+" 0 1 0 "+(x+r).toFixed(4)+" "+y+" Z").join(" ");
+  return {segments:[],curves:[],dots,d,width,margin,probes,style,markCount:dots.length,paintMode:"fill"};
+ }
+ const pass=(degrees,shadeStart)=>{
+  const a=degrees*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a),vx=-uy,vy=ux;
+  const points=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],U=points.map(([x,y])=>x*ux+y*uy),V=points.map(([x,y])=>x*vx+y*vy);
+  const lo=Math.min(...U),hi=Math.max(...U),vl=Math.min(...V),vh=Math.max(...V),start=vl+(vh-vl)*shadeStart;
+  if((vh-start)/spacing>180)throw Error("Too many engraving lines. Increase spacing.");
+  for(let v=start+spacing*.5;v<vh;v+=spacing){
+   let begin=null,last=null;
+   for(let u=lo;u<=hi+step*.1;u+=step){const x=u*ux+v*vx,y=u*uy+v*vy;
+    if(safe(x,y,ux,uy,vx,vy)){if(begin===null)begin=u;last=u;}
+    else if(begin!==null){emit(begin,last,v,ux,uy,vx,vy);begin=last=null;}
+   }
+   if(begin!==null)emit(begin,last,v,ux,uy,vx,vy);
+  }
+ };
+ function emit(a,b,v,ux,uy,vx,vy){
+  a+=step*.5;b-=step*.5;if(b-a<Math.max(width*3,spacing*.55))return;
+  if(segments.length>=512)throw Error("Too many engraving segments; increase spacing.");
+  const xy=u=>[Number((u*ux+v*vx).toFixed(4)),Number((u*uy+v*vy).toFixed(4))],start=xy(a),end=xy(b);let control=null;
+  if(style==="flow"&&bend){
+   // Try a smooth quadratic curve; reduce bend if sampled interior clearance
+   // fails. Straight segments remain a safe fallback, not guessed geometry.
+   for(const ratio of [1,.5,.25]){
+    const mid=xy((a+b)/2),amount=(b-a)*.28*bend*ratio,c=[Number((mid[0]+vx*amount).toFixed(4)),Number((mid[1]+vy*amount).toFixed(4))],n=Math.max(4,Math.ceil((b-a+Math.abs(amount))/step));
+    let ok=true;for(let i=1;i<n;i++){const t=i/n,k=1-t,x=k*k*start[0]+2*k*t*c[0]+t*t*end[0],y=k*k*start[1]+2*k*t*c[1]+t*t*end[1];if(!safe(x,y,ux,uy,vx,vy)){ok=false;break;}}
+    if(ok){control=c;break;}
+   }
+  }
+  segments.push([start,end]);curves.push(control);
+ }
+ pass(angle,style==="even"?0:style==="cross"?.18:style==="flow"?.28:.45);if(style==="cross")pass(angle+65,.58);
+ const d=segments.map(([a,b],i)=>"M"+a.join(" ")+(curves[i]?" Q"+curves[i].join(" ")+" ":" L")+b.join(" ")).join(" ");
+ return {segments,curves,d,width,margin,probes,style,markCount:segments.length,paintMode:"stroke"};
+}

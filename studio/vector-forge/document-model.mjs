@@ -1,4 +1,5 @@
 // Canonical local project envelope. SVG/remote contracts remain version 1.
+import {normalizePigmentProject} from "./pigment-inventory.mjs";
 import {validateSurfaceLayout} from "./anatomy-uv.mjs";
 export const DOCUMENT_FORMAT="inklith.document",DOCUMENT_VERSION=2,MAX_DOCUMENT_BYTES=21500000;
 export const ASSET_FIELDS=["asset-color-palette","asset-pixel-palette","asset-pixel-dither","asset-pen-tip","asset-pen-grain","asset-material-normal","asset-material-roughness"];
@@ -11,7 +12,7 @@ const color=(v,d)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:d;
 export function normalizeSettings(raw){
  const s=obj(raw)?raw:{},p=obj(s.production)?s.production:{},a=obj(s.appearance)?s.appearance:{},t=obj(s.tools)?s.tools:{},d=DEFAULT_SETTINGS.production,refs={};
  for(const key of ASSET_FIELDS){const id=s.assets?.[key];if(typeof id==="string"&&id.length<=160&&/^[a-zA-Z0-9_.:/-]+$/.test(id))refs[key]=id;}
- return {production:{unit:pick(p.unit,["in","mm"],d.unit),sizeMM:num(p.sizeMM,10,1200,d.sizeMM),overlapMM:num(p.overlapMM,0,30,d.overlapMM),gapMM:num(p.gapMM,.05,20,d.gapMM),strokeMM:num(p.strokeMM,.05,20,d.strokeMM),paper:pick(p.paper,["letter","a4"],d.paper),kind:pick(p.kind,["color","stencil","black","tones","gray"],d.kind),mirror:bool(p.mirror,d.mirror),dark:num(p.dark,0,255,d.dark),resolution:pick(p.resolution,[512,768],d.resolution),map:pick(p.map,["black","tones","gray","color-mask"],d.map),color:color(p.color,d.color),tolerance:num(p.tolerance,0,441,d.tolerance),exportEdge:pick(p.exportEdge,[1500,3000,4500],d.exportEdge)},appearance:{background:pick(a.background,["white","transparent","skin","dark"],"white"),gray:bool(a.gray,false),effects:bool(a.effects,true),material:pick(a.material,["skin","clay"],"skin"),detail:num(a.detail,0,100,45)},assets:refs,tools:{materialStrength:num(t.materialStrength,0,65,20),lightAngle:num(t.lightAngle,0,360,315),ditherStrength:num(t.ditherStrength,0,48,18)}};
+ return {...(s.pigments?{pigments:normalizePigmentProject(s.pigments)}:{}),production:{unit:pick(p.unit,["in","mm"],d.unit),sizeMM:num(p.sizeMM,10,1200,d.sizeMM),overlapMM:num(p.overlapMM,0,30,d.overlapMM),gapMM:num(p.gapMM,.05,20,d.gapMM),strokeMM:num(p.strokeMM,.05,20,d.strokeMM),paper:pick(p.paper,["letter","a4"],d.paper),kind:pick(p.kind,["color","stencil","black","tones","gray"],d.kind),mirror:bool(p.mirror,d.mirror),dark:num(p.dark,0,255,d.dark),resolution:pick(p.resolution,[512,768],d.resolution),map:pick(p.map,["black","tones","gray","color-mask"],d.map),color:color(p.color,d.color),tolerance:num(p.tolerance,0,441,d.tolerance),exportEdge:pick(p.exportEdge,[1500,3000,4500],d.exportEdge)},appearance:{background:pick(a.background,["white","transparent","skin","dark"],"white"),gray:bool(a.gray,false),effects:bool(a.effects,true),material:pick(a.material,["skin","clay"],"skin"),detail:num(a.detail,0,100,45)},assets:refs,tools:{materialStrength:num(t.materialStrength,0,65,20),lightAngle:num(t.lightAngle,0,360,315),ditherStrength:num(t.ditherStrength,0,48,18)}};
 }
 export function makeDocument(project,extras={}){
  if(!obj(project)||project.version!==1||typeof project.id!=="string"||!/^vf-[\w-]{1,100}$/.test(project.id)||typeof project.svg!=="string"||project.svg.length>3000000||typeof project.name!=="string"||!obj(project.effects))throw Error("Invalid artwork document");
@@ -62,5 +63,5 @@ export const SETTING_KEYS=Object.freeze({
 });
 export function mergeSettingChanges(saved,pending,changed){
  const result=normalizeSettings(saved),next=normalizeSettings(pending);
- for(const id of changed){const key=SETTING_KEYS[id];if(!key)continue;const [group,field]=key;if(Object.hasOwn(next[group],field))result[group][field]=next[group][field];else delete result[group][field];}return normalizeSettings(result);
+ for(const id of changed){if(id==="pigment-project-state"){if(next.pigments)result.pigments=next.pigments;else delete result.pigments;continue;}const key=SETTING_KEYS[id];if(!key)continue;const [group,field]=key;if(Object.hasOwn(next[group],field))result[group][field]=next[group][field];else delete result[group][field];}return normalizeSettings(result);
 }

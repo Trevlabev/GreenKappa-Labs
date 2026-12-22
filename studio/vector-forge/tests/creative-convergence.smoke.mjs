@@ -80,3 +80,5 @@ try{
  await cap("working-selection-and-history-restored");
  assert.deepEqual(errors,[]);console.log("Four editable subjects, multi-shell contour review, watertight symmetric amphora volume and source edit, cervical placement UV, exact-ID reusable rig across changed artwork PASS.");
 }finally{await browser.close();}
+
+await import("./contour-engraving.smoke.mjs");

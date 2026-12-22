@@ -14,16 +14,17 @@ export function readPigmentCatalog(input){
   const id=pigmentKey(brand,name);
   if(seen.has(id))throw Error("Duplicate pigment: "+brand+" / "+name);
   seen.add(id);
-  return {id,brand,name,hex:row.hex.toLowerCase(),...(row.owned===undefined?{}:{owned:row.owned})};
+  const metadata={};for(const k of ["reference","source"])if(row[k]!==undefined){if(typeof row[k]!=="string"||row[k].length>160||/[\u0000-\u001f]/.test(row[k]))throw Error("Invalid catalog reference metadata.");metadata[k]=row[k];}
+  return {id,brand,name,hex:row.hex.toLowerCase(),...metadata,...(row.owned===undefined?{}:{owned:row.owned})};
  });
 }
 export function mergePigmentCatalog(current,imported){
  const map=new Map(current.map(x=>[x.id,x]));
- for(const row of imported){const old=map.get(row.id);map.set(row.id,{...row,owned:row.owned??old?.owned??false});}
+ for(const row of imported){const old=map.get(row.id);map.set(row.id,{...old,...row,owned:row.owned??old?.owned??false});}
  if(map.size>PIGMENT_LIMIT)throw Error("Inventory exceeds 512 pigments.");
  return [...map.values()];
 }
-export const pigmentEnvelope=rows=>({version:1,inks:rows.map(({brand,name,hex,owned})=>({brand,name,hex,owned:owned===true}))});
+export const pigmentEnvelope=rows=>({version:1,inks:rows.map(({brand,name,hex,owned,reference,source})=>({brand,name,hex,owned:owned===true,...(reference?{reference}:{}),...(source?{source}:{})}))});
 const lab=hex=>{const p=hexToOklch(hex),h=p.h*Math.PI/180;return [p.l,p.c*Math.cos(h),p.c*Math.sin(h)];};
 const distance=(x,y)=>Math.hypot(...x.map((v,i)=>v-y[i]));
 export function rankPigments(palette,rows,{ownedOnly=true}={}){
@@ -74,4 +75,29 @@ export function planOwnedPalette(palette,rows){
  }
  const selected=new Array(n);for(let j=1;j<=m;j++)if(p[j])selected[p[j]-1]=j-1;
  return targets.map((target,i)=>({target,pigment:pool[selected[i]],distance:cost[i][selected[i]]}));
+}
+
+// Project-local immutable snapshots. Inventory updates must not silently change
+// a saved digital recipe, palette, or reference sheet.
+export function normalizePigmentProject(raw){
+ const empty={version:1,recipes:[],palette:[],skin:"#bb8b72",opacity:75,selected:null};
+ if(!raw||raw.version!==1)return empty;
+ const snapshot=v=>{try{return readPigmentCatalog({version:1,inks:[v]})[0]}catch{return null}};
+ const recipes=[];
+ for(const row of Array.isArray(raw.recipes)?raw.recipes.slice(0,48):[]){
+  const a=snapshot(row?.a),b=snapshot(row?.b),name=typeof row?.name==="string"?row.name.trim().slice(0,80):"",weight=row?.weight;
+  if(a&&b&&name&&Number.isInteger(weight)&&weight>=0&&weight<=100)recipes.push({name,a,b,weight});
+ }
+ const palette=[];
+ for(const row of Array.isArray(raw.palette)?raw.palette.slice(0,32):[]){const pigment=snapshot(row?.pigment);if(pigment&&validHex(row.target))palette.push({target:row.target,pigment});}
+ return {version:1,recipes,palette,skin:validHex(raw.skin)?raw.skin:empty.skin,opacity:Number.isInteger(raw.opacity)&&raw.opacity>=0&&raw.opacity<=100?raw.opacity:empty.opacity,selected:snapshot(raw.selected)};
+}
+export function digitalSkinPreview(hex,skin,opacity){
+ return comparePigmentPair(skin,hex,opacity/100);
+}
+export function pigmentReferenceSheet(raw){
+ const p=normalizePigmentProject(raw),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const rows=[...p.palette.map(x=>({name:x.pigment.brand+" · "+x.pigment.name,hex:x.pigment.hex,note:"Artwork "+x.target+" · "+(x.pigment.reference||"custom reference")})),...p.recipes.map(x=>({name:x.name,hex:comparePigmentPair(x.a.hex,x.b.hex,x.weight/100),note:x.a.name+" "+(100-x.weight)+"% / "+x.b.name+" "+x.weight+"% (digital weights)"})),...(p.selected?[{name:p.selected.brand+" · "+p.selected.name,hex:p.selected.hex,note:p.selected.reference||"selected reference"}]:[])];
+ const h=120+rows.length*55;
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="'+h+'" viewBox="0 0 960 '+h+'"><rect width="100%" height="100%" fill="#fff"/><g font-family="sans-serif" fill="#202120"><text x="24" y="34" font-size="22">INKLITH · Pigment reference</text><text x="24" y="60" font-size="14">Display colors and digital blends only. Not physical ink ratios or healed tattoo predictions.</text><text x="24" y="83" font-size="13">Reference / digital skin preview ('+esc(p.skin)+', '+p.opacity+'% display weight)</text>'+rows.map((r,i)=>{const y=100+i*55;return '<rect x="24" y="'+y+'" width="42" height="42" fill="'+r.hex+'"/><rect x="73" y="'+y+'" width="42" height="42" fill="'+digitalSkinPreview(r.hex,p.skin,p.opacity)+'"/><text x="130" y="'+(y+15)+'" font-size="16">'+esc(r.name)+'</text><text x="130" y="'+(y+35)+'" font-size="12">'+esc(r.hex+' · '+r.note)+'</text>';}).join("")+'</g></svg>';
 }

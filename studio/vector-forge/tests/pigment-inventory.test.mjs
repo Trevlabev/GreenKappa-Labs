@@ -28,3 +28,14 @@ test('experimental comparison suggests only owned pairs and reports digital dist
  assert.equal(result.hex,'#bcbcbc');assert.equal(result.fraction,.5);assert.equal(result.distance,0);assert.ok(result.a.owned&&result.b.owned);
  assert.equal(suggestPigmentPair('#bcbcbc',rows.slice(0,1)),null);
 });
+
+test('manufacturer digital references, snapshots and reference sheet preserve provenance and ownership',async()=>{
+ const {ETERNAL_REFERENCE}=await import('../eternal-ink-reference.mjs');
+ const {normalizePigmentProject,pigmentReferenceSheet,digitalSkinPreview,pigmentEnvelope}=await import('../pigment-inventory.mjs');
+ const rows=readPigmentCatalog(ETERNAL_REFERENCE);assert.equal(rows.length,296);assert.ok(rows.every(r=>r.source.includes('display approximation')&&r.reference&&r.owned===undefined));
+ const initial=mergePigmentCatalog([],rows),a=initial.find(r=>r.name==='Bright Orange'),b=initial.find(r=>r.name==='Baby Blue');assert.ok(a&&b&&a.hex!==b.hex);
+ const project=normalizePigmentProject({version:1,selected:a,recipes:[{name:'<warm & cool>',a,b,weight:40}],palette:[{target:'#abcdef',pigment:b}],skin:'#a17663',opacity:68});
+ const copy=normalizePigmentProject(JSON.parse(JSON.stringify(project)));assert.deepEqual(project,copy);
+ assert.ok(pigmentReferenceSheet(project).includes('&lt;warm &amp; cool&gt;'));assert.ok(pigmentReferenceSheet(project).includes('Not physical ink ratios'));assert.equal(digitalSkinPreview(a.hex,project.skin,0),project.skin);
+ assert.equal(pigmentEnvelope([a]).inks[0].reference,a.reference);
+});
