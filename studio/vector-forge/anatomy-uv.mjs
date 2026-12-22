@@ -287,4 +287,46 @@ export function previewElbow(mesh,joints,degrees,buckets,side="l"){
  return {...mesh,positions};
 }
 
+export function previewKnee(mesh,joints,degrees,buckets,side="l"){
+ if(!["l","r"].includes(side))throw Error("Choose the left or right knee");
+ if(!Number.isFinite(degrees)||degrees<0||degrees>30)throw Error("Knee preview supports 0–30 degrees");
+ if(!degrees)return mesh;
+ const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ const unit=a=>{const n=Math.hypot(...a);if(!(n>1e-6&&Number.isFinite(n)))throw Error("Invalid knee landmarks");return a.map(v=>v/n);};
+ const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
+ const shoulder=joints[side+"-upper-leg"],knee=joints[side+"-knee"],hand=joints[side+"-ankle"];
+ const upper=unit(sub(knee,shoulder)),lower=unit(sub(hand,knee));
+ const axis=unit(cross(upper,lower)),along=unit(upper.map((v,i)=>v+lower[i]));
+ const pivot=sub(knee,mesh.origin),span=Math.hypot(...sub(hand,knee))*.40;
+ const positions=mesh.positions.slice();
+ const key=i=>positions[i]+","+positions[i+1]+","+positions[i+2];
+ const limb=new Set(["thigh","calf","foot"].flatMap(k=>buckets[side+"-"+k]).map(id=>key(3*id)));
+ for(let i=0;i<positions.length;i+=3){
+  if(!limb.has(key(i)))continue;
+  const p=sub(Array.from(positions.subarray(i,i+3)),pivot);
+  const t=Math.max(0,Math.min(1,.5+dot(p,along)/(2*span)));
+  if(!t)continue;
+  const a=degrees*Math.PI/180*t*t*(3-2*t),c=Math.cos(a),s=Math.sin(a),q=cross(axis,p),h=dot(axis,p);
+  for(let k=0;k<3;k++)positions[i+k]=pivot[k]+p[k]*c+q[k]*s+axis[k]*h*(1-c);
+ }
+ return {...mesh,positions};
+}
+
 export function previewLeftElbow(mesh,joints,degrees,buckets){return previewElbow(mesh,joints,degrees,buckets,"l");}
+
+// Head/neck rotation with a continuous cervical blend; no face-specific
+// deformation or inferred physical strain. Identical seam positions move identically.
+export function previewHeadTurn(mesh,joints,degrees){
+ if(!Number.isFinite(degrees)||Math.abs(degrees)>30)throw Error("Head turn preview supports ±30 degrees");
+ if(!degrees)return mesh;
+ const neck=joints.neck,head=joints.head;
+ const pivot=neck.map((v,i)=>v-mesh.origin[i]),span=Math.max(.24,head[1]-neck[1]+.12);
+ const positions=mesh.positions.slice();
+ for(let i=0;i<positions.length;i+=3){
+  const x=positions[i]-pivot[0],y=positions[i+1]-pivot[1],z=positions[i+2]-pivot[2];
+  const t=Math.min(1,Math.max(0,(y+.16)/span));if(!t)continue;
+  const a=degrees*Math.PI/180*t*t*(3-2*t),c=Math.cos(a),s=Math.sin(a);
+  positions[i]=pivot[0]+x*c+z*s;positions[i+2]=pivot[2]+z*c-x*s;
+ }
+ return {...mesh,positions};
+}

@@ -89,3 +89,8 @@ body.experience .studio-production-choices button {min-height:70px;min-width:0;p
   inset-inline-start:0;inset-inline-end:auto;
  }
 }
+
+.motion-file-panel > details {border-top:1px solid #55515b;margin-top:9px;padding-top:6px;}
+.motion-file-panel > details > summary {display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650;}
+.motion-file-panel > details > summary::before {content:"▸";margin-right:.5em;}
+.motion-file-panel > details[open] > summary::before{content:"▾";}

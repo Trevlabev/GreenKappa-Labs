@@ -1,0 +1,30 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {composeFlash} from "../creative-composer.mjs";
+import {planStructuredLayout} from "../quality.mjs";
+import {artworkRevolutionRecipe,evaluateRecipe,exportGLB} from "../procedural-geometry-core.mjs";
+test("three distinct editable subjects retain named structures, palette and valid contours at bounded variation extremes",()=>{
+ const fixtures=[["moth","Forewing"],["vessel","Vessel silhouette"],["mask","Face silhouette"]];
+ for(const [subject,label] of fixtures)for(const variation of [0,.5,1])for(const palette of ["botanical","nocturne","monochrome"]){
+  const a=composeFlash({subject,variation,palette}),plan=planStructuredLayout(a,()=>0);
+  assert.ok(plan.elements.length>=15&&plan.elements.length<=32);
+  assert.ok(plan.elements.some(e=>e.label.includes(label)));
+  assert.ok(plan.elements.filter(e=>e.type==="path").length>=8);
+  assert.equal(new Set(plan.elements.map(e=>e.key)).size,plan.elements.length);
+  assert.deepEqual(composeFlash({subject,variation,palette}),a);
+ }
+ const face=composeFlash({subject:"mask"}),left=face.elements.find(e=>e.key==="iris-l"),right=face.elements.find(e=>e.key==="iris-r");assert.ok(left.x+left.w<240&&right.x>240);
+ assert.notDeepEqual(composeFlash({subject:"moth",variation:0}),composeFlash({subject:"moth",variation:1}));
+ assert.throws(()=>composeFlash({subject:"unbounded"}));
+});
+test("explicit bilateral silhouette becomes watertight volumetric geometry not a flat extrusion",()=>{
+ const source={d:"M50 8 C90 8 95 45 75 75 C70 99 65 110 50 110 C35 110 30 99 25 75 C5 45 10 8 50 8 Z",matrix:[1,0,0,1,0,0]};
+ const r=artworkRevolutionRecipe(source,{height:.25,segments:48,material:[.6,.3,.2,1]});
+ const a=evaluateRecipe(r);
+ assert.equal(a.recipe.family,"artwork-revolution");assert.equal(a.provenance,"revolved-under-axial-symmetry");
+ assert.ok(a.report.valid);assert.ok(a.report.vertexCount>500);
+ assert.ok(Math.abs(a.report.bounds[1][1]-a.report.bounds[1][0]-.25)<1e-8);
+ assert.ok(Math.abs((a.report.bounds[0][1]-a.report.bounds[0][0])-(a.report.bounds[2][1]-a.report.bounds[2][0]))<1e-8);
+ assert.equal(exportGLB(a).subarray(0,4).join(","),"103,108,84,70");
+ assert.throws(()=>artworkRevolutionRecipe({d:"M0 0 L100 0 L70 90 L0 100 Z",matrix:source.matrix},{height:.25,segments:48,material:[.6,.3,.2,1]}),/symmetr/);
+});

@@ -1,3 +1,4 @@
+import {makeMotionRig,applyMotionRig} from "./motion-rig.mjs";
 import {motionProjectIdentity,writeProjectMotion,projectMotionKey} from "./motion-project-store.mjs";
 import {readMotionZip} from "./motion-preview.mjs";
 import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-preview.mjs";
@@ -61,9 +62,13 @@ const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice
 const serialize=()=>JSON.stringify(scene);
 const dirty=()=>!!scene&&serialize()!==saved;
 const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
+let rigDraft=null;
 function availability(){
  for(const b of document.querySelectorAll("#motion-workspaces button"))b.disabled=busy;
  for(const id of controls)$(id).disabled=busy||!session;
+ for(const id of ["motion-rig-export","motion-rig-import"])$(id).disabled=busy||!session||!!aiPending;
+ if(rigDraft&&(rigDraft.session!==session||rigDraft.before!==scene)){rigDraft=null;$("motion-rig-status").textContent="Scene changed. Review the rig again.";}
+ $("motion-rig-apply").disabled=busy||!rigDraft||!!aiPending;
  organizationAvailability();
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
@@ -217,6 +222,28 @@ $("package-file").addEventListener("change",e=>{const f=e.target.files[0];e.targ
 $("scene-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";void loadFile(f,"scene");});
 $("save-scene").onclick=()=>{
  try{const blob=writeMotionSidecar(scene,session),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.zip$/i,"")+".motion.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);saved=serialize();availability();notice("Motion scene download requested. Keep it with the original ZIP.");}catch(e){notice(e.message,true);}
+};
+$("motion-rig-export").onclick=()=>{
+ if(!session||busy||aiPending)return;
+ try{const rig=makeMotionRig(scene,session.sourceFamily);saveBlob(new Blob([JSON.stringify(rig)],{type:"application/json"}),filename.replace(/\.zip$/i,"")+".rig.json");$("motion-rig-status").textContent=rig.parts.length+" semantic parts exported; no artwork pixels."; }
+ catch(e){$("motion-rig-status").textContent=e.message;}
+};
+$("motion-rig-import").onchange=async e=>{
+ const f=e.target.files?.[0];e.target.value="";rigDraft=null;
+ if(!f||!session||busy||aiPending){availability();return;}
+ const prior=scene,owner=session;
+ try{if(f.size>LIMITS.bytes)throw Error("Rig exceeds import budget.");const rig=JSON.parse(await f.text());
+  if(prior!==scene||owner!==session)throw Error("Artwork changed. Review again.");
+  const next=session.validate(applyMotionRig(scene,rig,session.sourceFamily));rigDraft={before:prior,session:owner,next};
+  $("motion-rig-status").textContent=rig.parts.length+" exact semantic parts matched · "+next.tracks.length+" tracks · "+(next.links?.items.length??0)+" relationships. Apply to this fresh scene.";
+ }catch(err){$("motion-rig-status").textContent=err.message;}
+ availability();
+};
+$("motion-rig-apply").onclick=()=>{
+ if(!rigDraft||rigDraft.session!==session||rigDraft.before!==scene||busy||aiPending)return;
+ try{const next=rigDraft.next;rigDraft=null;commitScene(next,"Reviewed semantic rig applied as editable keyframes and relationships.");$("motion-rig-status").textContent="Rig applied. Undo restores the fresh scene.";}
+ catch(e){$("motion-rig-status").textContent=e.message;}
+ availability();
 };
 function canBake(){return !scene?.program||confirm("This edit converts the motion blocks to ordinary keyframes. Their animation is preserved until edited; Undo restores the blocks. Continue?");}
 function command(c){if(c.type!=="set-visible"&&!canBake())return;stop();try{scene=history.execute(c);refresh();notice("Motion scene updated. Source artwork unchanged.");}catch(e){notice(e.message,true);}}
@@ -747,8 +774,8 @@ $("save-project-motion").onclick=async()=>{
  const current=projectMotion,snapshot=serialize(),file=sourcePackage;
  try{
   $("save-project-motion").disabled=true;
-  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename},current.token);
-  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export files for portable backup.";}
+  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename,sourceProjectId:current.sourceProjectId??current.identity.projectId},current.token);
+  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export the Studio ZIP from Illustration to carry saved Motion with the project.";}
  }catch(e){notice(e.message,true);$("motion-project-status").textContent="Local save failed. Export the matching ZIP and scene; previous saved data was not removed.";}
  finally{availability();}
 };
@@ -758,8 +785,8 @@ async function receiveProjectMotion(file,context){
   try{
    const bytes=new Uint8Array(await file.arrayBuffer()),zip=readMotionZip(bytes);
    const artwork=JSON.parse(new TextDecoder().decode(zip.read("artwork.json"))),identity=await motionProjectIdentity(artwork);
-   if(projectMotionKey(identity)!==projectMotionKey(context.identity))throw Error("Motion project identity mismatch.");
-   accepted={identity,token:typeof context.token==="string"?context.token:null};
+   projectMotionKey(context.identity);if(identity.revision!==context.identity.revision||identity.projectId!==(context.sourceProjectId??context.identity.projectId))throw Error("Motion project identity mismatch.");
+   accepted={identity:context.identity,sourceProjectId:identity.projectId,token:typeof context.token==="string"?context.token:null};
   }catch(e){notice("Project association could not be verified: "+e.message,true);return false;}
  }
  if(!await loadFile(file,"package"))return false;

@@ -7,12 +7,14 @@ function path(el){
   return new Path2D(d);
  }
  const p=new Path2D(),b=el.getBBox();
- if(el.localName==="rect"&&!el.hasAttribute("rx")&&!el.hasAttribute("ry"))p.rect(b.x,b.y,b.width,b.height);
+ if(el.localName==="rect"&&!(Number(el.getAttribute("rx"))||Number(el.getAttribute("ry"))))p.rect(b.x,b.y,b.width,b.height);
+ else if(el.localName==="polygon"){const q=el.points;if(q.numberOfItems<3||q.numberOfItems>512)return;for(let i=0;i<q.numberOfItems;i++){const v=q.getItem(i);if(!Number.isFinite(v.x)||!Number.isFinite(v.y))return;i?p.lineTo(v.x,v.y):p.moveTo(v.x,v.y);}p.closePath();}
  else if(["ellipse","circle"].includes(el.localName))p.ellipse(b.x+b.width/2,b.y+b.height/2,b.width/2,b.height/2,0,0,Math.PI*2);
  else return;
  return p;
 }
-// Obtain independent per-source alpha, never a flattened composited image.
+// Obtain independent per-source fill alpha, never a flattened image. Solid
+// fills remain eligible when outlined; stroke pixels are deliberately excluded.
 export function evidence(records,root,elements,{method="joint",signal}={}){
  if(!["mask","joint","vector"].includes(method)||records.length>512||elements.length>4096)throw Error("Evidence budget or method");
  const inv=root.getScreenCTM().inverse(),byId=new Map(elements.map(e=>[e.id,e])),out=new Map();
@@ -24,7 +26,7 @@ export function evidence(records,root,elements,{method="joint",signal}={}){
   const el=byId.get(r.id),b=r.bounds;
   if(r.owner!==null||!area(b)||!el||!root.contains(el))continue;
   const style=getComputedStyle(el);
-  if(style.fill==="none"||style.fill.startsWith("url(")||+style.fillOpacity===0||style.stroke!=="none")continue;
+  if(style.fill==="none"||style.fill.startsWith("url(")||+style.fillOpacity===0)continue;
   const p=path(el);if(!p)continue;
   const m=inv.multiply(el.getScreenCTM()),local=m.inverse();if(!Number.isFinite(local.a))continue;
   const row={r,b};

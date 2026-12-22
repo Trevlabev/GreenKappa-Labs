@@ -33,7 +33,10 @@ export function readDocument(raw,normalizeArtwork=x=>x){
 export async function readLocalDocument(db,id){
  return new Promise((resolve,reject)=>{const tx=db.transaction("documents","readonly"),req=tx.objectStore("documents").get(id);tx.oncomplete=()=>resolve(req.result?.document??null);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error("Document read aborted"));});
 }
-export async function writeLocalDocument(db,document,{draft=true,named=false,updated=Date.now()}={}){
+export async function readLocalEditing(db,artwork){
+ return new Promise((resolve,reject)=>{const tx=db.transaction("documents","readonly"),req=tx.objectStore("documents").get(artwork.id);tx.oncomplete=()=>resolve(JSON.stringify(req.result?.document?.artwork)===JSON.stringify(artwork)?req.result.editing??null:null);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error("Editing journal read aborted"));});
+}
+export async function writeLocalDocument(db,document,{draft=true,named=false,updated=Date.now(),editing=null}={}){
  // Both the canonical document and legacy artwork index/pointer commit atomically.
  return new Promise((resolve,reject)=>{
   const tx=db.transaction(["documents","projects"],"readwrite");
@@ -43,7 +46,7 @@ export async function writeLocalDocument(db,document,{draft=true,named=false,upd
   tx.onabort=()=>reject(writeError||tx.error||Error("Document save aborted"));
   try{
    const projects=tx.objectStore("projects");
-   tx.objectStore("documents").put({id:document.id,document,updated});
+   tx.objectStore("documents").put({id:document.id,document,updated,...(editing?{editing}:{})});
    if(draft)projects.put({...document.artwork,id:"__draft",draftId:document.id,updated});
    if(named)projects.put({...document.artwork,updated});
   }catch(error){

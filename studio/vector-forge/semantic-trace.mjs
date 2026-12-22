@@ -158,3 +158,34 @@ export function extractOwnedRegion(rgba,w,h,regions,index,mode="source"){
  if(!samples)throw Error("Selected region owns no samples at this resolution. Adjust overlap priority or bounds.");
  return {rgba:out,width:w,height:h,samples};
 }
+
+// Bound region discovery from the current artist's local source. Four-connected
+// masks only, never semantic labels inferred from pixels, never join disconnected
+// shapes of the same paint. Existing region ownership is immutable.
+export function discoverConnectedRegions(rgba,w,h,{mode="color",tolerance=30,edgeTolerance=25,minArea=16,limit=12,occupied=null}={}){
+ grid(w,h);const n=w*h;
+ if(!rgba||rgba.length!==n*4||!["alpha","color"].includes(mode)||![tolerance,edgeTolerance].every(v=>Number.isFinite(v)&&v>=0&&v<=255)||!Number.isInteger(minArea)||minArea<1||minArea>n||!Number.isInteger(limit)||limit<1||limit>12||occupied&&occupied.length!==n)throw Error("Invalid region discovery controls.");
+ const seen=new Uint8Array(n),queue=new Int32Array(n),retained=[];
+ const distance=(a,b)=>(rgba[a*4]-rgba[b*4])**2+(rgba[a*4+1]-rgba[b*4+1])**2+(rgba[a*4+2]-rgba[b*4+2])**2;
+ const maxSeed=tolerance*tolerance*3,maxEdge=edgeTolerance*edgeTolerance*3;
+ let excluded=0,opaque=0,covered=0,count=0;
+ for(let i=0;i<n;i++){if(rgba[i*4+3]>=96){opaque++;if(occupied?.[i])excluded++;}if(rgba[i*4+3]<96||occupied?.[i])seen[i]=1;}
+ for(let seed=0;seed<n;seed++){
+  if(seen[seed])continue;let head=0,tail=1;queue[0]=seed;seen[seed]=1;
+  let minX=w,minY=h,maxX=0,maxY=0,r=0,g=0,b=0;
+  while(head<tail){const j=queue[head++],x=j%w,y=Math.floor(j/w);minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);r+=rgba[4*j];g+=rgba[4*j+1];b+=rgba[4*j+2];
+   for(const q of [x?j-1:-1,x+1<w?j+1:-1,y?j-w:-1,y+1<h?j+w:-1]){
+    if(q<0||seen[q])continue;
+    if(mode==="color"&&(distance(q,seed)>maxSeed||distance(q,j)>maxEdge))continue;
+    seen[q]=1;queue[tail++]=q;
+   }
+  }
+  if(tail<minArea)continue;count++;
+  if(retained.length===limit&&tail<=retained.at(-1).samples)continue;
+  const mask=new Uint8Array(n);for(let i=0;i<tail;i++)mask[queue[i]]=1;
+  retained.push({mask,samples:tail,bounds:{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1},color:[r,g,b].map(v=>Math.round(v/tail)),seed});
+  retained.sort((a,b)=>b.samples-a.samples||a.seed-b.seed);if(retained.length>limit)retained.pop();
+ }
+ for(const c of retained)covered+=c.samples;
+ return {candidates:retained,opaque,excluded,covered,remaining:opaque-excluded-covered,omitted:Math.max(0,count-retained.length)};
+}

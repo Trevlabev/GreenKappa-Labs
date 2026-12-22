@@ -19,15 +19,15 @@ function openStore(){
  return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{r.result.createObjectStore(STORE,{keyPath:"key"});r.result.createObjectStore(GEOMETRY,{keyPath:"key"});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Local motion storage is blocked by another tab."));});
 }
 function validRecord(value,identity){
- if(!value||value.key!==projectMotionKey(identity)||!(value.package instanceof Blob)||value.package.size<22||value.package.size>MOTION_MAX_BYTES||typeof value.scene!=="string"||new TextEncoder().encode(value.scene).byteLength>LIMITS.bytes||typeof value.name!=="string"||value.name.length>240||typeof value.token!=="string")throw Error("Saved Motion data is invalid; the original record was preserved.");
+ if(!value||value.key!==projectMotionKey(identity)||!(value.package instanceof Blob)||value.package.size<22||value.package.size>MOTION_MAX_BYTES||typeof value.scene!=="string"||new TextEncoder().encode(value.scene).byteLength>LIMITS.bytes||typeof value.name!=="string"||value.name.length>240||typeof value.token!=="string"||(value.sourceProjectId!==undefined&&!validId(value.sourceProjectId)))throw Error("Saved Motion data is invalid; the original record was preserved.");
  return value;
 }
 export async function readProjectMotion(identity){
  const key=projectMotionKey(identity),db=await openStore();
  try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readonly"),r=tx.objectStore(STORE).get(key);tx.oncomplete=()=>{try{resolve(r.result?validRecord(r.result,identity):null);}catch(e){reject(e);}};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Motion recovery failed."));});}finally{db.close();}
 }
-export async function writeProjectMotion(identity,{package:blob,scene,name},expectedToken=null){
- const key=projectMotionKey(identity),token=crypto.randomUUID(),value=validRecord({key,package:blob,scene,name,token},identity),db=await openStore();
+export async function writeProjectMotion(identity,{package:blob,scene,name,sourceProjectId=identity.projectId},expectedToken=null){
+ const key=projectMotionKey(identity),token=crypto.randomUUID(),value=validRecord({key,package:blob,scene,name,token,sourceProjectId},identity),db=await openStore();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),r=store.get(key);let failure=null;
   r.onsuccess=()=>{try{if((r.result?.token??null)!==expectedToken)throw Error("Another tab saved this Motion project. Reopen it or export your scene before replacing it.");if(r.result)validRecord(r.result,identity);store.put(value);}catch(e){failure=e;tx.abort();}};
@@ -61,5 +61,20 @@ export async function saveProjectGeometry(identity,data,pose=null){
   const tx=db.transaction(GEOMETRY,"readwrite"),store=tx.objectStore(GEOMETRY),r=store.get(key);let failure=null,chosen=value.id;
   r.onsuccess=()=>{try{const prior=studiesFor(r.result,key),same=prior.find(x=>x.recipe===recipe&&JSON.stringify(x.pose)===JSON.stringify(value.pose));if(same){chosen=same.id;return;}if(prior.length>=GEOMETRY_STUDY_LIMIT)throw Error("This artwork already has 12 local geometry studies. Export the editable recipe as a separate file.");store.put({key,studies:[...prior,value]});}catch(e){failure=e;tx.abort();}};
   tx.oncomplete=()=>resolve(chosen);tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||Error("Local geometry save cancelled."));
+ });}finally{db.close();}
+}
+
+// Restore a new project copy atomically across the two attachment stores.
+// No existing record can be overwritten, even if another tab races the import.
+export async function importProjectAttachments(identity,motion,studies){
+ const key=projectMotionKey(identity),db=await openStore();
+ const record=motion?validRecord({key,package:motion.package,scene:motion.scene,name:motion.name,sourceProjectId:motion.sourceProjectId,token:crypto.randomUUID()},identity):null;
+ const validated=studiesFor({key,studies},key);
+ try{await new Promise((resolve,reject)=>{
+  const tx=db.transaction([STORE,GEOMETRY],"readwrite"),m=tx.objectStore(STORE),g=tx.objectStore(GEOMETRY);
+  let failure=null,remaining=2;
+  const check=r=>{if(r.result){failure=Error("Portable restore refused to overwrite an existing attachment.");tx.abort();return;}if(--remaining===0){if(record)m.add(record);if(validated.length)g.add({key,studies:validated});}};
+  const a=m.get(key),b=g.get(key);a.onsuccess=()=>check(a);b.onsuccess=()=>check(b);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||Error("Portable restore cancelled."));
  });}finally{db.close();}
 }

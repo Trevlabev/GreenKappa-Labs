@@ -85,7 +85,7 @@ try{
  }
  const scene=await save();assert.equal(scene.tracks.filter(t=>t.channel==="rotation").length,2);
  assert.equal(scene.links.items.length,2);
- await editor.reload();await el("motion-file-menu > summary").click();await el("motion-diag-capture").click();await openArtwork();await el("scene-file").setInputFiles({name:"moth.motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(scene))});await el("motion-notice").filter({hasText:"Motion scene restored"}).waitFor();
+ await editor.reload();await el("motion-file-menu > summary").click();await el("motion-diagnostics-menu > summary").click();await el("motion-diag-capture").click();await openArtwork();await el("scene-file").setInputFiles({name:"moth.motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(scene))});await el("motion-notice").filter({hasText:"Motion scene restored"}).waitFor();
  assert.deepEqual(await save(),scene);
  if(evidence)await writeFile(evidence+"/moth.motion.json",JSON.stringify(scene,null,2));
  // Test actual evolving frame pixels from the package and sidecar, not only keyframe counts.
@@ -96,7 +96,7 @@ try{
  await el("export-format").selectOption("auto");await el("export-video").click();await el("export-result").waitFor({state:"visible",timeout:60000});
  const mp4=await grab(editor,"#export-download","moth-motion.mp4");assert.equal(mp4.subarray(4,8).toString(),"ftyp");
  await el("motion-file-menu > summary").click();
- const motionReport=JSON.parse(await grab(editor,"#motion-diag-export"));
+ if(!await el("motion-diagnostics-menu").evaluate(e=>e.open))await el("motion-diagnostics-menu > summary").click();const motionReport=JSON.parse(await grab(editor,"#motion-diag-export"));
  for(const op of ["motion.evaluate","document.reopen","motion.export"])assert.ok(motionReport.payload.events.some(e=>e.function===op&&e.kind==="success"),op);
  assert.equal(motionReport.payload.events.filter(e=>e.function==="motion.export"&&e.kind==="success").length,2);
  assert.doesNotMatch(JSON.stringify(motionReport),/Left wing|Botanical moth|<svg|data:image|moth-motion-source/i);

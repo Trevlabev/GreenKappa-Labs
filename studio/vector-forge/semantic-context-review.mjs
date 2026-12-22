@@ -23,7 +23,7 @@ export function prepareReview(records,root,elements,{revision,signal}={}){
  // a foreground container whose actual fill evidence supports disjoint branches.
  const shells=(sceneShells.length?sceneShells:eligible.filter(r=>baseline.suspectContainers.includes(r.id))).sort(sortShells);
  const descendants=id=>{const out=[],stack=[id],seen=new Set();while(stack.length){const x=stack.pop();if(seen.has(x))throw Error('Containment cycle');seen.add(x);out.push(x);stack.push(...(children.get(x)??[]));}return sorted(out,order);};
- let choices=null,affected=new Set(),safe=baseline.proposals.map(p=>proposal([...p.members]));
+ let choices=null,separateShells=0,affected=new Set(),safe=baseline.proposals.map(p=>proposal([...p.members]));
  if(shells.length){
   // Multiple near-equal shells are ambiguous too: withhold their affected scopes, do not guess an owner.
   for(const shell of shells)for(const id of descendants(shell.id))affected.add(id);
@@ -35,9 +35,22 @@ export function prepareReview(records,root,elements,{revision,signal}={}){
     // Child groups are shared by both interpretations, but selecting one is still artist review.
     safe=[...safe,...split];
    }
+  }else{
+   // Distinct foreground shells in complex sheets must not suppress all
+   // editable interior structures. Recover only independent reviewed branches,
+   // never merge the shells or infer which outer contour owns them.
+   const disjoint=(a,b)=>a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y;
+   const isolated=shells.every((a,i)=>shells.slice(i+1).every(b=>disjoint(a.bounds,b.bounds)));
+   if(isolated){
+    const scopes=shells.map(shell=>({anchor:shell.id,ids:descendants(shell.id),branches:(children.get(shell.id)??[]).map(descendants)}));
+    const all=scopes.flatMap(s=>s.ids);
+    const conflict=all.length!==new Set(all).size||all.length!==affected.size||all.some(id=>unresolved.has(id));
+    const branchGroups=scopes.flatMap(s=>s.branches.filter(g=>g.length>1&&g.length<=32));
+    if(!conflict&&branchGroups.length&&safe.length+branchGroups.length<=64){safe=[...safe,...branchGroups.map(proposal)];separateShells=scopes.length;}
+   }
   }
  }
- const format=(proposals,decision=null)=>{const assigned=new Set(proposals.flatMap(p=>p.members));return {method:'context-review',proposals:structuredClone(proposals),eligibleCount:baseline.eligibleCount,protectedCount:baseline.protectedCount,degenerateCount:baseline.degenerateCount,omittedGroups:baseline.omittedGroups,unassigned:eligible.filter(r=>!assigned.has(r.id)).map(r=>r.id),unsupported:[...baseline.unsupported],maskBytes:baseline.maskBytes,nested:[],unresolved:[...new Set([...baseline.unresolved,...affected])],review:choices?structuredClone(choices):null,decision};};
+ const format=(proposals,decision=null)=>{const assigned=new Set(proposals.flatMap(p=>p.members));return {method:'context-review',proposals:structuredClone(proposals),eligibleCount:baseline.eligibleCount,protectedCount:baseline.protectedCount,degenerateCount:baseline.degenerateCount,omittedGroups:baseline.omittedGroups,unassigned:eligible.filter(r=>!assigned.has(r.id)).map(r=>r.id),unsupported:[...baseline.unsupported],maskBytes:baseline.maskBytes,nested:[],unresolved:[...new Set([...baseline.unresolved,...affected])],separateShells,review:choices?structuredClone(choices):null,decision};};
  const base=format(safe);
  return Object.freeze({inspect:()=>structuredClone(base),choose:(choice,live)=>{
   signal?.throwIfAborted();

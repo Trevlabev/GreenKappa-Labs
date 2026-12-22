@@ -1,3 +1,8 @@
+import {captureEditingHistory,restoreEditingHistory,rememberSelection,recoverSelection} from "./editing-history.mjs";
+import {composeFlash} from "./creative-composer.mjs";
+import {ornamentDesign} from "./ornament-design.mjs";
+import {createProjectArchive,readProjectArchive,PROJECT_ARCHIVE_LIMIT} from "./project-archive.mjs";
+import {importProjectAttachments} from "./motion-project-store.mjs";
 import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
 import {installSkinReference} from "./skin-reference-ui.mjs";
 import {installPigmentInventory} from "./pigment-ui.mjs";
@@ -10,13 +15,13 @@ import {FORM_DETAILS} from "./contour-material.mjs";
 import {createSurfaceRenderer,CONTOUR_LIMIT} from "./surface-render.mjs";
 import {generateProceduralSurface,PROCEDURAL_SURFACES} from "./procedural-surface.mjs";
 import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrokePlanner,rasterStampMask,drawRasterStamp,hasEmbeddedRaster,centerlineFrame} from "./raster-paint.mjs";
-import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
+import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,readLocalEditing,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
 import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,fitViewportSize,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,analyzeSemanticCandidate,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
-import {previewElbow,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
+import {previewHeadTurn,previewElbow,previewKnee,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,readStructuredLayout,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
@@ -34,7 +39,7 @@ import {FINISH_PRESETS,finishPreset,validateFinish,creativeDirection,materialGeo
 import {deformSegments,flowStitches,textileField,edgeStitches,colorRamp,roundPolygon,pixelStudy,alphaStudy,conceptualPixelStudy} from "./advanced.mjs";
 import {traceRaster} from "./trace-core.mjs";
 import {refineNativeTrace,measureTrace} from "./hybrid-trace.mjs";
-import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,normalizeComponentProfile} from "./semantic-trace.mjs";
+import {normalizeSemanticRegions,partitionSemanticRegions,groupSemanticTrace,polygonMask,connectedSelection,discoverConnectedRegions,paintMask,offsetBinaryMask,decodeMaskPixels,maskPNGDimensions,normalizeComponentProfile} from "./semantic-trace.mjs";
 import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentationPlan,parseSegmentationPlan} from "./component-reconstruction.mjs";
 import {compositeGeometryKey,effectiveProfiles,canRebuildSelected,tracePathRecords,referenceGroups,boundaryBand,compareSeam,nearestSharedPaint,validateCompositeBudget} from "./composite-reconstruction.mjs";
 import {applyCompositeFinish,replaceRegisteredGroup,assertReplaceableGroup} from "./reconstruction-finish.mjs";
@@ -241,8 +246,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function settingsChanged(event){if(documentApplying||!documentSession||documentSession.failed)return;const settings=readSettings(),session=documentSession;const ids=event?.target?.id?[event.target.id]:ASSET_FIELDS.concat(["asset-material-strength","asset-light-angle","asset-dither-strength"]);for(const id of ids)session.changed.add(id);session.pendingSettings=session.pendingSettings?mergeSettingChanges(session.pendingSettings,settings,ids):settings;if(session.data)session.data={...session.data,settings:mergeSettingChanges(session.data.settings,settings,ids)};saveDraft();}
  function documentCapture(project,session){const extras=session?.data;if(!session||session.id!==project.id)return Promise.reject(Error("Project document is not initialized"));return (extras?Promise.resolve(extras):session.load).then(data=>makeDocument(project,data));}
- function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence,session=documentSession;if(!session||session.id!==snapshot.id)return;const capture=documentCapture(snapshot,session);capture.catch(()=>{});$("save-state").textContent="Saving unified project…";
-  draftQueue=draftQueue.catch(()=>{}).then(async()=>{const trace=startGroupingDiagnostic("document.save");try{const doc=await capture;await writeLocalDocument(await db(),doc);finishGroupingDiagnostic(trace,"success","OK");if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
+ function saveDraft(){const snapshot=structuredClone(state),editing=captureEditingHistory(snapshot,history,future),seq=++draftSequence,session=documentSession;if(!session||session.id!==snapshot.id)return;const capture=documentCapture(snapshot,session);capture.catch(()=>{});$("save-state").textContent="Saving unified project…";
+  draftQueue=draftQueue.catch(()=>{}).then(async()=>{const trace=startGroupingDiagnostic("document.save");try{const doc=await capture;await writeLocalDocument(await db(),doc,{editing});finishGroupingDiagnostic(trace,"success","OK");if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
  function commit(next,select=selected,transformKey=null){
   if(next.svg!==state.svg&&next.svg.includes(LOGICAL_GROUP_ATTR))next={...next,svg:serial(parse(next.svg))};
   try{assertLayerLocks(state,next);}catch(e){render();status(e.message);throw e;}
@@ -251,7 +256,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!coalesce){history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();}
   future=[];const prior=state.id;state=next;selected=select;
   transformSession=group?{key:transformKey,last:state,anchor:history.at(-1)}:null;
-  if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}render();saveDraft();
+  if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}render();if(prior!==state.id)resumeWorkingSelection();else persistWorkingSelection();saveDraft();
  }
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
@@ -830,7 +835,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     else{if(["raster-paint","raster-erase"].includes(mode)||wasRasterTransform)setMode("select");if(mode==="move"||mode==="select"&&document.body.classList.contains("experience")){layerSet.clear();layerSet.add(el.id);}select(el.id);}
    };
    const row=document.createElement("div");row.className="object-entry";row.dataset.search=(group.name+" "+label(el)+" "+el.localName).toLowerCase();
-   const check=document.createElement("input");check.type="checkbox";check.checked=!raster&&layerSet.has(el.id);check.disabled=raster;check.setAttribute("aria-label",raster?"Raster layers are not eligible for vector batch operations":"Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};
+   const check=document.createElement("input");check.type="checkbox";check.checked=!raster&&layerSet.has(el.id);check.disabled=raster;check.setAttribute("aria-label",raster?"Raster layers are not eligible for vector batch operations":"Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();persistWorkingSelection();};
    const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.title=(hidden?"Show":"Hide")+" component";
    const icon=node("svg",{viewBox:"0 0 24 24",width:20,height:20,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});icon.append(node("path",{d:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"}),node("circle",{cx:12,cy:12,r:3}));if(hidden)icon.append(node("path",{d:"M3 3L21 21"}));eye.append(icon);eye.onclick=()=>{if(!raster)return toggleComponentVisibility(el.id);try{const next=parse(state.svg),image=lookup(next,el.id);if(!image||!rasterLayers(next).includes(image))throw Error("Raster layer no longer available.");if(image.getAttribute("display")==="none")image.removeAttribute("display");else image.setAttribute("display","none");rasterCommit(next,"Raster visibility updated.");}catch(e){status(e.message);}};const grip=document.createElement("button");grip.type="button";grip.className="object-reorder";grip.textContent="⋮⋮";grip.title="Drag to reorder, or use arrow keys";grip.setAttribute("aria-label","Reorder "+label(el));if(raster){grip.disabled=true;grip.title="Select raster layer to use its stacking controls";}else bindLayerReorder(grip,el.id);const lock=document.createElement("button");lock.type="button";lock.className="object-lock";lock.title=locked?"Unlock layer":"Lock layer";lock.setAttribute("aria-label",(locked?"Unlock ":"Lock ")+label(el));lock.setAttribute("aria-pressed",String(locked));const li=node("svg",{viewBox:"0 0 24 24",width:19,height:19,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});li.append(node("rect",{x:5,y:10,width:14,height:11,rx:2}),node("path",{d:locked?"M8 10V7a4 4 0 0 1 8 0v3":"M8 10V7a4 4 0 0 1 7-2"}));lock.append(li);lock.onclick=()=>toggleLayerLock(el.id);const more=document.createElement("button");more.type="button";more.className="object-more";more.textContent="⋯";more.title="Layer actions";more.setAttribute("aria-label","Actions for "+label(el));more.setAttribute("aria-expanded","false");row.append(check,b,eye,grip,lock,more);section.append(row);
   }
@@ -844,7 +849,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg), ids=currentObjectIds();
   if(ids.length!==1)throw Error("Select exactly one vector shape.");
   return precisionOperand(lookup(svg,ids[0]),svg);
- },()=>motionProjectIdentity(structuredClone(state)));
+ },()=>motionProjectIdentity(structuredClone(state)),()=>{
+  const svg=parse(state.svg),ids=new Set(layerSet.size>=2?[...layerSet]:currentObjectIds()),els=regions(svg).filter(el=>ids.has(el.id));
+  if(els.length!==ids.size||els.length<2)throw Error("Select two or more individual closed components.");
+  const refs=logicalReferenceIndex(logicalRegistry(svg)),owners=new Map();
+  for(const el of els){const ref=refs.owner(el.id);if(ref&&!owners.has(ref.object.id))owners.set(ref.object.id,el.id);}
+  return els.map((el,i)=>{
+   let fill=el.getAttribute("fill")||"";if(!/^#[0-9a-f]{6}$/i.test(fill)||state.effects?.[el.id]||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Only editable solid-color components without baked effects are supported.");
+   const ref=refs.owner(el.id);let parentId=null;
+   if(i&&ref){const owner=owners.get(ref.object.id);if(owner!==el.id)parentId=owner;else if(ref.object.parentId)parentId=owners.get(ref.object.parentId)??null;}
+   return {id:el.id,outline:precisionOperand(el,svg),material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
+  });
+ });
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -974,7 +990,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     choose.onchange=update;for(const m of members)m.check.onchange=()=>{update();refreshEvidenceScope();};review.textContent=members.length+" of "+members.length+" checked";refreshEvidenceScope();
     rowsHost.append(box);return {choose,title,kind,members};
    });
-   $("logical-proposal-status").textContent=(contextual?"Contextual contour review · ":result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+(measured.excluded.length+locked.size)+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. "+(contextual?"Overlapping contours do not establish ownership. "+result.unsupported.length+" regions lack contour samples. ":"Affinity is not probability. ")+"Select checked members to inspect on canvas; object kind is your decision. Batch scope is captured at analysis.";
+   $("logical-proposal-status").textContent=(contextual?"Contextual contour review · ":result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+(measured.excluded.length+locked.size)+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. "+(contextual?"Overlapping contours do not establish ownership. "+result.unsupported.length+" regions lack contour samples. "+(result.separateShells?result.separateShells+" independent shells withheld; interior branches remain individually reviewable. ":""):"Affinity is not probability. ")+"Select checked members to inspect on canvas; object kind is your decision. Batch scope is captured at analysis.";
    refreshGroupingReview();
    };
    if(choices){
@@ -1375,7 +1391,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function render(){
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();syncObjectSelection();}catch(e){status("Render error: "+e.message);}
  }
- function select(id){clearOpacityPreview();if(layerIsolation&&id)clearLayerIsolation();if(id){layerRasterFocus=false;if(canvasFirstStudio()){const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();}
+ function persistWorkingSelection(){try{if(state)rememberSelection(localStorage,state.id,selected,[...layerSet]);}catch{}}
+ function resumeWorkingSelection(){try{const available=new Set(selectionCandidates(parse(state.svg)).map(e=>e.id)),saved=recoverSelection(localStorage,state.id,available);if(saved){layerSet=new Set(saved.batch);selected=saved.selected;render();}}catch{}}
+ function select(id){clearOpacityPreview();if(layerIsolation&&id)clearLayerIsolation();if(id){layerRasterFocus=false;if(canvasFirstStudio()){const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();persistWorkingSelection();}
  function setMode(next){cancelLayerPick();if(next!=="move")wholeTransformIds=null;$("transform-multi").disabled=!!wholeTransformIds;if(layerIsolation&&next!==mode)clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
@@ -1792,8 +1810,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  applyComponentEffect(effect);status(surface?"Component surface assigned. Source fill, geometry and outlines retained in the master; Remove effect restores the original appearance.":"Material effect visible in Select mode; source geometry retained.");}catch(e){status("Material assignment rejected: "+e.message);}};
  refreshMaterialRecipes();
  $("clear-material").onclick=()=>{try{if(!selected)return status("Select a region.");const effects={...state.effects};delete effects[selected];commit({...state,effects});status("Material removed; original geometry unchanged.");}catch(e){status(e.message);}};
- $("undo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("undo");if(history.length&&layerHistoryAllowed(history.at(-1))){transformSession=null;future.push(structuredClone(state));const prior=state.id;state=history.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
- $("redo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("redo");if(future.length&&layerHistoryAllowed(future.at(-1))){transformSession=null;history.push(structuredClone(state));const prior=state.id;state=future.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
+ $("undo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("undo");if(history.length&&layerHistoryAllowed(history.at(-1))){transformSession=null;future.push(structuredClone(state));const prior=state.id;state=history.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;layerSet.clear();render();persistWorkingSelection();saveDraft();}};
+ $("redo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("redo");if(future.length&&layerHistoryAllowed(future.at(-1))){transformSession=null;history.push(structuredClone(state));const prior=state.id;state=future.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;layerSet.clear();render();persistWorkingSelection();saveDraft();}};
  function confirmReplace(){return (!hasEmbeddedRaster(state.svg)&&!regions(parse(state.svg)).length)||window.confirm("Replace the current canvas? Undo is available; save a copy first if needed.");}
  $("new").onclick=()=>{if(confirmReplace())replace(fresh());};$("sample").onclick=()=>{if(confirmReplace())replace(fresh(sample,"Three-signal construction sample"));};
  function bindFile(id,fn){$(id).addEventListener("change",async()=>{const file=$(id).files?.[0];$(id).value="";if(!file)return;try{await fn(file);}catch(e){status(e.message);}});}
@@ -1806,7 +1824,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function filterProjects(){const q=$("project-search").value.trim().toLowerCase();for(const row of $("library").querySelectorAll("[data-project-name]"))row.hidden=!row.dataset.projectName.includes(q);}
  $("project-search").oninput=filterProjects;
  async function library(){try{const records=await store("readonly",s=>s.getAll()),box=$("library");box.replaceChildren();let previewCount=0;for(const p of records.filter(p=>p.id!=="__draft").sort((a,b)=>b.updated-a.updated)){const row=document.createElement("div");row.className="entry project-card";row.dataset.projectName=String(p.name||"").toLowerCase();const b=document.createElement("button");b.className="project-open";const preview=document.createElement("div");preview.className="project-thumbnail";try{if(p.svg.length<=180000&&previewCount++<24){preview.append(reviewClone({svg:p.svg,effects:{}},"project-card-"+uid()+"-"));}else preview.textContent="SVG artwork";}catch{preview.textContent="Artwork preview unavailable";}const title=document.createElement("strong");title.textContent=p.name;const date=document.createElement("small");date.textContent=Number.isFinite(p.updated)?"Last explicit save · "+new Date(p.updated).toLocaleString():"Saved project";b.append(preview,title,date);b.onclick=async()=>{if(!confirmReplace())return;const previous=state.id;if(previous===p.id){setPanel("layers");return;}try{await draftQueue.catch(()=>{});const saved=await readLocalDocument(await db(),p.id);if(state.id!==previous)throw Error("Project changed while opening.");const doc=saved?readDocument(saved,normalized):null;if(doc&&doc.id!==p.id)throw Error("Saved project identity mismatch");if(doc)documentSeed=doc;replace(doc?doc.artwork:normalized(p));setPanel("layers");status("Saved project opened.");}catch(e){status(e.message);}};const del=document.createElement("button");del.textContent="Remove";del.onclick=async()=>{if(window.confirm("Remove this project from the local library? Its autosave recovery data will be retained.")){try{await store("readwrite",s=>s.delete(p.id));await library();}catch(e){status(e.message);}}};row.append(b,del);box.append(row);}filterProjects();if(!box.childNodes.length){const empty=document.createElement("div");empty.className="ik-empty";const art=document.createElement("img");art.src="brand/05-empty-states/new-project.svg";art.alt="";const caption=document.createElement("span");caption.textContent="No saved projects yet.";empty.append(art,caption);box.append(empty);}}catch(e){$("library").textContent="Browser storage unavailable. Use project export.";status(e.message);}}
- $("save").onclick=async()=>{try{const capture=documentCapture(structuredClone(state),documentSession);capture.catch(()=>{});const job=draftQueue.catch(()=>{}).then(async()=>writeLocalDocument(await db(),await capture,{named:true}));draftQueue=job;await job;await library();$("save-state").textContent="Unified project saved to this device";status("Artwork, composition and project settings saved together.");}catch(e){status("Save failed; export a complete backup. "+e.message);}};
+ $("save").onclick=async()=>{try{const snapshot=structuredClone(state),editing=captureEditingHistory(snapshot,history,future),capture=documentCapture(snapshot,documentSession);capture.catch(()=>{});const job=draftQueue.catch(()=>{}).then(async()=>writeLocalDocument(await db(),await capture,{named:true,editing}));draftQueue=job;await job;await library();$("save-state").textContent="Unified project saved to this device";status("Artwork, composition and project settings saved together.");}catch(e){status("Save failed; export a complete backup. "+e.message);}};
  function fileName(ext){return (state.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"vector-forge")+"."+ext;}
  function download(blob,name){lastExport={blob,name};$("share-last").disabled=false;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
  $("share-last").onclick=async()=>{if(!lastExport)return;try{const file=new File([lastExport.blob],lastExport.name,{type:lastExport.blob.type});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});status("Share sheet completed.");}else{download(lastExport.blob,lastExport.name);status("File download prepared.");}}catch(e){if(e.name!=="AbortError"){download(lastExport.blob,lastExport.name);status("Native sharing unavailable; file downloaded instead.");}}};
@@ -2650,6 +2668,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  let traceJob=null,traceCandidate=null,traceBase=null,traceReference=null,traceGeneration=0,traceAIImage=null;
  const traceStatus=s=>{$("trace-status").textContent=s;};
  const traceSource=()=> $("trace-source").value==="candidate"?traceAIImage?.src:refURL;
+ let regionDiscovery=null;
  let guideRegions=[],guideSource=null,guideImage=null,guideDrag=null,guidePixels=null,guidePoints=[],guideSeeds=[],guideMask=null,editMask=null,maskHistory=[],editingGuide=-1,maskImportEpoch=0,compositeSession=null,traceAbort=null,committedComposite=null,pendingComposite=null;
  function traceBusy(b){$("trace-start").disabled=b;$("trace-cancel").disabled=!b;$("trace-source").disabled=b;$("trace-engine").disabled=b;$("trace-guide-fields").disabled=b;}
  function discardTrace(){pendingComposite=null;traceCandidate=null;traceBase=null;traceReference=null;$("trace-result").hidden=true;$("trace-composite-report").hidden=true;$("trace-composite-report").textContent="";$("trace-preview").replaceChildren();}
@@ -2666,7 +2685,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(e){aiMessage(e.message);}
  };
  function syncGuide(){$("trace-guide").hidden=$("trace-engine").value!=="guided";syncGuideMode();syncCompositeControls();}
- function resetGuide(){committedComposite=null;compositeSession=null;guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();$("trace-guide-canvas").hidden=true;drawGuide();}
+ function resetGuide(){clearRegionDiscovery("Load source preview first.");committedComposite=null;compositeSession=null;guideRegions=[];guideSource=null;guideImage=null;guideDrag=null;guidePixels=null;guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();$("trace-guide-canvas").hidden=true;drawGuide();}
  function drawGuide(){
   const list=$("trace-guide-list"),selected=list.value;list.replaceChildren(...guideRegions.map((r,i)=>new Option((i+1)+". "+r.name+(r.kind==="polygon"?" · polygon":r.kind==="mask"?" · mask":"")+(r.protect?" · protected":""),String(i))));
   if([...list.options].some(o=>o.value===selected))list.value=selected;
@@ -2700,6 +2719,33 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  function resetMaskDraft(){maskImportEpoch++;editMask=null;maskHistory=[];editingGuide=-1;$("trace-guide-isolate").checked=false;$("trace-guide-add").textContent="Add named region";}
  function maskReady(){if(!guidePixels||guideSource!==traceSource()||$("trace-start").disabled)throw Error("Load the current source preview first.");}
+ function clearRegionDiscovery(message){regionDiscovery=null;$("trace-discovery-results").replaceChildren();$("trace-discovery-apply").disabled=true;$("trace-discovery-discard").disabled=true;$("trace-discovery-status").textContent=message;}
+ function discoveryCurrent(d){return d&&d.pixels===guidePixels&&d.source===guideSource&&d.source===traceSource()&&d.refs.length===guideRegions.length&&d.refs.every((r,i)=>r===guideRegions[i])&&!$("trace-start").disabled;}
+ function discoveryPreview(c){
+  if(!discoveryCurrent(regionDiscovery)){clearRegionDiscovery("Source or guide changed. Find candidates again.");drawGuide();return;}
+  drawGuide();const canvas=$("trace-guide-canvas"),ctx=canvas.getContext("2d");ctx.fillStyle="#e6cf6d99";
+  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;){if(!c.mask[y*canvas.width+x]){x++;continue;}const start=x;while(x<canvas.width&&c.mask[y*canvas.width+x])x++;ctx.fillRect(start,y,x-start,1);}
+ }
+ $("trace-discovery-run").onclick=()=>{
+  try{maskReady();clearRegionDiscovery("Finding connected source paint…");const canvas=$("trace-guide-canvas"),w=canvas.width,h=canvas.height,limit=12-guideRegions.length;if(!limit)throw Error("Twelve named regions already retained.");
+   const result=discoverConnectedRegions(guidePixels,w,h,{mode:$("trace-discovery-mode").value,tolerance:Number($("trace-guide-tolerance").value),edgeTolerance:Number($("trace-guide-edge").value),minArea:Number($("trace-discovery-min").value),limit,occupied:partitionSemanticRegions(w,h,guideRegions).labels});
+   const host=$("trace-discovery-results"),rows=[];regionDiscovery={pixels:guidePixels,source:guideSource,refs:[...guideRegions],w,h,rows};
+   for(const [i,c] of result.candidates.entries()){const row=document.createElement("fieldset"),legend=document.createElement("legend"),pick=document.createElement("input"),label=document.createElement("label"),name=document.createElement("input"),button=document.createElement("button");
+    legend.textContent="Candidate "+(i+1)+" · "+c.samples+" samples";pick.type="checkbox";label.append(pick,document.createTextNode(" Include mask"));name.value="Discovered region "+(guideRegions.length+i+1);name.maxLength=64;name.setAttribute("aria-label","Discovered region "+(i+1)+" name");button.type="button";button.textContent="Preview mask "+(i+1);button.onclick=()=>discoveryPreview(c);
+    pick.onchange=()=>{$("trace-discovery-apply").disabled=!rows.some(r=>r.pick.checked);};row.append(legend,label,name,button);host.append(row);rows.push({c,pick,name});
+   }
+   $("trace-discovery-discard").disabled=false;$("trace-discovery-status").textContent=result.candidates.length+" candidate masks · "+result.covered+" samples proposed · "+result.remaining+" unassigned · "+result.excluded+" existing owned samples untouched. Check only appropriate masks.";
+  }catch(e){clearRegionDiscovery(e.message);}
+ };
+ $("trace-discovery-discard").onclick=()=>{clearRegionDiscovery("Proposals discarded; source and named regions unchanged.");drawGuide();};
+ $("trace-discovery-apply").onclick=()=>{
+  try{const d=regionDiscovery;if(!discoveryCurrent(d))throw Error("Source or named regions changed; find candidates again.");
+   const approved=d.rows.filter(r=>r.pick.checked).map(r=>({kind:"mask",name:r.name.value,width:d.w,height:d.h,mask:r.c.mask,protect:false}));
+   if(!approved.length)throw Error("Check at least one proposed region.");
+   guideRegions=normalizeSemanticRegions([...guideRegions,...approved]);guidePoints=[];guideSeeds=[];guideMask=null;resetMaskDraft();syncGuideMode();discardTrace();clearRegionDiscovery(approved.length+" reviewed masks retained. Trace to reconstruct editable components.");drawGuide();
+  }catch(e){clearRegionDiscovery(e.message);drawGuide();}
+ };
+
  function rememberMask(){maskHistory.push(editMask?editMask.slice():new Uint8Array(guideCanvas.width*guideCanvas.height));if(maskHistory.length>12)maskHistory.shift();}
  function updateMask(fn){try{maskReady();rememberMask();editMask=fn(editMask||new Uint8Array(guideCanvas.width*guideCanvas.height));drawGuide();}catch(e){traceStatus(e.message);}}
  $("trace-guide-edit-mask").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a named region first.");resetMaskDraft();editingGuide=i;editMask=partitionSemanticRegions(guideCanvas.width,guideCanvas.height,[region]).labels;$("trace-guide-mode").value="mask";$("trace-guide-name").value=region.name;$("trace-guide-protect").checked=region.protect;syncGuideMode();drawGuide();traceStatus("Edit the mask, then Update named region to commit. Existing region remains unchanged until update.");}catch(e){traceStatus(e.message);}};
@@ -3177,7 +3223,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     }
     if(storedMotion){
      say("Resuming saved Motion for this exact artwork revision…");
-     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token});
+     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token,sourceProjectId:storedMotion.sourceProjectId??projectContext.identity.projectId});
      finishGroupingDiagnostic(trace,"success","OK",{byteCount:storedMotion.package.size});
      say("Saved Motion reopened. Original artwork unchanged.");return;
     }
@@ -3485,7 +3531,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await Promise.all([loadBuiltInAssets(),syncSharedAssets(false)]);}
 
  function syncBrandNetwork(){const notice=document.querySelector(".ik-offline");if(notice)notice.hidden=navigator.onLine!==false;}window.addEventListener("online",syncBrandNetwork);window.addEventListener("offline",syncBrandNetwork);syncBrandNetwork();
- async function init(){state=fresh(sample,"Three-signal construction sample");const initialId=state.id;try{const draft=await store("readonly",s=>s.get("__draft"));if(draft&&state.id===initialId)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}if(!documentSession||documentSession.id!==state.id){beginDocumentSession();if(state.id!==initialId)nativeProjectChanged();}render();await documentSession.load.catch(()=>{});await library();await loadAssets();}
+ async function init(){state=fresh(sample,"Three-signal construction sample");const initialId=state.id;try{const draft=await store("readonly",s=>s.get("__draft"));if(draft&&state.id===initialId)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}if(!documentSession||documentSession.id!==state.id){beginDocumentSession();if(state.id!==initialId)nativeProjectChanged();}render();resumeWorkingSelection();const opened=state;await documentSession.load.catch(()=>{});try{const record=await readLocalEditing(await db(),opened);if(state===opened&&!history.length&&!future.length){const saved=restoreEditingHistory(record,opened,normalized);if(saved){history=saved.history;future=saved.future;refreshControls();}}}catch{}await library();await loadAssets();}
 
  // Browser-first production tools, isolated from the master artwork and paid AI.
  if($("print-size")){
@@ -3703,6 +3749,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Structured layout authoring: compile one reviewed independent draft, no runtime schema.
  if($("structured-layout-preview")){
   const button=$("structured-layout-preview"),msg=s=>{$("structured-layout-status").textContent=s;status(s);};
+  $("creative-preview").onclick=()=>{try{const design=composeFlash({subject:$("creative-subject").value,variation:Number($("creative-variation").value),palette:$("creative-palette").value});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
+  $("ornament-preview").onclick=()=>{try{const design=ornamentDesign({petals:Number($("ornament-petals").value),spread:Number($("ornament-spread").value),ink:$("ornament-ink").value,outer:$("ornament-outer").value,inner:$("ornament-inner").value,accent:$("ornament-accent").value});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
+
   button.onclick=()=>{
    if(localBusy||directorBusy||!state)return;
    localBusy=true;button.disabled=true;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
@@ -3878,6 +3927,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg),el=lookup(svg,selected);
   if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
   el.setAttribute("fill",hex);commit({...state,svg:serial(parse(serial(svg)))},selected);status("Selected vector fill updated from pigment inventory. Other artwork unchanged.");
+ },editablePalette:()=>{
+  const svg=parse(state.svg),ids=[],colors=[];
+  for(const el of regions(svg)){
+   const fill=el.getAttribute("fill");if(!/^#[0-9a-f]{6}$/i.test(fill||"")||el.closest("defs,mask,clipPath,[mask],[clip-path],[data-vf-owner],[display='none'],[visibility='hidden']")||lockChain(el,svg).some(n=>isLayerLocked(n.id))||state.effects?.[el.id])continue;
+   ids.push({id:el.id,fill:fill.toLowerCase()});if(!colors.includes(fill.toLowerCase()))colors.push(fill.toLowerCase());
+  }
+  if(!ids.length)throw Error("No editable solid fills found.");
+  return {source:state,ids,colors};
+ },applyPalettePlan:(base,plan)=>{
+  if(base.source!==state)throw Error("Artwork changed after palette review. Plan it again.");
+  const svg=parse(state.svg),map=new Map(plan.map(r=>[r.target,r.pigment.hex]));
+  for(const row of base.ids){const el=lookup(svg,row.id);if(!el||el.getAttribute("fill").toLowerCase()!==row.fill||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Artwork or protection state changed. Plan again.");el.setAttribute("fill",map.get(row.fill));}
+  commit({...state,svg:serial(parse(serial(svg)))},selected);
  },download,diagnostics:diagnosticCore});
 
  // Local procedural 3D templates; no external assets, client images or AI calls.
@@ -4133,18 +4195,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function nativePointer(e){const b=nativeCanvas.getBoundingClientRect();if(!b.width||!b.height)return null;const scale=Math.min(b.width/nativeCanvas.width,b.height/nativeCanvas.height),dw=nativeCanvas.width*scale,dh=nativeCanvas.height*scale;return {x:2*(e.clientX-b.left-(b.width-dw)/2)/dw-1,y:1-2*(e.clientY-b.top-(b.height-dh)/2)/dh,dw,dh};}
  function nativeSetMode(mode){nativeMode=mode;for(const m of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+m).setAttribute("aria-pressed",String(m===mode));nativeCanvas.style.cursor=mode==="orbit"||mode==="pan"?"grab":mode==="stretch"?"nwse-resize":mode==="rotate"||mode==="warp"?"crosshair":"move";$("native-gesture-hint").textContent={move:"Drag a tattoo to move it; tap skin to reposition.",orbit:"Drag to rotate; use two fingers to zoom and pan on touch screens.",stretch:"Drag horizontally or vertically to resize selected tattoo.",rotate:"Drag left or right to rotate the selected tattoo without turning the body.",warp:"Drag visible lattice points on skin, or edit points in the inspector chart.",pan:"Drag to reframe; pinch with two fingers to zoom without moving tattoos."}[mode];if(mode==="warp")$("native-warp-panel").open=true;nativeSchedule();}
  function bendSide(region){return typeof region==="string"&&region.startsWith("r-")?"r":"l";}
+ function bendKind(region){return ["head","neck","headneck"].includes(region)?"head":/-(leg|thigh|calf|foot)$/.test(region)?"knee":"elbow";}
  function resetBend(region){
   const control=$("native-bend"),side=bendSide(region);
-  control.value="0";
-  control.disabled=!["arm","forearm","hand","upperarm"].some(part=>region===side+"-"+part)&&region!=="full";
-  $("native-bend-label").textContent=control.disabled?"Elbow preview":(side==="r"?"Right":"Left")+" elbow preview";
+  const head=bendKind(region)==="head";control.replaceChildren(...(head?[-30,-15,0,15,30]:[0,15,30]).map(a=>new Option(a===0?"Rest":(a>0?"+":"")+a+"°",String(a))));control.value="0";
+  control.disabled=!head&&!["arm","forearm","hand","upperarm","leg","thigh","calf","foot"].some(part=>region===side+"-"+part)&&region!=="full";
+  $("native-bend-label").textContent=control.disabled?"Articulation preview":head?"Head turn preview":(side==="r"?"Right":"Left")+" "+bendKind(region)+" preview";
  }
  $("native-bend").onchange=()=>{
   const control=$("native-bend");
   if(!nativeMesh||control.disabled)return;
   if(nativeOrbit||nativeWarpDrag||nativeBusy||compositionRestoring){control.value=String(nativeMesh.bend||0);return;}
   try{
-   const bend=Number(control.value),posed=previewElbow(nativeFull,nativeJoints,bend,nativeBuckets,bendSide(nativeMesh.region));
+   const bend=Number(control.value),kind=bendKind(nativeMesh.region),posed=kind==="head"?previewHeadTurn(nativeFull,nativeJoints,bend):(kind==="knee"?previewKnee:previewElbow)(nativeFull,nativeJoints,bend,nativeBuckets,bendSide(nativeMesh.region));
    nativeMesh={...anatomicalFocus(posed,nativeBuckets,nativeMesh.region),bend};
    nativeDraw();
   }catch(e){control.value=String(nativeMesh.bend||0);nativeStatus(e.message);}
@@ -4206,7 +4269,28 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("native-uv-save").onclick=()=>{try{if(!nativeMesh)throw Error("Load anatomical mesh first.");const snapshot=compositionSnapshot();download(new Blob([snapshot],{type:"application/json"}),"inklith-surface-layout.json");nativeStatus("Surface placement layout saved locally.");}catch(e){nativeStatus(e.message);}};
  bindFile("native-uv-import",async f=>{if(nativeBusy)return;if(f.size>16500000)throw Error("Layout exceeds 16.5 MB.");nativeBusy=true;const epoch=compositionEpoch,next=[];let adopted=false;try{const data=validateSurfaceLayout(JSON.parse(await f.text()));if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");if(nativePlacements.length&&!confirm("Replace current anatomical tattoo layout?"))return;await nativeLoad();if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");for(const p of data.placements){if(!surfaceAnchor(surfaceTopology(nativeFull),p.u,p.v))throw Error("Saved placement is outside the original anatomical surface.");const im=await imageFromURL(p.image);if(im.width>768||im.height>768)throw Error("Invalid anatomy artwork dimensions.");next.push({...p,image:reducedImage(im)});}if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=next;adopted=true;nativeActive=null;$("native-uv-region").value=data.region;$("native-uv-skin").value=data.skin;$("native-uv-height").value=(data.bodyHeight/INCH_CM).toFixed(2);nativeDirty=true;nativeSelectRegion();nativeStatus("Surface layout restored.");compositionCommit();}finally{if(!adopted)next.forEach(p=>releaseImage(p.image));nativeBusy=false;}});
  $("export-complete").onclick=async()=>{try{const doc=await documentCapture(structuredClone(state),documentSession);download(new Blob([JSON.stringify(doc)],{type:"application/json"}),doc.artwork.name.replace(/[^a-z0-9_-]+/gi,"-")+".inklith.json");status("Unified project exported: artwork, anatomy and settings.");}catch(e){status("Complete backup failed: "+e.message+" — use artwork and anatomy exports separately.");}};
- bindFile("import-complete",async f=>{if(f.size>MAX_DOCUMENT_BYTES)throw Error("Unified document exceeds 21.5 MB.");const doc=readDocument(JSON.parse(await f.text()),normalized);if(!confirmReplace())return;const next={...doc.artwork,id:uid()};documentSeed=makeDocument(next,{anatomy:doc.anatomy,settings:doc.settings});replace(next);await documentSession.load;status("Unified project restored as a new local project.");});
+ $("export-studio-archive").onclick=async()=>{
+  const button=$("export-studio-archive");button.disabled=true;
+  try{const doc=await documentCapture(structuredClone(state),documentSession),archive=await createProjectArchive(doc);
+   download(archive,doc.artwork.name.replace(/[^a-z0-9_-]+/gi,"-")+".inklith.zip");status("Portable project archive exported: artwork, anatomy, settings and saved Motion/Geometry for this revision.");
+  }catch(e){status(e.message);}finally{button.disabled=false;}
+ };
+ bindFile("import-complete",async f=>{
+  if(/\.zip$/i.test(f.name)||f.type==="application/zip"){
+   if(f.size>PROJECT_ARCHIVE_LIMIT)throw Error("Portable project exceeds 64 MiB.");
+   const priorId=state.id,prior=state,archive=await readProjectArchive(new Uint8Array(await f.arrayBuffer()),normalized);
+   if(state!==prior||state.id!==priorId)throw Error("Artwork changed during archive validation. Retry restore.");
+   if(!confirmReplace())return;
+   const next={...archive.doc.artwork,id:uid()},identity=await motionProjectIdentity(next);
+   if(identity.revision!==archive.identity.revision)throw Error("Copy changed the archived artwork revision.");
+   await importProjectAttachments(identity,archive.motion,archive.studies);
+   if(state!==prior)throw Error("Artwork changed while saving archive attachments. Original project retained; retry restore.");
+   documentSeed=makeDocument(next,{anatomy:archive.doc.anatomy,settings:archive.doc.settings});replace(next);await documentSession.load;
+   status("Portable project restored as a new local project, including its saved studio studies.");return;
+  }
+  if(f.size>MAX_DOCUMENT_BYTES)throw Error("Unified document exceeds 21.5 MB.");
+  const doc=readDocument(JSON.parse(await f.text()),normalized);if(!confirmReplace())return;const next={...doc.artwork,id:uid()};documentSeed=makeDocument(next,{anatomy:doc.anatomy,settings:doc.settings});replace(next);await documentSession.load;status("Unified project restored as a new local project.");
+ });
  for(const id of ["production-units","print-size","print-overlap","print-paper","print-kind","print-mirror","preflight-gap","preflight-stroke","preflight-black","preflight-resolution","preflight-kind","preflight-color","preflight-tolerance","resolution","background","gray","show-effects","native-material","native-detail","asset-material-strength","asset-light-angle","asset-dither-strength",...ASSET_FIELDS])$(id).addEventListener("change",settingsChanged);
  document.addEventListener("keydown",e=>{if($("shape-picker-dialog").open)return;if(e.key==="Escape"&&rasterStroke){cancelRasterStroke();render();return;}if(e.key==="Escape"&&sculptDrag){finishSculptDrag({pointerId:sculptDrag.id},true);return;}if(e.key==="Escape"&&transformDrag){transformDrag=null;render();return;}if(mode==="move"&&!document.body.classList.contains("anatomy-workspace")&&!$("viewport").hidden&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.("input,textarea,select,[contenteditable=true]")&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){const live=$("stage").querySelector("svg");try{const items=transformItems(live);if(!items.length)return;e.preventDefault();const step=e.shiftKey?10:1,dx=(e.key==="ArrowRight"?step:e.key==="ArrowLeft"?-step:0),dy=(e.key==="ArrowDown"?step:e.key==="ArrowUp"?-step:0),delta=[1,0,0,1,dx,dy],svg=parse(state.svg);for(const item of items)lookup(svg,item.id).setAttribute("transform",svgMatrix(transformInParent(delta,item.parent,item.local)));commit({...state,svg:serial(parse(serial(svg)))},selected);}catch(err){status(err.message);}return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]"))return;const key=e.key.toLowerCase();if(key!=="z"&&key!=="y")return;e.preventDefault();const btn=$(key==="y"||e.shiftKey?"redo":"undo");if(!btn.disabled)btn.click();});
  nativeList();nativeSetMode("move");compositionButtons();

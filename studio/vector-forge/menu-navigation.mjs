@@ -68,6 +68,10 @@ function focusWorkspace(b){
 const workflowTools=[
  ["Edit semantic objects","Select and edit logical artwork regions","layers","#logical-edit > summary"],
  ["Create structured artwork","Editable local contours and layout JSON","geometry","#structured-layout-json"],
+ ["Compose editable artwork","Moth, amphora and Art Nouveau mask compositions","geometry","#creative-preview"],
+ ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
+ ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
+ ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
  ["Build editable 3D geometry","Extrude artwork, procedural shapes and assemblies","geometry","#procedural-geometry > summary"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
@@ -107,7 +111,7 @@ if(entry&&dialog){
   })):[];
   const files=motion&&$("#motion-file-menu > summary");
   const project=files?[{title:"Project files",detail:"Open a motion scene to resume, or save a scene, PNG frame, or source ZIP.",run(){files.parentElement.open=true;files.focus();}}]:[];
-  const workflows=motion?[]:workflowTools.filter(([, ,panel,selector])=>$(selector)&&$('.tabs button[data-tab="'+panel+'"]')).map(([title,detail,panel,selector,intent])=>({title,detail,run(){revealWorkflow(panel,selector,intent);}}));
+  const workflows=motion?[["Reusable Motion rig","Review and apply registered layer pivots, tracks and relationships","#motion-rig-menu"],["Local motion diagnostics","Capture redacted playback and export issues","#motion-diagnostics-menu"]].filter(([, ,selector])=>$(selector)).map(([title,detail,selector])=>({title,detail,run(){files.parentElement.open=true;const d=$(selector);d.open=true;d.querySelector("summary").focus();d.scrollIntoView({block:"nearest"});}})):workflowTools.filter(([, ,panel,selector])=>$(selector)&&$('.tabs button[data-tab="'+panel+'"]')).map(([title,detail,panel,selector,intent])=>({title,detail,run(){revealWorkflow(panel,selector,intent);}}));
   return [["Workspaces",routes],["Workflow tools",workflows],["Project",project],["Panels in this workspace",tabs],["Controls in this panel",sections]];
  };
  function refresh(){

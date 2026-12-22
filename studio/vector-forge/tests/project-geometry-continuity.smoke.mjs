@@ -8,7 +8,7 @@ try{
  await page.goto("http://127.0.0.1:8765/index.html?experience=1");await ready();
  const artwork=await readFile(new URL("fixtures/beta-portrait-structure.svg",import.meta.url),"utf8");
  await at("#import-project").setInputFiles({name:"geometry.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-portrait-geometry",name:"Portrait geometry",svg:artwork,effects:{}}))});await at("#stage #vf-mouth").waitFor({state:"attached"});
- const unchanged=await at("#stage svg").evaluate(e=>e.outerHTML);
+ const source=()=>at("#stage svg").evaluate(e=>{const copy=e.cloneNode(true);copy.querySelectorAll(".vf-selected").forEach(n=>{n.classList.remove("vf-selected");if(!n.className.baseVal)n.removeAttribute("class");});return copy.outerHTML;});const unchanged=await source();
  async function route(){await at("#studio-menu-open").click();await at("#studio-menu-search").fill("editable 3d");await at("#studio-menu-dialog").getByRole("button",{name:"Build editable 3D geometry",exact:true}).click();await at("#procedural-geometry > summary").waitFor({state:"visible"});}
  await route();
  await at("#regions").evaluate(e=>{e.value="vf-mouth";e.dispatchEvent(new Event("change",{bubbles:true}));});await at("#procedural-geometry-family").selectOption("artwork-extrusion");await at("#procedural-geometry-curves").check();
@@ -26,7 +26,7 @@ try{
   assert.equal(await at('#procedural-geometry-parameters [data-parameter="depth"]').inputValue(),depth);
  }
  const download=page.waitForEvent("download");await at("#procedural-geometry-glb").click();assert.equal((await readFile(await(await download).path())).subarray(0,4).toString(),"glTF");
- assert.equal(await at("#stage svg").evaluate(e=>e.outerHTML),unchanged);
+ assert.equal(await source(),unchanged);assert.equal(await at("#stage #vf-mouth").evaluate(e=>e.classList.contains("vf-selected")),true);
  if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/geometry-reopened-project-studies.png"});
  assert.deepEqual(errors,[]);console.log("Tablet portrait: two editable curved geometry studies saved locally, exact artwork reopened, both depths restored, valid GLB exported, original SVG unchanged PASS.");
 }finally{await browser.close();}

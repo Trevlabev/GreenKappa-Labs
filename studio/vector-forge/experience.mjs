@@ -107,7 +107,7 @@ export const PRODUCTION_INTENTS=Object.freeze([
  {id:"edit",label:"Continue editing",description:"Editable SVG, artwork JSON and layered Photoshop documents.",formats:["export-psd","export-project"]},
  {id:"tattoo",label:"Prepare a tattoo",description:"Physical size, linework, print PDF and sampled preflight.",formats:[]},
  {id:"present",label:"Present placement",description:"Anatomical previews or private photo mockups.",formats:[]},
- {id:"archive",label:"Archive project",description:"Portable artwork, anatomy and settings backup.",formats:["export-complete"]},
+ {id:"archive",label:"Archive project",description:"Portable artwork, anatomy, settings and saved Motion/Geometry backup.",formats:["export-complete","export-studio-archive"]},
  {id:"animate",label:"Animate artwork",description:"Make artwork move in Motion Assist, or export a registered motion package.",formats:["export-motion"]}
 ]);
 const pref="inklith.experience.preview.v1";
@@ -424,7 +424,7 @@ export function installExperience(doc=document){
  const importChoices=[
   ["import-svg","Bring in editable vector artwork from an SVG file."],
   ["import-project","Open an INKLITH artwork file with its editable content."],
-  ["import-complete","Restore a full INKLITH backup, including saved anatomy and project settings."]
+  ["import-complete","Restore artwork, anatomy and project settings from a Studio ZIP or unified JSON backup."]
  ];
  const importNodes=importChoices.map(([id,description])=>{
   const input=$(id),node=input.closest("label"),marker=doc.createComment("gallery import origin");
@@ -746,8 +746,8 @@ export function installExperience(doc=document){
  editing.append(button("Export editable SVG",()=>invoke("export-svg")));
  tattoo.append(button("Size & print PDF",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Linework Studio",()=>route("linework",true,true)),make("p","hint","Print at 100% and verify the calibration bar. Sampled analysis and automatic linework require artist review."));
  present.append(button("3D anatomy",()=>route("body3d",false)),button("Private photo mockup",()=>route("placement",true,true)),make("p","hint","Open the relevant placement workspace to prepare and export the preview. Photos stay local."));
- productionSlot($("export-complete"),archive);
- archive.append(make("p","hint","Contains artwork, anatomy and project settings. Temporary reference photos and external asset files are not embedded."));
+ productionSlot($("export-complete"),archive);productionSlot($("export-studio-archive"),archive);
+ archive.append(make("p","hint","Studio ZIP includes saved Motion and geometry for this artwork revision. JSON includes artwork, anatomy and settings only. Temporary client reference photos and personal ink inventory are not embedded."));
  productionSlot(motionDetails,animate);
  animate.append(make("p","hint","Animate directly in Motion Assist, or export a registered package for compatible external animation tools. Original illustration stays unchanged."));
  const productionShare=make("div","experience-production-share");productionHub.append(productionShare);for(const id of ["share-last","share-hint"])productionSlot($(id),productionShare);
