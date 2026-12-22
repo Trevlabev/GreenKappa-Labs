@@ -19,11 +19,17 @@ try{
  await at("#pigment-status").filter({hasText:"2 owned of 3"}).waitFor();
  await at("#pigment-match-artwork").click();
  await at("#pigment-matches").filter({hasText:"Forest"}).waitFor();
+ await at("#pigment-artwork-coverage").waitFor({state:"visible"});const coverageText=await at("#pigment-coverage-rows").innerText();assert.match(coverageText,/of visible sample/);assert.match(coverageText,/Owned:/);assert.match(coverageText,/Catalog:/);
+ assert.ok(await at("#pigment-coverage-rows .pigment-coverage-card").count()<=4);if(await at("#pigment-coverage-more").isVisible()){await at("#pigment-coverage-more").click();assert.ok(await at("#pigment-coverage-rows .pigment-coverage-card").count()>4);await at("#pigment-coverage-more").click();}
+ if(process.env.INKLITH_EVIDENCE_DIR){await at("#pigment-artwork-coverage h3").scrollIntoViewIfNeeded();await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/artwork-ink-coverage-plan.png"});}
+ const coverageDownload=page.waitForEvent("download");await at("#pigment-export-coverage").click();const coverageCSV=await readFile(await(await coverageDownload).path(),"utf8");assert.match(coverageCSV,/not ink amount/);const percentages=coverageCSV.split("\n").slice(1).map(line=>Number(line.split(",")[1].replace(/"/g,"")));assert.ok(Math.abs(percentages.reduce((a,b)=>a+b,0)-100)<.15);assert.equal(await at("#stage").innerHTML(),before);
+ if(process.env.INKLITH_EVIDENCE_DIR){await writeFile(process.env.INKLITH_EVIDENCE_DIR+"/artwork-ink-coverage.csv",coverageCSV);}
+
  assert.ok((await at("#pigment-matches").innerText()).includes("Ochre"));assert.match(await at("#pigment-matches").innerText(),/Artwork #557a60/);
  assert.ok(!(await at("#pigment-matches").innerText()).includes("Paper"));
  const targetCard=at('[data-pigment-match-target="#557a60"]');await targetCard.getByRole("button",{name:"Select Synthetic fixture Forest reference",exact:true}).click();assert.equal(await at("#pigment-select option:checked").innerText(),"Synthetic fixture · Forest · owned");assert.equal(await at("#stage").innerHTML(),before);
  await targetCard.getByRole("button",{name:"Compare digital blend for #557a60",exact:true}).click();await at("#pigment-blend-comparison").filter({hasText:"Target #557a60"}).waitFor();assert.equal(await at("#stage").innerHTML(),before);await at("#pigment-multiple-blend > summary").click();
- await at("#pigment-custom-hex").fill("#bb8855");await at("#pigment-match-custom").click();await at('[data-pigment-match-target="#bb8855"]').waitFor();assert.equal(await at("[data-pigment-match-target]").count(),1);assert.equal(await at("#stage").innerHTML(),before);
+ await at("#pigment-custom-hex").fill("#bb8855");await at("#pigment-match-custom").click();await at('[data-pigment-match-target="#bb8855"]').waitFor();assert.equal(await at("#pigment-artwork-coverage").isVisible(),false);assert.equal(await at("[data-pigment-match-target]").count(),1);assert.equal(await at("#stage").innerHTML(),before);
  if(process.env.INKLITH_EVIDENCE_DIR)await at("#pigment-custom-target").screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/custom-ink-color-match.png"});
  await at("#pigment-match-artwork").click();await at('[data-pigment-match-target="#557a60"]').waitFor();
  await at("#pigment-owned-only").uncheck();

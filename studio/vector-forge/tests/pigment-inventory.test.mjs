@@ -66,3 +66,12 @@ test("local chart median sample ignores transparent neighbors and rejects empty 
  for(let y=1;y<6;y++)for(let x=1;x<6;x++){const i=(y*7+x)*4;data.set([90,120,150,255],i);}
  data.set([255,255,255,255],(3*7+3)*4);assert.equal(samplePigmentReference(data,7,7,3,3),"#5a7896");assert.throws(()=>samplePigmentReference(new Uint8Array(7*7*4),7,7,0,0),/opaque/);
 });
+
+test("artwork coverage ranks alpha-weighted sampled colors and shows actual owned/catalog reference gaps",async()=>{
+ const {artworkPigmentCoverage,artworkInkPlan}=await import("../pigment-inventory.mjs");
+ const rgba=new Uint8Array([255,0,0,255,255,0,0,255,0,0,255,128,0,255,0,0]);
+ const coverage=artworkPigmentCoverage(rgba,2,2,["#ff0000","#0000ff"]);assert.equal(coverage[0].target,"#ff0000");assert.ok(Math.abs(coverage[0].fraction-510/638)<1e-10);assert.ok(Math.abs(coverage[1].fraction-128/638)<1e-10);
+ const rows=readPigmentCatalog({version:1,inks:[{brand:"Fixture",name:"Owned red",hex:"#ff0000",owned:true},{brand:"Fixture",name:"Catalog blue",hex:"#0000ff",owned:false}]});
+ const plan=artworkInkPlan(coverage,rows);assert.equal(plan[0].owned.name,"Owned red");assert.equal(plan[1].catalog.name,"Catalog blue");assert.equal(plan[1].owned.name,"Owned red");assert.ok(plan[1].owned.distance>plan[1].catalog.distance);
+ assert.throws(()=>artworkPigmentCoverage(rgba,3,2,["#ff0000"]));assert.throws(()=>artworkPigmentCoverage(new Uint8Array(4),1,1,["#ff0000"]));
+});

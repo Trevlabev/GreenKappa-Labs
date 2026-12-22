@@ -8,6 +8,10 @@ try{
  await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await at("#import-svg").setInputFiles({name:"beta-botanical-moth.svg",mimeType:"image/svg+xml",buffer:await readFile(new URL("fixtures/beta-botanical-moth.svg",import.meta.url))});
  await at('#stage path[fill="#557a60"]').first().waitFor({state:"attached"});
+ // Save a real Color Studio reference before entering anatomical work.
+ if(experience)await at("#experience-destination-ink").click();else await at('.workspaces button[data-workspace="color"]').click();
+ if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();
+ await at("#pigment-project-skin").fill("#a36f55");await at("#pigment-project-opacity").fill("70");await at("#pigment-project-opacity").dispatchEvent("change");
  if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
  await at("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached"});
  if(experience){await at("#experience-body-tattoo > summary").click();await at('#experience-body-tattoo [data-body-command="native-uv-capture"]').click();}else await at("#native-uv-capture").click();await at("#native-uv-list option").nth(1).waitFor({state:"attached"});
@@ -23,6 +27,22 @@ try{
  const save=async id=>{const dl=page.waitForEvent("download");await at("#"+id).evaluate(e=>e.click());return readFile(await(await dl).path());};
  const layout=JSON.parse(await save("native-uv-save"));assert.equal(layout.skin,"#f3cfb5");assert.equal(layout.placements.length,1);assert.ok(!JSON.stringify(layout).includes(png),"Raw reference photograph must not appear in the layout");
  if(process.env.INKLITH_EVIDENCE_DIR){await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/moth-body.png"});}
+ // Compare the actual same posed anatomy and tattoo under independent digital
+ // display studies. No artwork, opacity or canonical body layout mutation.
+ if(experience){await at("#experience-body-more > summary").click();await at("#experience-body-more").getByRole("button",{name:"Compare skin & tattoo appearance",exact:true}).click();}else await at("#native-appearance-open").click();
+ await at("#body-appearance-dialog").waitFor({state:"visible"});assert.equal(await at("#body-appearance-a-skin").inputValue(),"#a36f55");assert.equal(await at("#body-appearance-a-coverage").inputValue(),"70");await at("#body-appearance-status").filter({hasText:"Three actual rendered views"}).waitFor();
+ const current=await at("#body-appearance-current").evaluate(c=>c.toDataURL()),studyA=await at("#body-appearance-a").evaluate(c=>c.toDataURL()),studyB=await at("#body-appearance-b").evaluate(c=>c.toDataURL());assert.notEqual(current,studyB);
+ await at("#body-appearance-a-skin").fill("#3d2020");await at("#body-appearance-use-color").click();assert.equal(await at("#body-appearance-a-skin").inputValue(),"#a36f55");await at("#body-appearance-a-skin").fill("#70472e");await at("#body-appearance-a-coverage").fill("75");await at("#body-appearance-a-saturation").fill("60");assert.ok(await at("#body-appearance-export").isDisabled());await at("#body-appearance-render").click();await at("#body-appearance-status").filter({hasText:"Three actual rendered views"}).waitFor();assert.notEqual(await at("#body-appearance-a").evaluate(c=>c.toDataURL()),studyA);
+ assert.equal(await at("#native-uv-atlas").evaluate(c=>c.toDataURL()),before);assert.equal(await at("#native-uv-skin").inputValue(),"#f3cfb5");
+ const comparison=await save("body-appearance-export");assert.equal(comparison.subarray(1,4).toString(),"PNG");assert.equal(comparison.readUInt32BE(16),1800);
+ if(process.env.INKLITH_EVIDENCE_DIR){await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/body-appearance-comparison"+(experience?"-experience":"-classic")+".png"});const {writeFile}=await import("node:fs/promises");await writeFile(process.env.INKLITH_EVIDENCE_DIR+"/body-appearance-study-sheet.png",comparison);}
+ if(experience){for(const [w,h] of [[820,1180],[1180,820],[390,844],[844,390]]){await page.setViewportSize({width:w,height:h});await at("#body-appearance-dialog").evaluate(e=>e.scrollTop=e.scrollHeight);await page.waitForTimeout(100);const close=await at("#body-appearance-close").evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {hit:hit===e||e.contains(hit),h:r.height};});assert.ok(close.hit&&close.h>=40,"comparison close accessible at "+w+"×"+h);await at("#body-appearance-dialog").evaluate(e=>e.scrollTop=0);if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/body-appearance-"+w+"x"+h+".png"});}await page.setViewportSize({width:1366,height:900});}
+ await at("#body-appearance-a-apply").click();assert.equal(await at("#native-uv-skin").inputValue(),"#70472e");assert.equal(await at("#native-uv-atlas").evaluate(c=>c.toDataURL()),before);await at("#body-appearance-close").click();
+ const applied=JSON.parse(await save("native-uv-save"));assert.deepEqual(applied.placements,layout.placements);assert.equal(applied.skin,"#70472e");
+ // Undo only the explicitly applied skin reference, not the prior tattoo.
+ await at("#native-undo").evaluate(e=>e.click());for(let i=0;i<40&&await at("#native-uv-skin").inputValue()!=="#f3cfb5";i++)await page.waitForTimeout(100);assert.equal(await at("#native-uv-skin").inputValue(),"#f3cfb5");assert.deepEqual(JSON.parse(await save("native-uv-save")),layout);
+ console.log("Actual anatomical skin/ink comparison, labeled PNG, explicit skin-only apply, Undo, exact tattoo preservation PASS");
+
  await at("#native-uv-import").setInputFiles({name:"restore.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(layout))});await at("#native-uv-status").filter({hasText:"Surface layout restored"}).waitFor({state:"attached"});
  assert.equal(await at("#native-uv-skin").inputValue(),"#f3cfb5");
  assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),before);
@@ -45,6 +65,10 @@ try{
  await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
  const complete=JSON.parse(await save("export-complete"));assert.equal(complete.version,2);assert.deepEqual(complete.anatomy,mapped);
  await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ // Save a real Color Studio reference before entering anatomical work.
+ if(experience)await at("#experience-destination-ink").click();else await at('.workspaces button[data-workspace="color"]').click();
+ if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();
+ await at("#pigment-project-skin").fill("#a36f55");await at("#pigment-project-opacity").fill("70");await at("#pigment-project-opacity").dispatchEvent("change");
  if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
  await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
  assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),atlas);

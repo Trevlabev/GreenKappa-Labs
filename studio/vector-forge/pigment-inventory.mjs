@@ -32,6 +32,20 @@ export function rankPigments(palette,rows,{ownedOnly=true}={}){
  const allowed=rows.filter(row=>!ownedOnly||row.owned).map(row=>({...row,lab:lab(row.hex)}));
  return colors.map(target=>{const x=lab(target);return {target,matches:allowed.map(({lab:y,...row})=>({...row,distance:distance(x,y)})).sort((a,b)=>a.distance-b.distance||(a.id<b.id?-1:a.id>b.id?1:0)).slice(0,3)};});
 }
+// The nearest displayed palette cluster receives each visible pixel's
+// fractional alpha weight. This is sampled display-color coverage, not a
+// physical estimate of ink quantity or skin saturation.
+export function artworkPigmentCoverage(rgba,w,h,palette){
+ if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||rgba.length!==w*h*4||!Array.isArray(palette))throw Error("Invalid artwork color coverage sample.");
+ const colors=paletteText(palette.join(",")),rgb=colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))),weights=new Float64Array(colors.length);let total=0;
+ for(let i=0;i<rgba.length;i+=4){const a=rgba[i+3];if(!a)continue;let best=0,dist=Infinity;for(let j=0;j<rgb.length;j++){const c=rgb[j],d=(rgba[i]-c[0])**2+(rgba[i+1]-c[1])**2+(rgba[i+2]-c[2])**2;if(d<dist){best=j;dist=d;}}weights[best]+=a;total+=a;}
+ if(!total)throw Error("No visible artwork colors.");return colors.map((target,i)=>({target,fraction:weights[i]/total})).sort((a,b)=>b.fraction-a.fraction||a.target.localeCompare(b.target));
+}
+export function artworkInkPlan(coverage,rows){
+ if(!Array.isArray(coverage)||coverage.length<1||coverage.length>32||coverage.some(x=>!validHex(x?.target)||!Number.isFinite(x.fraction)||x.fraction<0||x.fraction>1)||new Set(coverage.map(x=>x.target.toLowerCase())).size!==coverage.length)throw Error("Invalid artwork color coverage.");
+ const colors=coverage.map(x=>x.target),owned=rankPigments(colors,rows,{ownedOnly:true}),catalog=rankPigments(colors,rows,{ownedOnly:false});
+ return coverage.map((x,i)=>({...x,owned:owned[i].matches[0]||null,catalog:catalog[i].matches[0]||null}));
+}
 // Digital linear-light color interpolation; intentionally not a pigment mixing,
 // optical skin, or healed-tattoo model.
 const decode=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;

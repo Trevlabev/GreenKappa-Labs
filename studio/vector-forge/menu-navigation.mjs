@@ -85,6 +85,7 @@ const workflowTools=[
  ["Reopen saved 3D study","Resume exact local project geometry or dimensional animation","geometry","#geometry-project-studies"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],
+ ["Compare skin and tattoo appearance","Render the same anatomical placement with artist-controlled skin and ink display settings","body3d","#native-appearance-open"],
  ["Place existing tattoo","Import isolated tattoo reference on anatomical surface","body3d","#native-uv-image"],
  ["Animate artwork from layers","Send editable artwork to Motion Assist","export","#open-motion-assist","animate"]
 ];
