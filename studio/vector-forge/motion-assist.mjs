@@ -413,13 +413,31 @@ $("camera-reset").onclick=()=>{if(!scene||busy)return;try{commitScene(clearCamer
 $("camera-depth-apply").onclick=()=>{if(!scene||busy)return;try{commitScene(setCameraDepth(scene,$("camera-depth-target").value,Number($("camera-depth").value)),"Layer depth updated. Original artwork and stacking unchanged.");}catch(e){notice(e.message,true);}};
 $("link-mode").replaceChildren(...LINK_MODES.map(([id,label])=>new Option(label,id)));
 const linkDescriptions={spring:"Follow the leader with damped inertia and adjustable weight.",attach:"Inherit the leader's translation, rotation and scaling relative to its base pose.",follow:"Inherit the leader's pivot displacement without inheriting its rotation or scale.",lag:"Follow the leader's position at an earlier time, creating follow-through.",mirror:"Reverse horizontal leader displacement while matching vertical displacement.",orbit:"Travel once around the leader's registered pivot, retaining independent local movement."};
+// Display-only registered thumbnails for the selected relationship. The existing
+// selects, relationship validator, history and explicit apply remain authoritative.
+const linkVisual=document.createElement("div");linkVisual.className="ik-link-visual";linkVisual.setAttribute("aria-label","Selected relationship preview");
+const linkVisualParts=["Leader","Follower"].map(name=>{
+ const box=document.createElement("div"),title=document.createElement("small"),image=document.createElement("canvas"),label=document.createElement("strong");
+ title.textContent=name;image.width=image.height=84;image.setAttribute("aria-hidden","true");box.append(title,image,label);return {box,image,label};
+});
+const linkArrow=document.createElement("span");linkArrow.textContent="→";linkArrow.setAttribute("aria-hidden","true");
+linkVisual.append(linkVisualParts[0].box,linkArrow,linkVisualParts[1].box);$("link-mode").closest("label").before(linkVisual);
+function renderLinkVisual(){
+ for(const [i,id] of [$("link-leader").value,$("link-follower").value].entries()){
+  const {image,label}=linkVisualParts[i],ctx=image.getContext("2d"),o=scene?.objects.find(o=>o.id===id);
+  label.textContent=o?targetLabel(o):"Choose layer";if(!ctx)continue;ctx.clearRect(0,0,image.width,image.height);
+  if(!session||!o?.asset)continue;const scale=76/Math.max(o.asset.width,o.asset.height);if(!Number.isFinite(scale)||scale<=0)continue;
+  ctx.save();ctx.translate((84-o.asset.width*scale)/2,(84-o.asset.height*scale)/2);ctx.scale(scale,scale);ctx.translate(-o.origin[0],-o.origin[1]);
+  try{session.drawRegistered(ctx,[id]);}catch{ctx.clearRect(o.origin[0],o.origin[1],o.asset.width,o.asset.height);label.textContent+=" · Preview unavailable";}finally{ctx.restore();}
+ }
+}
 function linkModeChanged(){const mode=$("link-mode").value;$("link-description").textContent=linkDescriptions[mode];$("link-delay-label").hidden=mode!=="lag";$("link-direction-label").hidden=mode!=="orbit";$("link-delay-value").textContent=$("link-delay").value+" ms";$("spring-settings").hidden=mode!=="spring";$("spring-weight-value").textContent=$("spring-weight").value;$("spring-damping-value").textContent=$("spring-damping").value;}
 function linkFollowerChanged(){
  if(!scene)return;const f=scene.objects.find(o=>o.id===$("link-follower").value),l=scene.links?.items.find(l=>l.follower===f?.id),old=$("link-leader").value;
  const leaders=scene.objects.filter(o=>o.kind==="layer"&&o.id!==f?.id&&o.parentId===f?.parentId);
  $("link-leader").replaceChildren(...leaders.map(o=>new Option(targetLabel(o),o.id)));
  if(l)$("link-leader").value=l.leader;else if(leaders.some(o=>o.id===old))$("link-leader").value=old;
- $("link-mode").value=l?.mode||"follow";$("link-delay").value=l?.mode==="lag"?l.delayMs:250;$("link-direction").value=l?.direction||"right";$("spring-weight").value=l?.weight??50;$("spring-damping").value=l?.damping??50;linkModeChanged();
+ $("link-mode").value=l?.mode||"follow";$("link-delay").value=l?.mode==="lag"?l.delayMs:250;$("link-direction").value=l?.direction||"right";$("spring-weight").value=l?.weight??50;$("spring-damping").value=l?.damping??50;linkModeChanged();renderLinkVisual();
 }
 function renderLinks(){
  if(!scene)return;const layers=scene.objects.filter(o=>o.kind==="layer"),old=$("link-follower").value,items=scene.links?.items||[];
@@ -428,7 +446,7 @@ function renderLinks(){
  const host=$("link-list"),names=displayLabels;host.replaceChildren();
  for(const l of items){const b=document.createElement("button");b.type="button";b.textContent=names.get(l.leader)+" → "+names.get(l.follower)+" · "+LINK_MODES.find(([id])=>id===l.mode)[1];b.onclick=()=>{$("link-follower").value=l.follower;linkFollowerChanged();availability();};host.append(b);}
 }
-$("link-follower").onchange=()=>{linkFollowerChanged();availability();};$("link-leader").onchange=availability;$("link-mode").onchange=linkModeChanged;$("link-delay").oninput=linkModeChanged;$("spring-weight").oninput=linkModeChanged;$("spring-damping").oninput=linkModeChanged;
+$("link-follower").onchange=()=>{linkFollowerChanged();availability();};$("link-leader").onchange=()=>{renderLinkVisual();availability();};$("link-mode").onchange=linkModeChanged;$("link-delay").oninput=linkModeChanged;$("spring-weight").oninput=linkModeChanged;$("spring-damping").oninput=linkModeChanged;
 function linkSettings(){const mode=$("link-mode").value;return {mode,delayMs:Number($("link-delay").value),direction:$("link-direction").value,...(mode==="spring"?{weight:Number($("spring-weight").value),damping:Number($("spring-damping").value)}:{})};}
 $("link-apply").onclick=()=>{if(!scene||busy)return;try{commitScene(setLink(scene,{leader:$("link-leader").value,follower:$("link-follower").value,...linkSettings()}),"Linked motion applied. Original artwork and local tracks unchanged.",true);}catch(e){notice(e.message,true);}};
 $("link-remove").onclick=()=>{if(!scene||busy)return;try{commitScene(removeLink(scene,$("link-follower").value),"Relationship removed. Local motion retained.");}catch(e){notice(e.message,true);}};

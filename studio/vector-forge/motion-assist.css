@@ -65,3 +65,30 @@
 #semantic-articulation-list{max-height:min(16rem,35dvh);overflow:auto;overscroll-behavior:contain;display:grid;gap:2px;margin-top:8px;}
 #semantic-articulation-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px;border:1px solid #4a4657;border-radius:6px;line-height:1.3;cursor:pointer;}
 #semantic-articulation-list input[type=checkbox]{flex:0 0 auto;width:20px;height:20px;margin:0;}
+
+/* Same creative instrument vocabulary as Illustration, with petrol motion states. */
+header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #38383f}
+#motion-workspaces{padding:4px 8px;gap:6px;background:#202024}
+#motion-workspaces button{border-color:transparent;background:transparent;border-radius:5px}
+#motion-workspaces button[aria-pressed=true]{background:#29292e;color:#f3efe8;border-color:#42424a;box-shadow:inset 0 -2px #32b9af}
+.motion-task-group>span{font-size:10px;color:#bcb9c0;text-transform:uppercase;letter-spacing:.04em}
+.workspace-panel>h2{font-size:18px;letter-spacing:-.02em;margin:0 0 8px}
+.workspace-panel .hint{font-size:12px;line-height:1.35}
+.workspace-panel :is(.linked-motion,.artwork-intelligence,.cinematic-camera,.motion-intelligence,.motion-director,.recipe-panel,.composer,.block-editor){background:#202024;border-color:#414149;border-radius:6px}
+.workspace-panel summary{font-weight:650}
+#link-list button{border-radius:4px;background:#25252b;border-color:#45454c}
+#semantic-articulation-list label{border-color:#414149;background:#1b1b20;border-radius:4px}
+#semantic-articulation-list label:has(input:checked){border-left:3px solid #32b9af;background:#24302f}
+#semantic-articulation-list label:focus-within{outline:2px solid #b49ae8}
+#anchor-preview{border:1px solid #52525a;border-radius:4px}
+.timeline{border-color:#414149}
+.timeline-header h2{font-size:15px}
+.track-label[aria-pressed=true]{background:#243b38;border-color:#32b9af;color:#f3efe8}
+@media(min-width:761px){main{grid-template-columns:minmax(0,1fr) minmax(270px,340px)}}
+@media(max-width:760px){header{padding:6px 8px}#motion-workspaces button{min-height:44px}.preview-top{font-size:12px}}
+.ik-link-visual{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:4px;align-items:center;margin:8px 0}
+.ik-link-visual>div{min-width:0;display:grid;justify-items:center;gap:4px;background:#19191d;border:1px solid #414149;border-radius:5px;padding:5px}
+.ik-link-visual canvas{display:block;width:min(100%,84px);height:auto;background:#34343a;border-radius:3px}
+.ik-link-visual small{font-size:11px;color:#bcb9c0}
+.ik-link-visual strong{font-size:11px;overflow-wrap:anywhere;text-align:center;color:#f3efe8}
+.ik-link-visual>span{text-align:center;color:#32b9af;font-weight:700}

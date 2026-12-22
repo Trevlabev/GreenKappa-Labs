@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
  for(const [width,height,experience] of [[1366,900,0],[1366,900,1],[390,844,1]]){
-  const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600});const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:{width,height},isMobile:width<600,hasTouch:width<600,...(process.env.INKLITH_VIDEO_DIR&&experience&&width===1366?{recordVideo:{dir:process.env.INKLITH_VIDEO_DIR,size:{width:1280,height:720}}}:{})});const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:503,json:{error:"Offline fixture"}}));
   await page.goto("http://127.0.0.1:8765/index.html?experience="+experience);
   await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
@@ -22,6 +22,29 @@ try{
    const target=page.locator(selector);await target.waitFor({state:"visible"});
    let focused=false;for(let i=0;i<20;i++){focused=await target.evaluate(e=>document.activeElement===e);if(focused)break;await page.waitForTimeout(100);}
    assert.ok(focused,selector+" should receive focus");
+  }
+  if(experience&&width===1366){
+   const $=s=>page.locator(s),before=await $("#stage svg").evaluate(e=>e.outerHTML);
+   await $("#experience-edit > summary").click();await $("#experience-create-shortcut").click();
+   await $(".ik-subject-choices [data-value=vessel]").click();assert.equal(await $("#creative-subject").inputValue(),"vessel");
+   await $(".ik-palette-choices [data-value=nocturne]").click();assert.equal(await $("#creative-palette").inputValue(),"nocturne");
+   await $(".ik-treatment-choices [data-value=directional]").click();assert.equal(await $("#creative-finish").inputValue(),"directional");
+   assert.equal(await $(".ik-subject-choices [data-value=vessel]").getAttribute("aria-pressed"),"true");
+   assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),before);
+   if(process.env.INKLITH_EVIDENCE_DIR){await $(".ik-subject-choices").scrollIntoViewIfNeeded();await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/composition-visual-picker.png"});}
+   await $("#creative-preview").click();await $("#review-board").waitFor();
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/composition-review.png"});
+   assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),before);
+   await $("#review-apply").click();await $("#review-board").waitFor({state:"hidden"});
+   await $('#stage [data-vf-label="Vessel silhouette"]').waitFor({state:"attached"});
+   await $("#experience-edit > summary").click();await page.getByRole("button",{name:"Color & ink library",exact:true}).click();
+   await $("#pigment-import").setInputFiles({name:"synthetic-palette.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks:[{brand:"Fixture",name:"Forest",hex:"#557a60",owned:true},{brand:"Fixture",name:"Ochre",hex:"#d5ad64",owned:false}]}))});
+   await $(".ik-pigment-card").first().waitFor();
+   await page.getByRole("searchbox",{name:"Search pigment library"}).fill("forest");assert.equal(await $(".ik-pigment-card").count(),1);
+   await $(".ik-pigment-card").click();assert.equal(await $(".ik-pigment-card").getAttribute("aria-pressed"),"true");
+   assert.match(await $("#pigment-select option:checked").textContent(),/Forest/);
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/pigment-visual-picker.png"});
+   console.log("Visual composition choices, apply-only mutation and searchable owned pigment card PASS");
   }
   assert.deepEqual(errors,[]);await page.close();console.log(width,experience,"global tools route to actual controls with focus PASS");
  }

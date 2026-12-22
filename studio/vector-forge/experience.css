@@ -659,3 +659,79 @@ body.experience #layer-pick-options[hidden]{display:none!important}
 @media screen and (min-width:601px) and (max-width:900px){
  body.experience[data-active-workspace=studio][data-active-panel=layers].mobile-controls-closed:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.experience-distraction-free) main{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Creative experience convergence: compact, legible controls and actual artwork previews.
+   Preserve the classic shell and all engine-owned controls. */
+body.experience .top{gap:16px;padding:6px 12px}
+body.experience .top .header-actions{gap:4px}
+body.experience .experience-bar{gap:4px;padding-block:3px}
+body.experience .experience-primary-nav{background:var(--bg);border-radius:6px;padding:2px}
+body.experience .experience-direct[aria-current=page]{background:var(--raised);box-shadow:inset 0 -2px var(--accent);border-color:var(--edge)}
+body.experience .experience-art-command[aria-pressed=true],body.experience .experience-art-tools .experience-active-tool{color:var(--accent);background:var(--raised);box-shadow:inset 0 -2px var(--accent)}
+body.experience .experience-art-tools .ik-tool-label{font-size:10px;font-weight:600;line-height:1.15}
+body.experience .experience-art-command{flex-direction:column;gap:2px}
+body.experience .experience-art-tools summary{flex-direction:column}
+body.experience .experience-art-tools .experience-tool-text,body.experience .experience-art-tools .experience-ink-label{display:block;font-size:10px;line-height:1.15}
+body.experience .inspector-heading{background:var(--panel);padding:6px 10px}
+body.experience .inspector .tabs{gap:2px;padding:4px}
+body.experience .inspector .tabs button{padding:5px 6px;min-height:36px;border-radius:4px}
+body.experience .inspector section{padding:10px}
+body.experience .inspector h2{font-size:17px;letter-spacing:-.015em}
+body.experience .inspector h3{font-size:13px;font-weight:650}
+body.experience .inspector .hint{line-height:1.35}
+body.experience .inspector-module{border-color:var(--edge);border-radius:5px;background:transparent}
+body.experience .inspector-module>summary{min-height:44px;font-weight:650}
+body.experience [data-panel=layers] #layer-view-description{margin:4px 0 6px;font-size:12px}
+body.experience [data-panel=layers] .layer-browser-tools{margin:4px 0;padding:0}
+body.experience [data-panel=layers] .layer-browser-tools .grid2{margin:4px 0}
+body.experience [data-panel=layers] .ik-layer-mark-tools{border-top:1px solid var(--edge);padding-top:8px;margin-top:12px}
+body.experience [data-panel=layers] .object-row{font-size:12px;min-width:0}
+body.experience [data-panel=layers] .object-row[aria-pressed=true],body.experience .logical-tree-select[aria-pressed=true]{background:color-mix(in srgb,#8756c9 22%,var(--panel));color:var(--ink);border-color:#a98ce2}
+body.experience .logical-tree-select{white-space:normal;text-align:left}
+body.experience .experience-choice{justify-content:flex-start}
+body.experience .studio-action-group h3{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+body.experience .ik-visual-choices{display:grid;gap:6px;margin:4px 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+body:not(.experience) .ik-visual-choices,body:not(.experience) .ik-light-value{display:none}
+body.experience .ik-subject-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.experience .ik-palette-choices{grid-template-columns:minmax(0,1fr)}
+body.experience .ik-visual-choice{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:5px;padding:5px;font-size:11px;min-width:0;overflow-wrap:anywhere;background:var(--input);color:var(--ink)}
+body.experience .ik-visual-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--ink);background:var(--raised)}
+.ik-composition-thumb{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:3px}
+.ik-palette-strip{display:flex;height:20px;border-radius:3px;overflow:hidden}
+.ik-palette-strip span{flex:1}
+.ik-treatment-sample{height:32px;background:#b25b55;border-radius:4px}
+.ik-treatment-sample[data-treatment=directional]{background:linear-gradient(140deg,#f3e2bc,#b25b55 52%,#25212c)}
+.ik-light-value{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+body.experience .ik-pigment-browser{margin:6px 0 12px}
+body.experience .ik-pigment-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:min(260px,40dvh);overflow:auto;padding:2px;margin:6px 0}
+body.experience .ik-pigment-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:6px;gap:3px;min-width:0;color:var(--ink);background:var(--input)}
+body.experience .ik-pigment-card[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+body.experience .ik-pigment-card strong,body.experience .ik-pigment-card small{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+body.experience .ik-pigment-card small{font-size:10px;color:var(--muted)}
+.ik-pigment-chip{height:32px;border-radius:3px;border:1px solid var(--edge)}
+body:not(.experience) .ik-pigment-browser{display:none}
+@media(pointer:coarse){body.experience .inspector .tabs button{min-height:44px}}
+@media(max-width:600px){
+ body.experience .top{padding:4px 8px;gap:4px}
+ body.experience .experience-art-tools .ik-tool-label,body.experience .experience-art-tools .experience-tool-text,body.experience .experience-art-tools .experience-ink-label{display:none}
+ body.experience .inspector .tabs button{min-height:44px}
+ body.experience .inspector section{padding:8px}
+ body.experience .inspector .ik-panel-heading{margin-bottom:4px;padding-bottom:4px}
+}
+body.experience .ik-region-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0 10px}
+body.experience .ik-region-choices button{min-width:0;padding:6px;font-size:12px}
+body.experience .ik-region-choices button:last-child{grid-column:1/-1}
+body.experience [data-panel=layers] #object-list{margin-block:5px}
+body.experience [data-panel=layers] .ik-stack-secondary{margin:6px 0}
+body.experience [data-panel=layers] .layer-browser-tools label{margin:4px 0}
+body.experience [data-panel=layers] .experience-layer-options{margin-block:4px}
+/* A local candidate must be reviewable, not obscured by the floating editor.
+   Keep the inspector's state intact and let it return when review closes. */
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) main:has(#review-board:not([hidden])){
+ grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important
+}
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) main:has(#review-board:not([hidden]))>.inspector{display:none!important}
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) main:has(#review-board:not([hidden]))>.workspace{grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0}
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) .workspace:has(#review-board:not([hidden])){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) #review-board:not([hidden]){grid-area:1/1!important;min-width:0;min-height:0;overflow:auto;z-index:13}
+body.experience:not([data-active-panel=ai]):not(.task-workspace):not(.anatomy-workspace) .workspace:has(#review-board:not([hidden]))>:not(#review-board){display:none!important}

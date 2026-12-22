@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {compileMotion} from "../motion-scene.mjs";
 const b=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
 try{
- const c=await b.newContext({viewport:{width:1920,height:1080},acceptDownloads:true});await c.route("**/api/**",r=>r.fulfill({json:{}}));const p=await c.newPage();p.on("dialog",d=>d.accept());const at=s=>p.locator(s);
+ const c=await b.newContext({viewport:{width:1920,height:1080},acceptDownloads:true,...(process.env.INKLITH_VIDEO_DIR?{recordVideo:{dir:process.env.INKLITH_VIDEO_DIR,size:{width:1280,height:720}}}:{})});await c.route("**/api/**",r=>r.fulfill({json:{}}));const p=await c.newPage();p.on("dialog",d=>d.accept());const at=s=>p.locator(s);
  await p.goto("http://127.0.0.1:8765/index.html?experience=0");await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await at('.workspaces button[data-workspace="studio"]').click();await at('.tabs button[data-tab="geometry"]').click();
  await at("summary").filter({hasText:"Compose editable artwork"}).click();await at("#creative-preview").click();await at("#review-board").waitFor();await at("#review-apply").click();
@@ -20,6 +20,10 @@ try{
  const count=await q("#semantic-articulation-list input").count();assert.ok(count>15,String(await q("#semantic-articulation-status").textContent()));await q("#semantic-articulation-none").click();assert.equal(await q("#semantic-articulation-apply").isDisabled(),true);await q("#semantic-articulation-all").click();assert.equal(await q("#semantic-articulation-apply").isEnabled(),true);assert.ok((await q("#semantic-articulation-list").boundingBox()).height<=260);
  if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-semantic-relationship-review.png"});
  await q("#semantic-articulation-apply").click();await q("#semantic-articulation-status").filter({hasText:"editable attachments integrated"}).waitFor({state:"attached"});
+ const preview=q(".ik-link-visual");await preview.waitFor({state:"visible"});assert.equal(await preview.locator("canvas").count(),2);
+ assert.ok(await preview.locator("canvas").evaluateAll(cs=>cs.every(c=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data).some((v,i)=>i%4===3&&v>0))),"relationship preview must contain actual registered pixels");
+ if(process.env.INKLITH_EVIDENCE_DIR){await preview.scrollIntoViewIfNeeded();await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/motion-relationship-preview.png"});}
+
  await q('#motion-workspaces [data-workspace="advanced"]').click();await q("#advanced-motion > summary").click();
  const body=await q("#object option").filter({hasText:"Segmented body"}).first().getAttribute("value");assert.ok(body);
  await q("#object").selectOption(body);await q("#channel").selectOption("rotation");
@@ -27,4 +31,5 @@ try{
  await q("#motion-file-menu > summary").click();const dl=m.waitForEvent("download");await q("#save-scene").evaluate(e=>e.click());const scene=JSON.parse(await readFile(await(await dl).path()));assert.equal(scene.links.items.length,count);
  assert.ok(scene.links.items.every(l=>l.mode==="attach"));const wing=scene.links.items.find(l=>l.leader===body);assert.ok(wing);const compiled=compileMotion(scene);assert.notDeepEqual(compiled.evaluate(0).find(x=>x.id===wing.follower).matrix,compiled.evaluate(1000).find(x=>x.id===wing.follower).matrix);console.log("Authored semantic roles and "+count+" reviewed editable attachment links transferred from generated moth through real registered Motion package PASS.");
  if(process.env.INKLITH_EVIDENCE_DIR)await m.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/0.84-semantic-attachments.png"});
+ await c.close();
 }finally{await b.close()}

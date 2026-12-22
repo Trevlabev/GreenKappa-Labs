@@ -20,6 +20,12 @@ try{
   await camera.getByRole("group",{name:"Body region & pose"}).getByLabel("Focus area",{exact:true}).waitFor({state:"visible"});
   for(const label of ["Camera movement","Preset views","Zoom & fit"])await camera.getByRole("group",{name:label,exact:true}).waitFor({state:"visible"});
   assert.ok(await page.locator("#experience-body-camera #native-uv-region").isVisible());
+  if(width===1366){
+   const region=page.locator("#native-uv-region"),prior=await region.inputValue(),shortcut=camera.locator('[data-region-key="headneck"]');
+   await shortcut.click();assert.equal(await region.inputValue(),"headneck");assert.equal(await shortcut.getAttribute("aria-pressed"),"true");
+   await region.selectOption(prior);
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/body-region-picker.png"});
+  }
   await page.locator('[data-body-command="native-mode-orbit"]').click();
   assert.equal(await page.locator("#native-mode-orbit").getAttribute("aria-pressed"),"true");
   await page.locator("#experience-body-layers").click();

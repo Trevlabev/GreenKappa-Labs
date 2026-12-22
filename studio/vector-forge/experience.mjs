@@ -1,3 +1,4 @@
+import {composeFlash} from "./creative-composer.mjs";
 // Canvas-first experience candidate. All edits use the existing Lite command handlers.
 export const DESTINATIONS=Object.freeze([
  {id:"gallery",label:"Home",panel:"project"},
@@ -111,6 +112,49 @@ export const PRODUCTION_INTENTS=Object.freeze([
  {id:"animate",label:"Animate artwork",description:"Make artwork move in Motion Assist, or export a registered motion package.",formats:["export-motion"]}
 ]);
 const pref="inklith.experience.preview.v1";
+// Visual choices are projections of existing controls and local composition plans.
+// Changing a choice does not mutate artwork; the normal preview/apply command remains authoritative.
+export function installVisualComposition(doc){
+ const get=id=>doc.getElementById(id),subject=get("creative-subject"),palette=get("creative-palette"),finish=get("creative-finish"),light=get("creative-light");
+ if(!subject||!palette||!finish||!light)return;
+ const make=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
+ const choices=[];
+ function choose(control,option,host,visual){
+  const b=make("button","ik-visual-choice");b.type="button";b.dataset.value=option.value;
+  if(visual)b.append(visual);b.append(make("span","",option.textContent));
+  b.onclick=()=>{control.value=option.value;control.dispatchEvent(new Event("input",{bubbles:true}));control.dispatchEvent(new Event("change",{bubbles:true}));sync();};
+  host.append(b);choices.push([control,b]);
+ }
+ function group(control,klass,visual){
+  const host=make("div","ik-visual-choices "+klass);
+  host.setAttribute("role","group");host.setAttribute("aria-label",control.closest("label")?.firstChild?.textContent.trim()||control.id);
+  control.closest("label").after(host);
+  for(const option of control.options)choose(control,option,host,visual?.(option));
+  return host;
+ }
+ function thumbnail(plan){
+  const c=make("canvas","ik-composition-thumb");c.width=c.height=96;c.setAttribute("aria-hidden","true");
+  const ctx=c.getContext("2d");if(!ctx)return c;
+  ctx.fillStyle="#f3efe8";ctx.fillRect(0,0,96,96);ctx.scale(96/plan.width,96/plan.height);
+  for(const e of plan.elements){
+   let shape;if(e.type==="path")shape=new Path2D(e.d);else{shape=new Path2D();shape.ellipse(e.x+e.w/2,e.y+e.h/2,e.w/2,e.h/2,0,0,Math.PI*2);}
+   ctx.fillStyle=e.fill;ctx.fill(shape);if(e.strokeWidth){ctx.strokeStyle=e.stroke;ctx.lineWidth=e.strokeWidth;ctx.stroke(shape);}
+  }return c;
+ }
+ group(subject,"ik-subject-choices",o=>thumbnail(composeFlash({subject:o.value})));
+ group(palette,"ik-palette-choices",o=>{
+  const row=make("span","ik-palette-strip");row.setAttribute("aria-hidden","true");
+  const colors=[...new Set(composeFlash({palette:o.value}).elements.map(e=>e.fill))];
+  for(const color of colors){const chip=make("span");chip.style.backgroundColor=color;row.append(chip);}return row;
+ });
+ group(finish,"ik-treatment-choices",o=>{
+  const chip=make("span","ik-treatment-sample");chip.dataset.treatment=o.value;chip.setAttribute("aria-hidden","true");return chip;
+ });
+ const indicator=make("output","ik-light-value");light.after(indicator);
+ function sync(){for(const [control,b] of choices){b.setAttribute("aria-pressed",String(control.value===b.dataset.value));b.disabled=control.disabled;}indicator.value=light.value+"°";}
+ for(const input of [subject,palette,finish,light])for(const event of ["input","change"])input.addEventListener(event,sync);
+ sync();
+}
 export function installExperience(doc=document){
  const $=id=>doc.getElementById(id),body=doc.body,legacy=doc.querySelector(".workspaces"),account=doc.querySelector(".account-pop");
  if(!legacy||!account||$("experience-bar"))return;
@@ -185,6 +229,9 @@ export function installExperience(doc=document){
  const animateDirect=button("Animate this artwork",()=>{closeMenus();invoke("open-motion-assist");},"experience-choice");animateDirect.id="experience-animate-artwork";animateDirect.dataset.command="open-motion-assist";actionGroup(tools.content,"Motion Studio",[animateDirect]);
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
+ const createShortcut=button("Create editable artwork",()=>{route("geometry");const target=$("creative-preview");if(target){target.closest("details").open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});}},"experience-choice");
+ createShortcut.id="experience-create-shortcut";
+ actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",()=>{route("color");const target=$("pigment-inventory");if(target){target.open=true;target.scrollIntoView({block:"nearest"});}},"experience-choice"),button("3D construction",()=>{route("geometry");const target=$("procedural-geometry");if(target){target.open=true;target.scrollIntoView({block:"nearest"});}},"experience-choice")]);
  for(const g of PANEL_GROUPS)actionGroup(edit.content,g.label,g.items.map(([label,panel])=>{const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;return b;}));
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
@@ -315,12 +362,12 @@ export function installExperience(doc=document){
  // Direct illustration tools are a presentation layer over the existing engine commands.
  const artTools=make("div","experience-art-tools");artTools.id="experience-art-tools";artTools.hidden=true;artTools.setAttribute("role","group");artTools.setAttribute("aria-label","Illustrate quick tools");
  const toolIcon=(target,id,label)=>{const svg=$(id)?.querySelector("svg")?.cloneNode(true);if(svg){svg.setAttribute("aria-hidden","true");target.prepend(svg);}target.title=label;target.setAttribute("aria-label",label);};
- const directTools=[["Select","select-mode"],["Transform","move-mode"],["Draw","draw-mode"]].map(([name,id])=>{const b=button("",()=>tool(id),"experience-art-command");toolIcon(b,id,name);b.id="experience-direct-"+id;b.dataset.directCommand=id;artTools.append(b);return {b,id};});
+ const directTools=[["Select","select-mode"],["Transform","move-mode"],["Draw","draw-mode"]].map(([name,id])=>{const b=button("",()=>tool(id),"experience-art-command");toolIcon(b,id,name);b.append(make("span","ik-tool-label",name));b.id="experience-direct-"+id;b.dataset.directCommand=id;artTools.append(b);return {b,id};});
  const paintMode=()=>rasterFocused()||["raster-paint-mode","raster-erase-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const brushActive=()=>["brush-mode","raster-paint-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const eraseActive=()=>["erase-mode","raster-erase-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const brushLabel=make("span","experience-tool-text","Brushes");library.s.replaceChildren(brushLabel);toolIcon(library.s,"brush-mode","Brush library");
- const eraseDirect=button("",()=>{if(eraseActive()){const was=library.d.open;closeMenus();library.d.open=!was;}else tool(paintMode()?"raster-erase-mode":"erase-mode");},"experience-art-command");eraseDirect.id="experience-direct-erase";toolIcon(eraseDirect,"erase-mode","Erase");
+ const eraseDirect=button("",()=>{if(eraseActive()){const was=library.d.open;closeMenus();library.d.open=!was;}else tool(paintMode()?"raster-erase-mode":"erase-mode");},"experience-art-command");eraseDirect.id="experience-direct-erase";toolIcon(eraseDirect,"erase-mode","Erase");eraseDirect.append(make("span","ik-tool-label","Erase"));
  artTools.append(library.d,eraseDirect,ink.d);bar.append(artTools);
  library.s.addEventListener("click",e=>{if(!body.classList.contains("experience"))return;if(!brushActive()){e.preventDefault();tool(paintMode()?"raster-paint-mode":"brush-mode");}});
  // Color remains a panel, even when Select, Transform or Erase is active.
@@ -400,7 +447,23 @@ export function installExperience(doc=document){
   propertyLinks.hidden=view!=="properties";if(view==="objects")artisticObjects.open=true;syncLayerContext();
  }
  for(const b of layerSwitch.querySelectorAll("[data-layer-view]"))b.onclick=()=>setLayerView(b.dataset.layerView);
- function syncLayerViews(enabled){layerSwitch.hidden=layerDescription.hidden=!enabled;if(enabled)setLayerView(layerView);else{delete layerPanel.dataset.layerView;$("layer-view-heading").textContent="Layers & objects";propertyLinks.hidden=true;syncLayerContext();}}
+ const markControls=$("secondary-layer-controls"),markOrigin=doc.createComment("layer marking origin");
+ markControls.before(markOrigin);
+ const layerBrowser=layerPanel.querySelector(".layer-browser-tools"),stackHelp=layerBrowser.nextElementSibling;
+ const stackHelpOrigin=doc.createComment("paint order help origin");stackHelp.before(stackHelpOrigin);
+ const expandRow=layerBrowser.querySelector(".grid2"),expandOrigin=doc.createComment("expand controls origin");expandRow.before(expandOrigin);
+ function syncLayerViews(enabled){
+  if(enabled){if(markControls.parentElement!==layerPanel) $("object-list").after(markControls);markControls.classList.add("ice-stack-only","ik-layer-mark-tools");
+   if(stackHelp.previousElementSibling!==markControls)markControls.after(stackHelp);
+   if(expandRow.previousElementSibling!==stackHelp)stackHelp.after(expandRow);
+   for(const el of [stackHelp,expandRow])el.classList.add("ice-stack-only","ik-stack-secondary");
+  }
+  else {
+   markOrigin.after(markControls);markControls.classList.remove("ice-stack-only","ik-layer-mark-tools");
+   stackHelpOrigin.after(stackHelp);expandOrigin.after(expandRow);
+   for(const el of [stackHelp,expandRow])el.classList.remove("ice-stack-only","ik-stack-secondary");
+  }
+  layerSwitch.hidden=layerDescription.hidden=!enabled;if(enabled)setLayerView(layerView);else{delete layerPanel.dataset.layerView;$("layer-view-heading").textContent="Layers & objects";propertyLinks.hidden=true;syncLayerContext();}}
  let selectedID="";
  function syncLayerActions(){
   const selectedRow=$("object-list")?.querySelector('.object-row[data-layer-type="vector"][aria-pressed="true"]'),id=selectedRow?.dataset.objectId||"";
@@ -648,6 +711,14 @@ export function installExperience(doc=document){
  const regionGroup=make("section","studio-action-group");
  regionGroup.setAttribute("role","group");regionGroup.setAttribute("aria-label","Body region & pose");
  regionGroup.append(make("h3","","Body region & pose"),regionHost);bodyCamera.content.append(regionGroup);
+ const regionButtons=make("div","ik-region-choices");regionButtons.setAttribute("role","group");regionButtons.setAttribute("aria-label","Common anatomical regions");
+ const regionSelect=$("native-uv-region");
+ for(const [key,label] of [["headneck","Head & neck"],["torso","Torso"],["l-arm","Left arm"],["r-arm","Right arm"],["l-leg","Left leg"],["r-leg","Right leg"],["full","Full body"]]){
+  const b=button(label,()=>{if(regionSelect.disabled||!Array.from(regionSelect.options).some(o=>o.value===key))return;regionSelect.value=key;regionSelect.dispatchEvent(new Event("change",{bubbles:true}));syncRegionChoices();});
+  b.dataset.regionKey=key;regionButtons.append(b);
+ }
+ function syncRegionChoices(){for(const b of regionButtons.children){b.disabled=regionSelect.disabled||!Array.from(regionSelect.options).some(o=>o.value===b.dataset.regionKey);b.setAttribute("aria-pressed",String(regionSelect.value===b.dataset.regionKey));}}
+ regionSelect.addEventListener("change",syncRegionChoices);regionHost.append(regionButtons);
  const regionNode=$("native-focus-controls"),regionMarker=doc.createComment("body region origin");regionNode.before(regionMarker);
  const cameraModes=BODY_TOOLS.camera.filter(([,id])=>id.startsWith("native-mode-"));
  const cameraViews=BODY_TOOLS.camera.filter(([,id])=>/^native-uv-(front|back|left|right)$/.test(id));
@@ -696,6 +767,7 @@ export function installExperience(doc=document){
   modeHint.textContent=$("native-gesture-hint").textContent;
   for(const {b,id} of bodyCommands){const src=$(id);b.disabled=!src||src.disabled;if(id.startsWith("native-mode-"))b.setAttribute("aria-pressed",src.getAttribute("aria-pressed")==="true"?"true":"false");}
   bodyCamera.s.textContent=cameraMode?"Camera · "+mode[0]:"Camera";
+  syncRegionChoices();
   bodyTattoo.s.textContent=!cameraMode&&mode?"Tattoo · "+mode[0]:"Tattoo";
  }
  const bodyObserver=new MutationObserver(syncBodyLayout);
@@ -826,6 +898,7 @@ export function installExperience(doc=document){
  // New installations use the accepted canvas-first experience; explicit classic preference survives.
  let enabled=true;try{enabled=localStorage.getItem(pref)!=="0";}catch{}
  const query=new URLSearchParams(location.search).get("experience");if(query==="1"||query==="0")enabled=query==="1";
+ installVisualComposition(doc);
  setEnabled(enabled);
 }
 if(typeof document!=="undefined")installExperience();
