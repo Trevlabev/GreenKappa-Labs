@@ -20,8 +20,9 @@ export function assemblyFromOutline(outline,{width,depth}){
 }
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
-export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false}){
+export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false,sculpt=null}){
  if(!Array.isArray(parts)||parts.length<1||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 1–12 closed solid parts and bounded width/depth.");
+ if(sculpt!==null&&(!inflated||!Number.isFinite(sculpt.frontShare)||sculpt.frontShare<.15||sculpt.frontShare>.85||!Number.isFinite(sculpt.relief)||Math.abs(sculpt.relief)>1))throw Error("Choose bounded sculpt settings for inflated geometry.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
   const id=p.id.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,40);if(!/^[a-z][a-z0-9-]{0,39}$/.test(id))throw Error("Invalid selected part identity.");
@@ -36,10 +37,14 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
   // Explicit selected hierarchy can be used when available; no physical joints inferred.
   if(parent&&parent.sourceId===self.sourceId)throw Error("A part cannot parent itself.");
   const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
-  const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)/2:0)):self.position;
+  const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)*(1-(sculpt?.frontShare??.5)):0)):self.position;
   const field=preserveColor&&(inflated||rounded)&&p.colorField?{colorField:p.colorField}:{};
-  const useInflated=inflated||!!p.mask;if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
-  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:2,...(p.mask?{mask:p.mask}:{}),...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  const useInflated=inflated||!!p.mask;
+  let sculptField={};if(sculpt){const f=p.colorField;if(!f)throw Error("A local image region is required for tone-sculpted geometry.");const values=f.rgb.match(/.{6}/g).map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).reduce((n,c,i)=>n+c*[.2126,.7152,.0722][i],0)),lo=Math.min(...values),hi=Math.max(...values);
+   const gray=values.map(v=>Math.round(hi-lo>=2?255*(v-lo)/(hi-lo):128).toString(16).padStart(2,"0")).join("");
+   sculptField={surface:{frontShare:sculpt.frontShare,relief:sculpt.relief,heightField:{grid:f.grid,gray}}};
+  }if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
+  return {id:self.id,parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
  return text;
@@ -55,13 +60,13 @@ export function compileAssemblyStudy(text,pose=null){
  }
  if(assembly.faces>24000||assembly.vertices>12000)throw new RangeError("Assembly exceeds the preview budget.");
  const glb=exportAssembly(assembly);
- const positions=[],faces=[],faceMaterials=[],faceSmooth=[];
+ const positions=[],faces=[],faceMaterials=[],faceSmooth=[],vertexColors=[];
  for(const part of assembly.nodes){
   const offset=positions.length;
-  for(const p of part.asset.mesh.positions)positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));
+  for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3));}
   for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}
  }
- return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
+ return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }
 
 // Local color-region proposals from transparent image/artwork, not semantic
@@ -69,9 +74,9 @@ export function compileAssemblyStudy(text,pose=null){
 // occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
-export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color"}={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
- const discovery=discoverConnectedRegions(rgba,w,h,{mode:"color",tolerance,edgeTolerance:tolerance,minArea:Math.max(14,Math.floor(w*h*.003)),limit});
+ const discovery=discoverConnectedRegions(rgba,w,h,{mode,tolerance,edgeTolerance:tolerance,minArea:Math.max(14,Math.floor(w*h*.003)),limit});
  if(discovery.opaque>w*h*.94)throw Error("Isolate the subject on transparent artwork first. An opaque photograph cannot establish hidden geometry or separate its background reliably.");
  const proposals=[];let rejected=0;
  for(const candidate of discovery.candidates){
@@ -82,16 +87,22 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10}={}){
    let mask=null,holeCount=0,sample;
    const b=candidate.bounds,original={w:b.w,h:b.h,bits:Array.from({length:b.w*b.h},(_,i)=>candidate.mask[(b.y+Math.floor(i/b.w))*w+b.x+i%b.w]?"1":"0").join("")};
    const topology=regionMaskTopology(original);
-   if(t.contours.length===1&&!topology.holes)sample=smoothRasterVolumeContour(t.contours[0]);
+   const simple=t.contours.length===1&&!topology.holes;
+   if(simple&&(mode!=="alpha"||topology.ambiguous))sample=smoothRasterVolumeContour(t.contours[0]);
    else{
-    if(topology.components!==1||!topology.holes||topology.ambiguous)throw Error("Ambiguous compound region");
+    if(topology.components!==1||(!topology.holes&&!simple)||topology.ambiguous)throw Error("Ambiguous compound region");
     // Try bounded resolutions; never accept a sampled mask with a changed
     // number of through-holes, disconnected material or diagonal pinches.
     for(const side of [32,28,24,20,16]){const mw=Math.max(1,Math.round(side*b.w/Math.max(b.w,b.h))),mh=Math.max(1,Math.round(side*b.h/Math.max(b.w,b.h)));let bits="";
      for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){let n=0,yes=0;for(let j=0;j<3;j++)for(let i=0;i<3;i++){const sx=Math.min(b.w-1,Math.floor((x+(i+.5)/3)*b.w/mw)),sy=Math.min(b.h-1,Math.floor((y+(j+.5)/3)*b.h/mh));yes+=Number(original.bits[sy*b.w+sx]);n++;}bits+=yes>n/2?"1":"0";}
      const draft={w:mw,h:mh,bits},result=regionMaskTopology(draft);if(result.components===1&&result.holes===topology.holes&&!result.ambiguous){mask=draft;holeCount=result.holes;break;}
-    }if(!mask)throw Error("Cutout cannot be preserved within the mesh budget");
-    sample=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+    }if(!mask){if(!simple)throw Error("Cutout cannot be preserved within the mesh budget");sample=smoothRasterVolumeContour(t.contours[0]);}
+    if(mask){
+    // Store bounded source contour guides separately from the topology mask.
+    // They can refine the rim but never add, erase or bridge any opening.
+    if(t.contours.length===holeCount+1&&t.contours.length<=8)try{mask.guides=t.contours.map(loop=>smoothRasterVolumeContour(loop).map(([x,y])=>[Math.max(0,Math.min(1,(x-b.x)/b.w)),Math.max(0,Math.min(1,(y-b.y)/b.h))].map(v=>Number(v.toFixed(6)))));}catch{}
+    if(simple&&!mask.guides){mask=null;sample=smoothRasterVolumeContour(t.contours[0]);}else{if(simple)mask.kind="solid";sample=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];}
+    }
    }
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);

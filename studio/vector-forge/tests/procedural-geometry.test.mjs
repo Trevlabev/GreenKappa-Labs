@@ -32,3 +32,16 @@ test("bounded planar source colors survive inflated mesh and native GLB vertex a
  const b=exportGLB(asset),n=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(b.slice(20,20+n)));assert.equal(g.meshes[0].primitives[0].attributes.COLOR_0,3);assert.equal(g.accessors[3].type,"VEC3");assert.deepEqual(g.materials[0].pbrMetallicRoughness.baseColorFactor,[1,1,1,1]);
  assert.throws(()=>evaluateRecipe({...recipe,parameters:{...recipe.parameters,colorField:{grid:17,rgb:"ffff"}}}),/Invalid recipe parameters/);
 });
+
+test("artist tone relief and asymmetric front/back retain indexed closed mesh and original plane",async()=>{
+ const {evaluateRecipe,exportGLB}=await import("../procedural-geometry-core.mjs");
+ const profile=[[-.2,-.2],[.2,-.2],[.2,.2],[-.2,.2]],base={version:1,id:"sculpted-image",family:"artwork-inflated-volume",parameters:{profile,depth:.1,subdivisions:2},material:[.4,.6,.7,1]},surface={frontShare:.75,relief:.65,heightField:{grid:2,gray:"0020e0ff"}};
+ const original=evaluateRecipe(base),sculpted=evaluateRecipe({...base,parameters:{...base.parameters,surface}});
+ assert.ok(sculpted.report.valid);assert.deepEqual(sculpted.mesh.faces,original.mesh.faces);assert.equal(sculpted.report.euler,original.report.euler);
+ assert.deepEqual(sculpted.mesh.positions.map(([x,y,z])=>[x,z]),original.mesh.positions.map(([x,y,z])=>[x,z]));
+ assert.ok(Math.abs(sculpted.report.bounds[1][0]+.025)<1e-8);assert.ok(sculpted.report.bounds[1][1]>.05);
+ const contrast=evaluateRecipe({...base,parameters:{...base.parameters,surface:{...surface,relief:-.65}}});
+ assert.notDeepEqual(contrast.mesh.positions,sculpted.mesh.positions);assert.ok(contrast.report.valid);
+ assert.equal(new TextDecoder().decode(exportGLB(sculpted).slice(0,4)),"glTF");
+ for(const bad of [{...surface,frontShare:1},{...surface,relief:2},{...surface,heightField:{grid:2,gray:"ff"}},{frontShare:.5,relief:.3}])assert.throws(()=>evaluateRecipe({...base,parameters:{...base.parameters,surface:bad}}));
+});

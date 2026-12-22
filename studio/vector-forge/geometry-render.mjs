@@ -14,6 +14,30 @@ export function geometryShotBounds(rest,animation,yaw,pitch){
  for(const t of times){const pose=geometryMotionPose(rest,animation,t);for(const n of pose.nodes){const points=projectGeometryPoints(n.asset.mesh.positions.map(p=>rotate(n.worldRotation,p).map((v,i)=>v+n.worldTranslation[i])),yaw,pitch);const b=geometryBounds(points);for(let i=0;i<2;i++){bounds[i][0]=Math.min(bounds[i][0],b[i][0]);bounds[i][1]=Math.max(bounds[i][1],b[i][1]);}}}
  return bounds;
 }
+// A bounded orthographic Z-buffer and Gouraud interpolation for native smooth
+// geometry. Unlike triangle-average painter fills it retains sampled color and
+// normal variation across faces, avoids artificial triangle seams, and handles
+// interpenetrating/overlapping part depths independently of submission order.
+export function rasterizeGeometryFaces(w,h,projected,points,mesh,material){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>4_194_304)throw Error("Geometry preview pixel budget");
+ const rgba=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h);depth.fill(-Infinity);
+ const normals=vertexNormals(points,mesh.faces),shade=n=>{const len=Math.hypot(...n)||1;return .52+.42*Math.max(0,(n[0]*-.35+n[1]*-.4+n[2]*.848)/len);};
+ const color=(base,n)=>base.slice(0,3).map(v=>255*Math.min(1,v*shade(n)+.12));
+ const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+ for(const [index,[i,j,k]] of mesh.faces.entries()){
+  const a=projected[i],b=projected[j],c=projected[k],area=edge(a,b,c[0],c[1]);if(area<=1e-8)continue;
+  const m=mesh.faceMaterials?.[index]??material,smooth=mesh.faceSmooth?.[index]??true;let colors;
+  if(smooth)colors=[i,j,k].map(n=>color(mesh.vertexColors?.[n]??m,normals[n]));
+  else{const u=points[j].map((v,n)=>v-points[i][n]),v=points[k].map((x,n)=>x-points[i][n]),normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],rgb=color(m,normal);colors=[rgb,rgb,rgb];}
+  const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const u=edge(b,c,x+.5,y+.5)/area,v=edge(c,a,x+.5,y+.5)/area,t=1-u-v;if(u< -1e-7||v< -1e-7||t< -1e-7)continue;
+   const z=u*a[2]+v*b[2]+t*c[2],ix=y*w+x;if(z<depth[ix])continue;depth[ix]=z;const p=ix*4;
+   for(let d=0;d<3;d++)rgba[p+d]=u*colors[0][d]+v*colors[1][d]+t*colors[2][d];rgba[p+3]=255;
+  }
+ }
+ return rgba;
+}
 export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null){
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
  if(!ctx)throw Error("Preview canvas unavailable");
@@ -22,7 +46,10 @@ export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null){
  const bounds=fixedBounds||geometryBounds(points);
  const scale=.83*Math.min(w/(bounds[0][1]-bounds[0][0]||1),h/(bounds[1][1]-bounds[1][0]||1));
  const projected=points.map(p=>[w/2+scale*(p[0]-(bounds[0][0]+bounds[0][1])/2),h/2+scale*(p[1]-(bounds[1][0]+bounds[1][1])/2),p[2]]);
- const smooth=asset.mesh.faceSmooth?.some(Boolean)?vertexNormals(points,asset.mesh.faces):null;
+ if(asset.mesh.faceSmooth?.some(Boolean)||["artwork-rounded-volume","artwork-inflated-volume"].includes(asset.recipe.family)){
+  const rgba=rasterizeGeometryFaces(w,h,projected,points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);ctx.putImageData(new ImageData(rgba,w,h),0,0);return;
+ }
+ const smooth=null;
  const order=asset.mesh.faces.map((f,i)=>[f,f.reduce((n,i)=>n+points[i][2],0),i]).sort((a,b)=>a[1]-b[1]);
  for(const [[i,j,k],,index] of order){
   const a=projected[i],b=projected[j],c=projected[k],cross=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);

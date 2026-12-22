@@ -138,3 +138,38 @@ test("perforated mask refuses topology changes and invalid serialized input",asy
  const a=evaluateRecipe(r);assert.equal(a.report.euler,0);assert.equal(a.provenance,"perforated-mask-distance-field-volume");
  for(const mask of [null,{w:3,h:3,bits:"111111111"},{w:3,h:3,bits:"101010101"},{w:3,h:3,bits:"11110111x"},{w:33,h:1,bits:"1".repeat(33)}])assert.throws(()=>evaluateRecipe({...r,parameters:{...r.parameters,mask}}));
 });
+
+test("source tone sculpting is opt-in, generated from actual region samples and retained without color projection",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const w=80,h=80,rgba=new Uint8Array(w*h*4);for(let y=12;y<66;y++)for(let x=12;x<66;x++){const v=80+Math.floor((x-12)*.7);rgba.set([v,v,v,255],(y*w+x)*4);}
+ const proposals=rasterVolumeProposals({rgba,w,h},{tolerance:80}).proposals;assert.equal(proposals.length,1);
+ const source=assemblyFromArtwork(proposals,{width:.4,depth:.08,rounded:true,inflated:true,sculpt:{frontShare:.7,relief:.6}});
+ const part=JSON.parse(source).parts[0];assert.ok(part.recipe.parameters.surface.heightField);assert.ok(!part.recipe.parameters.colorField);assert.ok(new Set(part.recipe.parameters.surface.heightField.gray.match(/../g)).size>1);
+ assert.ok(evaluateFramedJSON(source).nodes[0].asset.report.valid);
+ const baseline=JSON.parse(assemblyFromArtwork(proposals,{width:.4,depth:.08,rounded:true,inflated:true}));assert.ok(!baseline.parts[0].recipe.parameters.surface);
+});
+
+test("source contours refine perforated rim without silently changing topology",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const w=100,h=100,rgba=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const r=Math.hypot(x-49.5,y-49.5);if(r<37&&r>17)rgba.set([170,110,50,255],(y*w+x)*4);}
+ const p=rasterVolumeProposals({rgba,w,h}).proposals[0];assert.ok(p.mask?.guides?.length===2);
+ const source=JSON.parse(assemblyFromArtwork([p],{width:.4,depth:.08,rounded:true,inflated:true}));
+ const a=evaluateFramedJSON(JSON.stringify(source)).nodes[0].asset;assert.equal(a.report.euler,0);assert.ok(a.report.valid);
+ const plain=structuredClone(source);delete plain.parts[0].recipe.parameters.mask.guides;
+ const b=evaluateFramedJSON(JSON.stringify(plain)).nodes[0].asset;
+ assert.equal(a.report.euler,b.report.euler);assert.deepEqual(a.mesh.faces,b.mesh.faces);assert.notDeepEqual(a.mesh.positions,b.mesh.positions);
+ const rimError=asset=>{const vertices=asset.mesh.positions.filter(q=>Math.abs(q[1])<.0065);return vertices.reduce((n,[x,y,z])=>{const r=Math.hypot(x,z);return n+Math.min(Math.abs(r-.2),Math.abs(r-.2*17/37));},0)/vertices.length;};
+ assert.ok(rimError(a)<rimError(b),"guide improves analytic ring rim error");
+});
+
+test("whole-silhouette mode keeps multicolored connected art together while separating disconnected subjects",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork}=await import("../procedural-assembly.mjs");
+ const w=100,h=90,rgba=new Uint8Array(w*h*4);
+ for(let y=10;y<70;y++)for(let x=9;x<62;x++)rgba.set(x<35?[215,35,50,255]:[25,150,200,255],(y*w+x)*4);
+ for(let y=35;y<58;y++)for(let x=75;x<91;x++)rgba.set([180,110,35,255],(y*w+x)*4);
+ const color=rasterVolumeProposals({rgba,w,h},{mode:"color"}),whole=rasterVolumeProposals({rgba,w,h},{mode:"alpha"});
+ assert.equal(color.proposals.length,3);assert.equal(whole.proposals.length,2);assert.equal(whole.proposals[0].mask.kind,"solid");assert.ok(whole.proposals[0].samples>color.proposals[0].samples);
+ assert.ok(new Set(whole.proposals[0].colorField.rgb.match(/.{6}/g)).size===2);
+ const recipe=assemblyFromArtwork(whole.proposals.slice(0,1),{width:.4,depth:.1,rounded:true,inflated:true,preserveColor:true});assert.ok(JSON.parse(recipe).parts[0].recipe.parameters.colorField);const {evaluateFramedJSON}=await import("../frames.mjs");const asset=evaluateFramedJSON(recipe).nodes[0].asset;assert.ok(asset.report.valid);assert.equal(asset.report.euler,2);assert.ok(asset.mesh.vertexColors.length);
+ assert.throws(()=>rasterVolumeProposals({rgba,w,h},{mode:"unknown"}));
+});
