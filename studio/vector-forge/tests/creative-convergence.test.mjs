@@ -9,7 +9,7 @@ test("three distinct editable subjects retain named structures, palette and vali
   const a=composeFlash({subject,variation,palette}),plan=planStructuredLayout(a,()=>0);
   assert.ok(plan.elements.length>=15&&plan.elements.length<=32);
   assert.ok(plan.elements.some(e=>e.label.includes(label)));
-  assert.ok(plan.elements.filter(e=>e.type==="path").length>=8);
+  assert.ok(plan.elements.filter(e=>e.type==="path").length>=8);assert.ok(new Set(plan.elements.map(e=>e.role)).size>=3);assert.ok(plan.elements.every(e=>e.kind&&e.role));
   assert.equal(new Set(plan.elements.map(e=>e.key)).size,plan.elements.length);
   assert.deepEqual(composeFlash({subject,variation,palette}),a);
  }

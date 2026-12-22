@@ -94,7 +94,7 @@ export async function openMotionPackage(input,{maxDecodePixels=MAX_DECODE_PIXELS
    const selected=new Set(ids);
    for(const o of scene.objects)if(selected.has(o.id))ctx.drawImage(images.get(o.id),o.origin[0],o.origin[1]);
   }
-  return Object.freeze({initial:()=>structuredClone(scene),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),partial,whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
+  return Object.freeze({initial:()=>structuredClone(scene),sourceFamilies:()=>structuredClone(families),sourceFamily:id=>structuredClone(families.find(g=>g.members.some(m=>m.id===id))),validate:checkScene,renderer,comparison:Object.freeze(comparison),partial,whiteFields:Object.freeze(whiteFields),decodedPixels:pixels,drawRegistered,dispose});
  }catch(e){dispose();throw e;}finally{master?.close();if(a)a.width=a.height=1;if(b)b.width=b.height=1;}
 }
 export function readMotionSidecar(bytes,packageSession){return packageSession.validate(json(bytes,LIMITS.bytes));}

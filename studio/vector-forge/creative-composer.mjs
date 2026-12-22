@@ -7,8 +7,8 @@ const palettes={
  monochrome:["#222228","#555662","#b6b3a8","#777987","#f0ede3"]
 };
 const round=x=>Math.round(x*1000)/1000;
-export function composeFlash({subject="moth",variation=.5,palette="botanical"}={}){
- if(!["moth","vessel","mask"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1)throw Error("Choose a supported subject, palette and composition variation.");
+export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
+ if(!["moth","vessel","mask"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
  const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
@@ -76,6 +76,18 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical"}={
   ellipse("jewel","face","Forehead jewel",240,157,13*width,19,gold,2.7);
   ellipse("jewel-core","jewel","Forehead jewel core",240,157,5*width,8,green,1.5);
  }
- const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements};
+ // Authored roles are assigned from construction semantics, never guessed from
+ // appearance. Related regions retain independent ownership for scoped editing.
+ for(const e of elements){
+  const k=e.key;
+  if(subject==="moth"){
+   e.kind="anatomy";e.role=/-(fore|hind)$|^(body|thorax|head)$/.test(k)?"base":/panel|mark|segment/.test(k)?"plane":/shadow/.test(k)?"shadow":/vein|antenna$|rim/.test(k)?"contour":/tip/.test(k)?"highlight":"detail";
+  }else if(subject==="vessel"){
+   e.kind=/leaf|petal|flower|stem|medallion/.test(k)?"ornament":"accessory";e.role=k==="vessel"?"base":/handle|neck|foot/.test(k)?"plane":k==="stem"?"contour":/medallion/.test(k)?"plane":"detail";
+  }else{
+   e.kind=/earring|jewel|wisp|crown/.test(k)?"ornament":"mask";e.role=k==="face"?"base":/cheek/.test(k)?"shadow":/wisp|eye|nose/.test(k)&&!/iris|pupil/.test(k)?"plane":/brow/.test(k)?"contour":/jewel-core/.test(k)?"highlight":"detail";
+  }
+ }
+ const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements,...(finish==="directional"?{treatment:{mode:finish,angle:lightAngle}}:{})};
  planStructuredLayout(raw,()=>0);return raw;
 }

@@ -64,7 +64,7 @@ try{
   await el("key-time").fill(String(time));await el("key-value").fill(String(value));await el("set-key").click();
  }
  await workspace("relationships");
- await el("link-panel summary").click();
+ await el("link-panel > summary").click();
  await el("link-follower").selectOption("layer-00002");
  await el("link-leader").selectOption(id);
  await el("link-mode").selectOption("attach");

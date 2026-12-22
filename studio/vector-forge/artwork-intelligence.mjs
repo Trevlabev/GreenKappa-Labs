@@ -79,10 +79,10 @@ export function sourceFamilies(layers){
  for(const [index,l] of layers.entries()){
   if(!Object.hasOwn(l,"logicalSource"))continue;
   const h=l.logicalSource;
-  check(exact(h,["objectId","name","region","count"])&&/^soi-[\w-]{1,100}$/.test(h.objectId)&&typeof h.objectId==="string"&&typeof h.region==="string"&&/^vf-[\w-]{1,150}$/.test(h.region)&&!seen.has(h.region)&&str(h.name,80)&&h.name.trim()&&!/[\x00-\x1f\x7f]/.test(h.name)&&Number.isInteger(h.count)&&h.count>=1&&h.count<=256,"Invalid source family hint.");
+  check(exact(h,["objectId","name","region","count",...(Object.hasOwn(h??{},"parentObjectId")?["parentObjectId"]:[])])&&(!Object.hasOwn(h,"parentObjectId")||sourceObject(h.parentObjectId)&&h.parentObjectId!==h.objectId)&&/^soi-[\w-]{1,100}$/.test(h.objectId)&&typeof h.objectId==="string"&&typeof h.region==="string"&&/^vf-[\w-]{1,150}$/.test(h.region)&&!seen.has(h.region)&&str(h.name,80)&&h.name.trim()&&!/[\x00-\x1f\x7f]/.test(h.name)&&Number.isInteger(h.count)&&h.count>=1&&h.count<=256,"Invalid source family hint.");
   seen.add(h.region);
-  const group=groups.get(h.objectId)||{objectId:h.objectId,name:h.name,count:h.count,members:[]};
-  check(group.count===h.count&&group.name===h.name,"Conflicting source family hints.");
+  const group=groups.get(h.objectId)||{objectId:h.objectId,name:h.name,count:h.count,members:[],...(h.parentObjectId?{parentObjectId:h.parentObjectId}:{})};
+  check(group.count===h.count&&group.name===h.name&&group.parentObjectId===h.parentObjectId,"Conflicting source family hints.");
   if(!l.empty)group.members.push({id:"layer-"+String(index+1).padStart(5,"0"),region:h.region});
   groups.set(h.objectId,group);
  }

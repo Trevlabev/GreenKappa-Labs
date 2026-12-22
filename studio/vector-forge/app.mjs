@@ -857,7 +857,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   return els.map((el,i)=>{
    let fill=el.getAttribute("fill")||"";if(!/^#[0-9a-f]{6}$/i.test(fill)||state.effects?.[el.id]||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Only editable solid-color components without baked effects are supported.");
    const ref=refs.owner(el.id);let parentId=null;
-   if(i&&ref){const owner=owners.get(ref.object.id);if(owner!==el.id)parentId=owner;else if(ref.object.parentId)parentId=owners.get(ref.object.parentId)??null;}
+   if(i&&ref){const owner=owners.get(ref.object.id);if(owner!==el.id)parentId=owner;else if(refs.object(ref.object.id).parent)parentId=owners.get(refs.object(ref.object.id).parent)??null;}
    return {id:el.id,outline:precisionOperand(el,svg),material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
   });
  });
@@ -3258,8 +3258,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     // Only a single native region may carry a direct owner. No subtree guesses.
     const atom=atoms[i].el,ref=atom.localName==="g"||atom.closest("[data-vf-owner]")?null:sourceRefs.owner(atom.id);
     if(ref){
-     const count=sourceRefs.object(ref.object.id).directMembers.length;
-     if(count>=1&&count<=256)records.at(-1).logicalSource={objectId:ref.object.id,name:ref.object.name,region:atom.id,count};
+     const descriptor=sourceRefs.object(ref.object.id),count=descriptor.directMembers.length;
+     if(count>=1&&count<=256)records.at(-1).logicalSource={objectId:ref.object.id,name:ref.object.name,region:atom.id,count,...(descriptor.parent?{parentObjectId:descriptor.parent}:{})};
     }
     clear(crop);crop=null;clear(layer);layer=null;
    }
@@ -3749,7 +3749,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Structured layout authoring: compile one reviewed independent draft, no runtime schema.
  if($("structured-layout-preview")){
   const button=$("structured-layout-preview"),msg=s=>{$("structured-layout-status").textContent=s;status(s);};
-  $("creative-preview").onclick=()=>{try{const design=composeFlash({subject:$("creative-subject").value,variation:Number($("creative-variation").value),palette:$("creative-palette").value});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
+  $("creative-preview").onclick=()=>{try{const design=composeFlash({subject:$("creative-subject").value,variation:Number($("creative-variation").value),palette:$("creative-palette").value,finish:$("creative-finish").value,lightAngle:Number($("creative-light").value)});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
   $("ornament-preview").onclick=()=>{try{const design=ornamentDesign({petals:Number($("ornament-petals").value),spread:Number($("ornament-spread").value),ink:$("ornament-ink").value,outer:$("ornament-outer").value,inner:$("ornament-inner").value,accent:$("ornament-accent").value});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
 
   button.onclick=()=>{
@@ -3763,12 +3763,24 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     const title=node("title");title.textContent=plan.name;svg.append(title);
     for(const e of plan.elements){
      let members;
-     if(e.type==="text"){const b=graphicOutlineBlock(e.block,canvas,ctx,font);svg.append(b.g);members=b.members;}
+     if(e.type==="text"){const b=graphicOutlineBlock(e.block,canvas,ctx,font);svg.append(b.g);members=b.members;if(e.role)for(const id of members)lookup(svg,id)?.setAttribute("data-vf-art-role",e.role);}
      else{
       const id=uid(),geometry=e.type==="rect"?{x:e.x,y:e.y,width:e.w,height:e.h,rx:e.radius}:e.type==="path"?{d:e.d,"stroke-linejoin":"round","stroke-linecap":"round"}:{cx:e.x+e.w/2,cy:e.y+e.h/2,rx:e.w/2,ry:e.h/2};
-      svg.append(node(e.type,{id,...geometry,fill:e.fill,stroke:e.stroke,"stroke-width":e.strokeWidth,"data-vf-label":e.label,"data-vf-art-role":"base"}));members=[id];
+      let paint=e.fill;
+      if(plan.treatment?.mode==="directional"&&["base","plane","shadow"].includes(e.role)){
+       const radians=plan.treatment.angle*Math.PI/180,dx=.5*Math.cos(radians),dy=.5*Math.sin(radians),key="vf-light-"+uid().slice(3);
+       const gradient=node("linearGradient",{id:key,x1:String(.5-dx),y1:String(.5-dy),x2:String(.5+dx),y2:String(.5+dy)});
+       const ramps=chromaCurve(e.fill,{stops:3,shadow:.02,light:.97,shift:5,highlightShift:-4,chroma:1,shadowChroma:.9,lightChroma:.9});
+       // Interpolate each end toward the exact source color for a bounded
+       // highlight/shadow treatment rather than replacing the original palette.
+       const blend=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+       const amount=e.role==="shadow"?.22:.45;
+       ramps.forEach((v,i)=>gradient.append(node("stop",{offset:String(v.offset),"stop-color":i===1?e.fill:blend(e.fill,v.hex,amount)})));
+       defs(svg).append(gradient);paint="url(#"+key+")";
+      }
+      svg.append(node(e.type,{id,...geometry,fill:paint,stroke:e.stroke,"stroke-width":e.strokeWidth,"data-vf-label":e.label,"data-vf-art-role":e.role||"base",...(e.kind?{"data-vf-object-kind":e.kind}:{})}));members=[id];
      }
-     groups.push({id:semanticIds.get(e.key),parentId:e.parent===null?root:semanticIds.get(e.parent),name:e.label,kind:"other",members});
+     groups.push({id:semanticIds.get(e.key),parentId:e.parent===null?root:semanticIds.get(e.parent),name:e.label,kind:e.kind||"other",members});
     }
     writeLogicalRegistry(svg,{version:2,groups:[{id:root,parentId:null,name:"Structured layout",kind:"other",members:[]},...groups]});
     const next={...state,name:plan.name,svg:serial(parse(serial(svg))),effects:{}};

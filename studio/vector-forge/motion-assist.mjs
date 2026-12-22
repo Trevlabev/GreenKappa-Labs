@@ -1,3 +1,4 @@
+import {proposeSemanticArticulation,applySemanticArticulation} from "./semantic-articulation.mjs";
 import {makeMotionRig,applyMotionRig} from "./motion-rig.mjs";
 import {motionProjectIdentity,writeProjectMotion,projectMotionKey} from "./motion-project-store.mjs";
 import {readMotionZip} from "./motion-preview.mjs";
@@ -62,13 +63,17 @@ const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice
 const serialize=()=>JSON.stringify(scene);
 const dirty=()=>!!scene&&serialize()!==saved;
 const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
-let rigDraft=null;
+let rigDraft=null,articulationDraft=null;
 function availability(){
  for(const b of document.querySelectorAll("#motion-workspaces button"))b.disabled=busy;
  for(const id of controls)$(id).disabled=busy||!session;
  for(const id of ["motion-rig-export","motion-rig-import"])$(id).disabled=busy||!session||!!aiPending;
  if(rigDraft&&(rigDraft.session!==session||rigDraft.before!==scene)){rigDraft=null;$("motion-rig-status").textContent="Scene changed. Review the rig again.";}
  $("motion-rig-apply").disabled=busy||!rigDraft||!!aiPending;
+ $("semantic-articulation-propose").disabled=busy||!session||!!aiPending;
+ if(articulationDraft&&(articulationDraft.session!==session||articulationDraft.before!==scene)){articulationDraft=null;$("semantic-articulation-list").replaceChildren();$("semantic-articulation-status").textContent="Scene changed. Find structural relationships again.";}
+ $("semantic-articulation-apply").disabled=busy||!articulationDraft||!articulationDraft.rows.some(r=>r.pick.checked)||!!aiPending;
+ for(const id of ["semantic-articulation-all","semantic-articulation-none"])$(id).disabled=busy||!articulationDraft?.rows.length||!!aiPending;
  organizationAvailability();
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
@@ -434,6 +439,22 @@ $("link-family").onclick=()=>{
  try{commitScene(linkFamily(scene,leader,binding.family,linkSettings()),"Semantic family linked. Undo restores previous relationships.",true);}catch(e){notice(e.message,true);}
 };
 linkModeChanged();
+$("semantic-articulation-propose").onclick=()=>{
+ if(!session||busy||aiPending)return;
+ try{
+  const result=proposeSemanticArticulation(scene,session.sourceFamilies()),host=$("semantic-articulation-list"),rows=[];host.replaceChildren();
+  for(const link of result.candidates){const label=document.createElement("label"),pick=document.createElement("input");pick.type="checkbox";pick.checked=true;pick.onchange=availability;const a=scene.objects.find(o=>o.id===link.leader),b=scene.objects.find(o=>o.id===link.follower);label.append(pick,document.createTextNode(" "+a.name+" → "+b.name));host.append(label);rows.push({link,pick});}
+  articulationDraft={session,before:scene,rows};$("semantic-articulation-status").textContent=result.candidates.length+" authored structural suggestions · "+result.withheld+" ambiguous, missing, protected or occupied relationships withheld. Review before applying.";
+ }catch(e){$("semantic-articulation-status").textContent=e.message;articulationDraft=null;}
+ availability();
+};
+for(const [id,checked] of [["semantic-articulation-all",true],["semantic-articulation-none",false]])$(id).onclick=()=>{if(!articulationDraft||busy||aiPending)return;for(const row of articulationDraft.rows)row.pick.checked=checked;availability();};
+$("semantic-articulation-apply").onclick=()=>{
+ if(!articulationDraft||articulationDraft.before!==scene||articulationDraft.session!==session||busy||aiPending)return;
+ try{const links=articulationDraft.rows.filter(r=>r.pick.checked).map(r=>r.link),next=applySemanticArticulation(scene,session.sourceFamilies(),links);articulationDraft=null;$("semantic-articulation-list").replaceChildren();commitScene(next,"Reviewed structural articulation applied. Undo restores prior relationships.");$("semantic-articulation-status").textContent=links.length+" editable attachments integrated without replacing existing relationships.";}
+ catch(e){$("semantic-articulation-status").textContent=e.message;}
+ availability();
+};
 function renderPerformTargets(){
  if(!scene)return;const old=$("perform-target").value,targets=scene.objects.filter(o=>o.kind==="layer"&&o.visible&&!scene.links?.items.some(l=>l.follower===o.id));
  $("perform-target").replaceChildren(...targets.map(o=>new Option(targetLabel(o),o.id)));if(targets.some(o=>o.id===old))$("perform-target").value=old;

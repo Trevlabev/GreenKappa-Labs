@@ -1,3 +1,4 @@
+import {ART_ROLES,OBJECT_KINDS} from "./artistic-scene.mjs";
 import {normalizePathData} from "./svg-path.mjs";
 // Shared preflight helpers. Limits describe current contracts, not target architecture.
 export const LIMITS=Object.freeze({localSvg:3000000,remoteSvg:180000,sharedSvg:600000,sharedBytes:850000,sharedEffects:1500,sharedEffectChars:70000,prompt:8000});
@@ -104,11 +105,13 @@ export function planStructuredLayout(input,measure){
  const key=v=>typeof v==="string"&&/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(v);
  const name=v=>typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=80&&!/[\u0000-\u001f\u007f]/.test(v)&&!/(url\s*\(|javascript:|https?:|data:)/i.test(v);
  const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
- if(!exact(input,"version,name,width,height,elements")||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>32)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–32 elements.");
+ if(!exact(input,"version,name,width,height,elements"+(Object.hasOwn(input??{},"treatment")?",treatment":""))||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>32)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–32 elements.");
+ if(Object.hasOwn(input,"treatment")&&(!exact(input.treatment,"mode,angle")||input.treatment.mode!=="directional"||!number(input.treatment.angle,-180,180)))throw Error("Invalid bounded lighting treatment.");
  const byId=new Map(),elements=[];let textCount=0,lineCount=0,wordingChars=0;
  for(const e of input.elements){
   if(!object(e)||!key(e.key)||byId.has(e.key)||!name(e.label)||e.parent!==null&&!key(e.parent)||!["rect","ellipse","text","path"].includes(e.type))throw Error("Invalid or duplicate layout element identity.");
-  const common="key,parent,label,type,x,y,w,h,fill";
+  const common="key,parent,label,type,x,y,w,h,fill"+(Object.hasOwn(e,"role")?",role":"")+(Object.hasOwn(e,"kind")?",kind":"");
+  if(Object.hasOwn(e,"role")&&!ART_ROLES.includes(e.role)||Object.hasOwn(e,"kind")&&!OBJECT_KINDS.includes(e.kind))throw Error("Invalid declared semantic role or object kind in "+e.label+".");
   if(!exact(e,common+(e.type==="rect"?",radius,stroke,strokeWidth":e.type==="ellipse"?",stroke,strokeWidth":e.type==="path"?",d,stroke,strokeWidth":",wording,maxSize,minSize,weight")))throw Error("Unexpected or missing fields in "+e.label+".");
   if(!number(e.x,0,input.width)||!number(e.y,0,input.height)||!number(e.w,1,input.width)||!number(e.h,1,input.height)||e.x+e.w>input.width||e.y+e.h>input.height||!hex(e.fill))throw Error("Invalid bounds or color in "+e.label+".");
   let item={...e};
@@ -124,7 +127,7 @@ export function planStructuredLayout(input,measure){
   byId.set(e.key,item);elements.push(item);
  }
  for(const e of elements){const seen=new Set([e.key]);let p=e.parent;while(p!==null){if(seen.has(p)||seen.size>=16||!byId.has(p))throw Error("Unknown, cyclic or excessively deep semantic parent in "+e.label+".");seen.add(p);p=byId.get(p).parent;}}
- return {name:input.name,viewBox:[0,0,input.width,input.height],elements,textCount,lineCount};
+ return {name:input.name,viewBox:[0,0,input.width,input.height],elements,textCount,lineCount,...(input.treatment?{treatment:{...input.treatment}}:{})};
 }
 export function readStructuredLayout(text,measure){
  if(typeof text!=="string"||text.length>32000)throw Error("Layout JSON exceeds 32,000 characters.");

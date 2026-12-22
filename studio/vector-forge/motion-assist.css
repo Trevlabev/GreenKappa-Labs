@@ -61,3 +61,7 @@
 #art-pivot-dot,.pivot-diagram:before,.pivot-diagram:after{pointer-events:none}
 #anchor-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #anchor-fields input{width:100%;min-width:0}
+
+#semantic-articulation-list{max-height:min(16rem,35dvh);overflow:auto;overscroll-behavior:contain;display:grid;gap:2px;margin-top:8px;}
+#semantic-articulation-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px;border:1px solid #4a4657;border-radius:6px;line-height:1.3;cursor:pointer;}
+#semantic-articulation-list input[type=checkbox]{flex:0 0 auto;width:20px;height:20px;margin:0;}
