@@ -38,3 +38,24 @@ export function exportGeometryMotion(recipe,animation){
  json.animations=[{name:"INKLITH authored part motion",samplers,channels,extras:{source:"artist-authored local pivot tracks",samplingFPS:24}}];json.buffers[0].byteLength=offset;
  const j=new TextEncoder().encode(JSON.stringify(json)),len=Math.ceil(j.length/4)*4,out=new Uint8Array(28+len+offset),view=new DataView(out.buffer);[0x46546c67,2,out.length,len,0x4e4f534a].forEach((v,i)=>view.setUint32(i*4,v,true));out.fill(32,20,20+len);out.set(j,20);view.setUint32(20+len,offset,true);view.setUint32(24+len,0x004e4942,true);let pos=28+len;for(const bytes of append){out.set(bytes,pos);pos+=bytes.length;}check(out.length<=8_000_000,"Animated GLB exceeds export limit.");return out;
 }
+
+// Project study editing uses the same validated recipe/track contract as the
+// Illustration preview, Motion renderer and native GLB exporter.
+export function openGeometryMotionDraft(data){
+ if(data?.format==="inklith.geometry-motion"&&data.version===1){
+  return geometryMotionEnvelope(structuredClone(data.recipe),structuredClone(data.animation));
+ }
+ check(Array.isArray(data?.parts)&&data.parts.length>0,"Choose a supported linked assembly.");
+ const recipe=structuredClone(data),rest=evaluateFramedJSON(JSON.stringify(recipe));
+ const root=rest.nodes.find(n=>!n.parent);
+ check(root,"Linked assembly has no root.");
+ return geometryMotionEnvelope(recipe,{duration:2,tracks:[{partId:root.id,axis:"z",keys:[{time:0,degrees:0},{time:2,degrees:0}]}]});
+}
+export function reviseGeometryMotion(data,{duration=data.animation.duration,track=null,remove=null}={}){
+ const source=openGeometryMotionDraft(data),old=source.animation;
+ check(Number.isFinite(duration)&&duration>=.25&&duration<=12,"Choose a duration of .25–12 seconds.");
+ let tracks=old.tracks.map(t=>({...t,keys:t.keys.map((k,i)=>({...k,time:i===0?0:i===t.keys.length-1?duration:k.time/old.duration*duration}))}));
+ if(remove!==null){check(tracks.some(t=>t.partId===remove),"Choose an existing track.");tracks=tracks.filter(t=>t.partId!==remove);}
+ if(track){const copy=structuredClone(track),index=tracks.findIndex(t=>t.partId===copy.partId);if(index<0)tracks.push(copy);else tracks[index]=copy;}
+ return geometryMotionEnvelope(source.recipe,{duration,tracks});
+}

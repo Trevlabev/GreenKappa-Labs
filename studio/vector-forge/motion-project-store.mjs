@@ -39,6 +39,11 @@ export async function writeProjectMotion(identity,{package:blob,scene,name,sourc
 // Geometry studies share the same exact artwork identity, but are a list rather
 // than a single replaceable scene. Saving another study never removes a prior one.
 const GEOMETRY_STUDY_LIMIT=12,GEOMETRY_BYTES=1_000_000;
+// Same-origin notification only; persisted IndexedDB remains authoritative.
+let geometryChanges;
+function geometryChannel(){if(typeof window==="undefined"||typeof BroadcastChannel==="undefined")return null;return geometryChanges??=new BroadcastChannel("inklith-geometry-studies-v1");}
+export function onProjectGeometryChange(listener){const c=geometryChannel();if(!c)return ()=>{};const handler=e=>{if(typeof e.data==="string")listener(e.data);};c.addEventListener("message",handler);return ()=>c.removeEventListener("message",handler);}
+
 function validStudy(s){
  if(!s||typeof s.id!=="string"||typeof s.label!=="string"||s.label.length>100||typeof s.recipe!=="string"||new TextEncoder().encode(s.recipe).byteLength>GEOMETRY_BYTES)throw Error("Invalid saved geometry study.");
  const data=JSON.parse(s.recipe);if(!data||![1,2].includes(data.version))throw Error("Unsupported geometry study.");
@@ -60,7 +65,7 @@ export async function saveProjectGeometry(identity,data,pose=null){
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(GEOMETRY,"readwrite"),store=tx.objectStore(GEOMETRY),r=store.get(key);let failure=null,chosen=value.id;
   r.onsuccess=()=>{try{const prior=studiesFor(r.result,key),same=prior.find(x=>x.recipe===recipe&&JSON.stringify(x.pose)===JSON.stringify(value.pose));if(same){chosen=same.id;return;}if(prior.length>=GEOMETRY_STUDY_LIMIT)throw Error("This artwork already has 12 local geometry studies. Export the editable recipe as a separate file.");store.put({key,studies:[...prior,value]});}catch(e){failure=e;tx.abort();}};
-  tx.oncomplete=()=>resolve(chosen);tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||Error("Local geometry save cancelled."));
+  tx.oncomplete=()=>{try{geometryChannel()?.postMessage(key);}catch{/* Save is authoritative even without notification. */}resolve(chosen);};tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||Error("Local geometry save cancelled."));
  });}finally{db.close();}
 }
 

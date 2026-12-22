@@ -147,3 +147,28 @@ header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #383
 .transform-correspondence-thumbs{display:flex;align-items:center;gap:2px}.transform-correspondence-thumbs canvas{width:42px;height:42px;object-fit:contain;background:var(--raised,#29292e);border-radius:4px}
 
 #motion-geometry-dialog{width:min(920px,96vw);max-height:92vh;overflow:auto;background:#192125;color:#e9eeed;border:1px solid #6e8580;border-radius:12px;padding:16px}#motion-geometry-dialog::backdrop{background:#091013cc}#motion-geometry-dialog .geometry-shot-header{display:flex;align-items:center;justify-content:space-between;gap:12px}#motion-geometry-dialog canvas{display:block;width:min(100%,640px);height:auto;max-height:48vh;object-fit:contain;margin:12px auto;background:repeating-conic-gradient(#293334 0 25%,#364345 0 50%) 0/24px 24px}#motion-geometry-dialog canvas[hidden]{display:none}#motion-geometry-dialog label{display:grid;gap:4px;margin:6px 0}#motion-geometry-dialog .geometry-shot-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}#motion-geometry-dialog .geometry-shot-actions{display:flex;flex-wrap:wrap;gap:8px}#motion-geometry-dialog progress{width:100%;margin:6px 0}
+
+/* Native dimension editing inside the existing Motion study dialog. */
+#motion-geometry-dialog .geometry-shot-header{position:sticky;top:-16px;background:#192125;z-index:3;padding:8px 0}
+#motion-geometry-editor{border:1px solid #6e8580;border-radius:8px;padding:10px;margin:12px 0}
+#motion-geometry-editor summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}
+#motion-geometry-editor summary::before{content:"▸";margin-right:8px}#motion-geometry-editor[open] summary::before{content:"▾"}
+#motion-geometry-editor .geometry-motion-keys{max-height:240px;overflow:auto;overscroll-behavior:contain}
+#motion-geometry-editor .geometry-motion-key{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+#motion-geometry-editor input,#motion-geometry-editor select,#motion-geometry-editor button{min-height:44px;min-width:0}
+#motion-geometry-editor .geometry-motion-key button{margin:6px 0}
+@media(max-width:480px){#motion-geometry-editor .geometry-motion-key{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#motion-geometry-editor .geometry-motion-key button{grid-column:1/-1;margin:0 0 8px}}
+/* Keep the actual dimensional scene visible while editing and scrubbing. */
+#motion-geometry-dialog{width:min(1240px,96vw)}
+#motion-geometry-dialog .geometry-studio-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+#motion-geometry-dialog .geometry-studio-preview{min-width:0}
+#motion-geometry-dialog .geometry-preview-playback[hidden]{display:none}
+#motion-geometry-dialog .geometry-preview-playback{padding:8px;border:1px solid #6e8580;border-radius:8px}
+#motion-geometry-dialog .geometry-preview-playback button{min-height:44px}
+#motion-geometry-dialog .geometry-shot-settings{align-items:end}
+#motion-geometry-dialog .geometry-shot-settings button{margin:6px 0}
+@media(min-width:1000px){
+ #motion-geometry-dialog .geometry-studio-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+ #motion-geometry-dialog .geometry-studio-preview{position:sticky;top:60px}
+ #motion-geometry-dialog canvas{max-height:50vh;margin:0 auto 10px}
+}

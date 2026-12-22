@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {exampleAssemblyRecipe} from "../procedural-assembly.mjs";
 import {validateGeometryMotion,geometryMotionPose,exportGeometryMotion,geometryMotionEnvelope} from "../geometry-motion.mjs";
 import {rotate} from "../frames.mjs";
+import * as motionCore from "../geometry-motion.mjs";
+const reviseGeometryMotion=(...args)=>motionCore.reviseGeometryMotion(...args);
 const recipe=JSON.parse(exampleAssemblyRecipe()),animation={duration:2,tracks:[{partId:"stem",axis:"z",keys:[{time:0,degrees:0},{time:1,degrees:45},{time:2,degrees:0}]},{partId:"head",axis:"x",keys:[{time:0,degrees:0},{time:1,degrees:-25},{time:2,degrees:0}]}]};
 test("native multi-track GLB data, pivot continuity, inherited transforms and deterministic export",()=>{
  const {rest}=validateGeometryMotion(recipe,animation),mid=geometryMotionPose(rest,animation,1),end=geometryMotionPose(rest,animation,2);
@@ -17,4 +19,28 @@ test("refuse malformed, duplicate and unknown part tracks and out-of-contract ti
  assert.throws(()=>validateGeometryMotion(recipe,{...animation,tracks:[animation.tracks[0],animation.tracks[0]]}),/track identity/);
  assert.throws(()=>validateGeometryMotion(recipe,{...animation,tracks:[{...animation.tracks[0],keys:[{time:0,degrees:0},{time:3,degrees:10}]}]}),/clip duration/);
  assert.throws(()=>validateGeometryMotion(recipe,{...animation,tracks:[{...animation.tracks[0],partId:"absent"}]}),/track identity/);
+});
+
+test("retime and replace dimensional track without altering the original assembly or unrelated tracks",()=>{
+ const original=structuredClone(animation),edit=geometryMotionEnvelope(recipe,animation);
+ const next=reviseGeometryMotion(edit,{duration:3,track:{partId:"stem",axis:"y",keys:[{time:0,degrees:0},{time:.5,degrees:32},{time:1.75,degrees:-30},{time:3,degrees:0}]}});
+ assert.deepEqual(edit.animation,original);
+ assert.deepEqual(next.recipe,recipe);
+ assert.deepEqual(next.animation.tracks.find(t=>t.partId==="head").keys.map(k=>k.time),[0,1.5,3]);
+ assert.deepEqual(next.animation.tracks.find(t=>t.partId==="stem").keys.map(k=>k.time),[0,.5,1.75,3]);
+ assert.notDeepEqual(exportGeometryMotion(next.recipe,next.animation),exportGeometryMotion(recipe,animation));
+ assert.throws(()=>reviseGeometryMotion(edit,{duration:3,track:{partId:"stem",axis:"x",keys:[{time:0,degrees:0},{time:0,degrees:12},{time:3,degrees:0}]}}),/animation key/);
+ assert.throws(()=>reviseGeometryMotion(edit,{duration:3,track:{partId:"missing",axis:"x",keys:[{time:0,degrees:0},{time:3,degrees:0}]}}),/track identity/);
+});
+test("remove a track without mutation and refuse removing the last track",()=>{
+ const edit=geometryMotionEnvelope(recipe,animation),next=reviseGeometryMotion(edit,{remove:"head"});
+ assert.equal(next.animation.tracks.length,1);assert.equal(edit.animation.tracks.length,2);
+ assert.throws(()=>reviseGeometryMotion(next,{remove:"stem"}),/1–12 tracks/);
+});
+test("start Motion from a saved linked assembly using an explicit zero-angle track",()=>{
+ const source=structuredClone(recipe),draft=motionCore.openGeometryMotionDraft(source);
+ assert.deepEqual(draft.recipe,source);assert.equal(draft.animation.tracks.length,1);
+ assert.deepEqual(draft.animation.tracks[0].keys,[{time:0,degrees:0},{time:2,degrees:0}]);
+ assert.deepEqual(motionCore.openGeometryMotionDraft(geometryMotionEnvelope(recipe,animation)),geometryMotionEnvelope(recipe,animation));
+ assert.throws(()=>motionCore.openGeometryMotionDraft({version:1,family:"plate"}),/linked assembly/i);
 });

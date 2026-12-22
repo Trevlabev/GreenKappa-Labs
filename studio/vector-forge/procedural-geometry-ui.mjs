@@ -1,7 +1,7 @@
 import {renderGeometry as render,geometryShotBounds} from "./geometry-render.mjs";
 import {evaluateFramedJSON,rotate} from "./frames.mjs";
 import {validateGeometryMotion,geometryMotionPose,geometryMotionPreview,geometryMotionEnvelope,exportGeometryMotion} from "./geometry-motion.mjs";
-import {readProjectGeometry,saveProjectGeometry,projectMotionKey} from "./motion-project-store.mjs";
+import {readProjectGeometry,saveProjectGeometry,projectMotionKey,onProjectGeometryChange} from "./motion-project-store.mjs";
 import {exampleAssemblyRecipe,assemblyFromOutline,assemblyFromArtwork,rasterVolumeProposals,isolateFlatBackground} from "./procedural-assembly.mjs";
 import {artworkRevolutionRecipe,artworkExtrusionRecipe,artworkSectionLoftRecipe,resampleSectionRadii,evaluateRecipe,vertexNormals} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
@@ -127,6 +127,11 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  }
  function queueStudies(){studyGeneration++;clearTimeout(studyTimer);const prior=studyList.value;studyList.replaceChildren(new Option("Checking project studies…",""));studyControls();studyTimer=setTimeout(()=>refreshStudies(prior),150);}
  root.addEventListener("toggle",()=>{if(root.open)queueStudies();});
+ // A different Motion tab can save a new exact-revision study while this
+ // details panel stays open. Refresh the list without rebuilding its preview.
+ onProjectGeometryChange(key=>{if(root.open&&!studyBusy&&(studyKey===null||key===studyKey))queueStudies();});
+ window.addEventListener("focus",()=>{if(root.open&&!studyBusy)queueStudies();});
+
  projectSave.onclick=async()=>{
   if(!result||!projectIdentity||studyBusy)return;const snapshot=result;studyBusy=true;studyNotice=null;studyGeneration++;clearTimeout(studyTimer);studyStatus.textContent="Saving editable study locally…";studyControls();
   try{const identity=await projectIdentity(),key=projectMotionKey(identity);if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);
