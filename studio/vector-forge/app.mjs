@@ -383,7 +383,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  // New strokes are authored in artboard units even after a whole-layer transform.
  function newStrokeCompensation(svg,parent){return parent===svg||!parent.hasAttribute("transform")?{}:{transform:svgMatrix(inverse(artboardMatrix(svg,parent)))};}
- function activeDrawingId(svg){if(!canvasFirstStudio())return null;syncDrawingFocus(svg);return drawingFocus;}
+ function activeDrawingId(svg){syncDrawingFocus(svg);return drawingFocus;}
  function renderDrawingLayers(svg){
   syncDrawingFocus(svg);const list=$("drawing-layer-target"),groups=drawingLayers(svg);
   list.replaceChildren(new Option("Ungrouped · new independent strokes",""),...groups.slice().reverse().map(g=>new Option(label(g)+(isLayerLocked(g.id)?" · Locked":"")+(g.getAttribute("display")==="none"?" · Hidden":""),g.id)));
@@ -391,7 +391,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("drawing-layer-name").value=g?label(g):"";$("drawing-layer-name").disabled=!active||isLayerLocked(g?.id);
   $("drawing-layer-visibility").disabled=!active||isLayerLocked(g?.id);$("drawing-layer-visibility").textContent=g?.getAttribute("display")==="none"?"Show layer":"Hide layer";
   $("drawing-layer-lock").disabled=!active;$("drawing-layer-lock").textContent=g&&isLayerLocked(g.id)?"Unlock layer":"Lock layer";
-  $("drawing-layer-state").textContent=layerRasterFocus?"Raster target active":g?label(g)+" · "+regions(g).length+" editable components":"Ungrouped drawing";
+  const raster=layerRasterFocus?rasterLayer(svg):null,target=raster||g;
+  const targetName=raster?label(raster):g?label(g):"Ungrouped drawing";
+  const kind=raster?"Raster":g?"Vector":"Independent strokes",blocked=!!target&&(isLayerLocked(target.id)||target.getAttribute("display")==="none"||target.getAttribute("visibility")==="hidden"||(raster&&isPaintProtected(target.id)));
+  $("drawing-layer-state").textContent=kind+" · "+targetName+(blocked?" · locked/hidden/protected":"");
+  $("drawing-layer-state").dataset.targetName=targetName;$("drawing-layer-state").dataset.targetKind=kind;$("drawing-layer-state").dataset.targetBlocked=String(blocked);
+  const paint=$("active-layer-paint");if(paint){paint.textContent=blocked?"Unlock or show layer to paint":raster?"Paint on "+targetName:g?"Draw on "+targetName:"Draw on canvas";paint.disabled=blocked;}
+
  }
  function focusDrawingLayer(id){
   const svg=parse(state.svg);if(id&&!isDrawingLayer(lookup(svg,id),svg))throw Error("Drawing layer target not found: "+id);
@@ -405,7 +411,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   while(anchor&&anchor.parentElement!==svg)anchor=anchor.parentElement;
   if(anchor&&anchor.parentElement===svg)anchor.after(el);else svg.append(el);
  }
- $("drawing-layer-new").onclick=()=>{try{const svg=parse(state.svg);syncDrawingFocus(svg);const id=drawingLayerId(),g=node("g",{id,"data-vf-label":"Vector layer "+(drawingLayers(svg).length+1)});insertAboveActiveLayer(svg,g);commit({...state,svg:serial(parse(serial(svg)))},null);focusDrawingLayer(id);status("Vector drawing layer created.");}catch(e){status(e.message);}};
+ $("drawing-layer-new").onclick=()=>{try{const svg=parse(state.svg);syncDrawingFocus(svg);const id=drawingLayerId(),g=node("g",{id,"data-vf-label":"Vector layer "+(drawingLayers(svg).length+1)});insertAboveActiveLayer(svg,g);commit({...state,svg:serial(parse(serial(svg)))},null);focusDrawingLayer(id);if(!["draw","brush"].includes(mode))setMode("draw");status("Vector drawing layer created — draw or brush on "+label(lookup(parse(state.svg),id))+".");}catch(e){status(e.message);}};
  function editDrawingGroup(id,fn,message){try{const svg=parse(state.svg),g=lookup(svg,id);if(!isDrawingLayer(g,svg))throw Error("Select a vector drawing layer.");if(isLayerLocked(id))throw Error("Drawing layer locked. Unlock before editing.");fn(g);commit({...state,svg:serial(parse(serial(svg)))},selected);status(message);}catch(e){render();status(e.message);}}
  // Build the reference graph from the sanitized source, including anonymous nodes.
  // Anonymous descendants contribute references to the nearest identified ancestor.
@@ -475,7 +481,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg);if(!rasterLayers(svg).some(el=>el.id===id))return;
   const next=layerEditingMode(mode,"raster"),experience=canvasFirstStudio();wholeTransformIds=null;clearLayerIsolation();drawingLayerContext=null;
   rasterProject=state.id;rasterSelected=id;layerSet.clear();select(null);layerRasterFocus=true;
-  if(experience){rasterTransformActive=next==="move";setMode(next);}
+  if(experience||["draw","brush","erase","raster-paint","raster-erase"].includes(mode)){rasterTransformActive=next==="move";setMode(next);}
   else if(!["raster-paint","raster-erase","select"].includes(mode)||rasterTransformActive)setMode("select");
   renderRasterLayers();refreshControls();
  }
@@ -555,7 +561,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("layer-raster-erase").disabled=$("layer-raster-paint").disabled;
  }
  $("layer-add-vector").onclick=()=>{$("add-shape").click();};
- $("layer-add-raster").onclick=()=>{try{addRasterLayer(null,"Raster paint",canvasFirstStudio());focusRasterLayer(rasterSelected);}catch(e){status(e.message);}};
+ $("layer-add-raster").onclick=()=>{try{addRasterLayer(null,"Raster paint "+(rasterLayers(parse(state.svg)).length+1),true);focusRasterLayer(rasterSelected);activatePaintTool("raster-paint");}catch(e){status(e.message);}};
  $("layer-raster-name").onchange=()=>{$("raster-layer-name").value=$("layer-raster-name").value;$("raster-layer-name").dispatchEvent(new Event("change",{bubbles:true}));};
  $("layer-raster-opacity-apply").onclick=()=>{const f=$("layer-raster-opacity"),v=Number(f.value);if(!f.value.trim()||!Number.isFinite(v)||v<0||v>100)return status("Enter opacity from 0 to 100%.");$("raster-layer-opacity").value=v;$("raster-layer-opacity").dispatchEvent(new Event("change",{bubbles:true}));};
  for(const [id,action] of [["layer-raster-paint","raster-paint-mode"],["layer-raster-erase","raster-erase-mode"],["layer-raster-transform","raster-transform"],["layer-raster-up","raster-layer-up"],["layer-raster-down","raster-layer-down"],["layer-raster-remove","raster-layer-remove"],["layer-raster-mask","raster-mask-add"]])$(id).onclick=()=>$(action).click();
@@ -1410,8 +1416,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function persistWorkingSelection(){try{if(state)rememberSelection(localStorage,state.id,selected,[...layerSet]);}catch{}}
  function resumeWorkingSelection(){try{const available=new Set(selectionCandidates(parse(state.svg)).map(e=>e.id)),saved=recoverSelection(localStorage,state.id,available);if(saved){layerSet=new Set(saved.batch);selected=saved.selected;render();}}catch{}}
- function select(id){clearOpacityPreview();if(layerIsolation&&id)clearLayerIsolation();if(id){layerRasterFocus=false;if(canvasFirstStudio()){const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();persistWorkingSelection();}
- function setMode(next){cancelLayerPick();if(next!=="move")wholeTransformIds=null;$("transform-multi").disabled=!!wholeTransformIds;if(layerIsolation&&next!==mode)clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function select(id){clearOpacityPreview();if(layerIsolation&&id)clearLayerIsolation();if(id){layerRasterFocus=false;{const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();persistWorkingSelection();}
+ function setMode(next){cancelLayerPick();if(next!=="move")wholeTransformIds=null;$("transform-multi").disabled=!!wholeTransformIds;if(layerIsolation&&next!==mode)clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(["brush","raster-paint"].includes(mode)));$("brush-erase").setAttribute("aria-pressed",String(["erase","raster-erase"].includes(mode)));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -1640,7 +1646,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(interrupted){render();status("Interrupted canvas edit cancelled. Artwork unchanged.");}
  });
  $("stage").addEventListener("pointercancel",e=>{layerPickGesture=null;if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
- $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>{wholeTransformIds=null;if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
+ $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>activatePaintTool("draw");$("move-mode").onclick=()=>{wholeTransformIds=null;if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
  $("gray").onchange=()=>$("stage").classList.toggle("gray",$("gray").checked);
  $("show-effects").onchange=render;
@@ -1683,21 +1689,25 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(w!=="ai"||reviewKind==="local")closeReview();document.body.classList.remove("focus","inspector-collapsed");document.body.classList.toggle("anatomy-workspace",tab==="body3d");$("native-stage").hidden=tab!=="body3d";if(tab==="body3d"){compositionButtons();nativeLoad().catch(e=>nativeStatus(e.message));}else{$("undo").disabled=!history.length;$("redo").disabled=!future.length;}
   workspaceChrome(w,tab);$("focus-mode").setAttribute("aria-pressed","false");$("focus-mode").disabled=["project","shared","assets","placement"].includes(tab);syncInspectorToggle(true);mobileChrome(w,tab,workspaceChanged||(isPhone()&&panelChanged));resizeCanvas();
  }
- for(const tab of document.querySelectorAll(".tabs button[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase"].includes(mode))setMode("brush");};
+ for(const tab of document.querySelectorAll(".tabs button[data-tab]"))tab.onclick=()=>{setPanel(tab.dataset.tab);if(tab.dataset.tab==="brush"&&!["brush","erase","raster-paint","raster-erase"].includes(mode))activatePaintTool("brush");};
  for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab){const same=activeWorkspace===w;tab.click();if(same&&mobileMedia.matches&&document.body.classList.contains("mobile-controls-closed")){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}}};
  for(const b of document.querySelectorAll("[data-jump]"))b.onclick=()=>document.querySelector('[data-tab="'+b.dataset.jump+'"]')?.click();
  for(const b of document.querySelectorAll("[data-action]"))b.onclick=()=>$(b.dataset.action)?.click();
  // Canvas-first tool activation is independent of inspector routing; legacy commands remain intact.
- document.addEventListener("inklith-canvas-paint-tool",e=>{
-  if(!canvasFirstStudio()||!["draw","brush","erase","raster-paint","raster-erase"].includes(e.detail))return;
-  const requested=e.detail,explicitRaster=requested.startsWith("raster-");
-  if(explicitRaster&&rasterSelected&&!layerRasterFocus){focusRasterLayer(rasterSelected);}
-  const next=explicitRaster?requested:layerEditingMode(requested,layerRasterFocus?"raster":"vector");
-  setMode(next);
- });
- $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
- $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
- $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
+ function activatePaintTool(requested){
+  if(!["draw","brush","erase","raster-paint","raster-erase"].includes(requested))return;
+  const explicitRaster=requested.startsWith("raster-");
+  if(explicitRaster){
+   const el=rasterLayer(parse(state.svg));if(!el){status("Add a raster paint layer first, or select an existing raster layer.");return;}
+   if(!layerRasterFocus)focusRasterLayer(el.id);
+  }
+  const next=explicitRaster?requested:layerEditingMode(requested,layerRasterFocus?"raster":"vector");setMode(next);
+ }
+ document.addEventListener("inklith-canvas-paint-tool",e=>{if(canvasFirstStudio())activatePaintTool(e.detail);});
+ $("brush-mode").onclick=()=>{setPanel("brush");activatePaintTool("brush");};
+ $("erase-mode").onclick=()=>{setPanel("brush");activatePaintTool("erase");};
+ $("brush-start").onclick=()=>activatePaintTool("brush");$("brush-erase").onclick=()=>activatePaintTool("erase");
+ $("active-layer-paint").onclick=()=>{activatePaintTool(layerRasterFocus?"raster-paint":mode==="brush"?"brush":"draw");document.dispatchEvent(new Event("inklith-paint-return-to-canvas"));};
  function tipDefaults(tip){return tip?.coreBehavior?{spacing:tip.coreBehavior.spacing,flow:1,rotation:tip.coreBehavior.rotation==="stroke-direction"?"direction":"fixed",scatter:tip.coreBehavior.scatter,rotationJitter:0}:brushPreset(tip?.name||"");}
  function applyTipDefaults(){
   const tip=assetById($("asset-pen-tip").value),p=tipDefaults(tip);if(tip?.coreBehavior)$("brush-opacity").value=Math.round(tip.coreBehavior.opacity*100);
@@ -3572,7 +3582,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    builtInAssets=assets;combineAssetLibraries();$("asset-built-in-state").textContent=assets.length+" built-in assets loaded from the versioned studio collection.";
   }catch(e){$("asset-built-in-state").textContent="Built-in collection unavailable in this deployment. Shared and device-local imports remain available.";}
  }
- async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await Promise.all([loadBuiltInAssets(),syncSharedAssets(false)]);}
+ async function loadCoreBrushLibrary(){
+  const stateField=$("brush-core-state");if(stateField)stateField.textContent="Loading the 100 existing Asset Core tips…";
+  try{const items=validateCorePack("brush",await (await coreFetch("original/"+PACKS.brush[0])).json());const converted=await Promise.all(items.map(async a=>adaptCoreSample(a,"brush",await coreHash(JSON.stringify([a.id,"brush",a.alpha])))));
+   coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();if(stateField)stateField.textContent=converted.length+" original Core brush tips · experimental alpha-mask presets.";
+  }catch(e){if(stateField)stateField.textContent="Core brush tips unavailable: "+e.message+"; built-in and imported brushes remain usable.";}
+ }
+ async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await Promise.all([loadBuiltInAssets(),syncSharedAssets(false),loadCoreBrushLibrary()]);}
 
  function syncBrandNetwork(){const notice=document.querySelector(".ik-offline");if(notice)notice.hidden=navigator.onLine!==false;}window.addEventListener("online",syncBrandNetwork);window.addEventListener("offline",syncBrandNetwork);syncBrandNetwork();
  async function init(){state=fresh(sample,"Three-signal construction sample");const initialId=state.id;try{const draft=await store("readonly",s=>s.get("__draft"));if(draft&&state.id===initialId)state=normalized({...draft,id:draft.draftId});}catch(e){status("Browser storage unavailable. Export files to preserve work.");}if(!documentSession||documentSession.id!==state.id){beginDocumentSession();if(state.id!==initialId)nativeProjectChanged();}render();resumeWorkingSelection();const opened=state;await documentSession.load.catch(()=>{});try{const record=await readLocalEditing(await db(),opened);if(state===opened&&!history.length&&!future.length){const saved=restoreEditingHistory(record,opened,normalized);if(saved){history=saved.history;future=saved.future;refreshControls();}}}catch{}await library();await loadAssets();}
@@ -4181,9 +4197,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function addRasterLayer(image=null,name="Raster paint",aboveActive=false){const svg=parse(state.svg);if(rasterLayers(svg).length>=MAX_RASTER_LAYERS)throw Error("Maximum eight raster layers.");const vb=parseViewBox(svg.getAttribute("viewBox")),[w,h]=rasterSize(vb),c=rasterCanvasNew(w,h),ctx=c.getContext("2d");if(image){const k=Math.min(w/image.width,h/image.height),iw=image.width*k,ih=image.height*k;ctx.drawImage(image,(w-iw)/2,(h-ih)/2,iw,ih);}const id=uid(),el=rasterImage(id,vb,c.toDataURL("image/png"));c.width=c.height=1;el.setAttribute("data-vf-label",name.slice(0,100));if(aboveActive)insertAboveActiveLayer(svg,el);else svg.append(el);rasterSelected=id;rasterCommit(svg,"Raster layer added. Paint or erase pixels independently of vector objects.");}
  function editRasterLayer(fn,message){try{const svg=parse(state.svg),el=rasterLayer(svg);if(!el)throw Error("Select a raster layer.");fn(svg,el);rasterCommit(svg,message);}catch(e){status(e.message);}}
- $("raster-layer-add").onclick=()=>{try{addRasterLayer();}catch(e){status(e.message);}};
+ $("raster-layer-add").onclick=()=>{$("layer-add-raster").click();};
  bindFile("raster-layer-import",async f=>{if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>20000000)throw Error("Choose PNG/JPEG/WebP under 20 MB.");const base=state,url=URL.createObjectURL(f);try{const im=await imageFromURL(url);if(state!==base)throw Error("Project changed during import.");addRasterLayer(im,f.name);}finally{URL.revokeObjectURL(url);}});
- $("raster-layer-list").onchange=()=>{rasterSelected=$("raster-layer-list").value;renderRasterLayers();if(layerRasterFocus)refreshControls();};
+ $("raster-layer-list").onchange=()=>{const id=$("raster-layer-list").value;if(id)focusRasterLayer(id);};
  $("raster-transform").onclick=()=>{if(rasterTransformActive&&mode==="move"){setMode("raster-paint");return;}rasterTransformActive=true;setMode("move");status("Transform raster layer: drag inside bounds; drag side/corner handles to resize or use the rotation handle.");};
  function flipRaster(axis){try{const live=$("stage").querySelector("svg"),el=rasterLayer(live);if(!el||el.getAttribute("display")==="none")throw Error("Select a visible raster layer.");const local=artboardMatrix(live,el),b=bounds(corners(el.getBBox()).map(p=>apply(local,p))),delta=flipMatrix(b,axis);editRasterLayer((s,e)=>e.setAttribute("transform",svgMatrix(multiply(delta,local))),"Raster layer flipped; source pixels and local mask preserved.");}catch(err){status(err.message);}}
  $("raster-flip-x").onclick=()=>flipRaster("x");$("raster-flip-y").onclick=()=>flipRaster("y");$("raster-reset-transform").onclick=()=>editRasterLayer((s,e)=>e.removeAttribute("transform"),"Raster registration restored; original pixels and mask retained.");
@@ -4194,7 +4210,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const [id,dir] of [["raster-layer-up",1],["raster-layer-down",-1]])$(id).onclick=()=>editRasterLayer((s,e)=>{const parts=[...s.children].filter(ch=>!["defs","title","desc"].includes(ch.localName)),i=parts.indexOf(e),other=parts[i+dir];if(other)dir>0?other.after(e):other.before(e);},"Raster stacking order updated.");
  $("raster-mask-add").onclick=()=>editRasterLayer((s,e)=>{if(rasterMask(s,e))return;const vb=rasterBox(e),{width:w,height:h}=pngDimensions(e.getAttribute("href")),c=rasterCanvasNew(w,h,true),mid=uid(),m=node("mask",{id:mid,maskUnits:"userSpaceOnUse",maskContentUnits:"userSpaceOnUse",x:vb[0],y:vb[1],width:vb[2],height:vb[3]});m.append(rasterImage(uid(),vb,c.toDataURL("image/png"),"mask"));c.width=c.height=1;defs(s).append(m);e.setAttribute("mask","url(#"+mid+")");},"Non-destructive mask added.");
  $("raster-mask-clear").onclick=()=>editRasterLayer((s,e)=>{rasterMask(s,e)?.remove();e.removeAttribute("mask");},"Mask removed; original pigment restored.");
- $("raster-paint-mode").onclick=()=>{setPanel("brush");setMode("raster-paint");};$("raster-erase-mode").onclick=()=>{setPanel("brush");setMode("raster-erase");};
+ $("raster-paint-mode").onclick=()=>{setPanel("brush");activatePaintTool("raster-paint");};$("raster-erase-mode").onclick=()=>{setPanel("brush");activatePaintTool("raster-erase");};
  function cancelRasterStroke(){if(!rasterStroke)return;const g=rasterStroke;rasterStroke=null;if(g.frame)cancelAnimationFrame(g.frame);if(g.canvas)g.canvas.width=g.canvas.height=1;if(g.stamps)g.stamps.width=g.stamps.height=1;if(g.tipCanvas)g.tipCanvas.width=g.tipCanvas.height=1;}
  function rasterStrokePoint(e,g){const q=localPoint(e,g.coordinateEl),pressure=e.pointerType==="pen"?Math.max(.01,e.pressure||g.lastPressure||.5):1;g.lastPressure=pressure;return {x:q.x,y:q.y,p:pressure,tiltX:e.tiltX||0,tiltY:e.tiltY||0};}
  function rasterStamp(g,p){g.planner.add(p);}

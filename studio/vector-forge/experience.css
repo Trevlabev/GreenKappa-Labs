@@ -446,7 +446,7 @@ body.experience #experience-layers[aria-expanded=true],body.experience #experien
 body.experience .experience-layer-options{flex-wrap:wrap}
 body.experience #experience-layer-pin{min-height:44px}
 
-body:not(.experience) #drawing-layer-controls{display:none!important}
+body:not(.experience) #drawing-layer-controls{display:grid;gap:5px;padding:8px;border:1px solid var(--edge);border-radius:8px;margin:6px 0}
 body.experience #drawing-layer-controls{display:grid;gap:5px;padding:8px;border:1px solid var(--edge);border-radius:8px;margin:6px 0}
 body.experience #drawing-layer-controls button,body.experience #drawing-layer-controls select{min-height:44px}
 body.experience #drawing-layer-controls small{color:var(--muted);overflow-wrap:anywhere}
@@ -808,3 +808,10 @@ body.experience main aside :is(.inspector-module,.experience-body-section)>summa
 @media(max-width:600px){body.experience #studio-menu-open{font-size:11px;padding:4px 6px;white-space:normal;max-width:80px}body.experience .experience-home-workspace-card{min-height:84px;padding:9px}}
 
 body.experience #experience-destination-design-3d{border-color:var(--experience-accent);background:color-mix(in srgb,var(--raised) 72%,var(--experience-accent) 28%);color:var(--ink)}
+
+body.experience #experience-layer-target-label{font-size:10px;font-weight:400;color:var(--muted);display:block;max-width:min(52px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.experience #experience-layers:has(#experience-layer-target-label) {min-width:44px}
+body.experience #experience-brush-library .experience-pop{width:min(440px,calc(100vw - 16px))}
+@media (min-width:1000px){body.experience .experience-brush-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+body.experience .experience-active-layer-paint{width:100%;min-height:44px;margin:4px 0;border-color:var(--experience-accent);font-weight:650}body:not(.experience) .experience-active-layer-paint{display:none!important}

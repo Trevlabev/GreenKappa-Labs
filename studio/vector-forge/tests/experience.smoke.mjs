@@ -40,6 +40,9 @@ try{
   await rail.locator('input[aria-label="Quick opacity"]').fill("62");assert.equal(await page.locator("#brush-opacity").inputValue(),"62");
   await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
   const search=page.getByRole("searchbox",{name:"Search brushes"}),category=page.getByRole("combobox",{name:"Brush category"});
+  await page.locator("#asset-pen-tip option").nth(148).waitFor({state:"attached"});
+  assert.match(await page.locator("#experience-brush-total").textContent(),/149 available brushes/);
+  await category.selectOption("Core tips (experimental)");await search.fill("expressive inking 15");const core=page.getByRole("button",{name:/Select Core · expressive inking 15/});assert.equal(await core.count(),1);await core.locator('canvas[data-preview="ready"]').waitFor({state:"attached"});await core.click();assert.match(await page.locator("#asset-pen-tip").inputValue(),/^core-/);await category.selectOption("All tips");
   await search.fill("Round ink");const round=page.getByRole("button",{name:"Select Round ink",exact:true});assert.equal(await round.count(),1);
   await round.locator('canvas[data-preview="ready"]').waitFor({state:"attached"});await round.click();assert.equal(await page.locator("#asset-pen-tip").inputValue(),"");
   await page.getByRole("button",{name:"Favorite Round ink",exact:true}).click();await category.selectOption("Favorites");assert.equal(await round.count(),1);
@@ -48,7 +51,7 @@ try{
   await page.locator("#experience-direct-select-mode").click();
   assert.ok(await rail.isVisible());assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#experience-rail-undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
   await open("experience-ink");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","colors do not activate paint");await page.getByRole("textbox",{name:"Ink HEX value"}).fill("#654321");await page.getByRole("textbox",{name:"Ink HEX value"}).press("Tab");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#brush-color").inputValue(),"#654321");await page.keyboard.press("Escape");
-  await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#experience-brush-library").getAttribute("open"),null,"first tap activates brush only");await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
+  await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.notEqual(await page.locator("#experience-brush-library").getAttribute("open"),null,"first tap opens library and activates brush");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
   await open("experience-shortcuts");
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
