@@ -815,3 +815,18 @@ body.experience #experience-brush-library .experience-pop{width:min(440px,calc(1
 @media (min-width:1000px){body.experience .experience-brush-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 body.experience .experience-active-layer-paint{width:100%;min-height:44px;margin:4px 0;border-color:var(--experience-accent);font-weight:650}body:not(.experience) .experience-active-layer-paint{display:none!important}
+
+/* Layer-first compact entry; classic retains its native controls. */
+body:not(.experience) .experience-layer-entry{display:none}
+body.experience .experience-layer-entry{display:grid;grid-template-columns:minmax(105px,auto) minmax(0,1fr);gap:6px;align-items:end;margin:4px 0}
+body.experience .experience-layer-entry .experience-layer-create{margin:0}
+body.experience .experience-layer-entry input{width:100%;min-width:0;margin:0}
+body.experience .experience-layer-entry label{font-size:11px;min-width:0;margin:0}
+body.experience [data-panel=layers][data-layer-view=layers] #layer-view-description{display:none}
+body.experience [data-panel=layers][data-layer-view=layers] .experience-layer-entry+.object-list{margin:4px 0 9px}
+@media (max-width:600px){
+ body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,68%)}
+ body.experience.phone-shell[data-active-panel=layers] .inspector .tabs{flex-wrap:nowrap;overflow-x:auto}
+ body.experience.phone-shell[data-active-panel=layers] .inspector .tabs button{flex:0 0 auto;white-space:nowrap}
+ body.experience.phone-shell[data-active-panel=layers] .inspector section[data-panel=layers]>.ik-panel-heading{display:none}
+}

@@ -15,6 +15,18 @@ export function brushPreset(name=""){
  if(n.startsWith("calligraphy"))return {spacing:.09,flow:1,rotation:"fixed",scatter:0,rotationJitter:0};
  return {spacing:.08,flow:1,rotation:"fixed",scatter:0,rotationJitter:0};
 }
+// Artist-facing starter instruments, not additional raw tips or claims about
+// physical needles. Existing first-party brushes and shared dab dynamics.
+export const TATTOO_BRUSH_PRESETS=Object.freeze([
+ {id:"fine-line",name:"Fine liner",tip:"hard-ink-1",description:"Small stabilized pressure-sensitive line",settings:{size:5,spacing:.07,flow:1,opacity:1,stabilization:.55,pressureSize:true,pressureFlow:false}},
+ {id:"bold-line",name:"Bold outline",tip:"hard-ink-5",description:"Opaque, steady structural contour",settings:{size:20,spacing:.06,flow:1,opacity:1,stabilization:.42,pressureSize:false,pressureFlow:false}},
+ {id:"tapered-ink",name:"Tapered ink",tip:"calligraphy-3",description:"Directional pressure-shaped contour",settings:{size:19,spacing:.08,flow:1,opacity:1,rotation:"direction",stabilization:.32,pressureSize:true,pressureFlow:false}},
+ {id:"whip-shade",name:"Whip shading",tip:"dry-ink-4",description:"Textured pressure-sensitive directional fade",settings:{size:36,spacing:.22,flow:.44,opacity:.78,rotation:"direction",scatter:.13,rotationJitter:24,stabilization:.11,pressureSize:true,pressureFlow:true}},
+ {id:"soft-shade",name:"Soft shader",tip:"soft-airbrush-4",description:"Low flow continuous tonal build-up",settings:{size:72,spacing:.075,flow:.13,opacity:.68,rotation:"fixed",stabilization:.18,pressureSize:true,pressureFlow:true}},
+ {id:"pepper",name:"Pepper stipple",tip:"stipple-4",description:"Separated scattered textured marks",settings:{size:44,spacing:.56,flow:.76,opacity:.83,rotation:"fixed",scatter:.30,rotationJitter:180,stabilization:.12,pressureSize:true,pressureFlow:true}},
+ {id:"gray-wash",name:"Grey wash",tip:"soft-airbrush-8",description:"Controlled translucent pigment wash",settings:{size:105,spacing:.10,flow:.07,opacity:.42,rotation:"fixed",stabilization:.22,pressureSize:false,pressureFlow:true}},
+ {id:"dry-shade",name:"Dry texture",tip:"bristle-4",description:"Linear textured shader",settings:{size:38,spacing:.12,flow:.65,opacity:.86,rotation:"direction",scatter:.025,rotationJitter:7,stabilization:.15,pressureSize:true,pressureFlow:false}}
+].map(x=>Object.freeze({...x,settings:Object.freeze(brushSettings(x.settings))})));
 export function stampAlpha(tip,grain,strength=.55){
  const n=tip?.kind==="brush"?tip.size:32,alpha=new Uint8ClampedArray(n*n);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){

@@ -1,7 +1,7 @@
 // A bounded local resume journal associated with the exact saved artwork.
 // Never exported in project archives, never crosses project identity.
 const MAX_BYTES=2_000_000,MAX_ITEMS=8,enc=new TextEncoder();
-export function captureEditingHistory(project,undo,redo){
+function captureSnapshots(project,undo,redo){
  const history=[],future=[];let budget=MAX_BYTES-256;
  // Alternate nearest undo/redo, never skip across an unavailable entry.
  const lists=[{source:undo,target:history,index:undo.length-1},{source:redo,target:future,index:redo.length-1}];
@@ -10,11 +10,42 @@ export function captureEditingHistory(project,undo,redo){
  }
  return {version:1,history:structuredClone(history),future:structuredClone(future)};
 }
+// A compact, backward-readable resume journal. The canonical project remains
+// the exact saved SVG; each direction is a contiguous delta chain from it.
+// This removes duplicated unchanged raster data and does not change exports.
+const MAX_REBUILT=12_000_000,MAX_SVG=3_000_000;
+function fingerprint(s){let a=2166136261,b=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519);}return s.length+":"+(a>>>0).toString(16)+":"+(b>>>0).toString(16);}
+function svgDelta(base,next){let prefix=0,suffix=0,lo=Math.min(base.length,next.length);while(prefix<lo&&base.charCodeAt(prefix)===next.charCodeAt(prefix))prefix++;while(suffix<lo-prefix&&base.charCodeAt(base.length-1-suffix)===next.charCodeAt(next.length-1-suffix))suffix++;return {prefix,suffix,insert:next.slice(prefix,next.length-suffix),result:fingerprint(next)};}
+function captureDeltas(project,undo,redo){
+ const result={version:2,project:project.id,base:fingerprint(project.svg),history:[],future:[]};let budget=MAX_BYTES-256,rebuilt=0,n=0;
+ const lists=[{source:undo,target:result.history,index:undo.length-1,base:project.svg},{source:redo,target:result.future,index:redo.length-1,base:project.svg}];
+ for(;n<MAX_ITEMS&&lists.some(l=>l.index>=0);)for(const l of lists){
+  if(n===MAX_ITEMS||l.index<0)continue;const item=l.source[l.index--];if(item?.id!==project.id||item.version!==1||typeof item.svg!=="string"||item.svg.length>MAX_SVG||rebuilt+item.svg.length>MAX_REBUILT){l.index=-1;continue;}
+  const {svg,...meta}=item,entry={...svgDelta(l.base,svg),meta},size=enc.encode(JSON.stringify(entry)).length+2;if(size>budget){l.index=-1;continue;}
+  l.target.push(entry);l.base=svg;budget-=size;rebuilt+=svg.length;n++;
+ }
+ return result;
+}
+export function captureEditingHistory(project,undo,redo){
+ const snapshots=captureSnapshots(project,undo,redo);
+ // Keep the established format for small documents. Use deltas only when
+ // they retain more history or demonstrably reduce journal size.
+ if(project.svg.length<200_000&&[...undo.slice(-8),...redo.slice(-8)].every(x=>typeof x?.svg==="string"&&x.svg.length<200_000))return snapshots;
+ const delta=captureDeltas(project,undo,redo),count=x=>x.history.length+x.future.length;
+ return count(delta)>count(snapshots)||(count(delta)===count(snapshots)&&count(delta)>0&&enc.encode(JSON.stringify(delta)).length<enc.encode(JSON.stringify(snapshots)).length*.8)?delta:snapshots;
+}
 export function restoreEditingHistory(stored,project,normalize){
  try{
-  if(!stored||stored.version!==1||!Array.isArray(stored.history)||!Array.isArray(stored.future)||stored.history.length+stored.future.length>MAX_ITEMS||enc.encode(JSON.stringify(stored)).length>MAX_BYTES)return null;
+  if(!stored||![1,2].includes(stored.version)||!Array.isArray(stored.history)||!Array.isArray(stored.future)||stored.history.length+stored.future.length>MAX_ITEMS||enc.encode(JSON.stringify(stored)).length>MAX_BYTES)return null;
   function verify(s){if(!s||s.id!==project.id||s.version!==1||typeof s.svg!=="string")throw Error("Wrong history project");const n=normalize(s);if(n.id!==project.id)throw Error("Invalid history identity");return n;}
-  return {history:stored.history.map(verify),future:stored.future.map(verify)};
+  if(stored.version===1)return {history:stored.history.map(verify),future:stored.future.map(verify)};
+  if(stored.project!==project.id||stored.base!==fingerprint(project.svg))return null;
+  let rebuilt=0;function chain(entries){let base=project.svg;const out=[];for(const e of entries){
+   if(!e||!Number.isInteger(e.prefix)||!Number.isInteger(e.suffix)||e.prefix<0||e.suffix<0||e.prefix+e.suffix>base.length||typeof e.insert!=="string"||!e.meta||Object.hasOwn(e.meta,"svg"))throw Error("Invalid history delta");
+   const size=e.prefix+e.insert.length+e.suffix;if(size>MAX_SVG||rebuilt+size>MAX_REBUILT)throw Error("History reconstruction exceeds budget");
+   const svg=base.slice(0,e.prefix)+e.insert+base.slice(base.length-e.suffix);if(fingerprint(svg)!==e.result)throw Error("Corrupt history delta");rebuilt+=svg.length;out.unshift(verify({...e.meta,svg}));base=svg;
+  }return out;}
+  return {history:chain(stored.history),future:chain(stored.future)};
  }catch{return null}
 }
 

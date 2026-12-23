@@ -19,3 +19,13 @@ test("raster stabilization retains endpoint and rejects invalid registration",()
 test("raster stamp alpha respects selected tip and grain",()=>{const tip={kind:"brush",size:2,values:[255,0,128,255]},grain={kind:"grain",size:2,values:[255,255,0,128]};assert.deepEqual([...rasterStampMask(tip,null).alpha],tip.values);assert.deepEqual([...rasterStampMask(tip,grain,.8,1).alpha],[255,0,0,128]);const soft=rasterStampMask(null,null,0),hard=rasterStampMask(null,null,.9);assert.equal(soft.size,128);assert.ok(soft.alpha[64*128+100]<hard.alpha[64*128+100]);assert.equal(hard.alpha[0],0);});
 test("tilt shaping is optional, bounded and respects nib rotation",()=>{const d={diameter:40,tiltX:90,tiltY:0,angle:Math.PI/3};assert.deepEqual(rasterStampGeometry(d,false),{width:40,height:40,angle:Math.PI/3});const g=rasterStampGeometry(d,true);assert.equal(g.width,40);assert.ok(Math.abs(g.height-14)<1e-10);assert.equal(g.angle,d.angle);});
 test("textured stamp restores canvas drawing state",()=>{const calls=[],stamp={},ctx={save(){calls.push("save");},translate(...a){calls.push(a);},rotate(a){calls.push(a);},drawImage(...a){calls.push(a);},restore(){calls.push("restore");}};drawRasterStamp(ctx,stamp,{x:4,y:5,diameter:20,angle:0,alpha:.4},false);assert.deepEqual(calls,["save",[4,5],0,[stamp,-10,-10,20,20],"restore"]);assert.equal(ctx.globalAlpha,.4);});
+
+test("explicit print-size mode preserves physical 300 PPI and refuses unsafe allocation",async()=>{
+ const {printRasterSize,checkRasterCapacity}=await import("../raster-paint.mjs");
+ assert.deepEqual(printRasterSize([0,0,850,1100],279.4),[2550,3300]);
+ assert.throws(()=>printRasterSize([0,0,1,1],500),/exceeds/);
+ const bytes=Buffer.from(png.slice(22),"base64");bytes.writeUInt32BE(2550,16);bytes.writeUInt32BE(3300,20);
+ const header="data:image/png;base64,"+bytes.toString("base64");assert.throws(()=>pngDimensions(header));assert.deepEqual(pngDimensions(header,true),{width:2550,height:3300});
+ assert.equal(checkRasterCapacity(Array.from({length:12},()=>({width:1024,height:1024,type:"paint"}))).layers,12);
+ assert.throws(()=>checkRasterCapacity(Array.from({length:3},()=>({width:2550,height:3300,type:"paint"}))),/budget/);
+});

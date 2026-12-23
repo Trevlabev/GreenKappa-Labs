@@ -80,6 +80,7 @@ const workflowTools=[
  ["Suggest multi-swatch color match","Compare owned references against a target; digital color only, not physical mixing","color","#pigment-multiple-blend > summary"],
  ["Preview artwork on skin color","Digital compositing with selected skin display reference","color","#pigment-artwork-skin-preview"],
  ["Export pigment reference sheet","Printable selected pigments, blends and palette","color","#pigment-export-reference"],
+ ["Prepare stencil and print","Actual-size print, native-resolution dark-ink mask, mirrored and tiled PDF","print","#print-kind"],
  ["Convert image to editable 3D volumes","Discover transparent image regions, choose surfaces, review colors and build","geometry","#procedural-image-workflow"],
  ["Build 3D from selected artwork","Rounded or inflated linked parts from editable components","geometry","#procedural-assembly-inflated"],
  ["Animate editable 3D parts","Build linked assembly and author part pivot tracks","geometry","#procedural-geometry > summary"],

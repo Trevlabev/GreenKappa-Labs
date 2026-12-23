@@ -18,3 +18,12 @@ test("project-local working selection restores known IDs only and never crosses 
  assert.equal(recoverSelection(storage,"vf-proj",new Set(["vf-two"])),null);
  rememberSelection(storage,"vf-proj",null,[]);assert.equal(recoverSelection(storage,"vf-proj",new Set(["vf-one"])),null);
 });
+
+test("large unchanged raster payloads survive compact journal round trip with exact snapshot identity",()=>{
+ const unchanged="A".repeat(700_000),tail="B".repeat(550_000),make=n=>({version:1,id:"vf-ink",name:"Layered",effects:{},svg:'<svg><image href="data:image/png;base64,'+unchanged+'"/><path d="M '+n+' 0"/><image href="data:image/png;base64,'+tail+'"/></svg>'});
+ const a=make(8),u=Array.from({length:8},(_,i)=>make(i)),f=[make(9)],h=captureEditingHistory(a,u,f);
+ assert.equal(h.version,2);assert.equal(h.history.length+h.future.length,8);assert.ok(JSON.stringify(h).length<5000);
+ const restored=restoreEditingHistory(h,a,x=>x);assert.equal(restored.history.length,7);assert.deepEqual(restored.history,u.slice(1));assert.deepEqual(restored.future,f);
+ assert.equal(restoreEditingHistory(h,make(6),x=>x),null);
+ const bad=structuredClone(h);bad.history[0].insert+="x";assert.equal(restoreEditingHistory(bad,a,x=>x),null);
+});

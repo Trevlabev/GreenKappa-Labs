@@ -1,0 +1,21 @@
+import {chromium} from "playwright";import assert from "node:assert/strict";
+const b=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
+try{const p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true});await p.route("**/api/**",r=>r.fulfill({json:{}}));p.on("dialog",d=>d.accept());const errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.goto("http://127.0.0.1:8765/index.html?experience=0");const $=s=>p.locator(s);await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100"><path id="vf-guide" d="M20 20L80 80" stroke="#001122" stroke-width="1" fill="none"/></svg>';
+ await $("#import-project").setInputFiles({name:"letter-print.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-professional-print",name:"Letter print test",svg,effects:{}}))});await $("#stage #vf-guide").waitFor({state:"attached"});
+ await p.evaluate(()=>{const e=document.getElementById("print-size");e.value="11";e.dispatchEvent(new Event("change",{bubbles:true}));});
+ await $("#raster-paint-mode").click();await $("#raster-quality").selectOption("print");await $("#raster-layer-add").click();
+ const layer=$('#stage svg > image[data-vf-raster="paint"]');await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("data-vf-raster-quality"),"print");
+ function dimensions(href){const header=Buffer.from(href.slice(22),"base64");return [header.readUInt32BE(16),header.readUInt32BE(20)];}
+ const initial=await layer.getAttribute("href");assert.deepEqual(dimensions(initial),[2550,3300]);
+ const box=await $("#stage svg").boundingBox();await p.mouse.move(box.x+box.width*.25,box.y+box.height*.31);await p.mouse.down();await p.mouse.move(box.x+box.width*.65,box.y+box.height*.58,{steps:18});await p.mouse.up();await $("#status").filter({hasText:"Raster pigment applied"}).waitFor({timeout:20000});const painted=await layer.getAttribute("href");assert.notEqual(painted,initial);assert.deepEqual(dimensions(painted),[2550,3300]);
+ await $("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await p.reload();await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted);assert.deepEqual(dimensions(await layer.getAttribute("href")),[2550,3300]);
+ await p.evaluate(()=>document.getElementById("undo").click());assert.equal(await layer.getAttribute("href"),initial);await p.evaluate(()=>document.getElementById("redo").click());assert.equal(await layer.getAttribute("href"),painted);
+ if(process.env.INKLITH_EVIDENCE_DIR)await p.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/print-raster-reopened.png"});
+ await p.evaluate(()=>document.querySelector('[data-tab="print"]').click());await $("#print-kind").selectOption("black");await $("#print-mirror").check();await $("#print-plan").click();const info=await $("#print-status").textContent();assert.match(info,/300 ppi/);assert.match(info,/11\.000 in/);console.log("Print plan:",info);
+ const download=p.waitForEvent("download",{timeout:40000});await $("#print-pdf").click();const pdf=await download;assert.match(pdf.suggestedFilename(),/\.pdf$/);if(process.env.INKLITH_EVIDENCE_DIR)await pdf.saveAs(process.env.INKLITH_EVIDENCE_DIR+"/print-raster-proof.pdf");
+ await p.evaluate(()=>document.querySelector('[data-tab="brush"]').click());await $("#raster-quality").selectOption("standard");for(let i=0;i<9;i++)await $("#raster-layer-add").click();
+ assert.equal(await layer.count(),10);assert.equal(await layer.first().getAttribute("href"),painted);assert.deepEqual(dimensions(await layer.first().getAttribute("href")),[2550,3300]);console.log("Ten paint layers coexist under decoded and encoded limits without reducing the print layer.");
+ assert.deepEqual(errors,[]);console.log("Actual 2550 × 3300 raster at 11 inch long edge painted, saved, reopened and undone/redone without changing pixel dimensions.");
+}finally{await b.close();}

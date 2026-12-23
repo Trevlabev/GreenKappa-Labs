@@ -15,7 +15,10 @@ try{
  if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
  await at("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached"});
  if(experience){await at("#experience-body-tattoo > summary").click();await at('#experience-body-tattoo [data-body-command="native-uv-capture"]').click();}else await at("#native-uv-capture").click();await at("#native-uv-list option").nth(1).waitFor({state:"attached"});
- const before=await at("#native-uv-atlas").evaluate(e=>e.toDataURL());
+ // The placement list updates immediately, but the atlas is composed in the
+ // next animation frame. Wait for the actual nativeDraw receipt, not a list row.
+ await at("#native-uv-region-info").filter({hasText:"1/12 tattoos"}).waitFor({state:"attached"});
+ const before=await at("#native-uv-atlas").evaluate(e=>{const d=e.getContext("2d").getImageData(0,0,e.width,e.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return e.toDataURL();throw Error("Tattoo atlas contains no painted pixels");});
  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=90;const g=c.getContext("2d");g.fillStyle="#bc8a70";g.fillRect(0,0,90,90);g.fillStyle="#f3cfb5";g.fillRect(30,30,30,30);return c.toDataURL().split(",")[1];});
  if(experience){await at("#experience-body-more > summary").click();await at("#experience-body-more").getByRole("button",{name:"Client skin reference"}).click();}else await at("#client-skin-reference > summary").click();
  await at("#skin-reference-file").setInputFiles({name:"synthetic-skin-study.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
@@ -60,6 +63,7 @@ try{
  await at("#native-uv-list option").nth(2).waitFor({state:"attached"});
  await at("#native-layer-lock").evaluate(e=>{e.checked=true;e.dispatchEvent(new Event("change"));});
  const mapped=JSON.parse(await save("native-uv-save"));assert.equal(mapped.placements.length,2);assert.equal(mapped.placements[1].locked,true);assert.notEqual(mapped.placements[0].id,mapped.placements[1].id);
+ await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
  const atlas=await at("#native-uv-atlas").evaluate(e=>e.toDataURL());
  const bend=at("#native-bend");const rest=await at("#native-uv-preview").evaluate(e=>e.toDataURL());
  await bend.evaluate(e=>{e.value="30";e.dispatchEvent(new Event("change"));});

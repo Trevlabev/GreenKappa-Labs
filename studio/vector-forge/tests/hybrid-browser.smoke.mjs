@@ -1,7 +1,7 @@
 // Browser-level smoke test for the actual private Worker static bundle, not a mock DOM.
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900}}),errors=[];page.on("pageerror",err=>errors.push(err.message));page.on("dialog",d=>d.accept());
  // No credentials or real paid calls; static preview API requests are intercepted.
@@ -53,5 +53,18 @@ try{
  for(const id of ["layer-raster-opacity-slider","layer-raster-opacity","layer-raster-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),false,"unlocked raster opacity control "+id);
  await page.locator('[data-workspace="production"]').click();await page.locator('[data-tab="export"]').click();
  const dl=page.waitForEvent("download");await page.locator("#export-transparent").click();const download=await dl;assert.match(download.suggestedFilename(),/transparent\.png$/);
- assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed.");
+ // Build a synthetic densely colored two-layer project whose full history would
+ // exceed the old resume journal budget. No client files or paid services.
+ const data=await page.evaluate(()=>{let seed=4391;const canvas=document.createElement("canvas");canvas.width=canvas.height=440;const ctx=canvas.getContext("2d"),img=ctx.createImageData(440,440);
+  for(let i=0;i<img.data.length;i+=4){for(let j=0;j<3;j++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;img.data[i+j]=seed&255;}img.data[i+3]=255;}ctx.putImageData(img,0,0);return canvas.toDataURL("image/png");});
+ const largeSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440"><image id="vf-dense-a" data-vf-raster="paint" data-vf-label="Dense A" x="0" y="0" width="440" height="440" href="'+data+'"/><image id="vf-dense-b" data-vf-raster="paint" data-vf-label="Dense B" x="0" y="0" width="440" height="440" href="'+data+'"/></svg>';
+ assert.ok(largeSvg.length>1_000_000&&largeSvg.length<3_000_000);
+ await page.locator("#import-project").setInputFiles({name:"dense-resume.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-dense-resume",name:"Dense resume",svg:largeSvg,effects:{}}))});await page.locator("#stage #vf-dense-b").waitFor({state:"attached"});
+ await page.locator('[data-workspace="studio"]').click();await page.locator('[data-tab="layers"]').click();
+ await page.locator('#object-list .object-row[data-layer-type="raster"]').filter({hasText:"Dense B"}).click();
+ const dense=page.locator("#stage #vf-dense-b");await page.locator("#layer-raster-name").fill("Dense renamed");await page.locator("#layer-raster-name").press("Tab");assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
+ await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await dense.waitFor({state:"attached"});assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
+ await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense B");assert.equal(await dense.getAttribute("href"),data);
+ await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");assert.equal(await dense.getAttribute("href"),data);
+ assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed; dense raster resume journal restores exact undo and redo.");
 }finally{await browser.close();}
