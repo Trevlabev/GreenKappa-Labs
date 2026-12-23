@@ -1,7 +1,7 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
 try{
  for(const [width,height] of [[1366,900],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<600,acceptDownloads:true});

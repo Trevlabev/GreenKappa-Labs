@@ -1,3 +1,4 @@
+import {localSourceWithinBudget} from "./raster-paint.mjs";
 import {ART_ROLES,OBJECT_KINDS} from "./artistic-scene.mjs";
 import {normalizePathData} from "./svg-path.mjs";
 // Shared preflight helpers. Limits describe current contracts, not target architecture.
@@ -6,7 +7,7 @@ export function documentBudget(project){
  if(!project||typeof project.svg!=="string")throw Error("Invalid project.");
  const svg=project.svg.length,effects=Object.keys(project.effects||{}).length,effectChars=JSON.stringify(project.effects||{}).length;
  const sharedBytes=new TextEncoder().encode(JSON.stringify(project)).length;
- return {svg,effects,effectChars,sharedBytes,local:svg<=LIMITS.localSvg,ai:svg<=LIMITS.remoteSvg,shared:svg<=LIMITS.sharedSvg&&sharedBytes<=LIMITS.sharedBytes&&effects<=LIMITS.sharedEffects&&effectChars<=LIMITS.sharedEffectChars};
+ return {svg,effects,effectChars,sharedBytes,local:localSourceWithinBudget(project.svg),ai:svg<=LIMITS.remoteSvg,shared:svg<=LIMITS.sharedSvg&&sharedBytes<=LIMITS.sharedBytes&&effects<=LIMITS.sharedEffects&&effectChars<=LIMITS.sharedEffectChars};
 }
 export function budgetMessage(b){return b.svg.toLocaleString("en-US")+" SVG characters · AI "+(b.ai?"within limit":"over 180,000")+" · shared "+(b.shared?"within limit":"over SVG/effect/byte budget")+" (600,000 SVG chars max)"+(!b.local?" · exceeds local parser":"");}
 export function composeBrief(brief,controls="",limit=LIMITS.prompt){

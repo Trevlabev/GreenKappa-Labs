@@ -448,3 +448,5 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 @media (max-width:900px){body:not(.experience) #drawing-isolation-banner{grid-row:3;grid-column:1}}
 
 #geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{max-height:46dvh}
+
+#project-rename-dialog{max-height:calc(100dvh - 24px);overflow:auto} #project-create-canvas{margin:12px 0;padding:10px;min-width:0} #project-create-canvas[hidden]{display:none} #project-notes{width:100%;min-height:72px;resize:vertical} .project-thumbnail img{max-width:100%;max-height:100%;object-fit:contain}

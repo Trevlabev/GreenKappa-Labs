@@ -29,3 +29,18 @@ test("explicit print-size mode preserves physical 300 PPI and refuses unsafe all
  assert.equal(checkRasterCapacity(Array.from({length:12},()=>({width:1024,height:1024,type:"paint"}))).layers,12);
  assert.throws(()=>checkRasterCapacity(Array.from({length:3},()=>({width:2550,height:3300,type:"paint"}))),/budget/);
 });
+
+test("contiguous fill respects disconnected regions, threshold, transparent pixels and alpha lock",async()=>{
+ const {fillRasterPixels}=await import("../raster-paint.mjs"),r=[220,20,20,255],black=[0,0,0,255],blue=[20,30,240,255];
+ const data=new Uint8ClampedArray([...r,...r,...black,...r,...r,...r,...black,...r,...r,...r,...black,...r]);
+ assert.equal(fillRasterPixels(data,4,3,0,0,blue),6);assert.deepEqual([...data.slice(3*4,4*4)],r);
+ const translucent=new Uint8ClampedArray([0,0,0,0,255,0,0,127,250,0,0,127,0,0,0,0]);
+ assert.equal(fillRasterPixels(translucent,4,1,0,0,blue,100,true),0);
+ assert.equal(fillRasterPixels(translucent,4,1,1,0,blue,3,true),2);
+ assert.deepEqual([...translucent],[0,0,0,0,20,30,240,127,20,30,240,127,0,0,0,0]);
+});
+
+test("four-way native symmetry mirrors angle and tilt without duplicating axis dabs",async()=>{
+ const {mirroredRasterDabs}=await import("../raster-paint.mjs"),d={x:20,y:30,diameter:8,angle:.7,tiltX:13,tiltY:4};
+ const four=mirroredRasterDabs(d,100,80,"quad");assert.deepEqual(four.map(q=>[q.x,q.y]),[[20,30],[80,30],[20,50],[80,50]]);assert.equal(four[1].angle,-.7);assert.equal(four[1].tiltX,-13);assert.equal(four[3].angle,.7);assert.equal(four[3].flipY,true);assert.equal(mirroredRasterDabs({...d,x:50},100,80,"quad").length,2);
+});

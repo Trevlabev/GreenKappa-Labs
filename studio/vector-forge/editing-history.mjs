@@ -13,7 +13,7 @@ function captureSnapshots(project,undo,redo){
 // A compact, backward-readable resume journal. The canonical project remains
 // the exact saved SVG; each direction is a contiguous delta chain from it.
 // This removes duplicated unchanged raster data and does not change exports.
-const MAX_REBUILT=12_000_000,MAX_SVG=3_000_000;
+const MAX_REBUILT=28_000_000,MAX_SVG=12_000_000;
 function fingerprint(s){let a=2166136261,b=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519);}return s.length+":"+(a>>>0).toString(16)+":"+(b>>>0).toString(16);}
 function svgDelta(base,next){let prefix=0,suffix=0,lo=Math.min(base.length,next.length);while(prefix<lo&&base.charCodeAt(prefix)===next.charCodeAt(prefix))prefix++;while(suffix<lo-prefix&&base.charCodeAt(base.length-1-suffix)===next.charCodeAt(next.length-1-suffix))suffix++;return {prefix,suffix,insert:next.slice(prefix,next.length-suffix),result:fingerprint(next)};}
 function captureDeltas(project,undo,redo){
@@ -26,19 +26,36 @@ function captureDeltas(project,undo,redo){
  }
  return result;
 }
+// Full raster snapshots use the local content-addressed asset store; unchanged
+// compressed PNGs are referenced once. Limit aggregate hydration independent
+// of available browser quota. Vector-only documents retain the legacy journal.
+function captureRasterSnapshots(project,undo,redo){
+ const lists=[{source:undo,target:[],index:undo.length-1},{source:redo,target:[],index:redo.length-1}];let bytes=256,n=0;
+ for(;n<MAX_ITEMS&&lists.some(l=>l.index>=0);)for(const l of lists){
+  if(n===MAX_ITEMS||l.index<0)continue;const item=l.source[l.index--];
+  if(item?.id!==project.id||item.version!==1||typeof item.svg!=="string"||item.svg.length>MAX_SVG){l.index=-1;continue;}
+  const size=enc.encode(JSON.stringify(item)).length+2;if(bytes+size>MAX_REBUILT){l.index=-1;continue;}bytes+=size;l.target.unshift(item);n++;
+ }
+ return {version:3,project:project.id,base:fingerprint(project.svg),history:lists[0].target,future:lists[1].target};
+}
 export function captureEditingHistory(project,undo,redo){
  const snapshots=captureSnapshots(project,undo,redo);
  // Keep the established format for small documents. Use deltas only when
  // they retain more history or demonstrably reduce journal size.
  if(project.svg.length<200_000&&[...undo.slice(-8),...redo.slice(-8)].every(x=>typeof x?.svg==="string"&&x.svg.length<200_000))return snapshots;
  const delta=captureDeltas(project,undo,redo),count=x=>x.history.length+x.future.length;
+ if(project.svg.includes("data:image/png;base64,")||[...undo.slice(-8),...redo.slice(-8)].some(x=>x?.svg?.includes("data:image/png;base64,"))){
+  const raster=captureRasterSnapshots(project,undo,redo);
+  if(count(raster)>Math.max(count(delta),count(snapshots)))return raster;
+ }
  return count(delta)>count(snapshots)||(count(delta)===count(snapshots)&&count(delta)>0&&enc.encode(JSON.stringify(delta)).length<enc.encode(JSON.stringify(snapshots)).length*.8)?delta:snapshots;
 }
 export function restoreEditingHistory(stored,project,normalize){
  try{
-  if(!stored||![1,2].includes(stored.version)||!Array.isArray(stored.history)||!Array.isArray(stored.future)||stored.history.length+stored.future.length>MAX_ITEMS||enc.encode(JSON.stringify(stored)).length>MAX_BYTES)return null;
+  if(!stored||![1,2,3].includes(stored.version)||!Array.isArray(stored.history)||!Array.isArray(stored.future)||stored.history.length+stored.future.length>MAX_ITEMS||enc.encode(JSON.stringify(stored)).length>(stored.version===3?MAX_REBUILT:MAX_BYTES))return null;
   function verify(s){if(!s||s.id!==project.id||s.version!==1||typeof s.svg!=="string")throw Error("Wrong history project");const n=normalize(s);if(n.id!==project.id)throw Error("Invalid history identity");return n;}
   if(stored.version===1)return {history:stored.history.map(verify),future:stored.future.map(verify)};
+  if(stored.version===3){if(stored.project!==project.id||stored.base!==fingerprint(project.svg)||[...stored.history,...stored.future].some(s=>typeof s?.svg!=="string"||s.svg.length>MAX_SVG))return null;return {history:stored.history.map(verify),future:stored.future.map(verify)};}
   if(stored.project!==project.id||stored.base!==fingerprint(project.svg))return null;
   let rebuilt=0;function chain(entries){let base=project.svg;const out=[];for(const e of entries){
    if(!e||!Number.isInteger(e.prefix)||!Number.isInteger(e.suffix)||e.prefix<0||e.suffix<0||e.prefix+e.suffix>base.length||typeof e.insert!=="string"||!e.meta||Object.hasOwn(e.meta,"svg"))throw Error("Invalid history delta");

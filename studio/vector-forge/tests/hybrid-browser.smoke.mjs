@@ -64,7 +64,7 @@ try{
  await page.locator('#object-list .object-row[data-layer-type="raster"]').filter({hasText:"Dense B"}).click();
  const dense=page.locator("#stage #vf-dense-b");await page.locator("#layer-raster-name").fill("Dense renamed");await page.locator("#layer-raster-name").press("Tab");assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
  await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await dense.waitFor({state:"attached"});assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
- await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense B");assert.equal(await dense.getAttribute("href"),data);
+ await page.locator("#undo:not([disabled])").waitFor({state:"attached",timeout:30000});await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense B");assert.equal(await dense.getAttribute("href"),data);
  await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");assert.equal(await dense.getAttribute("href"),data);
  assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed; dense raster resume journal restores exact undo and redo.");
 }finally{await browser.close();}

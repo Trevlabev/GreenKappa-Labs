@@ -33,3 +33,8 @@ test("Equal-alpha consecutive runs merge without changing coverage",()=>{
  for(let y=5;y<25;y++)for(let x=7;x<22;x++)rgba[(y*32+x)*4+3]=255;
  const m=api.alphaRuns(rgba,32,32);assert.deepEqual(m.bounds,[7,5,15,20]);assert.equal(m.pixels,300);assert.equal(m.paths.length,1);assert.equal(m.paths[0].d,"M7 5h15v20h-15Z");
 });
+
+test("personal instruments preserve bounded settings and asset identities",async()=>{
+ const {normalizePersonalBrushes}=await import("../brush.mjs"),input={name:"My liner",tip:"core-tip-1",grain:"",settings:{size:18,opacity:.55,pressureSize:true,stabilization:.31},hardness:72,tilt:true};
+ const [p]=normalizePersonalBrushes([input,input,{...input,name:"Bad",tip:"javascript:alert(1)"}]);assert.equal(p.name,input.name);assert.equal(p.settings.size,18);assert.equal(p.settings.opacity,.55);assert.equal(p.hardness,72);assert.equal(p.tilt,true);assert.equal(normalizePersonalBrushes([input,input]).length,1);
+});

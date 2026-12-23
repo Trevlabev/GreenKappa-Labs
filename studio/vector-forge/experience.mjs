@@ -104,7 +104,7 @@ export const BODY_TOOLS=Object.freeze({
  tattoo:[["Move","native-mode-move"],["Resize","native-mode-stretch"],["Rotate","native-mode-rotate"],["Warp","native-mode-warp"]]
 });
 export const PRODUCTION_INTENTS=Object.freeze([
- {id:"share",label:"Share artwork",description:"Flat images or vector artwork for clients and digital use.",formats:["export-png","export-transparent","export-svg"]},
+ {id:"share",label:"Share artwork",description:"Flat images or vector artwork for clients and digital use.",formats:["export-png","export-transparent","export-print-png","export-svg"]},
  {id:"edit",label:"Continue editing",description:"Editable SVG, artwork JSON and layered Photoshop documents.",formats:["export-psd","export-project"]},
  {id:"tattoo",label:"Prepare a tattoo",description:"Physical size, linework, print PDF and sampled preflight.",formats:[]},
  {id:"present",label:"Present placement",description:"Anatomical previews or private photo mockups.",formats:[]},
@@ -272,7 +272,7 @@ export function installExperience(doc=document){
  const projectActions=actionGroups.get("project"),canvasActions=actionGroups.get("canvas"),shareActions=actionGroups.get("share"),preferenceActions=actionGroups.get("preferences"),helpActions=actionGroups.get("help");chooseActions("project");
  canvasActions.append(button("Fit artwork",()=>{invoke("fit");closeMenus();}),button("Rotate view left",()=>{invoke("rotate-left");closeMenus();}),button("Rotate view right",()=>{invoke("rotate-right");closeMenus();}),button("Reset rotation",()=>{invoke("rotate-reset");closeMenus();}),button("Canvas only",()=>{inspector(false);body.classList.remove("experience-view-controls");closeMenus();}),button("Distraction-free canvas",()=>setDistractionFree(true)),button("Show current controls",()=>{inspector(true);closeMenus();}),button("All canvas settings",()=>{body.classList.toggle("experience-view-controls");closeMenus();}));
  const zoom=make("label","","Zoom");const range=make("input");range.type="range";range.min="50";range.max="400";range.step=$("zoom")?.step||"1";range.setAttribute("aria-label","Canvas zoom");range.addEventListener("input",()=>{const src=$("zoom");if(src){src.value=range.value;src.dispatchEvent(new Event("input",{bubbles:true}));}});zoom.append(range);canvasActions.append(zoom);
- projectActions.append(make("h3","","Project & artwork"),button("Open Home",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
+ projectActions.append(make("h3","","Project & artwork"),button("Open Home",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Project references & notes",()=>{route("project",true);$( "project-notes").focus();}),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
  shareActions.append(make("h3","","Save & produce"),button("Export",()=>route("export",true,true)),button("Print size",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Shared project library",()=>route("shared",true)));
  helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Four-finger tap: toggle distraction-free canvas. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Escape closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
  const quick=make("div","experience-quick");quick.id="experience-quick";
@@ -334,21 +334,21 @@ export function installExperience(doc=document){
  function renderInk(){
   const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;wheel.style.setProperty("--wheel-angle",h+"deg");sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
  }
- function setInk(c,coordinates=null){
+ function setInk(c,coordinates=null,commit=true){
   const src=inkSource&&$(inkSource);if(!src)return;
   inkHSV=coordinates||hexToHSV(c);lastInk=c;src.value=c;renderInk();
-  src.dispatchEvent(new Event("input",{bubbles:true}));src.dispatchEvent(new Event("change",{bubbles:true}));
+  src.dispatchEvent(new Event("input",{bubbles:true}));if(commit)src.dispatchEvent(new Event("change",{bubbles:true}));
  }
- function adjustInk(){const coords=[Number(hue.value),Number(saturation.value)/100,Number(value.value)/100];setInk(hsvToHex(...coords),coords);}
- for(const el of [hue,saturation,value])el.addEventListener("input",adjustInk);
+ function adjustInk(commit=false){const coords=[Number(hue.value),Number(saturation.value)/100,Number(value.value)/100];setInk(hsvToHex(...coords),coords,commit);}
+ for(const el of [hue,saturation,value]){el.addEventListener("input",()=>adjustInk(false));el.addEventListener("change",()=>adjustInk(true));}
  nativeColor.addEventListener("change",()=>applyInkChoice(nativeColor.value));
  let colorPointer=null;
- function pointInk(e){const rect=sv.getBoundingClientRect();if(!rect.width||!rect.height)return;const clamp=n=>Math.max(0,Math.min(1,n)),coords=[inkHSV[0],clamp((e.clientX-rect.left)/rect.width),1-clamp((e.clientY-rect.top)/rect.height)];setInk(hsvToHex(...coords),coords);}
- function pointHue(e){const r=wheel.getBoundingClientRect();if(!r.width||!r.height)return;const h=hueFromPoint((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);if(h===null)return;const coords=[h,inkHSV[1],inkHSV[2]];setInk(hsvToHex(...coords),coords);}
+ function pointInk(e){const rect=sv.getBoundingClientRect();if(!rect.width||!rect.height)return;const clamp=n=>Math.max(0,Math.min(1,n)),coords=[inkHSV[0],clamp((e.clientX-rect.left)/rect.width),1-clamp((e.clientY-rect.top)/rect.height)];setInk(hsvToHex(...coords),coords,false);}
+ function pointHue(e){const r=wheel.getBoundingClientRect();if(!r.width||!r.height)return;const h=hueFromPoint((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);if(h===null)return;const coords=[h,inkHSV[1],inkHSV[2]];setInk(hsvToHex(...coords),coords,false);}
  for(const [surface,update] of [[sv,pointInk],[wheel,pointHue]]){
   surface.addEventListener("pointerdown",e=>{if(e.button!==0||colorPointer!==null||!inkSource)return;if(surface===wheel){const r=wheel.getBoundingClientRect(),radius=Math.hypot((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);if(radius<.33||radius>.5)return;}e.preventDefault();colorPointer={id:e.pointerId,surface,source:inkSource,prior:lastInk};surface.setPointerCapture(e.pointerId);update(e);});
   surface.addEventListener("pointermove",e=>{if(colorPointer?.id===e.pointerId&&colorPointer.surface===surface&&colorPointer.source===inkSource&&ink.d.open)update(e);});
-  for(const event of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{const g=colorPointer;if(g?.id!==e.pointerId||g.surface!==surface)return;colorPointer=null;if(g.source===inkSource&&g.prior&&lastInk&&g.prior!==lastInk){previousInk=g.prior;rememberInk(lastInk);}});
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{const g=colorPointer;if(g?.id!==e.pointerId||g.surface!==surface)return;colorPointer=null;if(g.source===inkSource&&g.prior&&lastInk&&g.prior!==lastInk){$(inkSource)?.dispatchEvent(new Event("change",{bubbles:true}));previousInk=g.prior;rememberInk(lastInk);}});
  }
  // The library temporarily hosts the actual tip, grain and preview nodes.
  // This preserves asset selection, canvas rendering and every existing handler.
@@ -389,9 +389,9 @@ export function installExperience(doc=document){
  $("asset-pen-tip")?.addEventListener("change",syncBrushSelection);
  const brushAssetObserver=new MutationObserver(()=>{renderBrushCards();});brushAssetObserver.observe($("asset-pen-tip"),{childList:true,subtree:true});
 
- const brushNodes=[$("brush-instrument-label"),$("asset-pen-tip")?.closest("label"),$("asset-pen-grain")?.closest("label"),$("brush-sample")?.closest(".brush-sample-wrap"),$("brush-tip-info")].filter(Boolean).map(node=>({node,marker:doc.createComment("brush library origin")}));
+ const brushNodes=[$("brush-instrument-label"),$("personal-brush-presets"),$("asset-pen-tip")?.closest("label"),$("asset-pen-grain")?.closest("label"),$("brush-sample")?.closest(".brush-sample-wrap"),$("brush-tip-info")].filter(Boolean).map(node=>({node,marker:doc.createComment("brush library origin")}));
  for(const item of brushNodes)item.node.before(item.marker);
- function syncBrushLibrary(){for(const {node,marker} of brushNodes){if(library.d.open&&body.classList.contains("experience"))(node.id==="brush-instrument-label"?instrumentHost:brushHost).append(node);else if(marker.nextSibling!==node)marker.after(node);}}
+ function syncBrushLibrary(){for(const {node,marker} of brushNodes){if(library.d.open&&body.classList.contains("experience"))(["brush-instrument-label","personal-brush-presets"].includes(node.id)?instrumentHost:brushHost).append(node);else if(marker.nextSibling!==node)marker.after(node);}}
  library.d.addEventListener("toggle",()=>{syncBrushLibrary();if(library.d.open)renderBrushCards();else {previewObserver?.disconnect();brushCards.replaceChildren();}});
  // Direct illustration tools are a presentation layer over the existing engine commands.
  const artTools=make("div","experience-art-tools");artTools.id="experience-art-tools";artTools.hidden=true;artTools.setAttribute("role","group");artTools.setAttribute("aria-label","Illustrate quick tools");
@@ -873,7 +873,7 @@ export function installExperience(doc=document){
  const share=intentSections.get("share"),editing=intentSections.get("edit"),tattoo=intentSections.get("tattoo"),present=intentSections.get("present"),archive=intentSections.get("archive"),animate=intentSections.get("animate");
  // Shared raster resolution remains one canonical control, used by both PNG and PSD.
  const resolution=$("resolution").closest("label"),resolutionHost=make("div","experience-production-resolution");productionGrid.after(resolutionHost);productionSlot(resolution,resolutionHost);
- for(const id of ["export-png","export-transparent","export-svg"])productionSlot($(id),share);
+ for(const id of ["export-png","export-transparent","export-print-png","export-svg"])productionSlot($(id),share);
  share.append(make("p","hint","PNG is a flattened image. SVG retains vector artwork and may contain embedded pixels."));
  for(const id of ["export-psd","export-project"])productionSlot($(id),editing);
  // Move the complete PSD controls, including diagnostics and prepared download.
@@ -883,7 +883,7 @@ export function installExperience(doc=document){
  tattoo.append(button("Size & print PDF",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Linework Studio",()=>route("linework",true,true)),make("p","hint","Print at 100% and verify the calibration bar. Sampled analysis and automatic linework require artist review."));
  present.append(button("3D anatomy",()=>route("body3d",false)),button("Private photo mockup",()=>route("placement",true,true)),make("p","hint","Open the relevant placement workspace to prepare and export the preview. Photos stay local."));
  productionSlot($("export-complete"),archive);productionSlot($("export-studio-archive"),archive);
- archive.append(make("p","hint","Studio ZIP includes saved Motion and geometry for this artwork revision. JSON includes artwork, anatomy and settings only. Temporary client reference photos and personal ink inventory are not embedded."));
+ archive.append(make("p","hint","Studio ZIP includes saved Motion and geometry for this artwork revision. JSON includes artwork, anatomy and settings only. Only explicitly retained project reference previews and notes are included; temporary client photos and personal ink inventory are not embedded. Do not share private project backups without consent."));
  productionSlot(motionDetails,animate);
  animate.append(make("p","hint","Animate directly in Motion Assist, or export a registered package for compatible external animation tools. Original illustration stays unchanged."));
  const productionShare=make("div","experience-production-share");productionHub.append(productionShare);for(const id of ["share-last","share-hint"])productionSlot($(id),productionShare);

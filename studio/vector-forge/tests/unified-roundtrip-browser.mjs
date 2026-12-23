@@ -18,7 +18,7 @@ export async function verifyUnifiedRoundtrip(page){
  };
  const readStored=id=>page.evaluate(async id=>{
   const {readLocalDocument}=await import("./document-model.mjs");
-  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("greenKappaVectorForge-v1",2);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("greenKappaVectorForge-v1",3);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
   try{return await readLocalDocument(db,id);}finally{db.close();}
  },id);
  const setControls=values=>page.evaluate(values=>{

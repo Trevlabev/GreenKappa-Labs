@@ -1,6 +1,15 @@
 import {dabPlanner,stampAlpha} from "./brush.mjs";
 // Bounded embedded PNG layers, with no external image references.
-export const RASTER_EDGE=1024,MAX_RASTER_LAYERS=32,MAX_PNG_CHARS=2200000;
+export const RASTER_EDGE=1024,MAX_RASTER_LAYERS=32,MAX_PNG_CHARS=11_500_000;
+export const VECTOR_SOURCE_LIMIT=3_000_000,HYBRID_SOURCE_LIMIT=12_000_000;
+// Only validated embedded PNG payloads have an expanded local budget. Vector
+// markup, element counts, remote and shared contracts retain existing limits.
+export function localSourceWithinBudget(source){
+ if(typeof source!=="string"||source.length>HYBRID_SOURCE_LIMIT)return false;
+ if(source.length<=VECTOR_SOURCE_LIMIT)return true;
+ const stripped=source.replace(/\bhref\s*=\s*(["'])data:image\/png;base64,[A-Za-z0-9+/]+={0,2}\1/g,'href=""');
+ return stripped.length<=VECTOR_SOURCE_LIMIT;
+}
 export const PRINT_RASTER_EDGE=4500,PRINT_RASTER_PIXELS=12_000_000,DOCUMENT_RASTER_PIXELS=24_000_000;
 export function pngDimensions(uri,print=false){
  if(typeof uri!=="string"||uri.length>MAX_PNG_CHARS||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(uri)||((uri.length-22)%4)!==0)throw Error("Only bounded embedded PNG artwork is supported");
@@ -54,7 +63,7 @@ export function rasterStampGeometry(d,tiltShape=false){
 }
 export function drawRasterStamp(ctx,stamp,d,tiltShape=false){
  const {width,height,angle}=rasterStampGeometry(d,tiltShape);
- ctx.save();try{ctx.translate(d.x,d.y);ctx.rotate(angle);ctx.globalAlpha=Math.max(0,Math.min(1,d.alpha));ctx.imageSmoothingEnabled=true;ctx.drawImage(stamp,-width/2,-height/2,width,height);}finally{ctx.restore();}
+ ctx.save();try{ctx.translate(d.x,d.y);ctx.rotate(angle);if(d.flipX||d.flipY)ctx.scale(d.flipX?-1:1,d.flipY?-1:1);ctx.globalAlpha=Math.max(0,Math.min(1,d.alpha));ctx.imageSmoothingEnabled=true;ctx.drawImage(stamp,-width/2,-height/2,width,height);}finally{ctx.restore();}
 }
 
 // Sparse stroke accumulator. It changes only transient raster rendering, not
@@ -64,7 +73,7 @@ export function drawRasterStamp(ctx,stamp,d,tiltShape=false){
 // preview, so opacity and erasing never accumulate across animation frames.
 export function createSparseRasterStroke(width,height,makeCanvas,{tileSize=256}={}){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>6000||height>6000||width*height>36_000_000||typeof makeCanvas!=="function"||![128,256,512].includes(tileSize))throw Error("Invalid sparse raster stroke dimensions");
- const tiles=new Map(),dirty=new Set(),nx=Math.ceil(width/tileSize),ny=Math.ceil(height/tileSize);let allocated=0,disposed=false,composited=0;
+ const tiles=new Map(),dirty=new Set(),nx=Math.ceil(width/tileSize),ny=Math.ceil(height/tileSize);let allocated=0,disposed=false,composited=0,clipCanvas=null,maskCanvas=null;
  function tile(tx,ty){const key=ty*nx+tx;let t=tiles.get(key);if(!t){const x=tx*tileSize,y=ty*tileSize,w=Math.min(tileSize,width-x),h=Math.min(tileSize,height-y),canvas=makeCanvas(w,h),ctx=canvas.getContext("2d");if(!ctx)throw Error("Tile canvas unavailable");t={key,x,y,w,h,canvas,ctx};tiles.set(key,t);allocated+=w*h;}return t;}
  function stamp(image,d,tiltShape=false){
   if(disposed)throw Error("Stroke disposed");if(![d.x,d.y,d.diameter,d.alpha].every(Number.isFinite)||d.diameter<0||d.diameter>12000)throw Error("Invalid sparse raster dab");
@@ -73,11 +82,59 @@ export function createSparseRasterStroke(width,height,makeCanvas,{tileSize=256}=
   const x0=Math.max(0,Math.floor((d.x-rx)/tileSize)),x1=Math.min(nx-1,Math.floor((d.x+rx)/tileSize)),y0=Math.max(0,Math.floor((d.y-ry)/tileSize)),y1=Math.min(ny-1,Math.floor((d.y+ry)/tileSize));
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){const t=tile(tx,ty);drawRasterStamp(t.ctx,image,{...d,x:d.x-t.x,y:d.y-t.y},tiltShape);dirty.add(t.key);}
  }
- function compose(ctx,original,opacity=1,erase=false){
-  if(disposed)throw Error("Stroke disposed");if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error("Invalid stroke opacity");
-  ctx.save();try{for(const key of dirty){const t=tiles.get(key);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(t.x,t.y,t.w,t.h);ctx.drawImage(original,t.x,t.y,t.w,t.h,t.x,t.y,t.w,t.h);ctx.globalCompositeOperation=erase?"destination-out":"source-over";ctx.globalAlpha=opacity;ctx.drawImage(t.canvas,t.x,t.y);composited+=t.w*t.h;}}finally{ctx.restore();}
+ function compose(ctx,original,opacity=1,erase=false,alphaLock=false,selection=null){
+  if(disposed)throw Error("Stroke disposed");if(selection!==null&&(!(selection instanceof Uint8Array)||selection.length!==width*height))throw Error("Invalid active pixel selection");if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error("Invalid stroke opacity");
+  ctx.save();try{for(const key of dirty){const t=tiles.get(key);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(t.x,t.y,t.w,t.h);ctx.drawImage(original,t.x,t.y,t.w,t.h,t.x,t.y,t.w,t.h);ctx.globalCompositeOperation=alphaLock?"source-atop":erase?"destination-out":"source-over";ctx.globalAlpha=opacity;
+   if(selection){clipCanvas??=makeCanvas(t.w,t.h);maskCanvas??=makeCanvas(t.w,t.h);if(clipCanvas.width!==t.w||clipCanvas.height!==t.h){clipCanvas.width=maskCanvas.width=t.w;clipCanvas.height=maskCanvas.height=t.h;}
+    const cc=clipCanvas.getContext("2d"),mc=maskCanvas.getContext("2d"),mask=mc.createImageData(t.w,t.h);let any=false;for(let y=0;y<t.h;y++)for(let x=0;x<t.w;x++){const a=selection[(y+t.y)*width+t.x+x];mask.data[(y*t.w+x)*4+3]=a;any||=a!==0;}
+    if(any){mc.putImageData(mask,0,0);cc.globalCompositeOperation="source-over";cc.clearRect(0,0,t.w,t.h);cc.drawImage(t.canvas,0,0);cc.globalCompositeOperation="destination-in";cc.drawImage(maskCanvas,0,0);cc.globalCompositeOperation="source-over";ctx.drawImage(clipCanvas,t.x,t.y);}
+   }else ctx.drawImage(t.canvas,t.x,t.y);composited+=t.w*t.h;}}finally{ctx.restore();}
   dirty.clear();
  }
- function dispose(){if(disposed)return;disposed=true;for(const t of tiles.values()){t.canvas.width=t.canvas.height=1;}tiles.clear();dirty.clear();allocated=0;}
+ function dispose(){if(disposed)return;disposed=true;for(const t of tiles.values()){t.canvas.width=t.canvas.height=1;}tiles.clear();dirty.clear();if(clipCanvas)clipCanvas.width=clipCanvas.height=1;if(maskCanvas)maskCanvas.width=maskCanvas.height=1;allocated=0;}
  return {stamp,compose,dispose,stats:()=>({tiles:tiles.size,dirtyTiles:dirty.size,allocatedPixels:allocated,compositedPixels:composited,fullPixels:width*height})};
+}
+
+// Contiguous, layer-local bucket fill. Alpha-aware comparisons avoid invisible
+// RGB in transparent pixels. A bounded queue visits each admitted pixel once.
+// Input is a private ImageData buffer; the caller commits only after validation.
+export function fillRasterPixels(data,width,height,x,y,rgba,tolerance=0,alphaLock=false,selection=null){
+ if(!(data instanceof Uint8ClampedArray)||![width,height,x,y].every(Number.isInteger)||width<1||height<1||width*height>PRINT_RASTER_PIXELS||data.length!==width*height*4||x<0||x>=width||y<0||y>=height||!Array.isArray(rgba)||rgba.length!==4||rgba.some(v=>!Number.isInteger(v)||v<0||v>255)||!Number.isFinite(tolerance)||tolerance<0||tolerance>100)throw Error("Invalid raster fill");
+ if(selection!==null&&(!(selection instanceof Uint8Array)||selection.length!==width*height))throw Error("Invalid fill selection");
+ const count=width*height,seed=y*width+x,i=seed*4,a=data[i+3],target=[data[i]*a/255,data[i+1]*a/255,data[i+2]*a/255,a],limit=tolerance*2.55;
+ if(alphaLock&&a===0)return 0;
+ const seen=new Uint8Array(count),queue=new Uint32Array(count);let head=0,tail=0,changed=0;
+ function admit(p){if(seen[p])return;seen[p]=1;if(selection&&selection[p]<128)return;const k=p*4,q=data[k+3];if((alphaLock&&!q)||Math.abs(q-target[3])>limit||[0,1,2].some(c=>Math.abs(data[k+c]*q/255-target[c])>limit))return;queue[tail++]=p;}
+ admit(seed);
+ while(head<tail){const p=queue[head++],k=p*4,oldAlpha=data[k+3],nextAlpha=alphaLock?oldAlpha:rgba[3];if(data[k]!==rgba[0]||data[k+1]!==rgba[1]||data[k+2]!==rgba[2]||oldAlpha!==nextAlpha){data[k]=rgba[0];data[k+1]=rgba[1];data[k+2]=rgba[2];data[k+3]=nextAlpha;changed++;}
+  if(p%width>0)admit(p-1);if(p%width<width-1)admit(p+1);if(p>=width)admit(p-width);if(p<count-width)admit(p+width);
+ }
+ return changed;
+}
+
+// Mirroring operates in native layer coordinates and uses the same actual
+// pressure, grain, tilt, scatter and eraser stamp as the original dab.
+export function mirroredRasterDabs(d,width,height,mode="off"){
+ if(!["off","vertical","horizontal","quad"].includes(mode)||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error("Invalid raster symmetry axes");
+ const out=[d],vx=mode==="vertical"||mode==="quad",hy=mode==="horizontal"||mode==="quad";
+ for(const [fx,fy] of [[true,false],[false,true],[true,true]]){
+  if(fx&&!vx||fy&&!hy)continue;
+  const x=fx?width-d.x:d.x,y=fy?height-d.y:d.y;
+  if(out.some(p=>Math.abs(p.x-x)<.5&&Math.abs(p.y-y)<.5))continue;
+  out.push({...d,x,y,angle:fx!==fy?-(d.angle||0):(d.angle||0),tiltX:fx?-(d.tiltX||0):d.tiltX,tiltY:fy?-(d.tiltY||0):d.tiltY,flipX:fx,flipY:fy});
+ }
+ return out;
+}
+
+// Editable selection coverage is a bounded, transient layer-local mask. The
+// image and its alpha stay untouched until a normal brush/fill commit.
+export function buildRasterSelection(w,h,kind,points,makeCanvas,prior=null,operation="replace"){
+ if(![w,h].every(Number.isInteger)||w<1||h<1||w*h>PRINT_RASTER_PIXELS||!["rectangle","ellipse","freehand"].includes(kind)||!Array.isArray(points)||points.length<2||points.length>2048||points.some(p=>!Array.isArray(p)||p.length!==2||p.some(x=>!Number.isFinite(x)))||!["replace","add","subtract"].includes(operation)||prior!==null&&(!(prior instanceof Uint8Array)||prior.length!==w*h))throw Error("Invalid raster selection");
+ const c=makeCanvas(w,h);try{const ctx=c.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.beginPath();const [x,y]=points[0],[xx,yy]=points.at(-1),l=Math.min(x,xx),t=Math.min(y,yy),ww=Math.abs(xx-x),hh=Math.abs(yy-y);
+  if(kind==="rectangle"||kind==="ellipse"){if(ww<1||hh<1)throw Error("Drag a larger selection");if(kind==="rectangle")ctx.rect(l,t,ww,hh);else ctx.ellipse(l+ww/2,t+hh/2,ww/2,hh/2,0,0,Math.PI*2);}
+  else{if(points.length<3)throw Error("Draw a closed freehand region");ctx.moveTo(x,y);for(const [a,b] of points.slice(1))ctx.lineTo(a,b);ctx.closePath();}
+  ctx.fill("evenodd");const bytes=ctx.getImageData(0,0,w,h).data,out=new Uint8Array(w*h);let count=0;
+  for(let i=0;i<out.length;i++){const v=bytes[i*4+3];out[i]=operation==="add"?Math.max(prior?.[i]??0,v):operation==="subtract"?Math.round((prior?.[i]??255)*(255-v)/255):v;if(out[i])count++;}
+  return {mask:out,count};
+ }finally{c.width=c.height=1;}
 }

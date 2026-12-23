@@ -1,3 +1,4 @@
+import {crc32} from "./motion-export.mjs";
 // Physical measurements refer to the complete SVG artboard, including padding.
 const num=(v,min,max)=>{v=Number(v);if(!Number.isFinite(v)||v<min||v>max)throw Error("Invalid measurement");return v;};
 export function physicalSize(vb,mm){mm=num(mm,10,1200);const w=num(vb[2],.000001,1e9),h=num(vb[3],.000001,1e9),scale=mm/Math.max(w,h);return {width:w*scale,height:h*scale,scale};}
@@ -61,4 +62,18 @@ export function colorMask(rgba,hex,tolerance){
  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),out=new Uint8ClampedArray(rgba);
  for(let i=0;i<out.length;i+=4){if(Math.hypot(out[i]-rgb[0],out[i+1]-rgb[1],out[i+2]-rgb[2])>tolerance)out[i+3]=0;}
  return out;
+}
+
+// Preserve PNG pixels and color chunks; replace only the physical pixel
+// density chunk. Input is the locally encoded Canvas PNG, never remote data.
+export function pngWithPhysicalResolution(bytes,ppi=300){
+ if(!(bytes instanceof Uint8Array)||bytes.length<45||bytes.length>64*1024*1024||!Number.isFinite(ppi)||ppi<72||ppi>1200||[137,80,78,71,13,10,26,10].some((v,i)=>bytes[i]!==v))throw Error("Invalid print PNG");
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),chunks=[bytes.subarray(0,8)];let offset=8,header=false,end=false;
+ while(offset+12<=bytes.length){const size=v.getUint32(offset),next=offset+size+12;if(next>bytes.length)throw Error("Invalid PNG chunk length");const kind=String.fromCharCode(...bytes.subarray(offset+4,offset+8));
+  if(!header&&kind!=="IHDR")throw Error("Missing PNG header");
+  if(kind==="IHDR"){if(header||size!==13)throw Error("Invalid PNG header");header=true;chunks.push(bytes.subarray(offset,next));const p=new Uint8Array(21),d=new DataView(p.buffer);d.setUint32(0,9);p.set([112,72,89,115],4);d.setUint32(8,Math.round(ppi/.0254));d.setUint32(12,Math.round(ppi/.0254));p[16]=1;d.setUint32(17,crc32(p.subarray(4,17)));chunks.push(p);}
+  else if(kind!=="pHYs")chunks.push(bytes.subarray(offset,next));
+  if(kind==="IEND"){if(size!==0||next!==bytes.length)throw Error("Invalid PNG end");end=true;break;}offset=next;
+ }
+ if(!end||!header)throw Error("Incomplete print PNG");const out=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let pos=0;for(const c of chunks){out.set(c,pos);pos+=c.length;}return out;
 }

@@ -104,3 +104,15 @@ export function createBrushSession({vb,tip,grain,settings,color,erase=false}){
    }
   },opacity:s.opacity,dispose(){surface.width=surface.height=stamp.width=stamp.height=1;}};
 }
+
+// Personal instruments store only selected asset identities and bounded dynamics.
+// They never embed downloaded brush assets, image pixels, or project data.
+export function normalizePersonalBrushes(raw){
+ if(!Array.isArray(raw))return [];
+ const records=[],seen=new Set(),asset=v=>typeof v==="string"&&v.length<=160&&/^[\w.:/-]*$/.test(v);
+ for(const p of raw.slice(0,64)){
+  if(!p||typeof p.name!=="string"||!p.name.trim()||p.name.length>64||seen.has(p.name)||!asset(p.tip)||!asset(p.grain)||!p.settings||typeof p.settings!=="object")continue;
+  try{const settings=brushSettings(p.settings);records.push({name:p.name,tip:p.tip,grain:p.grain,settings,hardness:num(p.hardness,0,100,85),tilt:p.tilt===true});seen.add(p.name);}catch{}
+ }
+ return records;
+}
