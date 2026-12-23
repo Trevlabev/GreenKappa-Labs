@@ -66,7 +66,8 @@ status.className = 'af-room-music-status';
 status.setAttribute('role', 'status');
 status.setAttribute('aria-live', 'polite');
 widget.append(toggle, volumeLabel, status);
-document.body.append(audio, widget);
+document.body.append(audio);
+(document.getElementById("af-audio-controls") || document.body).append(widget);
 
 function update() {
   const playing = !audio.paused;

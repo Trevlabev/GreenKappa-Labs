@@ -112,7 +112,7 @@ voiceLevel.setAttribute('aria-label', 'Announcer volume');
 body.append(voiceSelect, voiceLevel);
 options.append(summary, body);
 widget.append(head, status, options);
-document.body.append(widget);
+(document.getElementById("af-audio-controls") || document.body).append(widget);
 
 const announceMusic = (playing) => window.dispatchEvent(new CustomEvent(playing ? EVENTS.start : EVENTS.end));
 function stop() {

@@ -1,0 +1,119 @@
+{
+  "source": "AF-v0.2-SystemFailure.html (first-party recovered production prototype, 2026-12-15)",
+  "source_sha256": "18ad76428d9a0164716f8981074228ce66c5f026f59d68887be5911b8b7b0bd4",
+  "assets": [
+    {
+      "name": "scenario.glb",
+      "sha256": "0fabd6cb23b787f59c64c61acc28b3776f7432c00d5b4cf2192cff802ff3d1c9",
+      "bytes": 859544,
+      "meshes": 66,
+      "animations": [
+        "Neutral",
+        "Curious",
+        "Confident",
+        "Amused",
+        "Confused",
+        "Suspicious",
+        "Frustrated",
+        "Overstimulated",
+        "Panicked",
+        "Critical malfunction",
+        "Total system collapse",
+        "Recovery and reboot"
+      ]
+    },
+    {
+      "name": "interference.glb",
+      "sha256": "c459c70ec984e3ce11cde32c75ec0f7cdc137af9391d59b12ec12234130206ff",
+      "bytes": 952548,
+      "meshes": 69,
+      "animations": [
+        "Neutral",
+        "Curious",
+        "Confident",
+        "Amused",
+        "Confused",
+        "Suspicious",
+        "Frustrated",
+        "Overstimulated",
+        "Panicked",
+        "Critical malfunction",
+        "Total system collapse",
+        "Recovery and reboot"
+      ]
+    },
+    {
+      "name": "fault.glb",
+      "sha256": "d94d45fddba111ef7f4593f579398482f576851ecd57a9d5baf460d2fa2158f8",
+      "bytes": 1157836,
+      "meshes": 76,
+      "animations": [
+        "Neutral",
+        "Curious",
+        "Confident",
+        "Amused",
+        "Confused",
+        "Suspicious",
+        "Frustrated",
+        "Overstimulated",
+        "Panicked",
+        "Critical malfunction",
+        "Total system collapse",
+        "Recovery and reboot"
+      ]
+    },
+    {
+      "name": "chamber.glb",
+      "sha256": "0c4bf33e2670e3967ec83c32f65dae227b2391e846368a3691a0a706b569edc5",
+      "bytes": 1615324,
+      "meshes": 210,
+      "animations": [
+        "CardLift-1",
+        "CardLift1",
+        "Dial",
+        "Plinth",
+        "Scope-1",
+        "Meter",
+        "Meter.001",
+        "Meter.002",
+        "Meter.003",
+        "Meter.004",
+        "Meter.005",
+        "Meter.006",
+        "Meter.007",
+        "Meter.008",
+        "Meter.009",
+        "Meter.010",
+        "Meter.011",
+        "Scope1",
+        "Meter.012",
+        "Meter.013",
+        "Meter.014",
+        "Meter.015",
+        "Meter.016",
+        "Meter.017",
+        "Meter.018",
+        "Meter.019",
+        "Meter.020",
+        "Meter.021",
+        "Meter.022",
+        "Meter.023"
+      ]
+    },
+    {
+      "name": "scenario.webp",
+      "sha256": "121fc9ea2ae9f5878bb7824d65ce98222b8202833cdf577296e82489c0f19b3e",
+      "bytes": 34052
+    },
+    {
+      "name": "interference.webp",
+      "sha256": "2c8c369b422fa6806d5b7d3543db77a2b74cebfb414bcb18d368170da57e850c",
+      "bytes": 38870
+    },
+    {
+      "name": "fault.webp",
+      "sha256": "2506f14c15b893fa06f120fe352a8153cf58d7d3d4eba67b0792df8632eb0998",
+      "bytes": 43662
+    }
+  ]
+}

@@ -42,6 +42,7 @@ if (!existsSync(themeSource)) throw Error('Missing approved AGENT/FAULT main the
 mkdirSync(dirname(themeTarget), { recursive: true });
 cpSync(themeSource, themeTarget);
 prepareNarration(resolve(hosted, '../../audio/narration'), output);
+cpSync(join(hosted, 'shared-ui'), join(output, 'shared-media'), { recursive: true, force: true });
 
 
 function rewriteTree(dir) {
@@ -73,7 +74,7 @@ writeFileSync(join(output, 'release.json'), JSON.stringify({
 for (const required of [
   'index.html', 'release.json', 'static/app.js', 'cascade/index.html',
   'cascade/static/cascade.js', 'cascade/static/assets/deck_data.json',
-  'shared-media/agent-fault-main-theme.mp3', 'shared-media/narration/voice-pack.js'
+  'shared-media/agent-fault-main-theme.mp3', 'shared-media/narration/voice-pack.js', 'shared-media/room-ux.css', 'shared-media/room-ux.mjs'
 ]) {
   if (!existsSync(join(output, required))) throw Error('Missing unified output asset: ' + required);
 }

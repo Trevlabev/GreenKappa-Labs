@@ -85,6 +85,15 @@ try{
  assert.equal(cs.phase,'submit','NPC Judge should prepare automatically');
  assert.equal(cs.fault,null,'Non-Judge cannot see private Fault');
  assert.equal(cs.me.hand.length,4);
+ const classicHand=classic.locator('[data-pick]');
+ await classicHand.first().waitFor({state:'visible'});
+ assert.equal(await classicHand.count(),4);
+ assert(await classic.locator('[data-act=submit]').isDisabled());
+ await classicHand.first().click();
+ assert.equal(await classicHand.first().getAttribute('aria-pressed'),'true');
+ assert(await classic.locator('[data-act=submit]').isEnabled());
+ assert.match(await classic.locator('[data-card-selection]').innerText(),/Selected:/);
+
  console.log('PASS: Classic one-screen solo — one-click room, 3 NPCs, privacy, mocked judging, results and NPC Judge');
 
  // Cascade: same flow in its dedicated browser app, no second host tab.
@@ -156,6 +165,18 @@ try{
  assert.equal(await cascadeRail.locator('.persistent-prompt-card').count(),1,'Previous round Interference must not leak into the next round');
  assert.equal(ds.phase,'baseline','NPC Judge profile should lock itself');
  assert.equal(ds.fault,null,'NPC Judge Fault must remain hidden from human');
+ await cascade.locator('details.solo-manual summary').click();
+ await cascade.locator('#solo-manual').fill(cascadeReply);
+ await b(cascade,'solo-reply');
+ const cascadeHand=cascade.locator('[data-select]');
+ await cascadeHand.first().waitFor({state:'visible',timeout:15000});
+ assert.equal(await cascadeHand.count(),4);
+ assert(await cascade.locator('[data-action=lock-card]').isDisabled());
+ await cascadeHand.first().click();
+ assert.equal(await cascadeHand.first().getAttribute('aria-pressed'),'true');
+ assert(await cascade.locator('[data-action=lock-card]').isEnabled());
+ assert.match(await cascade.locator('[data-card-selection]').innerText(),/Selected:/);
+
  console.log('PASS: Cascade one-screen solo — one-click setup, NPC Handoffs, Judge, privacy, full round, zero AI calls');
  assert.deepEqual(errors,[]);
  console.log('PASS: Zero browser exceptions and no unrequested model generation');
