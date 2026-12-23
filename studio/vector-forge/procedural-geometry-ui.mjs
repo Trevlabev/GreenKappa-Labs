@@ -28,7 +28,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  const poseBox=at("procedural-assembly-pose"),posePart=at("procedural-pose-part"),poseAxis=at("procedural-pose-axis"),poseDegrees=at("procedural-pose-degrees"),posePreview=at("procedural-pose-preview"),poseRest=at("procedural-pose-rest");
  const curveOption=at("procedural-geometry-curve-option"),sampleCurves=at("procedural-geometry-curves");
  const rounded=at("procedural-assembly-rounded"),fromParts=at("procedural-assembly-from-parts"),fromOutline=at("procedural-assembly-from-outline"),baseWidth=at("procedural-assembly-base-width"),baseDepth=at("procedural-assembly-base-depth");
- let worker=null,result=null,handle=null,validatedText=null,importedProfile=null,studyGeneration=0,studyTimer=null,studyBusy=false,studies=[],studyKey=null,studyNotice=null;
+ let worker=null,result=null,lastSavedResult=null,handle=null,validatedText=null,importedProfile=null,studyGeneration=0,studyTimer=null,studyBusy=false,studies=[],studyKey=null,studyNotice=null;
  const orbit=document.createElement("div");orbit.className="grid2";
  const angle=(name,min,max,value)=>{const label=document.createElement("label"),input=document.createElement("input");label.textContent=name;input.type="range";input.min=min;input.max=max;input.value=value;label.append(input);orbit.append(label);return input;};
  const yaw=angle("Preview orbit",0,360,30),pitch=angle("Preview elevation",-85,85,35);canvas.after(orbit);
@@ -39,12 +39,17 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  const bodyFrame=document.createElement("button");bodyFrame.type="button";bodyFrame.textContent="Place current 3D frame in Body Studio";bodyFrame.id="geometry-body-frame";bodyFrame.disabled=true;enlarge.after(bodyFrame);
  bodyFrame.onclick=async()=>{if(!activePreview||!placeFrame||!projectIdentity)return;bodyFrame.disabled=true;stopMotion();let frame;try{const snapshot=activePreview,identity=await projectIdentity();if(snapshot!==activePreview)throw Error("Preview changed. Try again.");frame=document.createElement("canvas");frame.width=768;frame.height=512;render(frame,snapshot,Number(yaw.value),Number(pitch.value),activeShot);await placeFrame(frame,snapshot.recipe.id+" 3D frame",identity);status.textContent="Rendered 3D frame placed on the current anatomical region. Original artwork and editable geometry unchanged.";}catch(e){status.textContent=e.message;}finally{if(frame)frame.width=frame.height=1;bodyFrame.disabled=!activePreview;}};
  enlarge.onclick=()=>{if(!activePreview)return;largeAt("motion-controls").hidden=!animation.tracks.length;largeAt("time").max=String(animation.duration);largeAt("time").value=mt.value;large.showModal();renderAll(activePreview,activeShot);};
- largeAt("close").onclick=()=>large.close();large.addEventListener("close",()=>{stopMotion();enlarge.focus();});
+ const quickActions=document.createElement("div");quickActions.id="geometry-large-quick-actions";quickActions.hidden=true;quickActions.className="geometry-large-actions";quickActions.innerHTML='<p id="geometry-large-quick-status" class="hint" role="status"></p><div class="grid2"><button id="geometry-large-edit" type="button">Edit 3D model</button><button id="geometry-large-save" type="button">Save model to project</button><button id="geometry-large-download" type="button">Download GLB</button><button id="geometry-large-editable" type="button">Download editable source</button></div>';largeCanvas.after(quickActions);
+ function openQuickPreview(summary){quickActions.hidden=false;largeAt("quick-status").textContent=summary;enlarge.click();}
+ largeAt("edit").onclick=()=>{large.close();requestAnimationFrame(()=>{const target=!editBox.hidden?editPart:family;target.scrollIntoView({block:"center"});target.focus({preventScroll:true});});};
+ largeAt("save").onclick=async()=>{await projectSave.onclick();largeAt("quick-status").textContent=studyStatus.textContent;};
+ largeAt("download").onclick=()=>save.click();largeAt("editable").onclick=()=>source.click();
+ largeAt("close").onclick=()=>large.close();large.addEventListener("close",()=>{stopMotion();quickActions.hidden=true;enlarge.focus();});
  function rotatePreview(){if(!activePreview)return;if(motionRest&&animation.tracks.length){shotCache=null;stopMotion();renderAll(activePreview);return;}renderAll(activePreview);}
  yaw.oninput=pitch.oninput=rotatePreview;yaw.onchange=pitch.onchange=()=>{if(animation.tracks.length)motionPreview(Number(mt.value));};largeAt("yaw").oninput=()=>{yaw.value=largeAt("yaw").value;rotatePreview();};largeAt("pitch").oninput=()=>{pitch.value=largeAt("pitch").value;rotatePreview();};largeAt("yaw").onchange=largeAt("pitch").onchange=()=>{if(animation.tracks.length)motionPreview(Number(mt.value));};
  largeAt("time").oninput=()=>{mt.value=largeAt("time").value;mt.oninput();};largeAt("play").onclick=()=>mot("play").click();largeAt("pause").onclick=()=>mot("stop").click();
  const discovery=at("procedural-image-discover"),regionList=at("procedural-image-regions"),imageBuild=at("procedural-image-build"),imageRoot=at("procedural-image-root"),tolerance=at("procedural-image-tolerance");
- let imageReview=null,localReference=null,referenceGeneration=0;
+ let imageReview=null,localReference=null,referenceGeneration=0,quickBusy=false;
  const ns="http://www.w3.org/2000/svg",reviewMap=document.createElement("section");reviewMap.id="geometry-region-review";reviewMap.hidden=true;reviewMap.className="geometry-region-review";
  const reviewHeading=document.createElement("h3");reviewHeading.textContent="Review visible parts";
  const reviewHint=document.createElement("p");reviewHint.className="hint";reviewHint.textContent="Tap a shape in the map or use its checkbox to include it. Select one part for a solid study or several for an editable assembly. Interior cutouts are shown as open areas.";
@@ -70,18 +75,47 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  referenceCanvas.onclick=e=>{if(!localReference)return;const r=referenceCanvas.getBoundingClientRect(),x=Math.max(0,Math.min(localReference.w-1,Math.floor((e.clientX-r.left)*localReference.w/r.width))),y=Math.max(0,Math.min(localReference.h-1,Math.floor((e.clientY-r.top)*localReference.h/r.height))),i=(y*localReference.w+x)*4;at("procedural-image-background").value="#"+[...localReference.original.slice(i,i+3)].map(v=>v.toString(16).padStart(2,"0")).join("");referenceStatus.textContent="Background color sampled from original reference. Choose tolerance and preview removal.";};
  at("procedural-image-isolate").onclick=()=>{if(!localReference)return;try{const hex=at("procedural-image-background").value,color=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),isolated=isolateFlatBackground({...localReference,rgba:localReference.original},color,Number(at("procedural-image-bg-tolerance").value));localReference.rgba=isolated.rgba;displayReference();resetImage();at("procedural-image-undo-isolate").disabled=false;referenceStatus.textContent=isolated.removed+" boundary-connected pixels isolated. Inspect preview, restore or discover visible regions.";}catch(e){referenceStatus.textContent=e.message;}};
  at("procedural-image-undo-isolate").onclick=()=>{if(!localReference)return;localReference.rgba=new Uint8ClampedArray(localReference.original);displayReference();resetImage();at("procedural-image-undo-isolate").disabled=true;referenceStatus.textContent="Original reference restored."};
- discovery.onclick=async()=>{resetImage();discovery.disabled=true;try{
-  const identity=await projectIdentity();if(localReference&&projectMotionKey(localReference.identity)!==projectMotionKey(identity)){clearReference();throw Error("Project changed; choose the local image again.");}const sample=localReference||await sourceRaster(),preview=rasterVolumeProposals(sample,{mode:at("procedural-image-region-mode").value,tolerance:Number(tolerance.value)});if(projectMotionKey(identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed during discovery.");imageReview={...preview,identity};imageRoot.replaceChildren(...preview.proposals.map(p=>new Option(p.id,p.id)));mapSvg.setAttribute("viewBox","0 0 "+preview.w+" "+preview.h);reviewMap.hidden=!preview.proposals.length;
+ async function discoverRegions({sampleOverride=null,identityOverride=null}={}){resetImage();discovery.disabled=true;try{
+  const identity=identityOverride||await projectIdentity();if(localReference&&projectMotionKey(localReference.identity)!==projectMotionKey(identity)){clearReference();throw Error("Project changed; choose the local image again.");}const sample=sampleOverride||localReference||await sourceRaster(),preview=rasterVolumeProposals(sample,{mode:at("procedural-image-region-mode").value,tolerance:Number(tolerance.value)});if(projectMotionKey(identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed during discovery.");imageReview={...preview,identity};imageRoot.replaceChildren(...preview.proposals.map(p=>new Option(p.id,p.id)));mapSvg.setAttribute("viewBox","0 0 "+preview.w+" "+preview.h);reviewMap.hidden=!preview.proposals.length;
   for(const part of preview.proposals){const group=document.createElement("fieldset"),label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.value=part.id;check.checked=true;const sw=document.createElementNS("http://www.w3.org/2000/svg","svg");sw.setAttribute("viewBox","0 0 "+preview.w+" "+preview.h);sw.setAttribute("width","88");sw.setAttribute("height","54");const path=document.createElementNS(sw.namespaceURI,"path");path.setAttribute("d",regionShape(part));path.setAttribute("fill",part.hex);sw.append(path);label.append(check,sw,document.createTextNode(part.id+" · "+part.hex+" · "+part.samples+" sampled pixels"+(part.holeCount?" · "+part.holeCount+" cutout"+(part.holeCount===1?"":"s"):"")));
    const mapped=path.cloneNode(true);mapped.dataset.regionMap=part.id;if(part.mask)mapped.classList.add("mask-sample");mapped.addEventListener("click",()=>{check.checked=!check.checked;syncReview();});mapSvg.append(mapped);check.addEventListener("change",syncReview);
    const nameLabel=document.createElement("label"),name=document.createElement("input");nameLabel.textContent="Part identity";name.value=part.id;name.maxLength=40;name.dataset.regionName=part.id;nameLabel.append(name);
    const parentLabel=document.createElement("label"),parent=document.createElement("select");parentLabel.textContent="Attach to";parent.dataset.regionParent=part.id;parent.replaceChildren(new Option("Chosen root",""),...preview.proposals.filter(x=>x.id!==part.id).map(x=>new Option(x.id,x.id)));parentLabel.append(parent);group.append(label,nameLabel,parentLabel);regionList.append(group);}
   syncReview();status.textContent=preview.proposals.length+" editable color-region proposals. "+preview.rejected+" ambiguous or unsupported regions and "+preview.omitted+" out-of-budget regions not offered; "+preview.remaining+" sampled foreground pixels outside retained candidates. Select one or more; shape depth is assumed, not recovered.";
- }catch(e){status.textContent=e.message;}finally{discovery.disabled=false;}};
+  return preview;
+ }catch(e){status.textContent=e.message;return null;}finally{discovery.disabled=false;}}
+ discovery.onclick=()=>discoverRegions();
  const surfaceMethod=at("procedural-image-surface"),sculptControls=at("procedural-image-sculpt-controls");
  surfaceMethod.addEventListener("change",()=>{sculptControls.hidden=surfaceMethod.value!=="sculpted";});
- imageBuild.onclick=async()=>{try{if(!imageReview||projectMotionKey(imageReview.identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed; discover again.");const ids=new Set([...regionList.querySelectorAll("input:checked")].map(e=>e.value));if(!ids.has(imageRoot.value))throw Error("Include the chosen root region.");const names=new Map([...regionList.querySelectorAll("[data-region-name]")].map(e=>[e.dataset.regionName,e.value.trim().toLowerCase().replace(/[^a-z0-9-]+/g,"-")]));const parents=new Map([...regionList.querySelectorAll("[data-region-parent]")].map(e=>[e.dataset.regionParent,e.value]));const parts=imageReview.proposals.filter(p=>ids.has(p.id)).map(p=>{const parent=parents.get(p.id);if(p.id!==imageRoot.value&&parent&&!ids.has(parent))throw Error("Every chosen parent must be included.");return {...p,id:names.get(p.id),label:regionList.querySelector("[data-region-name='"+CSS.escape(p.id)+"']")?.value||p.id,parentId:names.get(parent||imageRoot.value)};});const draft=assemblyFromArtwork(parts,{width:baseWidth.valueAsNumber,depth:baseDepth.valueAsNumber,rounded:true,rootId:names.get(imageRoot.value),inflated:surfaceMethod.value!=="rounded",preserveColor:at("procedural-image-color-field").checked,sculpt:surfaceMethod.value==="sculpted"?{frontShare:at("procedural-image-front-share").valueAsNumber/100,relief:at("procedural-image-tone-relief").valueAsNumber/100}:null});recipeText.value=draft;validatedText=null;dispatch({family:"linked-assembly",text:draft});}catch(e){status.textContent=e.message;}};
+ async function buildImageRegions({quick=null}={}){try{if(!imageReview||projectMotionKey(imageReview.identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed; discover again.");const ids=new Set([...regionList.querySelectorAll("input:checked")].map(e=>e.value));if(!ids.has(imageRoot.value))throw Error("Include the chosen root region.");const names=new Map([...regionList.querySelectorAll("[data-region-name]")].map(e=>[e.dataset.regionName,e.value.trim().toLowerCase().replace(/[^a-z0-9-]+/g,"-")]));const parents=new Map([...regionList.querySelectorAll("[data-region-parent]")].map(e=>[e.dataset.regionParent,e.value]));const parts=imageReview.proposals.filter(p=>ids.has(p.id)).map(p=>{const parent=parents.get(p.id);if(p.id!==imageRoot.value&&parent&&!ids.has(parent))throw Error("Every chosen parent must be included.");return {...p,id:names.get(p.id),label:regionList.querySelector("[data-region-name='"+CSS.escape(p.id)+"']")?.value||p.id,parentId:names.get(parent||imageRoot.value)};});const draft=assemblyFromArtwork(parts,{width:baseWidth.valueAsNumber,depth:baseDepth.valueAsNumber,rounded:true,rootId:names.get(imageRoot.value),inflated:surfaceMethod.value!=="rounded",preserveColor:at("procedural-image-color-field").checked,sculpt:surfaceMethod.value==="sculpted"?{frontShare:at("procedural-image-front-share").valueAsNumber/100,relief:at("procedural-image-tone-relief").valueAsNumber/100}:null});recipeText.value=draft;validatedText=null;dispatch({family:"linked-assembly",text:draft},quick);}catch(e){status.textContent=e.message;return false;}return true;}
+ imageBuild.onclick=()=>buildImageRegions();
  tolerance.oninput=resetImage;at("procedural-image-region-mode").onchange=()=>{at("procedural-image-tolerance-label").hidden=at("procedural-image-region-mode").value==="alpha";resetImage();};
+ const quickButton=document.createElement("button");quickButton.id="geometry-quick-convert";quickButton.type="button";quickButton.textContent="Convert current design to 3D";quickButton.className="geometry-quick-convert";guide.querySelector(".studio-feature-grid").before(quickButton);
+ const quickHint=document.createElement("p");quickHint.className="hint";quickHint.id="geometry-quick-feedback";quickHint.setAttribute("role","status");quickHint.textContent="One click creates an editable, approximate 3D preview from the current transparent artwork. Depth is artist-guided; your artwork stays unchanged.";quickButton.after(quickHint);
+ quickButton.onclick=async()=>{
+  if(quickBusy||worker||studyBusy){quickHint.textContent="Wait for the current geometry operation, or cancel the build.";return;}
+  if(result&&result!==lastSavedResult&&!confirm("Replace the unsaved 3D preview? Save or export it first if you want to keep it."))return;
+  quickBusy=true;quickButton.disabled=true;quickHint.textContent="Reading your current artwork…";
+  try{
+   const identity=await projectIdentity();let sample=await sourceRaster();if(projectMotionKey(identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed. Try again.");
+   // An opaque, uniformly colored frame may be isolated as a *preview only*.
+   // Non-flat/photographic boundaries still require the manual review workflow.
+   let opaque=0;for(let i=3;i<sample.rgba.length;i+=4)if(sample.rgba[i]>=240)opaque++;
+   let isolated=false;if(opaque>sample.w*sample.h*.94&&sample.w>2&&sample.h>2){
+    const {w,h,rgba}=sample,edge=[];for(let x=0;x<w;x++){edge.push(x,(h-1)*w+x);}for(let y=1;y<h-1;y++)edge.push(y*w,y*w+w-1);
+    const color=[...rgba.slice(0,3)],close=i=>rgba[4*i+3]>=240&&Math.max(...color.map((v,c)=>Math.abs(v-rgba[4*i+c])))<=18;
+    if(edge.filter(close).length>=edge.length*.97){const cut=isolateFlatBackground(sample,color,18);if(cut.removed){sample={...sample,rgba:cut.rgba};isolated=true;}}
+   }
+   clearReference();if(family.value!=="linked-assembly"){family.value="linked-assembly";family.dispatchEvent(new Event("change",{bubbles:true}));}
+   root.open=true;
+   const mode=at("procedural-image-region-mode");mode.value="alpha";mode.dispatchEvent(new Event("change",{bubbles:true}));surfaceMethod.value="sculpted";surfaceMethod.dispatchEvent(new Event("change",{bubbles:true}));at("procedural-image-color-field").checked=true;
+   const preview=await discoverRegions({sampleOverride:sample,identityOverride:identity});
+   if(!preview?.proposals.length){quickHint.textContent=preview?"No supported closed silhouettes found. Isolate your subject or try the manual Image to 3D tools.":status.textContent;revealFeature("procedural-image-workflow","linked-assembly");return;}
+   const info={identity,summary:preview.proposals.length+" supported connected silhouette"+(preview.proposals.length===1?"":"s")+"; "+preview.rejected+" unsupported and "+preview.omitted+" omitted regions; "+preview.remaining+" sampled foreground pixels outside retained parts. "+(isolated?"A flat edge background was isolated in the preview only. ":"")+"Approximate tone-shaped depth; review the visible parts before saving."};
+   quickHint.textContent="Building your editable 3D preview…";
+   if(!await buildImageRegions({quick:info}))quickHint.textContent=status.textContent;
+  }catch(e){quickHint.textContent=e.message;}finally{quickBusy=false;quickButton.disabled=false;}
+ };
  const editBox=document.createElement("fieldset");editBox.hidden=true;
  editBox.innerHTML='<legend>Edit selected reconstructed part</legend><label>Part <select id="geometry-edit-part"></select></label><label>Depth (m) <input id="geometry-edit-depth" type="number" min=".001" max="1" step="any"></label><label>Surface rings <input id="geometry-edit-rings" type="number" min="3" max="15" step="2"></label><div id="geometry-edit-sculpt" hidden><label>Front share of depth (%) <input id="geometry-edit-front-share" type="number" min="15" max="85" step="5" value="50"></label><label id="geometry-edit-relief-label">Tone relief (dark raised ↔ bright raised) <input id="geometry-edit-relief" type="number" min="-100" max="100" step="5" value="0"></label></div><label>Material reference <input id="geometry-edit-color" type="color"></label><div class="grid2"><label>X offset <input id="geometry-edit-x" type="number" step="any"></label><label>Y offset <input id="geometry-edit-y" type="number" step="any"></label><label>Z offset <input id="geometry-edit-z" type="number" step="any"></label></div><div class="grid2"><label>Pivot X <input id="geometry-pivot-x" type="number" step="any"></label><label>Pivot Y <input id="geometry-pivot-y" type="number" step="any"></label><label>Pivot Z <input id="geometry-pivot-z" type="number" step="any"></label></div><button type="button" id="geometry-pivot-toward">Set pivot toward parent edge</button><button type="button" id="geometry-edit-apply">Rebuild edited part</button><p class="hint">Depth and shape are artist-authored assumptions. Part offsets are relative to the parent anchor; the original artwork is unchanged.</p>';
  recipeText.after(editBox);
@@ -136,7 +170,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   if(!result||!projectIdentity||studyBusy)return;const snapshot=result;studyBusy=true;studyNotice=null;studyGeneration++;clearTimeout(studyTimer);studyStatus.textContent="Saving editable study locally…";studyControls();
   try{const identity=await projectIdentity(),key=projectMotionKey(identity);if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);
    if(projectMotionKey(await projectIdentity())!==key){await refreshStudies();return;}
-   studyNotice={key,id,message:"Editable study saved to this artwork revision. Export the Studio ZIP to carry this saved study with the project."};
+   lastSavedResult=snapshot;studyNotice={key,id,message:"Editable study saved to this artwork revision. Export the Studio ZIP to carry this saved study with the project."};
    // A delayed toggle/read must not erase the completed transaction receipt
    // or the newly selected study. Renew the current revision list exactly once.
    studyGeneration++;clearTimeout(studyTimer);const refreshed=await refreshStudies(id);
@@ -209,15 +243,16 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   catch(e){status.textContent=e.message;return;}
   dispatch(recipe);
  };
- function dispatch(recipe){
+ function dispatch(recipe,quick=null){
   clear();
   try{
    if(diagnostics.enabled("TRACE"))handle=diagnostics.begin("geometry.build");
    const current=new Worker(new URL("./procedural-geometry-worker.mjs",import.meta.url),{type:"module"});worker=current;controlsState();status.textContent="Building and checking the mesh…";
-   current.onmessage=({data})=>{
+   current.onmessage=async({data})=>{
     if(worker!==current)return;
+    if(quick){let same=false;try{same=projectMotionKey(quick.identity)===projectMotionKey(await projectIdentity());}catch{}if(worker!==current)return;if(!same){clear();quickHint.textContent="Artwork changed. Convert the current design again.";return;}}
     current.terminate();worker=null;
-    if(data.error){end("rejected","VALIDATION_FAILED");status.textContent=data.error;controlsState();return;}
+    if(data.error){end("rejected","VALIDATION_FAILED");status.textContent=data.error;if(quick){quickHint.textContent=data.error+" Try the manual Image to 3D tools.";}controlsState();return;}
     try{
      renderAll(data.asset);result=data;enlarge.disabled=false;bodyFrame.disabled=!placeFrame;
      if(data.partIds){
@@ -232,12 +267,14 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
      status.textContent=data.pose?"Pose: "+data.pose.partId+" at "+data.pose.degrees+"° on "+data.pose.axis.toUpperCase()+". Rest recipe unchanged.":partCount?partCount+" linked parts · "+faceCount+" faces. Artwork unchanged.":vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
     }catch{end("failed","INTERNAL");status.textContent="Could not preview this mesh.";}
     controlsState();
+    if(quick){quickHint.textContent=result?quick.summary:status.textContent;if(result){enlarge.scrollIntoView({block:"center"});openQuickPreview(quick.summary);}}
+
    };
-   current.onerror=()=>{if(worker===current){current.terminate();worker=null;end("failed","INTERNAL");controlsState();status.textContent="The local geometry worker could not start.";}};
+   current.onerror=()=>{if(worker===current){current.terminate();worker=null;end("failed","INTERNAL");controlsState();status.textContent="The local geometry worker could not start.";if(quick)quickHint.textContent=status.textContent;}};
    current.postMessage(recipe);
   }catch{clear();status.textContent="The local geometry worker could not start.";}
  }
- cancel.onclick=()=>{clear();status.textContent="Build cancelled. Artwork unchanged.";};
+ cancel.onclick=()=>{clear();status.textContent="Build cancelled. Artwork unchanged.";quickHint.textContent=status.textContent;};
  save.onclick=()=>{if(result)download(new Blob([result.glb],{type:"model/gltf-binary"}),result.asset.recipe.id+(result.pose?"-posed":"")+".glb");};
  source.onclick=()=>{if(result)download(new Blob([JSON.stringify(result.source??result.asset,null,2)],{type:"application/json"}),result.asset.recipe.id+(result.source?".assembly":"")+".json");};
  // Source JSON is a recipe, not trusted mesh data. Always rebuild through the validated worker.

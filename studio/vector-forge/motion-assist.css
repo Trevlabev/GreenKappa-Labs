@@ -174,3 +174,6 @@ header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #383
 }
 #motion-geometry-dialog label.geometry-highlight-toggle{display:flex;align-items:center;gap:9px;min-height:44px}
 #motion-geometry-dialog .geometry-highlight-toggle input{min-height:0;width:20px;height:20px;flex:none}
+
+#motion-geometry-dialog .geometry-motion-guide{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#motion-geometry-dialog .geometry-motion-guide button{min-height:44px;flex:1 1 auto}

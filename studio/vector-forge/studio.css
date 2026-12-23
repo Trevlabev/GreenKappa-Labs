@@ -429,3 +429,10 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 #body-appearance-dialog .body-appearance-framing{grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) minmax(0,1.7fr)}
 @media(max-width:850px){#body-appearance-dialog .body-appearance-framing{grid-template-columns:1fr 1fr}#body-appearance-dialog .body-appearance-framing .hint{grid-column:1/-1}}
 @media(max-width:600px){#body-appearance-dialog .body-appearance-framing{grid-template-columns:1fr}}
+
+.geometry-quick-convert{min-height:44px;width:100%;font-weight:700;border-color:var(--experience-accent,#32b9af)}
+
+#geometry-large-preview .geometry-large-actions[hidden]{display:none}#geometry-large-preview .geometry-large-actions{padding:8px 0}#geometry-large-preview .geometry-large-actions button{min-height:44px}
+
+#geometry-large-preview header{position:sticky;top:-16px;z-index:2;background:#182224;padding:4px 0}
+@media (min-width:650px) and (max-height:520px){#geometry-large-preview[open]:has(#geometry-large-quick-actions:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) header,#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden]))>#geometry-large-motion-controls,#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden]))>.grid2{grid-column:1/-1}#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{max-height:50dvh}}

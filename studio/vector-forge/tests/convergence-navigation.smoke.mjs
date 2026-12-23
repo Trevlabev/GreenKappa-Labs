@@ -37,7 +37,7 @@ try{
    await page.locator("#studio-guide-steps").getByRole("button",{name:"Review artwork colors",exact:true}).click();await page.locator("#pigment-match-artwork").waitFor({state:"visible"});
    if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/guided-ink-route-"+width+"x"+height+".png"});await page.locator("#studio-guide-exit").click();
    const $=s=>page.locator(s),strip=$("#experience-studio-destinations");
-   await strip.waitFor();assert.equal(await strip.locator("button").count(),4);
+   await strip.waitFor();assert.equal(await strip.locator("button").count(),5);
    for(const b of await strip.locator("button").all()){const box=await b.boundingBox();assert.ok(box&&box.height>=44&&box.width>=44,"direct studio destinations have touch targets");}
    await $("#experience-destination-ink").click();await $("#pigment-inventory > summary").waitFor({state:"visible"});if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/ink-workflow-hub-"+width+"x"+height+".png"});await $('[data-pigment-shortcut="pigment-chart-file"]').click();await $("#pigment-chart-file").waitFor({state:"visible"});assert.equal(await $("body").getAttribute("data-active-panel"),"color");
    if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/accessible-ink-"+width+"x"+height+".png"});
@@ -62,6 +62,13 @@ try{
    assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),before);
    await $("#review-apply").click();await $("#review-board").waitFor({state:"hidden"});
    await $('#stage [data-vf-label="Vessel silhouette"]').waitFor({state:"attached"});
+   const design=await $("#stage svg").evaluate(e=>e.outerHTML);
+   await $("#experience-destination-design-3d").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});
+   assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),design);
+   assert.ok(await $("#geometry-edit-part option").count()>0);
+   const pending=page.waitForEvent("download");await $("#geometry-large-download").click();const download=await pending;assert.match(download.suggestedFilename(),/\.glb$/);
+   await $("#geometry-large-save").click();await $("#geometry-large-quick-status").filter({hasText:"Editable study saved"}).waitFor();await $("#geometry-large-edit").click();await $("#geometry-large-preview").waitFor({state:"hidden"});
+   if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/design-to-3d-editable.png"});
    await $("#experience-edit > summary").click();await page.getByRole("button",{name:"Color & ink library",exact:true}).click();
    await $("#pigment-import").setInputFiles({name:"synthetic-palette.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks:[{brand:"Fixture",name:"Forest",hex:"#557a60",owned:true},{brand:"Fixture",name:"Ochre",hex:"#d5ad64",owned:false}]}))});
    await $(".ik-pigment-card").first().waitFor();
@@ -71,6 +78,12 @@ try{
    assert.match(await $("#pigment-select option:checked").textContent(),/Forest/);
    if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/pigment-visual-picker.png"});
    console.log("Visual composition choices, apply-only mutation and searchable owned pigment card PASS");
+   page.on("dialog",d=>d.accept());
+   const opaque='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path id="vf-paper" fill="#ffffff" d="M0 0H200V200H0Z"/><path id="vf-leaf" fill="#447755" d="M100 15 Q170 50 145 130 Q100 185 55 130 Q30 50 100 15Z"/></svg>';
+   await $("#import-project").setInputFiles({name:"opaque-design.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-opaque-3d",name:"Opaque design",svg:opaque,effects:{}}))});await $("#stage #vf-leaf").waitFor({state:"attached"});
+   const flatSource=await $("#stage svg").evaluate(e=>e.outerHTML);await $("#experience-destination-design-3d").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});assert.match(await $("#geometry-large-quick-status").textContent(),/flat edge background was isolated in the preview only/);assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),flatSource);
+   await $("#geometry-large-close").click();await $("#geometry-large-preview").waitFor({state:"hidden"});
+   console.log("Direct 3D: flat background preview isolation, original artwork unchanged PASS");
   }
   assert.deepEqual(errors,[]);await page.close();console.log(width,experience,"global tools route to actual controls with focus PASS");
  }

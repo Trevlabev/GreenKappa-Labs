@@ -73,6 +73,7 @@ const workflowTools=[
  ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
  ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
  ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
+ ["Convert current design to 3D","Generate an editable preview from the active design; original artwork is preserved","geometry","#geometry-quick-convert"],
  ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion models","geometry","#procedural-geometry > summary"],
  ["Find ink swatches","Browse manufacturer references and your owned pigments","color","#pigment-inventory > summary"],
  ["Sample an ink chart","Capture local reference screen colors with explicit provenance","color","#pigment-chart-sampler > summary"],
@@ -117,9 +118,7 @@ const artistGuides=motion?[
  ["Link parts","Choose follower and leader, then review the relationship.","#link-panel > summary","relationships"],
  ["Render animation","Preview motion, then export a supported GIF or video.","#export-video","export"]]},
  {id:"motion-3d",title:"Animate editable 3D parts",note:"Open a saved assembly, set keyframes and keep a separate variation.",steps:[
- ["Open a 3D study","Choose an exact saved linked assembly or editable JSON in 3D motion studies.","#motion-geometry-library",null,"click"],
- ["Edit native keyframes","Open Edit 3D keyframes. Select the part, choose an axis, set time and angle values, then Apply track.","#motion-geometry-library",null,"click"],
- ["Save or export a variation","Use Save variation to project, editable JSON, or native animated GLB. Your original stays intact.","#motion-geometry-library",null,"click"]]},
+ ["Open a 3D study","Follow the numbered controls inside 3D motion studies: choose a study, edit keyframes, then save or export without leaving the editor.","#motion-geometry-library",null,"modal"]]},
  {id:"motion-rig",title:"Reuse an animation rig",note:"Transfer exact registered identities, pivots and tracks to compatible artwork.",steps:[
  ["Open rig controls","In Project files, open Reusable Motion rig and review the matching exact parts.","#motion-rig-menu > summary",null],
  ["Check source relationships","Review authored source-family relationships before applying.","#semantic-articulation > summary","relationships"],
@@ -159,7 +158,7 @@ const artistGuides=motion?[
 function openGuideStep(step){
  const [, ,selector,panel,intent]=step;
  if(!motion){revealWorkflow(panel,selector,intent,true);return;}
- if(intent==="click"){$(selector)?.click();return;}
+ if(intent==="click"||intent==="modal"){$(selector)?.click();return;}
  if(panel)$('#motion-workspaces [data-workspace="'+panel+'"]')?.click();
  requestAnimationFrame(()=>{const target=$(selector);if(!target)return;for(let p=target.parentElement;p;p=p.parentElement)if(p instanceof HTMLDetailsElement)p.open=true;const focus=visible(target)?target:target.closest("label");if(!focus)return;if(focus!==target)focus.tabIndex=-1;focus.scrollIntoView({block:"center"});focus.focus({preventScroll:true});});
 }
@@ -181,7 +180,7 @@ if(entry&&dialog){
  let activeGuide=null,index=0;
  function actionable(spec){return spec.steps.filter(([, ,selector])=>$(selector));}
  function showStep(spec,atIndex){
-  if(!spec)return;const available=actionable(spec);if(atIndex<0||atIndex>=available.length)return;activeGuide=spec;index=atIndex;const step=available[index];coach.hidden=false;coachTitle.textContent=(index+1)+" / "+available.length+" · "+step[0];coachNote.textContent=step[1];previous.disabled=index===0;advance.disabled=index===available.length-1;
+  if(!spec)return;const available=actionable(spec);if(atIndex<0||atIndex>=available.length)return;activeGuide=spec;index=atIndex;const step=available[index];if(step[4]==="modal"){coach.hidden=true;activeGuide=null;openGuideStep(step);return;}coach.hidden=false;coachTitle.textContent=(index+1)+" / "+available.length+" · "+step[0];coachNote.textContent=step[1];previous.disabled=index===0;advance.disabled=index===available.length-1;
   openGuideStep(step);
  }
 

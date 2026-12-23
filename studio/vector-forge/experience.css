@@ -771,7 +771,7 @@ body.experience .experience-body-mode{position:relative;padding-right:166px}
 @media(max-width:340px){.ik-geometry-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Persistent high-value destinations preserve the existing single workspace router. */
-body.experience #experience-studio-destinations{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-top:1px solid var(--edge);padding-top:4px;min-width:0}
+body.experience #experience-studio-destinations{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-top:1px solid var(--edge);padding-top:4px;min-width:0}
 body.experience .experience-studio-destination{min-height:44px;min-width:0;font-size:12px;white-space:normal;line-height:1.15;padding:4px;border-color:var(--edge);background:var(--raised);font-weight:650}
 body.experience .experience-studio-destination[aria-current=true]{border-color:var(--experience-accent);box-shadow:inset 0 -2px var(--experience-accent);color:var(--ink)}
 body.experience .experience-studio-destination:focus-visible{outline:2px solid var(--experience-accent);outline-offset:1px}
@@ -806,3 +806,5 @@ body.experience main aside :is(.inspector-module,.experience-body-section)>summa
 body.experience main aside :is(.inspector-module,.experience-body-section)[open]>summary{color:var(--ink);border-bottom:1px solid var(--edge);text-decoration:none}
 body.experience main aside :is(.inspector-module,.experience-body-section)>summary:focus-visible{outline-offset:-2px}
 @media(max-width:600px){body.experience #studio-menu-open{font-size:11px;padding:4px 6px;white-space:normal;max-width:80px}body.experience .experience-home-workspace-card{min-height:84px;padding:9px}}
+
+body.experience #experience-destination-design-3d{border-color:var(--experience-accent);background:color-mix(in srgb,var(--raised) 72%,var(--experience-accent) 28%);color:var(--ink)}

@@ -240,13 +240,15 @@ export function installExperience(doc=document){
  }
  function revealInkLibrary(){revealStudioFeature("color","pigment-inventory");}
  function reveal3DTools(){revealStudioFeature("geometry","geometry-feature-guide");}
+ function convertDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-quick-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
  const studioDestinations=make("nav","experience-studio-destinations");studioDestinations.id="experience-studio-destinations";studioDestinations.setAttribute("aria-label","Creative studio destinations");
  const destinationButtons=[
   ["ink","Ink & color","Ink inventory, artwork matching and digital palettes",revealInkLibrary],
+  ["design-3d","Design to 3D","Turn the current artwork into an editable dimensional preview",convertDesign3D],
   ["geometry","3D tools","Construct image volumes, editable geometry and 3D motion",reveal3DTools],
   ["motion","Motion Studio","Open registered artwork and saved 3D studies in Motion Studio",()=>{closeMenus();invoke("open-motion-assist");}],
   ["body","Body Studio","Place artwork on anatomy or a photo",()=>route("body3d",true)]
- ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;const hint=make("small","experience-destination-hint",({ink:"Match and plan pigments",geometry:"Images, shapes and volumes",motion:"Animate layers and 3D",body:"Place and preview tattoos"})[id]);hint.setAttribute("aria-hidden","true");b.append(hint);studioDestinations.append(b);return {id,b};});
+ ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;const hint=make("small","experience-destination-hint",({ink:"Match and plan pigments","design-3d":"Create editable preview",geometry:"Images, shapes and volumes",motion:"Animate layers and 3D",body:"Place and preview tattoos"})[id]);hint.setAttribute("aria-hidden","true");b.append(hint);studioDestinations.append(b);return {id,b};});
  function syncStudioDestinations(){const panel=body.dataset.activePanel,active=panel==="color"?"ink":panel==="geometry"?"geometry":["body3d","placement"].includes(panel)?"body":null;for(const {id,b} of destinationButtons){b.setAttribute("aria-current",String(id===active));if(id==="motion")b.disabled=!!$("open-motion-assist")?.disabled;}}
  function actionGroup(parent,title,actions){
   const section=make("section","studio-action-group");section.setAttribute("role","group");section.setAttribute("aria-label",title);
