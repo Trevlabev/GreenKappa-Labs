@@ -16,7 +16,7 @@ try{
  const prior=await at("#path-data").inputValue();await at("#path-data").fill(prior.replace("296 112","300 103"));await at("#apply-path").click();assert.notEqual(await at("#stage #vf-petal-east").getAttribute("d"),before["vf-petal-east"][0]);
  await at('.workspaces button[data-workspace="color"]').click();if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();
  const inks=[{brand:"CALIBER synthetic",name:"Rose",hex:"#b75858",owned:true},{brand:"CALIBER synthetic",name:"Jade",hex:"#41634e",owned:true},{brand:"CALIBER synthetic",name:"Coral",hex:"#d4746a",owned:true}];
- await at("#pigment-import").setInputFiles({name:"catalog.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks}))});await at("#pigment-status").filter({hasText:"3 owned of 3"}).waitFor();
+ await at("#pigment-import").setInputFiles({name:"catalog.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks}))});await at("#pigment-status").filter({hasText:"3 owned of 299"}).waitFor();
  await at("#pigment-match-artwork").click();await at("#pigment-matches").filter({hasText:"Rose"}).waitFor();
  await at("#pigment-select").selectOption({label:"CALIBER synthetic · Coral · owned"});await at("#pigment-apply-fill").click();
  const changed=await components();assert.deepEqual(Object.keys(changed).sort(),Object.keys(before).sort());

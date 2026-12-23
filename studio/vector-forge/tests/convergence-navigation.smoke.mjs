@@ -71,10 +71,10 @@ try{
    if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/design-to-3d-editable.png"});
    await $("#experience-edit > summary").click();await page.getByRole("button",{name:"Color & ink library",exact:true}).click();
    await $("#pigment-import").setInputFiles({name:"synthetic-palette.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks:[{brand:"Fixture",name:"Forest",hex:"#557a60",owned:true},{brand:"Fixture",name:"Ochre",hex:"#d5ad64",owned:false}]}))});
-   await $(".ik-pigment-card").first().waitFor();
+   await $("#pigment-status").filter({hasText:"1 owned of 298"}).waitFor();await page.getByRole("searchbox",{name:"Search pigment library"}).fill("Fixture");await $(".ik-pigment-card").first().waitFor();
    await $("#pigment-library-owned").check();assert.equal(await $(".ik-pigment-card").count(),1);await $("#pigment-library-owned").uncheck();assert.equal(await $(".ik-pigment-card").count(),2);
-   await page.getByRole("searchbox",{name:"Search pigment library"}).fill("forest");assert.equal(await $(".ik-pigment-card").count(),1);
-   await $(".ik-pigment-card").click();assert.equal(await $(".ik-pigment-card").getAttribute("aria-pressed"),"true");
+   await page.getByRole("searchbox",{name:"Search pigment library"}).fill("forest");await $('.ik-pigment-card').filter({hasText:"Fixture"}).waitFor();
+   const fixtureCard=$(".ik-pigment-card").filter({hasText:"Fixture"});await fixtureCard.click();assert.equal(await fixtureCard.getAttribute("aria-pressed"),"true");
    assert.match(await $("#pigment-select option:checked").textContent(),/Forest/);
    if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/pigment-visual-picker.png"});
    console.log("Visual composition choices, apply-only mutation and searchable owned pigment card PASS");

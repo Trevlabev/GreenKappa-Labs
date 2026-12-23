@@ -436,3 +436,15 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 #geometry-large-preview header{position:sticky;top:-16px;z-index:2;background:#182224;padding:4px 0}
 @media (min-width:650px) and (max-height:520px){#geometry-large-preview[open]:has(#geometry-large-quick-actions:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) header,#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden]))>#geometry-large-motion-controls,#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden]))>.grid2{grid-column:1/-1}#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{max-height:50dvh}}
+
+/* Classic workspace isolation consumes its own strip, never the tool rail or canvas. */
+@media (min-width:901px){
+ body:not(.experience)[data-active-workspace=studio] .workspace:has(>#drawing-isolation-banner:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+ body:not(.experience) .workspace:has(>#drawing-isolation-banner:not([hidden]))>.tool-rail{grid-row:1/5}
+ body:not(.experience) .workspace:has(>#drawing-isolation-banner:not([hidden]))>#drawing-isolation-banner{grid-area:2/2}
+ body:not(.experience) .workspace:has(>#drawing-isolation-banner:not([hidden]))>:is(.viewport,.review-board){grid-row:3;grid-column:2}
+ body:not(.experience) .workspace:has(>#drawing-isolation-banner:not([hidden]))>.canvasfoot{grid-row:4}
+}
+@media (max-width:900px){body:not(.experience) #drawing-isolation-banner{grid-row:3;grid-column:1}}
+
+#geometry-large-preview:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{max-height:46dvh}

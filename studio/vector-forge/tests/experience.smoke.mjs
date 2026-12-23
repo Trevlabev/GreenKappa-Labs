@@ -4,7 +4,7 @@ import {verifyDocumentAtomicity} from "./document-atomicity-browser.mjs";
 import {verifyIndependentCopy} from "./independent-copy-browser.mjs";
 import {verifySemanticSyntheticBenchmark} from "./semantic-synthetic-browser.mjs";
 import {verifySemanticFill} from "./semantic-fill-browser.mjs";
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
 try{
  for(const [width,height] of [[1366,900],[820,1180],[390,844],[320,568],[844,390]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<=900});
@@ -46,7 +46,7 @@ try{
   await search.fill("Round ink");const round=page.getByRole("button",{name:"Select Round ink",exact:true});assert.equal(await round.count(),1);
   await round.locator('canvas[data-preview="ready"]').waitFor({state:"attached"});await round.click();assert.equal(await page.locator("#asset-pen-tip").inputValue(),"");
   await page.getByRole("button",{name:"Favorite Round ink",exact:true}).click();await category.selectOption("Favorites");assert.equal(await round.count(),1);
-  await page.getByRole("button",{name:"Remove favorite Round ink",exact:true}).click();assert.equal(await round.count(),0);await category.selectOption("All tips");await search.fill("no matching brush ICE");assert.equal(await page.locator(".experience-brush-pick").count(),0);await search.fill("");
+  await page.getByRole("button",{name:"Remove favorite Round ink",exact:true}).click();assert.equal(await round.count(),0);await category.selectOption("All tips");await search.fill("no matching brush ICE");assert.equal(await page.locator(".experience-brush-pick").count(),0);await search.fill("");assert.equal(await page.locator(".experience-brush-pick").count(),149);
   await page.keyboard.press("Escape");await page.locator('[data-panel="brush"] #asset-pen-tip').waitFor({state:"attached"});
   await page.locator("#experience-direct-select-mode").click();
   assert.ok(await rail.isVisible());assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#experience-rail-undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
@@ -292,7 +292,7 @@ try{
     assert.equal(await page.locator("#undo").isEnabled(),undoBefore);
     const countBefore=await g.locator(":scope > path").count();
     await page.locator("#experience-layers").click();
-    await stroke();assert.equal(await g.locator(":scope > path").count(),countBefore,"isolation inspection blocks accidental artwork edits");
+    const otherBefore=await other.innerHTML();await stroke();assert.equal(await g.locator(":scope > path").count(),countBefore+1,"isolated drawing layer remains editable");assert.equal(await other.innerHTML(),otherBefore);assert.ok(await page.locator("#drawing-isolation-banner").isVisible());await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await g.locator(":scope > path").count(),countBefore);
     await page.locator("#drawing-isolation-exit").click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false);assert.equal(await other.getAttribute("display"),savedVisibility);assert.notEqual(await other.evaluate(el=>getComputedStyle(el).display),"none");
     await ensureDrawingLayers();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();
     await page.locator('[data-drawing-layer-id="'+second+'"] .drawing-layer-select').click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"switching drawing target exits isolation");
@@ -350,7 +350,19 @@ try{
   await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();assert.equal(await page.locator("body").evaluate(b=>b.classList.contains("experience")),false);assert.ok(await page.locator(".workspaces").isVisible());
-  if(width===1366)await verifyIndependentCopy(page);
+  if(width===1366){
+   await verifyIndependentCopy(page);
+   await page.evaluate(()=>document.querySelector('[data-tab="layers"]').click());
+   await page.evaluate(()=>document.getElementById("drawing-layer-new").click());
+   const id=await page.locator("#drawing-layer-target").inputValue();
+   const paintStroke=async()=>{const b=await page.locator("#stage svg").boundingBox();await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.55,b.y+b.height*.55,{steps:12});await page.mouse.up();};
+   await page.evaluate(()=>document.getElementById("active-layer-isolate").click());await paintStroke();
+   assert.equal(await page.locator('#stage g[id="'+id+'"] > path').count(),1);assert.ok(await page.locator("#drawing-isolation-banner").isVisible());await page.locator("#drawing-isolation-exit").click();
+   await page.evaluate(()=>document.getElementById("layer-add-raster").click());
+   const rid=await page.locator("#raster-layer-list").inputValue(),raster=page.locator('#stage image[id="'+rid+'"]'),before=await raster.getAttribute("href");
+   await page.evaluate(()=>document.getElementById("active-layer-isolate").click());await paintStroke();await page.waitForFunction(({rid,before})=>document.querySelector('#stage image[id="'+rid+'"]').getAttribute("href")!==before,{rid,before});
+   assert.ok(await page.locator("#drawing-isolation-banner").isVisible());await page.locator("#drawing-isolation-exit").click();
+  }
   assert.deepEqual(errors,[]);console.log("experience shell "+width+"x"+height+" passed");await context.close();
  }
 }finally{await browser.close();}

@@ -173,3 +173,25 @@ test("whole-silhouette mode keeps multicolored connected art together while sepa
  const recipe=assemblyFromArtwork(whole.proposals.slice(0,1),{width:.4,depth:.1,rounded:true,inflated:true,preserveColor:true});assert.ok(JSON.parse(recipe).parts[0].recipe.parameters.colorField);const {evaluateFramedJSON}=await import("../frames.mjs");const asset=evaluateFramedJSON(recipe).nodes[0].asset;assert.ok(asset.report.valid);assert.equal(asset.report.euler,2);assert.ok(asset.mesh.vertexColors.length);
  assert.throws(()=>rasterVolumeProposals({rgba,w,h},{mode:"unknown"}));
 });
+
+test("source projection preserves detailed opaque texture in multi-part GLB and animated GLB",async()=>{
+ const {rasterVolumeProposals,assemblyFromArtwork,compileAssemblyStudy}=await import("../procedural-assembly.mjs");
+ const {exportGeometryMotion}=await import("../geometry-motion.mjs"),{inflateSync}=await import("node:zlib");
+ const w=100,h=90,rgba=new Uint8Array(w*h*4);
+ for(let y=10;y<72;y++)for(let x=8;x<63;x++)rgba.set(x%7<3?[20,40,200,255]:[220,160,20,255],(y*w+x)*4);
+ for(let y=35;y<58;y++)for(let x=75;x<91;x++)rgba.set([180,110,35,255],(y*w+x)*4);
+ const proposals=rasterVolumeProposals({rgba,w,h},{mode:"alpha"}).proposals;
+ assert.equal(proposals.length,2);assert.ok(proposals[0].projectedField.grid>16);
+ const draft=assemblyFromArtwork(proposals,{width:.4,depth:.08,rounded:true,inflated:true,preserveColor:true});
+ const {glb,asset}=compileAssemblyStudy(draft);assert.ok(asset.mesh.faceTextures.every(Boolean));
+ const motion=exportGeometryMotion(JSON.parse(draft),{duration:1,tracks:[{partId:proposals[1].id,axis:"z",keys:[{time:0,degrees:0},{time:1,degrees:20}]}]});
+ for(const bytes of [glb,motion]){
+  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),len=d.getUint32(12,true),g=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+len)));
+  assert.equal(g.images.length,2);assert.equal(g.textures.length,2);assert.equal(g.materials[1].pbrMetallicRoughness.baseColorTexture.index,1);
+  assert.ok(g.meshes.every(m=>m.primitives[0].attributes.COLOR_0===undefined));
+  for(const [i,image] of g.images.entries()){
+   const v=g.bufferViews[image.bufferView],png=Buffer.from(bytes.slice(28+len+v.byteOffset,28+len+v.byteOffset+v.byteLength));assert.equal(png.toString("hex",0,8),"89504e470d0a1a0a");
+   const n=png.readUInt32BE(16);assert.equal(n,proposals[i].projectedField.grid);const raw=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));assert.equal(raw.length,n*(1+3*n));assert.equal(raw.subarray(1,1+n*3).toString("hex"),proposals[i].projectedField.rgb.slice(0,n*6));
+  }
+ }
+});

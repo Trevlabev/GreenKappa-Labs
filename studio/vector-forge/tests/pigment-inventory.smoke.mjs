@@ -14,9 +14,13 @@ try{
  const before=await at("#stage").innerHTML();
  async function open(){await at('.workspaces button[data-workspace="color"]').click();if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();}
  await open();
+ await at("#pigment-status").filter({hasText:"0 owned of 296"}).waitFor();
+ await at("#pigment-match-custom").click();
+ assert.match(await at("#pigment-matches").innerText(),/Eternal Ink/);
+ await at("#pigment-owned-only").check();
  const inks=[{brand:"Synthetic fixture",name:"Forest",hex:"#557a60",owned:true},{brand:"Synthetic fixture",name:"Ochre",hex:"#d5ad64",owned:true},{brand:"Synthetic fixture",name:"Paper",hex:"#f4e7cb",owned:false}];
  await at("#pigment-import").setInputFiles({name:"synthetic-catalog.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,inks}))});
- await at("#pigment-status").filter({hasText:"2 owned of 3"}).waitFor();
+ await at("#pigment-status").filter({hasText:"2 owned of 299"}).waitFor();
  await at("#pigment-match-artwork").click();
  await at("#pigment-matches").filter({hasText:"Forest"}).waitFor();
  await at("#pigment-artwork-coverage").waitFor({state:"visible"});const coverageText=await at("#pigment-coverage-rows").innerText();assert.match(coverageText,/of visible sample/);assert.match(coverageText,/Owned:/);assert.match(coverageText,/Catalog:/);
@@ -39,7 +43,7 @@ try{
  const id=await at('#stage path[fill="#557a60"]').first().getAttribute("id");
  await at('.workspaces button[data-workspace="studio"]').click();await at('.tabs button[data-tab="geometry"]').click();
  await at("#regions").evaluate((e,id)=>{e.value=id;e.dispatchEvent(new Event("change",{bubbles:true}));},id);
- await open();await at("[data-pigment-match-target]").first().getByRole("button",{name:"Apply Synthetic fixture Ochre reference to selected artwork fill",exact:true}).click();
+ await open();await at("#pigment-custom-hex").fill("#d5ad64");await at("#pigment-match-custom").click();await at('[data-pigment-match-target="#d5ad64"]').getByRole("button",{name:"Apply Synthetic fixture Ochre reference to selected artwork fill",exact:true}).click();
  assert.equal(await at('#stage #'+id).getAttribute("fill"),"#d5ad64");
  await at("#pigment-select").selectOption({label:"Synthetic fixture · Paper"});await at("#pigment-apply-fill").click();
  await at("#pigment-status").filter({hasText:"Choose an owned pigment."}).waitFor();
@@ -51,10 +55,10 @@ try{
  await at("#pigment-mix-b").selectOption({label:"Synthetic fixture · Ochre · owned"});
  await at("#pigment-mix-ratio").fill("50");await at("#pigment-mix-result").filter({hasText:"digital 50:50"}).waitFor();
  const dl=page.waitForEvent("download");await at("#pigment-export").click();const download=await dl;
- const exported=JSON.parse(await readFile(await download.path(),"utf8"));assert.deepEqual(exported,{version:1,inks});
+ const exported=JSON.parse(await readFile(await download.path(),"utf8"));assert.equal(exported.version,1);assert.equal(exported.inks.length,299);assert.deepEqual(exported.inks.filter(x=>x.brand==="Synthetic fixture"),inks);assert.equal(exported.inks.filter(x=>x.brand==="Eternal Ink"&&x.owned).length,0);
  if(process.env.INKLITH_EVIDENCE_DIR)await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/pigment-moth.png"});
  await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await at('#stage path[fill="#557a60"]').first().waitFor({state:"attached"});await open();
- await at("#pigment-status").filter({hasText:"2 owned of 3"}).waitFor();
+ await at("#pigment-status").filter({hasText:"2 owned of 299"}).waitFor();
  await at("#pigment-match-artwork").click();await at("#pigment-matches").filter({hasText:"Forest"}).waitFor();
 
  await at("#pigment-load-eternal").click();await at("#pigment-status").filter({hasText:"Manufacturer reference catalog loaded"}).waitFor();

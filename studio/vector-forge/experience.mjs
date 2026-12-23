@@ -357,42 +357,42 @@ export function installExperience(doc=document){
  const brushCategory=make("select");brushCategory.setAttribute("aria-label","Brush category");
  const brushCards=make("div","experience-brush-cards");brushCards.id="experience-brush-cards";brushCards.setAttribute("aria-label","Installed brush tips");
  const brushPager=make("div","experience-brush-pager"),brushCount=make("output");brushCount.setAttribute("aria-live","polite");
- const pageSize=12;let brushPage=0,brushKey="",favoriteTips=new Set();
+ let brushKey="",favoriteTips=new Set();
  try{const saved=JSON.parse(localStorage.getItem("inklith.brush-favorites.v1")||"[]");if(Array.isArray(saved))favoriteTips=new Set(saved.filter(x=>typeof x==="string"&&x.length<=200).slice(0,1000));}catch{}
- const prevBrush=button("Previous",()=>{brushPage--;renderBrushCards();}),nextBrush=button("Next",()=>{brushPage++;renderBrushCards();});brushPager.append(prevBrush,brushCount,nextBrush);
+ brushPager.append(brushCount);
+ const previewObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.dispatchEvent(new Event("inklith-brush-card-preview",{bubbles:true}));previewObserver.unobserve(e.target);}}):null;
  const coreBrushState=make("p","hint","Loading original Core brush tips…");coreBrushState.id="experience-brush-core-state";coreBrushState.setAttribute("role","status");
  const libraryCount=make("strong","", "Brush library");libraryCount.id="experience-brush-total";
  library.content.append(libraryCount,coreBrushState,brushSearch,brushCategory,brushPager,brushCards,make("p","hint","Standardized native brush samples. Core tips are experimental; MyPaint settings references are not runnable brushes."),make("h3","","Current brush"),brushHost,button("Full brush settings",()=>route("brush")));
  function renderBrushCards(){
-  if(!library.d.open||!body.classList.contains("experience"))return;
+
   const source=$("asset-pen-tip");if(!source)return;
   const records=[...source.options].filter(o=>!o.disabled&&!o.textContent.startsWith("Unavailable asset")).map(o=>({id:o.value,name:o.textContent,category:brushLibraryCategory(o.textContent)}));
-  libraryCount.textContent=records.length+" available brushes";const coreCount=records.filter(r=>r.id.startsWith("core-")).length;coreBrushState.textContent=coreCount===100?"100 original Core tips · experimental alpha-mask presets.":$("brush-core-state")?.textContent||"Loading original Core brush tips…";const categories=["All tips","Favorites","Studio tips","Core tips (experimental)",...new Set(records.map(r=>r.category))],prior=brushCategory.value;
+  libraryCount.textContent=records.length+" available brushes";const badge=library.s.querySelector(".experience-tool-text");if(badge)badge.textContent="Brushes · "+records.length;if(!library.d.open||!body.classList.contains("experience"))return;const coreCount=records.filter(r=>r.id.startsWith("core-")).length;coreBrushState.textContent=coreCount===100?"100 original Core tips · experimental alpha-mask presets.":$("brush-core-state")?.textContent||"Loading original Core brush tips…";const categories=["All tips","Favorites","Studio tips","Core tips (experimental)",...new Set(records.map(r=>r.category))],prior=brushCategory.value;
   const key=categories.join("|");if(key!==brushKey){brushKey=key;brushCategory.replaceChildren(...categories.map(c=>new Option(c,c)));brushCategory.value=categories.includes(prior)?prior:"All tips";}
   const query=brushSearch.value.trim().toLowerCase(),category=brushCategory.value;
   const matches=records.filter(r=>(category==="All tips"||category==="Favorites"&&favoriteTips.has(r.id)||category==="Studio tips"&&!r.id.startsWith("core-")||category==="Core tips (experimental)"&&r.id.startsWith("core-")||category===r.category)&&(!query||(r.name+" "+r.category).toLowerCase().includes(query)));
-  brushPage=Math.max(0,Math.min(brushPage,Math.max(0,Math.ceil(matches.length/pageSize)-1)));
-  brushCards.replaceChildren();const visible=matches.slice(brushPage*pageSize,(brushPage+1)*pageSize);
-  for(const r of visible){
+  previewObserver?.disconnect();brushCards.replaceChildren();const visible=matches;
+  for(const [index,r] of visible.entries()){
    const row=make("div","experience-brush-card"),pick=button("",()=>{source.value=r.id;source.dispatchEvent(new Event("change",{bubbles:true}));syncBrushSelection();},"experience-brush-pick");
    pick.dataset.tipId=r.id;pick.setAttribute("aria-label","Select "+r.name);
    const title=make("strong","",r.name),canvas=make("canvas","experience-brush-stroke");canvas.width=192;canvas.height=48;canvas.dataset.tipId=r.id;canvas.setAttribute("aria-hidden","true");pick.append(title,canvas);
    const star=button("",()=>{if(favoriteTips.has(r.id))favoriteTips.delete(r.id);else favoriteTips.add(r.id);try{localStorage.setItem("inklith.brush-favorites.v1",JSON.stringify([...favoriteTips]));}catch{}if(category==="Favorites")renderBrushCards();else syncFavorite();},"experience-brush-favorite");
    const syncFavorite=()=>{const saved=favoriteTips.has(r.id);star.textContent=saved?"★":"☆";star.setAttribute("aria-pressed",String(saved));star.setAttribute("aria-label",(saved?"Remove favorite ":"Favorite ")+r.name);};syncFavorite();
-   row.append(pick,star);brushCards.append(row);canvas.dispatchEvent(new Event("inklith-brush-card-preview",{bubbles:true}));
+   row.append(pick,star);brushCards.append(row);if(previewObserver&&index>=12&&visible.length>24)previewObserver.observe(canvas);else canvas.dispatchEvent(new Event("inklith-brush-card-preview",{bubbles:true}));
   }
   if(!visible.length)brushCards.append(make("p","hint","No matching brushes."));
-  brushCount.textContent=matches.length?String(brushPage*pageSize+1)+"–"+String(brushPage*pageSize+visible.length)+" of "+matches.length:"0 brushes";prevBrush.disabled=brushPage===0;nextBrush.disabled=(brushPage+1)*pageSize>=matches.length;syncBrushSelection();
+  brushCount.textContent=matches.length+" of "+records.length+" brushes · scroll to browse";syncBrushSelection();
  }
  function syncBrushSelection(){const id=$("asset-pen-tip")?.value;for(const b of brushCards.querySelectorAll(".experience-brush-pick"))b.setAttribute("aria-pressed",String(b.dataset.tipId===id));}
- for(const el of [brushSearch,brushCategory])el.addEventListener(el===brushSearch?"input":"change",()=>{brushPage=0;renderBrushCards();});
+ for(const el of [brushSearch,brushCategory])el.addEventListener(el===brushSearch?"input":"change",()=>{renderBrushCards();});
  $("asset-pen-tip")?.addEventListener("change",syncBrushSelection);
- const brushAssetObserver=new MutationObserver(()=>{brushPage=0;renderBrushCards();});brushAssetObserver.observe($("asset-pen-tip"),{childList:true,subtree:true});
+ const brushAssetObserver=new MutationObserver(()=>{renderBrushCards();});brushAssetObserver.observe($("asset-pen-tip"),{childList:true,subtree:true});
 
  const brushNodes=[$("asset-pen-tip")?.closest("label"),$("asset-pen-grain")?.closest("label"),$("brush-sample")?.closest(".brush-sample-wrap"),$("brush-tip-info")].filter(Boolean).map(node=>({node,marker:doc.createComment("brush library origin")}));
  for(const item of brushNodes)item.node.before(item.marker);
  function syncBrushLibrary(){for(const {node,marker} of brushNodes){if(library.d.open&&body.classList.contains("experience"))brushHost.append(node);else if(marker.nextSibling!==node)marker.after(node);}}
- library.d.addEventListener("toggle",()=>{syncBrushLibrary();if(library.d.open)renderBrushCards();else brushCards.replaceChildren();});
+ library.d.addEventListener("toggle",()=>{syncBrushLibrary();if(library.d.open)renderBrushCards();else {previewObserver?.disconnect();brushCards.replaceChildren();}});
  // Direct illustration tools are a presentation layer over the existing engine commands.
  const artTools=make("div","experience-art-tools");artTools.id="experience-art-tools";artTools.hidden=true;artTools.setAttribute("role","group");artTools.setAttribute("aria-label","Illustrate quick tools");
  const toolIcon=(target,id,label)=>{const svg=$(id)?.querySelector("svg")?.cloneNode(true);if(svg){svg.setAttribute("aria-hidden","true");target.prepend(svg);}target.title=label;target.setAttribute("aria-label",label);};
@@ -444,7 +444,7 @@ export function installExperience(doc=document){
  const layerOptions=make("div","experience-layer-options"),batchToggle=button("Multi-select",()=>{layerBatchMode=!layerBatchMode;syncLayerContext();}),contextClose=button("Close actions",()=>{layerContextOpen=false;syncLayerContext();$("object-list").querySelector('.object-row[aria-pressed="true"]')?.closest(".object-entry")?.querySelector(".object-more")?.focus();});
  batchToggle.id="experience-layer-multi";batchToggle.setAttribute("aria-pressed","false");contextClose.id="experience-layer-context-close";contextClose.hidden=true;
  layerOptions.append(batchToggle,layerPin,contextClose);$("object-list").before(layerOptions);
- const layerPaint=button("Draw on canvas",()=>invoke("active-layer-paint"),"experience-active-layer-paint");layerPaint.id="experience-active-layer-paint";$("object-list").before(layerPaint);
+ const layerPaint=button("Draw on canvas",()=>invoke("active-layer-paint"),"experience-active-layer-paint");layerPaint.id="experience-active-layer-paint";$("object-list").before(layerPaint);const layerIsolate=button("Isolate active layer",()=>invoke("active-layer-isolate"),"experience-active-layer-paint");layerIsolate.id="experience-active-layer-isolate";$("object-list").before(layerIsolate);
  const createLayer=make("details","experience-layer-create ice-stack-only"),createSummary=make("summary","","＋ Add layer"),createActions=make("div","experience-layer-create-actions");
  createSummary.id="experience-layer-create";createLayer.append(createSummary,createActions);
  for(const [name,id] of [["Vector layer","drawing-layer-new"],["Raster layer","layer-add-raster"],["Vector shape","layer-add-vector"]])createActions.append(button(name,()=>{createLayer.open=false;invoke(id);}));
@@ -455,7 +455,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience"),stack=layerView==="layers";
   layerPanel.classList.toggle("ice-context-open",enabled&&layerContextOpen);
   layerPanel.classList.toggle("ice-batch-mode",enabled&&layerBatchMode);
-  layerOptions.hidden=!enabled||!stack;layerPaint.hidden=!enabled||!stack;const paint=$("active-layer-paint");if(paint){layerPaint.textContent=paint.textContent;layerPaint.disabled=paint.disabled;}contextClose.hidden=!layerContextOpen;
+  layerOptions.hidden=!enabled||!stack;layerPaint.hidden=!enabled||!stack;const paint=$("active-layer-paint");if(paint){layerPaint.textContent=paint.textContent;layerPaint.disabled=paint.disabled;}layerIsolate.hidden=!enabled||!stack;const isolate=$("active-layer-isolate");if(isolate){layerIsolate.textContent=isolate.textContent;layerIsolate.disabled=isolate.disabled;layerIsolate.setAttribute("aria-pressed",isolate.getAttribute("aria-pressed")||"false");}contextClose.hidden=!layerContextOpen;
   batchToggle.setAttribute("aria-pressed",String(layerBatchMode));
   for(const row of $("object-list").querySelectorAll(".object-entry")){const active=row.querySelector('.object-row[aria-pressed="true"]');row.querySelector(".object-more")?.setAttribute("aria-expanded",String(!!active&&layerContextOpen));}
  }

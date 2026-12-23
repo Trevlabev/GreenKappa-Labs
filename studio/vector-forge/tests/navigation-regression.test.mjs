@@ -27,6 +27,6 @@ test("exercise actual setPanel and workspaceChrome through every ordered panel t
  for(const panel of panels){select("layers");navigation.preparePick();const before=navigation.pickCancels();select(panel);assert.equal(navigation.picking(),false,"cancel picker on "+panel);assert.equal(navigation.pickCancels(),before+1);assert.deepEqual(navigation.whole(),routeFor(panel)==="studio"?["test-layer"]:null,"whole-layer scope on "+panel);}
 
  // Exercise the newly introduced isolation lifecycle through every real route.
- for(const panel of panels){select("layers");navigation.isolate();const before=navigation.exits();select(panel);const stays=panel==="layers"&&routeFor(panel)==="studio";assert.equal(navigation.isolated(),stays,"Isolation on route to "+panel);assert.equal(navigation.exits(),before+(stays?0:1));}
+ for(const panel of panels){select("layers");navigation.isolate();const before=navigation.exits();select(panel);const stays=["layers","brush"].includes(panel)&&routeFor(panel)==="studio";assert.equal(navigation.isolated(),stays,"Isolation on route to "+panel);assert.equal(navigation.exits(),before+(stays?0:1));}
 
 });

@@ -21,9 +21,9 @@ export function geometryMotionPose(rest,animation,time){
  return poseAssembly(rest,rotations);
 }
 export function geometryMotionPreview(asset,{highlight=null}={}){
- const positions=[],faces=[],faceMaterials=[],faceSmooth=[],vertexColors=[];
- for(const part of asset.nodes){const off=positions.length,tint=c=>!highlight?c:part.id===highlight?c.map((v,i)=>i<3?v*.38+[1,.66,.18][i]*.62:v):c.map((v,i)=>i<3?v*.31:v);for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(tint(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3)));}for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(tint(geometryFaceColor(part.asset,f)));faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
- return {mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors},recipe:{id:asset.id,family:"linked-assembly"},report:{partCount:asset.nodes.length,vertexCount:positions.length,faceCount:faces.length}};
+ const positions=[],faces=[],faceMaterials=[],faceSmooth=[],vertexColors=[],vertexUVs=[],faceTextures=[];
+ for(const part of asset.nodes){const off=positions.length,tint=c=>!highlight?c:part.id===highlight?c.map((v,i)=>i<3?v*.38+[1,.66,.18][i]*.62:v):c.map((v,i)=>i<3?v*.31:v);for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(tint(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3)));vertexUVs.push(part.asset.mesh.vertexUVs?.[k]??[0,0]);}for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+off));faceMaterials.push(tint(geometryFaceColor(part.asset,f)));faceTextures.push(highlight?null:part.asset.recipe.parameters?.projectedField??null);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}}
+ return {mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors,vertexUVs,faceTextures,artworkCamera:asset.nodes.some(n=>n.asset.recipe.parameters?.projectedField)},recipe:{id:asset.id,family:"linked-assembly"},report:{partCount:asset.nodes.length,vertexCount:positions.length,faceCount:faces.length}};
 }
 export function geometryMotionEnvelope(recipe,animation){validateGeometryMotion(recipe,animation);return {format:"inklith.geometry-motion",version:1,id:recipe.id+"-motion",recipe,animation};}
 export function exportGeometryMotion(recipe,animation){
