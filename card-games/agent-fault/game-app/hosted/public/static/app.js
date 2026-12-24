@@ -249,17 +249,22 @@ function bind(){document.querySelectorAll('[data-review-countdown]').forEach(el=
  if(a==='copylink'){await navigator.clipboard.writeText(`${location.origin}/play/${S.code}`);toast('Join link copied');return}
  if(a==='set_npcs')return action('set_npcs',{count:Number($('npc-count')?.value)});
   if(a==='host_play'){
+    if(S.joiningHost || savedRole('player',S.code))return;
+    const code=S.code;
     const name=$('host-nickname')?.value.trim();
     if(!name||name.length<2||name.length>24){toast('Enter a nickname (2–24 characters)');return;}
+    S.joiningHost=true;
     const privateTab=window.open('about:blank','_blank');
     try{
       const joined=await req(`/api/rooms/${S.code}/join`,'POST',{name},false);
-      store('player',S.code,joined.token);
+      store('player',code,joined.token);
+      if(S.code!==code||S.role!=='host'){privateTab?.close();return}
+      S.lastVer=-1;render();
       const url=`/play/${S.code}`;
       if(privateTab){privateTab.opener=null;privateTab.location.replace(url);}
       else toast('Popup blocked. Use OPEN MY PRIVATE CONTROLS on the host screen.');
       if(socket.connected)await poll();else poller.refresh();
-    }catch(e){privateTab?.close();friendlyError(e);}
+    }catch(e){privateTab?.close();friendlyError(e);}finally{S.joiningHost=false;}
     return;
   }
   if(a==='check_ai'){try{const r=await req(`/api/rooms/${S.code}/check-ai`,'POST');toast('API CHECK PASSED: '+r.model+' (no generation charge)')}catch(e){friendlyError(e)}return}

@@ -141,3 +141,9 @@ body:has(.modal) .af-audio-dock{visibility:hidden}
 @media(max-width:700px){.af-invite-grid{grid-template-columns:minmax(0,1fr) 85px;gap:8px}.af-invite-grid .qr{max-width:85px}.af-invite-grid .roomcode,.af-invite-grid .room-code{font-size:clamp(1.8rem,8vw,2.5rem)}}
 
 .af-printed-fault .split{grid-template-columns:1fr}
+.af-broadcast{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px auto;width:min(1420px,calc(100% - 32px));color:#fff5de}
+.af-broadcast button{padding:10px 14px;min-height:44px;border:2px solid #80efd4;color:#80efd4;background:#151632;border-radius:12px;font:bold 16px system-ui;cursor:pointer}
+.af-broadcast button:first-child{background:#80efd4;color:#151632}
+.af-broadcast button:disabled{display:none}
+.af-broadcast button:focus-visible,.af-card-choice:focus-visible{outline:3px solid #ffc358;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){.af-card-choice{transition:transform .18s ease,box-shadow .18s ease}.af-hand .af-card-choice.selected{transform:translateY(-5px) rotate(-1deg);box-shadow:0 6px 0 #80efd4}}

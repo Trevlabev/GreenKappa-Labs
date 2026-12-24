@@ -119,20 +119,24 @@ function cascadeLobbyHost(s){
  </div>`;
 }
 function cascadeHostJoin(){
+ if(S.joiningHost)return;
  const code=S.code;
  const name=document.getElementById('host-nickname')?.value?.trim()||'';
  if(name.length<2||name.length>24){notify('ENTER A NICKNAME OF 2–24 CHARACTERS');return;}
  if(localStorage.getItem(`cascade:player:${code}`)){notify('YOU ALREADY JOINED. OPEN YOUR PRIVATE CONTROLS.');return;}
  // Open synchronously from the click, then navigate after the secure join returns.
+ S.joiningHost=true;
  const tab=window.open('about:blank','_blank');
  const prefix=location.pathname.startsWith('/cascade/')?'/cascade/':'/';
  return request(`/api/rooms/${code}/join`,'POST',{name},false).then(joined=>{
    localStorage.setItem(`cascade:player:${code}`,joined.token);
+   if(S.code!==code||S.role!=='host'){tab?.close();return}
+   render();
    if(tab){tab.opener=null;tab.location.replace(prefix+'play/'+code);}
    else notify('POPUP BLOCKED. OPEN PRIVATE CONTROLS FROM THIS HOST PAGE.');
    S.version=-1;
    void poll().catch(error=>notify(error.message));
- }).catch(error=>{tab?.close();notify(error.message);});
+ }).catch(error=>{tab?.close();notify(error.message);}).finally(()=>{S.joiningHost=false});
 }
 function lobby(s){return s.me.role==='host'?cascadeLobbyHost(s):
 `${heading('YOUR CONTROLLER','YOU ARE CONNECTED',s.play_mode==='physical'?'Draw and hold your printed Interference cards at the table.':'Your four-card private hand will be dealt when the host starts.')}<div class="panel centered-screen center"><h2>${esc(s.me.name)}</h2><div class="room-code">${esc(s.code)}</div><p>${s.player_count}/8 players joined. Stay on this page.</p>${roster(s)}<div class="deckstage">${deckStack('interference',36)}</div></div>`}

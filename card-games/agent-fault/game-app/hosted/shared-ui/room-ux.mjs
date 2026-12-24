@@ -104,13 +104,14 @@ let chamberEdition='',chamberPhase='',chamberProgress=0,chamberKey='',chamberFra
 export function updateChamber(edition,state,solo=false){
  const section=document.getElementById('af-chamber');
  if(!section||!section.querySelector?.('[data-chamber-name]'))return;
+ try{directShow(section,edition,state,solo)}catch(error){console.warn("TV display unavailable",error.name)}
  const eligible=state?.me?.role==='host'||solo;
  if(!eligible){section.hidden=true;if(chamberFrame){chamberFrame.remove();chamberFrame=null;}chamberKey='';return;}
  section.hidden=false;
  const nextKey=edition+':'+state.code;
  const desktopHost=state.me.role==='host'&&matchMedia('(min-width: 900px) and (min-height: 650px)').matches;
  if(nextKey!==chamberKey){chamberKey=nextKey;section.open=desktopHost&&state.phase!=='lobby';}
- else if(chamberPhase==='lobby'&&state.phase!=='lobby'&&desktopHost)section.open=true;
+ else if(chamberPhase==='lobby'&&state.phase!=='lobby'&&desktopHost&&!tv)section.open=true;
  chamberEdition=edition;chamberPhase=state.phase;chamberProgress=Math.min(8,Math.max(0,Number(state.current_index)||0));
  section.querySelector('[data-chamber-name]').textContent=edition==='classic'?'Testing Chamber':'Containment Chamber';
  section.dataset.phase=state.phase;section.querySelector('[data-chamber-phase]').textContent=state.phase.replaceAll('_',' ');
@@ -124,4 +125,116 @@ export function updateChamber(edition,state,solo=false){
  };
  section.ontoggle=toggle;toggle();
  if(!section.dataset.listening){section.dataset.listening='true';window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===chamberFrame?.contentWindow&&e.data?.type==='af-chamber-ready')send()});}
+}
+// Public display only. Never forward a room snapshot to the second window.
+const cues={
+ lobby:['Take your seats','Join on a private device. Keep this screen in sight.'],
+ setup:['Give the AI a job','Judge, choose a personality and keep your Fault secret.'],
+ submit:['Ruin the assignment','Pick one Interference. Keep it face down.'],
+ generate:['What could go wrong?','Waiting for the answers.'],
+ spotlight:['Pick the funniest','Judge, choose an answer on your screen.'],
+ adjudicate:['Did it break?','Judge, check the Breakpoints first.'],
+ review:['Does the table agree?','Vote on your own screen.'],
+ baseline:['Before the sabotage','One answer starts the conversation.'],
+ lock_cards:['Choose your sabotage','Lock in one card. Everyone inherits the mess.'],
+ cascade:['The plot thickens','Same conversation. New consequences.'],
+ handoff:['Pass it on','The next writer adds a Handoff of 2–25 words.'],
+ judging:['Who did it best?','Judge, pick a reply for Spotlight.'],
+ challenge:['Last objections','Check the proposed awards on your device.'],
+ vote:['Settle it','Vote on the proposed bonus.'],
+ results:['Points are in','Check the scores before the next round.'],
+ finished:['Final scores','']
+};
+export function publicShow(edition,s){
+ if(s?.me?.role!=='host'||!Object.hasOwn(cues,s.phase))return null;
+ const cas=edition==='cascade', end=['results','finished'].includes(s.phase);
+ const [title,hint]=cues[s.phase],physical=s.play_mode==='physical';
+ const rows=[];
+ if(cas && !['lobby','setup','baseline'].includes(s.phase)){
+  for(const m of s.timeline||[]){
+   if(m.kind==='agent'||m.kind==='handoff')rows.push([m.kind==='agent'?'AI reply':'Handoff',m.text]);
+   if(m.kind==='card')rows.push(['Interference',m.card?.title]);
+   if(m.kind==='skip')rows.push(['Turn skipped','']);
+  }
+ }else if(!cas&&['spotlight','adjudicate','review','results','finished'].includes(s.phase)){
+  for(const c of s.candidates||[])rows.push(['Answer '+c.label,c.valid?c.response:'Skipped']);
+ }
+ const scores=s.players.map(p=>[p.name,p.score]).sort((a,b)=>b[1]-a[1]);
+ const snap=end?s.last_round:null;
+ const star=cas?snap?.awards?.spotlight?.player:snap?.owners?.[snap?.spotlight];
+ const bonus=cas?snap?.awards?.bonus?.player:snap?.owners?.[snap?.bonus];
+ const progress=cas?s.current_index:0;
+ const count=['submit','lock_cards'].includes(s.phase)?(cas?s.locked_count:s.submitted)+' / '+(cas?s.expected_count:s.expected)+' locked':'';
+ const winner=s.phase==='finished'?scores.filter(v=>v[1]===scores[0][1]).map(v=>v[0]).join(' & '):'';
+ const highlight=!star?-1:cas?s.timeline.findIndex(m=>m.kind==='agent'&&m.id===snap.spotlight):s.candidates.findIndex(c=>c.label===snap.spotlight);
+ return {highlight,edition,phase:s.phase,round:s.round,physical,progress,title:winner?'Top score · '+winner:title,
+ hint:star?'Spotlight +1 · '+star+(bonus?'    /    Bonus +1 · '+bonus:''):s.phase==='setup'&&physical&&!s.scenario?'Host, enter the Scenario number.':hint,
+ scene:s.scenario?.title,job:s.scenario?.public_assignment,card:/^AF-SCN-\d{3}$/.test(s.scenario?.id)?s.scenario.id:null,
+ rows,scores,count,join:s.phase==='lobby'?s.code:''};
+}
+let tv,model,identity,active=-1,previous='',controls;
+function stop(){
+ if(tv&&!tv.closed)tv.close();
+ tv=null;model=null;previous='';active=-1;
+ controls?.remove();controls=null;
+}
+function move(step){
+ if(!model)return;
+ active=Math.max(0,Math.min(model.rows.length-1,active+step));paint();
+}
+function paint(){
+ if(!tv||tv.closed||!model)return;
+ const d=tv.document,get=id=>d.getElementById(id),m=model;
+ const write=(id,value)=>{get(id).textContent=value||''};
+ d.body.className=m.edition;
+ write('edition',m.edition==='classic'?'Testing Chamber':'Containment Chamber');
+ write('round',(m.physical?'Printed deck':'Digital deck')+'   /   '+(m.round?'Round '+m.round:'Lobby'));
+ write('title',m.title);write('job',m.job||(m.join?(m.physical?'Split the three decks. Keep your hand and the Judge’s Fault private. Enter only the numbers when asked.':'Keep your cards on your phone. Watch this screen for the answers.') : ''));write('scene',m.scene||'DRIVE THE AI INSANE.');
+ write('hint',m.hint);write('count',m.join||m.count);
+ const card=get('card');card.hidden=!m.card||!!m.rows.length;
+ if(!card.hidden)card.src='/static/assets/fronts/'+m.card+'.webp';
+ const row=m.rows[active];
+ write('cue',row?row[0]+'   ·   '+(active+1)+' / '+m.rows.length:'');
+ write('answer',row?.[1]);write('previous',active>0?m.rows[active-1].join('   /   '):'');
+ get('previous').hidden=m.edition!=='cascade'||active<1;
+ get('copy').scrollTop=0;
+ get('board').replaceChildren(...m.scores.map(([name,n])=>{
+  const p=d.createElement('span'),b=d.createElement('b');p.textContent=name+' ';b.textContent=n;p.append(b);return p;
+ }));
+ const frame=get('stage');
+ frame.dataset.performance=JSON.stringify([m.edition,m.phase,m.edition==='classic'?Math.max(0,active):m.progress||0]);
+ for(const b of controls.querySelectorAll('[data-step]'))b.disabled=!row||(b.dataset.step==='1'?active===m.rows.length-1:active<=0);
+ if(!tv.matchMedia('(prefers-reduced-motion: reduce)').matches)get('answer').animate?.([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:300});
+}
+function openTV(){
+ if(tv&&!tv.closed){tv.focus();return}
+ tv=window.open('about:blank','_blank','popup,width=1280,height=720');
+ if(!tv){controls.querySelector('small').textContent='Allow a pop-up for the TV, or keep playing here.';return}
+ tv.opener=null;
+ document.getElementById('af-chamber').open=false;
+ const d=tv.document;d.title='AGENT/FAULT • Table display';d.documentElement.lang='en';
+ const style=d.createElement('link');style.rel='stylesheet';style.href='/shared-media/broadcast.css';d.head.append(style);
+ d.body.innerHTML='<header><strong>AGENT<span>/</span>FAULT</strong><span id="edition"></span><span id="round"></span></header><main><section><iframe id="stage" title="Game show performance" referrerpolicy="no-referrer"></iframe><h1 id="title"></h1><div id="count"></div><div id="hint"></div></section><article id="copy" tabindex="0" aria-live="polite"><img id="card" alt=""><h2 id="scene"></h2><div id="job"></div><aside id="previous"></aside><h3 id="cue"></h3><div id="answer"></div></article></main><footer id="board"></footer>';
+ const stage=d.getElementById('stage');stage.onload=paint;stage.src='/shared-media/chamber/index.html';
+ tv.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+ tv.onpagehide=()=>{tv=null};paint();
+}
+export function directShow(section,edition,state,solo){
+ const next=solo?null:publicShow(edition,state);
+ const key=edition+':'+state?.code;
+ if(!next||key!==identity){stop();identity=key}
+ if(!next)return;
+ if(!controls){
+  controls=document.createElement('div');controls.className='af-broadcast';
+  controls.innerHTML='<button type="button">Open TV display ↗</button><button type="button" data-step="-1">← Previous</button><button type="button" data-step="1">Next reveal →</button><small>Share only the TV window. Keep host controls here.</small>';
+  section.before(controls);controls.firstElementChild.onclick=openTV;
+  for(const b of controls.querySelectorAll('[data-step]'))b.onclick=()=>move(Number(b.dataset.step));
+  window.addEventListener('pagehide',stop,{once:true});
+ }
+ const signature=JSON.stringify(next);if(signature===previous)return;
+ previous=signature;
+ if(next.round!==model?.round||next.phase!==model?.phase||next.rows.length!==model?.rows.length)
+  active=next.highlight>=0?next.highlight:next.edition==='cascade'?next.rows.length-1:0;
+ model=next;
+ try{paint()}catch{stop()}
 }
