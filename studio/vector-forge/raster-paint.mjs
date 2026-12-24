@@ -135,6 +135,16 @@ export function mirroredRasterDabs(d,width,height,mode="off"){
  return out;
 }
 
+// Color selection uses the same alpha-aware visible-pigment comparison as
+// fill, but can select disconnected matching pigment on the active layer.
+// The destination is the existing transient selection mask, not image data.
+export function selectMatchingRasterColor(data,width,height,seed,tolerance,dest,{stride=width,x=0,y=0,operation="replace"}={}){
+ if(!(data instanceof Uint8ClampedArray)||![width,height,stride,x,y].every(Number.isInteger)||width<1||height<1||stride<width+x||x<0||y<0||!(dest instanceof Uint8Array)||dest.length%stride!==0||y+height>dest.length/stride||dest.length>PRINT_RASTER_PIXELS||data.length!==width*height*4||!Array.isArray(seed)||seed.length!==4||seed.some(v=>!Number.isInteger(v)||v<0||v>255)||seed[3]===0||!Number.isFinite(tolerance)||tolerance<0||tolerance>100||!["replace","add","subtract"].includes(operation))throw Error("Invalid visible pigment selection");
+ const a=seed[3],target=seed.slice(0,3).map(v=>v*a/255),limit=tolerance*2.55;let matched=0;
+ for(let row=0;row<height;row++)for(let col=0;col<width;col++){const i=(row*width+col)*4,q=data[i+3];if(!q||Math.abs(q-a)>limit||!target.every((v,j)=>Math.abs(data[i+j]*q/255-v)<=limit))continue;dest[(row+y)*stride+col+x]=operation==="subtract"?0:255;matched++;}
+ return matched;
+}
+
 // Editable selection coverage is a bounded, transient layer-local mask. The
 // image and its alpha stay untouched until a normal brush/fill commit.
 export function buildRasterSelection(w,h,kind,points,makeCanvas,prior=null,operation="replace"){

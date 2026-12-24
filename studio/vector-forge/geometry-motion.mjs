@@ -4,12 +4,18 @@ import {geometryFaceColor} from "./procedural-geometry-core.mjs";
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
 import {poseAssembly,pivotTowardParentMesh} from "./pivot-pose.mjs";
 const check=(v,m)=>{if(!v)throw RangeError(m);};
+export const GEOMETRY_TIMING=Object.freeze(["linear","smooth","accelerate","decelerate"]);
+export function geometryTimingFraction(mode="linear",fraction){
+ const x=Math.max(0,Math.min(1,fraction));check(Number.isFinite(fraction)&&GEOMETRY_TIMING.includes(mode),"Invalid timing curve.");
+ return mode==="smooth"?x*x*(3-2*x):mode==="accelerate"?x*x:mode==="decelerate"?1-(1-x)*(1-x):x;
+}
 export function validateGeometryMotion(recipe,animation){
  const rest=evaluateFramedJSON(JSON.stringify(recipe));check(rest.vertices<=12000&&rest.faces<=24000,"Assembly exceeds animation preview budget.");
  const duration=animation?.duration,tracks=animation?.tracks,ids=new Set(rest.nodes.map(n=>n.id)),seen=new Set();
  check(Number.isFinite(duration)&&duration>=.25&&duration<=12&&Array.isArray(tracks)&&tracks.length>0&&tracks.length<=12,"Choose 1–12 tracks and a duration of .25–12 seconds.");
  for(const t of tracks){
   check(ids.has(t?.partId)&&!seen.has(t.partId)&&["x","y","z"].includes(t.axis)&&Array.isArray(t.keys)&&t.keys.length>=2&&t.keys.length<=16,"Invalid track identity, axis or key count.");seen.add(t.partId);
+  check(t.interpolation===undefined||GEOMETRY_TIMING.includes(t.interpolation),"Unsupported animation timing curve.");
   check(t.keys[0].time===0&&t.keys.at(-1).time===duration,"Keys must start at zero and finish at the clip duration.");
   for(let i=0;i<t.keys.length;i++){const k=t.keys[i];check(Number.isFinite(k.time)&&k.time>=0&&k.time<=duration&&(!i||k.time>t.keys[i-1].time)&&Number.isFinite(k.degrees)&&Math.abs(k.degrees)<=180,"Invalid animation key.");}
  }
@@ -17,7 +23,7 @@ export function validateGeometryMotion(recipe,animation){
 }
 export function geometryMotionPose(rest,animation,time){
  const rotations=new Map();
- for(const track of animation.tracks){const keys=track.keys,t=Math.max(0,Math.min(animation.duration,time));let i=keys.findIndex(k=>k.time>=t);if(i<1)i=1;const a=keys[i-1],b=keys[i],f=(t-a.time)/(b.time-a.time),deg=a.degrees+(b.degrees-a.degrees)*f,angle=deg*Math.PI/360,q=[0,0,0,Math.cos(angle)];q[["x","y","z"].indexOf(track.axis)]=Math.sin(angle);rotations.set(track.partId,q);}
+ for(const track of animation.tracks){const keys=track.keys,t=Math.max(0,Math.min(animation.duration,time));let i=keys.findIndex(k=>k.time>=t);if(i<1)i=1;const a=keys[i-1],b=keys[i],f=geometryTimingFraction(track.interpolation,(t-a.time)/(b.time-a.time)),deg=a.degrees+(b.degrees-a.degrees)*f,angle=deg*Math.PI/360,q=[0,0,0,Math.cos(angle)];q[["x","y","z"].indexOf(track.axis)]=Math.sin(angle);rotations.set(track.partId,q);}
  return poseAssembly(rest,rotations);
 }
 export function geometryMotionPreview(asset,{highlight=null}={}){
@@ -28,7 +34,11 @@ export function geometryMotionPreview(asset,{highlight=null}={}){
 export function geometryMotionEnvelope(recipe,animation){validateGeometryMotion(recipe,animation);return {format:"inklith.geometry-motion",version:1,id:recipe.id+"-motion",recipe,animation};}
 export function exportGeometryMotion(recipe,animation){
  const {rest}=validateGeometryMotion(recipe,animation),base=exportAssembly(rest),dv=new DataView(base.buffer,base.byteOffset,base.byteLength),jsonLength=dv.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(base.subarray(20,20+jsonLength))),original=base.subarray(28+jsonLength);
- const count=Math.ceil(animation.duration*24)+1,times=Array.from({length:count},(_,i)=>animation.duration*i/(count-1)),append=[original];let offset=original.length;
+ const count=Math.ceil(animation.duration*24)+1,grid=Array.from({length:count},(_,i)=>animation.duration*i/(count-1));
+ // Curved timing is sampled from precisely the same evaluator as preview.
+ // Include exact authored boundaries, even for off-grid key times, while
+ // retaining previous linear-only exports byte-for-byte.
+ const times=animation.tracks.some(t=>t.interpolation&&t.interpolation!=="linear")?[...new Set([...grid,...animation.tracks.flatMap(t=>t.keys.map(k=>k.time))])].sort((a,b)=>a-b).filter((t,i,all)=>i===0||Math.fround(t)>Math.fround(all[i-1])):grid,append=[original];let offset=original.length;
  function accessor(values,type,components,range=false){const array=new Float32Array(values),bytes=new Uint8Array(array.length*4),d=new DataView(bytes.buffer);for(let i=0;i<array.length;i++)d.setFloat32(i*4,array[i],true);const bv=json.bufferViews.push({buffer:0,byteOffset:offset,byteLength:bytes.length})-1;offset+=bytes.length;append.push(bytes);return json.accessors.push({bufferView:bv,componentType:5126,count:array.length/components,type,...(range?{min:[array[0]],max:[array.at(-1)]}:{})})-1;}
  const time=accessor(times,"SCALAR",1,true),poses=times.map(t=>geometryMotionPose(rest,animation,t)),samplers=[],channels=[];
  for(const track of animation.tracks){const node=rest.nodes.findIndex(n=>n.id===track.partId),rotations=[],translations=[];let prior=null;
@@ -41,6 +51,27 @@ export function exportGeometryMotion(recipe,animation){
 
 // Project study editing uses the same validated recipe/track contract as the
 // Illustration preview, Motion renderer and native GLB exporter.
+// A reusable, artist-targeted cascade of exact existing rigid-joint tracks.
+// Input order explicitly controls overlap; no inferred skeleton, pivot rewrite,
+// destructive overwrite, geometry mutation or implicit motion parent.
+export function staggeredGeometryGesture(recipe,animation,{partIds,axis="z",amplitude=24,overlap=.22,style="organic",replace=false}={}){
+ const rest=evaluateFramedJSON(JSON.stringify(recipe)),ids=new Set(rest.nodes.map(n=>n.id));
+ check(Array.isArray(partIds)&&partIds.length>=2&&partIds.length<=12&&new Set(partIds).size===partIds.length&&partIds.every(id=>ids.has(id)),"Choose 2–12 distinct existing parts in gesture order.");
+ check(["x","y","z"].includes(axis)&&["organic","mechanical"].includes(style)&&Number.isFinite(amplitude)&&Math.abs(amplitude)>=5&&Math.abs(amplitude)<=75&&Number.isFinite(overlap)&&overlap>=0&&overlap<=.5,"Choose a supported gesture axis, style, range and stagger.");
+ check(Number.isFinite(animation?.duration)&&animation.duration>=.25&&animation.duration<=12&&Array.isArray(animation.tracks),"Invalid clip.");
+ // Only neutral placeholder tracks may be replaced without explicit approval.
+ const animated=animation.tracks.filter(t=>partIds.includes(t.partId)&&t.keys.some(k=>k.degrees!==0));
+ check(replace===true||animated.length===0,"Selected parts already contain motion. Confirm replacing those tracks, or choose unanimated parts.");
+ const duration=animation.duration,tracks=animation.tracks.filter(t=>!partIds.includes(t.partId)).map(t=>structuredClone(t));
+ check(tracks.length+partIds.length<=12,"Gesture exceeds the 12-track animation budget.");
+ for(const [i,partId] of partIds.entries()){
+  const delay=overlap*i/(partIds.length-1),span=1-delay,phase=f=>Number(((delay+span*f)*duration).toFixed(7)),curve=style==="organic"?[[.15,-.13],[.43,1],[.68,.3],[.83,-.19]]:[[.16,0],[.36,1],[.70,1],[.87,0]];
+  const keys=[{time:0,degrees:0}];if(delay>0)keys.push({time:phase(0),degrees:0});
+  for(const [f,m] of curve)keys.push({time:phase(f),degrees:Number((amplitude*m).toFixed(5))});keys.push({time:duration,degrees:0});
+  tracks.push({partId,axis,interpolation:"smooth",keys});
+ }
+ return geometryMotionEnvelope(structuredClone(recipe),{duration,tracks});
+}
 export function openGeometryMotionDraft(data){
  if(data?.format==="inklith.geometry-motion"&&data.version===1){
   return geometryMotionEnvelope(structuredClone(data.recipe),structuredClone(data.animation));
@@ -51,14 +82,14 @@ export function openGeometryMotionDraft(data){
  check(root,"Linked assembly has no root.");
  return geometryMotionEnvelope(recipe,{duration:2,tracks:[{partId:root.id,axis:"z",keys:[{time:0,degrees:0},{time:2,degrees:0}]}]});
 }
-export function reviseGeometryMotion(data,{duration=data.animation.duration,track=null,remove=null,rename=null}={}){
+export function reviseGeometryMotion(data,{duration=data.animation.duration,track=null,remove=null,rename=null,gesture=null}={}){
  const source=openGeometryMotionDraft(data),old=source.animation;
  if(rename){const part=source.recipe.parts.find(p=>p.id===rename.partId);check(part,"Choose an existing part.");check(typeof rename.label==="string"&&rename.label.trim().length>0&&rename.label.length<=100&&!/[\x00-\x1f\x7f]/.test(rename.label),"Enter a valid part label of 1–100 characters.");part.label=rename.label.trim();}
  check(Number.isFinite(duration)&&duration>=.25&&duration<=12,"Choose a duration of .25–12 seconds.");
  let tracks=old.tracks.map(t=>({...t,keys:t.keys.map((k,i)=>({...k,time:i===0?0:i===t.keys.length-1?duration:k.time/old.duration*duration}))}));
  if(remove!==null){check(tracks.some(t=>t.partId===remove),"Choose an existing track.");tracks=tracks.filter(t=>t.partId!==remove);}
  if(track){const copy=structuredClone(track),index=tracks.findIndex(t=>t.partId===copy.partId);if(index<0)tracks.push(copy);else tracks[index]=copy;}
- return geometryMotionEnvelope(source.recipe,{duration,tracks});
+ return gesture?staggeredGeometryGesture(source.recipe,{duration,tracks},gesture):geometryMotionEnvelope(source.recipe,{duration,tracks});
 }
 
 

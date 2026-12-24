@@ -202,8 +202,13 @@ export function regionMaskTopology(mask){
 // Separate front/back at the rim, rounded local thickness inward, closed walls
 // around every exterior and interior boundary. No cap ever spans a cutout.
 function inflatedMaskProfile(raw,mask,depth,subdivisions,signal){
- check((fields(mask,["w","h","bits"])||fields(mask,["w","h","bits","guides"])||(fields(mask,["w","h","bits","guides","kind"])&&mask.kind==="solid"))&&int(mask.w,1,32)&&int(mask.h,1,32),"Invalid perforated recipe mask");const profile=normalizeProfile(raw,{signal}),topology=regionMaskTopology(mask);check(topology.components===1&&(mask.kind==="solid"?topology.holes===0:topology.holes>0)&&!topology.ambiguous,"Unsupported perforated mask topology");
+ check((fields(mask,["w","h","bits"])||fields(mask,["w","h","bits","guides"])||(fields(mask,["w","h","bits","guides","kind"])&&mask.kind==="solid"))&&int(mask.w,1,64)&&int(mask.h,1,64),"Invalid perforated recipe mask");const profile=normalizeProfile(raw,{signal}),topology=regionMaskTopology(mask);check(topology.components===1&&(mask.kind==="solid"?topology.holes===0:topology.holes>0)&&!topology.ambiguous,"Unsupported perforated mask topology");
  const factor=subdivisions===3?2:1,w=mask.w*factor,h=mask.h*factor,at=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&mask.bits[Math.floor(y/factor)*mask.w+Math.floor(x/factor)]==="1";
+ // Preflight actual occupied-cell and boundary topology before expensive
+ // distance fields. This permits sparse fine structural contours without
+ // raising the existing vertex or triangle limits.
+ const occupied=mask.bits.split("1").length-1;if(occupied*factor*factor*4>MAX_FACES)throw Error("Perforated mesh budget");
+ if(mask.w>32||mask.h>32){let faces=0;const corners=new Set();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(at(x,y)){faces+=4+2*([at(x,y-1),at(x+1,y),at(x,y+1),at(x-1,y)].filter(v=>!v).length);for(const [u,v] of [[x,y],[x+1,y],[x+1,y+1],[x,y+1]])corners.add(v*(w+1)+u);}check(corners.size*2<=MAX_VERTICES&&faces<=MAX_FACES,"Fine perforated mesh budget");}
  const min=[0,1].map(k=>Math.min(...profile.map(p=>p[k]))),max=[0,1].map(k=>Math.max(...profile.map(p=>p[k]))),sx=(max[0]-min[0])/w,sz=(max[1]-min[1])/h;
  const boundary=[],cells=[],rawCorner=(x,y)=>[min[0]+x*sx,min[1]+y*sz],key=(x,y)=>y*(w+1)+x,neighbors=new Map(),smoothed=new Map();
  const corner=(x,y)=>smoothed.get(key(x,y))||rawCorner(x,y);

@@ -195,3 +195,29 @@ test("source projection preserves detailed opaque texture in multi-part GLB and 
   }
  }
 });
+
+test("artist-selected structural branches retain every authored member exactly once at either level",async()=>{
+ const {authoredStructuralBranches}=await import("../procedural-assembly.mjs");
+ const groups=[{id:"shell",members:[],parentId:null},{id:"root",members:["r"],parentId:"shell"},{id:"arm",members:["a"],parentId:"root"},{id:"joint",members:["j"],parentId:"arm"},{id:"detail",members:["d"],parentId:"joint"},{id:"other",members:["o"],parentId:"shell"}];
+ const original=structuredClone(groups),major=authoredStructuralBranches(groups,1),nested=authoredStructuralBranches(groups,2);
+ assert.deepEqual(groups,original);assert.deepEqual(major.find(x=>x.id==="arm").members,["a","j","d"]);assert.equal(nested.find(x=>x.id==="joint").parentId,"arm");assert.deepEqual(nested.find(x=>x.id==="joint").members,["j","d"]);
+ for(const parts of [major,nested])assert.deepEqual(parts.flatMap(p=>p.members).sort(),["a","d","j","o","r"]);
+ assert.throws(()=>authoredStructuralBranches(groups.map(g=>g.id==="root"?{...g,parentId:"joint"}:g)),/hierarchy/);
+ assert.throws(()=>authoredStructuralBranches([...groups,{id:"duplicate",members:["d"],parentId:null}]),/exactly one/);
+});
+
+test("fine sparse masks keep actual multiple cutouts within the existing topology and mesh limits",async()=>{
+ const {evaluateRecipe,regionMaskTopology}=await import("../procedural-geometry-core.mjs"),w=48,h=48;
+ const bits=Array.from({length:w*h},(_,i)=>{const x=i%w,y=Math.floor(i/w);return x>=5&&x<43&&y>=5&&y<43&&!(x>=12&&x<19&&y>=11&&y<37)&&!(x>=28&&x<35&&y>=11&&y<37)?"1":"0";}).join(""),mask={w,h,bits};
+ const topology=regionMaskTopology(mask);assert.deepEqual(topology,{components:1,holes:2,ambiguous:0});
+ const recipe={version:1,id:"fine-openwork",family:"artwork-inflated-volume",parameters:{profile:[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]],depth:.04,subdivisions:2,mask},material:[.2,.35,.42,1]};
+ const a=evaluateRecipe(recipe);assert.ok(a.report.valid);assert.equal(a.report.euler,-2);assert.ok(a.report.vertexCount<=12000&&a.report.faceCount<=24000);
+ assert.throws(()=>evaluateRecipe({...recipe,parameters:{...recipe.parameters,subdivisions:3,mask:{w:64,h:64,bits:"1".repeat(64*64),kind:"solid",guides:[[[0,0],[1,0],[1,1],[0,1]]]}}}),/budget/);
+});
+test("artist-directed overlapping shells retain X/Z registration while moving visible front surface toward camera",async()=>{
+ const {evaluateFramedJSON,rotate}=await import("../frames.mjs"),src=[{id:"base",outline:{d:"M0 0 L100 0 L100 100 L0 100 Z",matrix:[1,0,0,1,0,0]},material:[.1,.1,.1,1]},{id:"cover",parentId:"base",paintFrontOf:["base"],outline:{d:"M15 15 L85 15 L85 85 L15 85 Z",matrix:[1,0,0,1,0,0]},material:[.8,.7,.3,1]}],original=structuredClone(src);
+ const options={width:.3,depth:.05,rounded:true,inflated:true},legacy=evaluateFramedJSON(adapter.assemblyFromArtwork(src,options)),ordered=evaluateFramedJSON(adapter.assemblyFromArtwork(src,{...options,paintOrder:true}));
+ const front=n=>Math.min(...n.asset.mesh.positions.map(q=>rotate(n.worldRotation,q)[1]+n.worldTranslation[1]));assert.ok(front(ordered.nodes[1])<front(ordered.nodes[0]));assert.ok(front(ordered.nodes[1])<front(legacy.nodes[1]));
+ for(const n of ordered.nodes){const old=legacy.nodes.find(x=>x.id===n.id);assert.deepEqual([n.worldTranslation[0],n.worldTranslation[2]],[old.worldTranslation[0],old.worldTranslation[2]]);assert.deepEqual(n.asset.mesh,old.asset.mesh);}
+ assert.deepEqual(src,original);
+});

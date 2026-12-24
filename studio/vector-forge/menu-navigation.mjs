@@ -83,7 +83,7 @@ const workflowTools=[
  ["Prepare stencil and print","Actual-size print, native-resolution dark-ink mask, mirrored and tiled PDF","print","#print-kind"],
  ["New print-resolution canvas","Create named letter, A4, square or custom physical dimensions","project","#new-named-project"],
  ["Keep a project reference and notes","Explicitly retain a local reference preview and design notes in backups","project","#reference-keep"],
- ["Select and fill raster pixels","Geometric or freehand selection, additive and subtractive regions, connected fill","brush","#raster-select-pixels"],
+ ["Select and fill raster pixels","Geometric, freehand or matching-ink selection, additive and subtractive regions, connected fill","brush","#raster-select-pixels"],
  ["Raster symmetry","Mirror native paint strokes on the active layer","brush","#raster-symmetry"],
  ["Save personal brush instruments","Save reusable tip, grain and pressure dynamics","brush","#personal-brush-presets > summary"],
  ["Create a private custom brush tip","Use local artwork or an image as a 64-pixel stamp; no image retained","brush","#private-tip-author > summary"],

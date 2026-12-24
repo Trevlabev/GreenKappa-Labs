@@ -5,12 +5,12 @@ const valid=r=>r.owner===null&&area(r.bounds)>0;
 const sorted=(ids,order)=>[...ids].sort((a,b)=>order.get(a)-order.get(b));
 const proposal=members=>({members,ambiguous:true});
 const revisionValid=r=>typeof r==='string'&&r.length>0&&r.length<=256;
-export function prepareReview(records,root,elements,{revision,signal}={}){
+export function prepareReview(records,root,elements,{revision,signal,adaptiveVector=true}={}){
  if(!revisionValid(revision)||!root?.isConnected||!Array.isArray(records)||!Array.isArray(elements)||records.length>512||elements.length>4096)throw Error('Invalid review source');
  signal?.throwIfAborted();
  const source=root.outerHTML,measurement=JSON.stringify(records),originalElements=[...elements],ids=originalElements.map(e=>e.id);
  if(source.length>4_000_000||new Set(ids).size!==ids.length||new Set(records.map(r=>r.id)).size!==records.length||originalElements.some(e=>!root.contains(e))||records.some(r=>!ids.includes(r.id)))throw Error('Invalid review scope');
- const baseline=infer(records,root,elements,{signal}),eligible=records.filter(valid).sort((a,b)=>a.paintIndex-b.paintIndex);
+ const baseline=infer(records,root,elements,{signal,adaptiveVector}),eligible=records.filter(valid).sort((a,b)=>a.paintIndex-b.paintIndex);
  const order=new Map(eligible.map((r,i)=>[r.id,i])),byId=new Map(eligible.map(r=>[r.id,r]));
  const incoming=new Map(),parents=new Map(),unresolved=new Set();
  for(const e of baseline.edges){if(!byId.has(e.part)||!byId.has(e.container))continue;let list=incoming.get(e.part);if(!list)incoming.set(e.part,list=[]);list.push(e);}

@@ -67,7 +67,7 @@ function alphaAt(row,x,y){
  const b=row.b;
  return inside(b,x,y)?row.alpha[Math.min(N-1,Math.floor((y-b.y)*N/b.height))*N+Math.min(N-1,Math.floor((x-b.x)*N/b.width))]:0;
 }
-function support(a,b,raster){
+function support(a,b,raster,adaptiveVector=true){
  const n=raster?N:5;
  let hit=0,total=0;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -77,10 +77,23 @@ function support(a,b,raster){
   total+=w;
   hit+=raster?Math.min(w,alphaAt(a,x,y)):Number(a.contains(x,y));
  }
+ // Uniform samples can miss fine-line, narrow, or edge-only filled
+ // artwork entirely. When sparse, use the existing independently rasterized
+ // silhouette to locate exact native-vector probes, never treat raster alpha
+ // alone as vector evidence. Bound additional work to 128 probes per pair.
+ if(!raster&&adaptiveVector&&total<3){
+  let candidates=[];
+  if(b.alpha){for(let i=0;i<b.alpha.length;i++)if(b.alpha[i]>=64)candidates.push([b.b.x+(i%N+.5)*b.b.width/N,b.b.y+(Math.floor(i/N)+.5)*b.b.height/N]);}
+  else for(let y=0;y<11;y++)for(let x=0;x<11;x++)candidates.push([b.b.x+(x+.5)*b.b.width/11,b.b.y+(y+.5)*b.b.height/11]);
+  if(candidates.length>128)candidates=Array.from({length:128},(_,i)=>candidates[Math.floor(i*candidates.length/128)]);
+  let recoveredHit=0,recoveredTotal=0;for(const [x,y] of candidates)if(b.contains(x,y)){recoveredTotal++;recoveredHit+=Number(a.contains(x,y));}
+  if(recoveredTotal>=3)return recoveredHit/recoveredTotal;
+  return null; // sparse or subpixel ambiguity is not support
+ }
  return total?hit/total:null;
 }
 // Directed containment DAG. Do not bridge independent shells through ambiguous details.
-export function infer(records,root,elements,{method="joint",signal}={}){
+export function infer(records,root,elements,{method="joint",signal,adaptiveVector=true}={}){
  signal?.throwIfAborted();
  const seed=proposeSemanticGroups(records,{method:"multi-scale"});
  const rows=evidence(records,root,elements,{method,signal});
@@ -96,7 +109,7 @@ export function infer(records,root,elements,{method="joint",signal}={}){
    if(!inside(a,b.x+b.width/2,b.y+b.height/2))continue;
    if(++comparisons>4096)throw RangeError("Use a smaller semantic region");
    const mask=method==="vector"?null:support(parent,child,true);
-   const vector=method==="mask"?null:support(parent,child,false);
+   const vector=method==="mask"?null:support(parent,child,false,adaptiveVector);
    const strength=method==="mask"?mask:method==="vector"?vector:Math.min(mask??0,vector??0);
    if(strength<.35)blocked.add([child.r.id,parent.r.id].sort().join("/"));
    if(strength<.90)continue;
@@ -117,7 +130,7 @@ export function infer(records,root,elements,{method="joint",signal}={}){
   signal?.throwIfAborted();const a=rows.get(g.members[i]),b=rows.get(g.members[j]);if(!a||!b)continue;
   const overlap=Math.max(0,Math.min(a.b.x+a.b.width,b.b.x+b.b.width)-Math.max(a.b.x,b.b.x))*Math.max(0,Math.min(a.b.y+a.b.height,b.b.y+b.b.height)-Math.max(a.b.y,b.b.y));
   if(overlap/Math.min(area(a.b),area(b.b))<.2)continue;if(++contourPairs>4096)throw new RangeError("Use a smaller semantic region for contour verification");
-  const evidencePair=[];if(method!=="vector")evidencePair.push(support(a,b,true),support(b,a,true));if(method!=="mask")evidencePair.push(support(a,b,false),support(b,a,false));
+  const evidencePair=[];if(method!=="vector")evidencePair.push(support(a,b,true),support(b,a,true));if(method!=="mask")evidencePair.push(support(a,b,false,adaptiveVector),support(b,a,false,adaptiveVector));
   if(evidencePair.every(v=>v!==null&&v<.06)){const key=[a.r.id,b.r.id].sort().join("/");if(!blocked.has(key))contourVetoes++;blocked.add(key);}
  }
  const boxes=nodes.map(n=>n.b), minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y));

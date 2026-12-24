@@ -4,12 +4,13 @@ import {planStructuredLayout} from "./quality.mjs";
 const palettes={
  botanical:["#25212c","#b25b55","#e0b76d","#416b60","#f3e2bc"],
  nocturne:["#191b31","#465779","#cd976e","#6c9a9d","#e5d8bb"],
- monochrome:["#222228","#555662","#b6b3a8","#777987","#f0ede3"]
+ monochrome:["#222228","#555662","#b6b3a8","#777987","#f0ede3"],
+ etching:["#242322","#66635b","#aba69b","#454a44","#f4f0e6"]
 };
 const round=x=>Math.round(x*1000)/1000;
 export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
- if(!["moth","vessel","mask","orchid","koi","chrysanthemum"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
- const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study",chrysanthemum:"Ornamental chrysanthemum"};
+ if(!["moth","vessel","mask","orchid","koi","chrysanthemum","fernwork","scarab"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
+ const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study",chrysanthemum:"Ornamental chrysanthemum",fernwork:"Botanical fernwork",scarab:"Articulated jewel scarab"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
   const x=Math.min(...points.map(p=>p[0]))-.02,y=Math.min(...points.map(p=>p[1]))-.02,w=Math.max(...points.map(p=>p[0]))-x+.02,h=Math.max(...points.map(p=>p[1]))-y+.02;
@@ -111,6 +112,73 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
   ellipse("flower-heart","flower-stem","Layered central flower heart",cx,cy,19,18,main,1.8);
   for(let i=0;i<5;i++){const a=turn+i*Math.PI*2/5;ellipse("flower-heart-dot-"+i,"flower-heart","Central pollen highlight "+(i+1),cx+8*Math.cos(a),cy+8*Math.sin(a),3.4,3.1,gold,.7);}
+ }else if(subject==="fernwork"){
+  // Three tapered pinnate fronds share a curved root. All leaflets and folds
+  // are constructed in each stem's local tangent/normal frame.
+  const lean=(variation-.5)*24;
+  shape("fern-root",null,"Curving ornamental root",[["M",237,450],["C",234,410,244,380,237,350],["L",245,350],["C",252,381,242,412,242,450]],ink,.4);
+  const branches=[
+   {key:"left",label:"Left frond",n:6,start:[244,370],a:[195,270],b:[90,250],end:[62+lean,115],spread:50},
+   {key:"right",label:"Right frond",n:5,start:[244,372],a:[300,276],b:[393,274],end:[418+lean,148],spread:49},
+   {key:"crown",label:"Crown frond",n:7,start:[240,355],a:[220,256],b:[279+lean,145],end:[237+lean,43],spread:46}
+  ];
+  for(const {key,label,start,a,b,end,n,spread} of branches){
+   const at=t=>{let u=1-t;const p=[0,1].map(i=>u*u*u*start[i]+3*u*u*t*a[i]+3*u*t*t*b[i]+t*t*t*end[i]),v=[0,1].map(i=>3*u*u*(a[i]-start[i])+6*u*t*(b[i]-a[i])+3*t*t*(end[i]-b[i])),l=Math.hypot(...v);return {p,t:[v[0]/l,v[1]/l],n:[-v[1]/l,v[0]/l]};};
+   const world=(t,x,y)=>{const f=at(t);return [f.p[0]+x*f.n[0]+y*f.t[0],f.p[1]+x*f.n[1]+y*f.t[1]];};
+   const M=p=>["M",...p],C=(p,q,r)=>["C",...p,...q,...r],L=p=>["L",...p];
+   const rails=Array.from({length:13},(_,i)=>i/12),width=t=>Math.max(.62,2.2*(1-t));
+   shape("fern-"+key,"fern-root",label+" rachis",[M(world(0,-width(0),0)),...rails.slice(1).map(t=>L(world(t,-width(t),0))),...rails.slice().reverse().map(t=>L(world(t,width(t),0)))],ink,.35);
+   for(let i=0;i<n;i++)for(const sign of [-1,1]){
+    const t=.19+i*.67/(n-1)+(sign>0?.024:0),length=spread*1.19*(.62+.49*Math.sin(Math.PI*t))*(1-.53*t)*(1+.085*Math.sin(i*2.3+sign+variation*2)),rise=length*(.57+.13*variation),w=length*(.26+.035*Math.cos(i*2.7+variation)),bend=sign*(2.4+3*variation);
+    const name="fern-"+key+"-"+i+(sign<0?"-l":"-r"),p=(x,y)=>world(t,sign*x,y),tip=p(length,rise);
+    // Alternating rounded lobes and shallow sinuses create a serrated
+    // organic contour, with width governed by taper instead of a stock oval.
+    const leafPoint=(u,side)=>{if(u===0)return p(-2.3,side*1.4);const body=Math.sin(Math.PI*u)**.72*w*(.97+.13*Math.sin(u*Math.PI*7+variation*.8));const bow=rise*(u**1.14);return p(length*u-side*body*.38,bow+side*body*.79);};
+    const edge=[M(leafPoint(0,-1))];for(let j=1;j<=10;j++){const u=(j-1)/10,v=j/10;edge.push(C(leafPoint(u+(v-u)*.28,-1),leafPoint(u+(v-u)*.78,-1),leafPoint(v,-1)));}for(let j=9;j>=0;j--){const u=(j+1)/10,v=j/10;edge.push(C(leafPoint(u+(v-u)*.28,1),leafPoint(u+(v-u)*.78,1),leafPoint(v,1)));}
+    shape(name,"fern-"+key,label+" pinna "+(i+1)+(sign<0?" left":" right"),edge,i%3===0?paper:palette==="etching"?"#d4d0c5":green,.85);
+    if(sign===((i%2)?1:-1))shape(name+"-vein",name,label+" pinna "+(i+1)+" vein",[M(p(2,1)),C(p(length*.31,rise*.22),p(length*.68,rise*.57+bend),p(length*.91,rise*.91)),C(p(length*.63,rise*.59+bend+1.3),p(length*.28,rise*.29),p(2,1))],ink,0);
+   }
+   const p=(x,y)=>world(.92,x,y),len=24+variation*7;
+   shape("fern-"+key+"-terminal","fern-"+key,label+" terminal spear",[M(p(0,0)),C(p(-12,len*.36),p(-6,len*.76),p(0,len)),C(p(8,len*.72),p(10,len*.28),p(0,0))],palette==="etching"?paper:green,1.15);
+  }
+ }else if(subject==="scarab"){
+  // Jewelled carapace, independent femur/tibia hierarchy, articulated plates
+  // and engraving. Both anatomical halves use the same proportion frame.
+  const s=.92+.16*variation,cx=240,tx=sign=>([x,y])=>[cx+sign*(x-cx)*s,y];
+  for(const [side,sgn] of [["left",-1],["right",1]]){
+   const t=tx(sgn);
+   for(let j=0;j<3;j++){
+    const y=180+j*64,tipX=365+j*6,tipY=y+(j===0?-45:j===1?8:51),key=side+"-leg-"+j,hingeX=280+6*j;
+    shape(key,"carapace",side+" articulated femur "+(j+1),[["M",hingeX,y],["C",318,y-15,341,tipY-15,tipX,tipY],["L",tipX-6,tipY+9],["C",338,tipY+5,314,y+4,hingeX,y+10]],green,2.3,t);
+    shape(key+"-tibia",key,side+" tibia "+(j+1),[["M",tipX-5,tipY+2],["Q",tipX+20,tipY+3,tipX+42,tipY+(j===0?-17:30)],["Q",tipX+12,tipY+17,tipX-10,tipY+10]],ink,0,t);
+    ellipse(key+"-joint",key,side+" leg joint "+(j+1),t([tipX-5,0])[0],tipY+4,6*s,6,gold,1.4);
+   }
+   shape(side+"-antenna","head",side+" curved antenna",[["M",254,109],["C",270,62,294,49,313,67],["C",286,52,271,86,261,112]],ink,0,t);
+   shape(side+"-antenna-tip",side+"-antenna",side+" antenna fan",[["M",310,64],["Q",323,46,333,59],["Q",329,77,310,70]],gold,1.2,t);
+  }
+  shape("carapace",null,"Scarab abdomen",[["M",240,137],["C",168,133,139,201,151,290],["C",161,375,193,421,240,439],["C",287,421,319,375,329,290],["C",341,201,312,133,240,137]],ink,3);
+  for(const [side,sgn] of [["left",-1],["right",1]]){
+   const t=tx(sgn),key=side+"-elytron";
+   shape(key,"carapace",side+" sculpted wing case",[["M",245,177],["C",278,163,318,190,321,253],["C",321,327,289,396,246,424],["C",253,338,249,253,245,177]],main,3,t);
+   shape(key+"-border",key,side+" chased rim",[["M",258,189],["C",296,189,314,220,312,264],["C",309,325,285,375,257,402],["C",280,355,296,313,298,258],["C",302,223,285,199,258,189]],gold,1.2,t);
+   for(let j=0;j<5;j++){let y=215+j*33,x=263+9*Math.sin(j*Math.PI/5);shape(key+"-inlay-"+j,key,side+" engraved jewel "+(j+1),[["M",x,y],["Q",x+17,y-14,x+27,y+3],["Q",x+17,y+17,x,y]],green,1.1,t);ellipse(key+"-bead-"+j,key,side+" jewel highlight "+(j+1),t([x+14,0])[0],y+1,2.8*s,3,paper,.45);}
+  }
+  // Thin chased metal rails run around the inset jewels rather than
+  // flattening their painted layers. They remain part of each hinged cover.
+  for(const [side,sgn] of [["left",-1],["right",1]]){
+   const t=tx(sgn),key=side+"-elytron";
+   shape(key+"-rail",key,side+" engraved inner rail",[["M",251,195],["C",256,253,253,332,250,404],["C",260,341,262,252,251,195]],paper,.4,t);
+   shape(key+"-filigree",key,side+" fine outer filigree",[["M",301,201],["C",315,248,302,298,291,331],["C",284,354,274,377,263,388],["C",283,359,296,310,304,272],["C",310,242,309,220,301,201]],ink,0,t);
+   shape(key+"-engraved-tip",key,side+" terminal engraved scroll",[["M",257,405],["C",269,380,276,379,274,391],["C",272,399,263,406,257,405],["C",267,399,271,395,268,391],["C",263,392,260,401,257,405]],gold,.6,t);
+  }
+  shape("thorax","carapace","Embossed shield",[["M",240,101],["C",181,102,167,133,164,183],["C",187,201,213,197,240,176],["C",267,197,293,201,316,183],["C",313,133,299,102,240,101]],green,3);
+  shape("shield-inlay","thorax","Shield inlay",[["M",240,115],["C",218,132,212,145,216,164],["Q",240,183,264,164],["C",268,145,262,132,240,115]],gold,2);
+  ellipse("shield-jewel","shield-inlay","Central shield jewel",240,151,12,18,main,1.6);
+  for(const [side,sgn] of [["left",-1],["right",1]])shape(side+"-shield-scroll","thorax",side+" shield scroll",[["M",255,127],["C",278,110,297,125,302,151],["C",296,169,275,175,270,159],["C",269,148,283,140,289,150],["C",281,144,274,155,279,160],["C",293,168,302,145,290,132],["C",278,120,265,123,255,127]],gold,.7,tx(sgn));
+  shape("shield-crest","shield-inlay","Chased central crest",[["M",237,119],["Q",240,115,243,119],["L",241,136],["L",239,136]],paper,.45);
+  shape("head","thorax","Scarab head",[["M",240,69],["C",209,68,190,89,192,115],["Q",240,141,288,115],["C",290,89,271,68,240,69]],ink,2.5);
+  for(const [side,sgn] of [["left",-1],["right",1]]){const t=tx(sgn);ellipse(side+"-eye","head",side+" reflecting eye",t([266,0])[0],101,10*s,9,gold,1.5);ellipse(side+"-eye-glint",side+"-eye",side+" eye glint",t([267,0])[0],98,3,3,paper,0);}
+
  }else if(subject==="orchid"){
   // Asymmetric branch grammar: independent stems, organic lobes and articulated
   // flower/leaf subtrees. Variation changes both bend and individual petal silhouettes.
@@ -169,6 +237,11 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    e.kind=k.startsWith("eddy")?"ornament":"anatomy";e.role=k==="body"||k==="tail"||k.endsWith("-fin")?"base":/color|light/.test(k)?"plane":/ray|gill|scale/.test(k)?"contour":/highlight/.test(k)?"highlight":"detail";
   }else if(subject==="chrysanthemum"){
    e.kind="ornament";e.role=k.endsWith("-fold")||k.endsWith("-vein")||k.includes("-dot-")?"highlight":/flower-leaf-|chrysanthemum-petal-|flower-heart/.test(k)?"base":"contour";
+  }else if(subject==="fernwork"){
+   e.kind="ornament";e.role=k.endsWith("-vein")?"contour":/^fern-(left|right|crown)$|fern-root/.test(k)?"contour":"base";
+  }else if(subject==="scarab"){
+   e.kind="anatomy";e.role=/bead|glint/.test(k)?"highlight":/inlay|jewel|joint|border|rail|filigree|engraved|scroll|crest/.test(k)?"detail":/tibia|antenna/.test(k)?"contour":"base";
+
   }else if(subject==="orchid"){
    e.kind="ornament";e.role=/petal|^leaf-\d+$|^bud$/.test(k)?"base":/center|lip/.test(k)?"plane":/vein|fold/.test(k)?"highlight":"contour";
   }else{
@@ -176,5 +249,5 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
  }
  const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements,...(finish==="directional"?{treatment:{mode:finish,angle:lightAngle}}:{})};
- planStructuredLayout(raw,()=>0,{complexLocal:subject==="koi"||subject==="chrysanthemum"});return raw;
+ planStructuredLayout(raw,()=>0,{complexLocal:["koi","chrysanthemum","fernwork","scarab"].includes(subject)});return raw;
 }

@@ -1,8 +1,20 @@
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
 import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile,regionMaskTopology} from "./procedural-geometry-core.mjs";
-import {poseAssembly} from "./pivot-pose.mjs";
+import {poseAssembly,pivotTowardParentMesh} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
+// Artist-directed structural hierarchy partition. All original member IDs
+// are retained exactly once; groups lacking drawable members are transparent
+// ancestors, never fabricated geometry. No interpretation of hidden content.
+export function authoredStructuralBranches(groups,depth=1){
+ if(!Array.isArray(groups)||groups.length>512||![1,2].includes(depth))throw Error("Choose a bounded authored hierarchy depth.");
+ const byId=new Map(),owners=new Set();for(const g of groups){if(!g||typeof g.id!=="string"||byId.has(g.id)||!Array.isArray(g.members))throw Error("Invalid authored structure.");byId.set(g.id,g);for(const member of g.members){if(typeof member!=="string"||owners.has(member))throw Error("An artwork member must belong to exactly one authored object.");owners.add(member);}}
+ const active=groups.filter(g=>g.members.length),definitions=new Map(),targets=new Map();
+ for(const g of active){let id=g.id;const seen=new Set(),chain=[];while(id){if(seen.has(id)||!byId.has(id)||seen.size>64)throw Error("Invalid authored parent hierarchy.");seen.add(id);const item=byId.get(id);if(item.members.length)chain.unshift(item.id);id=item.parentId??null;}const target=chain[Math.min(depth,chain.length-1)];targets.set(g.id,{target,chain});if(!definitions.has(target)){const part=byId.get(target);definitions.set(target,{...part,members:[],parentId:null});}}
+ for(const g of active){const {target}=targets.get(g.id);definitions.get(target).members.push(...g.members);}
+ for(const p of definitions.values()){const chain=targets.get(p.id).chain,at=chain.indexOf(p.id);for(let i=at-1;i>=0;i--)if(definitions.has(chain[i])){p.parentId=chain[i];break;}}
+ return [...definitions.values()];
+}
 export function exampleAssemblyRecipe(){
  const part=(id,parent,construction)=>({id,parent,rotation:identity,offset:zero,...(parent?{parentAnchor:"top",childAnchor:"base"}:{}),...construction});
  const shape=(family,parameters,material)=>({version:1,id:family,family,parameters,material});
@@ -20,7 +32,7 @@ export function assemblyFromOutline(outline,{width,depth}){
 }
 // Selected painted contours become separately editable tapered relief parts,
 // with a single shared artboard scale and explicit articulated parent links.
-export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false,sculpt=null}){
+export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,rootId=null,inflated=false,preserveColor=false,sculpt=null,paintOrder=false,attachPivots=false}){
  if(!Array.isArray(parts)||parts.length<1||parts.length>12||!Number.isFinite(width)||width<.02||width>4||!Number.isFinite(depth)||depth<.001||depth>.2||!Number.isFinite(taper)||taper<.5||taper>1)throw Error("Choose 1–12 closed solid parts and bounded width/depth.");
  if(sculpt!==null&&(!inflated||!Number.isFinite(sculpt.frontShare)||sculpt.frontShare<.15||sculpt.frontShare>.85||!Number.isFinite(sculpt.relief)||Math.abs(sculpt.relief)>1))throw Error("Choose bounded sculpt settings for inflated geometry.");
  const data=parts.map(p=>{
@@ -44,10 +56,21 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
    const gray=values.map(v=>Math.round(hi-lo>=2?255*(v-lo)/(hi-lo):128).toString(16).padStart(2,"0")).join("");
    sculptField={surface:{frontShare:sculpt.frontShare,relief:sculpt.relief,heightField:{grid:f.grid,gray}}};
   }if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
-  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1&&p.mask.w<=32&&p.mask.h<=32?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
- const text=JSON.stringify({version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result},null,2);
- return text;
+ const assembled={version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result};
+ if(paintOrder&&inflated&&parts.length>1){
+  // Source overlap is measured in the isolated raster masks, not guessed
+  // from parenting. For explicitly selected paint-order projection, place a
+  // foreground shell's near surface in front of overlapped prior shells.
+  // This is editable shallow relief registration, not recovered 3D anatomy.
+  const rest=evaluateFramedJSON(JSON.stringify(assembled)),nodeById=new Map(rest.nodes.map(n=>[n.id,n])),shifts=new Map();
+  const minFront=new Map(rest.nodes.map(n=>[n.id,Math.min(...n.asset.mesh.positions.map(q=>rotate(n.worldRotation,q)[1]+n.worldTranslation[1]))]));
+  for(const p of data){const own=nodeById.get(p.id);let shift=0;for(const sourceId of p.paintFrontOf??[]){const behind=map.get(sourceId);if(!behind||behind.id===p.id||!shifts.has(behind.id))continue;const target=minFront.get(behind.id)+shifts.get(behind.id)-Math.min(depth*.14,map.get(p.sourceId).thickness*.3);shift=Math.min(shift,target-minFront.get(p.id));}shifts.set(own.id,Math.max(-depth*3,shift));}
+  for(const p of assembled.parts)p.offset[1]+=shifts.get(p.id)-(p.parent?shifts.get(p.parent):0);
+ }
+ if(attachPivots&&inflated&&parts.length>1){const rest=evaluateFramedJSON(JSON.stringify(assembled));for(const p of assembled.parts)if(p.parent){try{p.pivot=pivotTowardParentMesh(rest,p.id);}catch{/* A reviewed manual pivot remains necessary for unresolved rims. */}}}
+ return JSON.stringify(assembled,null,2);
 }
 export function compileAssemblyStudy(text,pose=null){
  const rest=evaluateFramedJSON(text);
@@ -74,11 +97,11 @@ export function compileAssemblyStudy(text,pose=null){
 // occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
-export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false}={}){
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false,allowFineMask=false}={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
  const discovery=discoverConnectedRegions(rgba,w,h,{mode,tolerance,edgeTolerance:tolerance,minArea:Math.max(14,Math.floor(w*h*.003)),limit});
  if(discovery.opaque>w*h*.94)throw Error("Isolate the subject on transparent artwork first. An opaque photograph cannot establish hidden geometry or separate its background reliably.");
- const proposals=[];let rejected=0;
+ const proposals=[],rejectionReasons={};let rejected=0;
  for(const candidate of discovery.candidates){
   try{
    const data=new Uint8Array(w*h*4);for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i])data.set([...candidate.color,255],4*i);
@@ -93,9 +116,19 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
     if(topology.components!==1||(!topology.holes&&!simple)||topology.ambiguous)throw Error("Ambiguous compound region");
     // Try bounded resolutions; never accept a sampled mask with a changed
     // number of through-holes, disconnected material or diagonal pinches.
-    for(const side of [32,28,24,20,16]){const mw=Math.max(1,Math.round(side*b.w/Math.max(b.w,b.h))),mh=Math.max(1,Math.round(side*b.h/Math.max(b.w,b.h)));let bits="";
-     for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){let n=0,yes=0;for(let j=0;j<3;j++)for(let i=0;i<3;i++){const sx=Math.min(b.w-1,Math.floor((x+(i+.5)/3)*b.w/mw)),sy=Math.min(b.h-1,Math.floor((y+(j+.5)/3)*b.h/mh));yes+=Number(original.bits[sy*b.w+sx]);n++;}bits+=yes>n/2?"1":"0";}
-     const draft={w:mw,h:mh,bits},result=regionMaskTopology(draft);if(result.components===1&&result.holes===topology.holes&&!result.ambiguous){mask=draft;holeCount=result.holes;break;}
+    for(const side of (allowFineMask?[32,28,24,20,16,40,48,56,64]:[32,28,24,20,16])){
+     const mw=Math.max(1,Math.round(side*b.w/Math.max(b.w,b.h))),mh=Math.max(1,Math.round(side*b.h/Math.max(b.w,b.h))),samples=[];
+     for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){let yes=0;for(let j=0;j<3;j++)for(let i=0;i<3;i++){const sx=Math.min(b.w-1,Math.floor((x+(i+.5)/3)*b.w/mw)),sy=Math.min(b.h-1,Math.floor((y+(j+.5)/3)*b.h/mh));yes+=Number(original.bits[sy*b.w+sx]);}samples.push(yes);}
+     // Try conservative area thresholds only for explicit fine structural
+     // review, never fabricate disconnected parts or close original holes.
+     // On fine grids additionally require substantial source-mask overlap.
+     let best=null,bestIoU=0;for(const threshold of side>32?[5,4,6,3,7]:[5]){
+      const bits=samples.map(yes=>yes>=threshold?"1":"0").join(""),draft={w:mw,h:mh,bits};if(side>32&&bits.split("1").length-1>1600)continue;
+      const result=regionMaskTopology(draft);if(result.components!==1||result.holes!==topology.holes||result.ambiguous)continue;
+      if(side<=32){best=draft;break;}
+      let intersection=0,union=0;for(let oy=0;oy<b.h;oy++)for(let ox=0;ox<b.w;ox++){const src=original.bits[oy*b.w+ox]==="1",mapped=bits[Math.min(mh-1,Math.floor((oy+.5)*mh/b.h))*mw+Math.min(mw-1,Math.floor((ox+.5)*mw/b.w))]==="1";intersection+=src&&mapped;union+=src||mapped;}
+      const iou=union?intersection/union:0;if(iou>=.70&&iou>bestIoU){best=draft;bestIoU=iou;}
+     }if(best){mask=best;holeCount=topology.holes;break;}
     }if(!mask){if(!simple)throw Error("Cutout cannot be preserved within the mesh budget");sample=smoothRasterVolumeContour(t.contours[0]);}
     if(mask){
     // Store bounded source contour guides separately from the topology mask.
@@ -108,25 +141,25 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
    const projectedField=sampleRegionColorField(rgba,w,h,candidate,sample,Math.max(12,Math.min(144,Math.floor(144*Math.sqrt(candidate.samples/discovery.opaque)))));
    proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
-  }catch{rejected++;}
+  }catch(e){rejected++;const reason=String(e?.message||"Unsupported geometry").slice(0,120);rejectionReasons[reason]=(rejectionReasons[reason]??0)+1;}
  }
- return {proposals,rejected,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
+ return {proposals,rejected,rejectionReasons,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
 }
 // Use artist-authored semantic objects or separately named source layers, not
 // guessed anatomy. Disconnected regions remain separate volume candidates.
-export function semanticRasterVolumeProposals(parts,full,{limit=12}={}){
+export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false}={}){
  if(!Array.isArray(parts)||parts.length<2||parts.length>24||!Number.isInteger(limit)||limit<2||limit>12||!full?.rgba||full.rgba.length!==full.w*full.h*4)throw Error("Choose a bounded set of authored source parts.");
- const ids=new Set(),drafts=[],primary=new Map();let rejected=0,omitted=0;
+ const ids=new Set(),drafts=[],primary=new Map(),sourceDiagnostics=[];let rejected=0,omitted=0;
  for(const part of parts){if(typeof part.id!=="string"||ids.has(part.id)||part.w!==full.w||part.h!==full.h||part.rgba.length!==full.rgba.length)throw Error("Semantic parts must have unique IDs and a shared source registration.");ids.add(part.id);}
  for(const [position,part] of parts.entries()){
-  let result;try{result=rasterVolumeProposals(part,{mode:"alpha",limit:Math.min(4,limit),includeCoverage:true});}catch{rejected++;continue;}
-  rejected+=result.rejected;omitted+=result.omitted;
+  let result;try{result=rasterVolumeProposals(part,{mode:"alpha",limit:Math.min(4,limit),includeCoverage:true,allowFineMask});}catch(e){rejected++;sourceDiagnostics.push({label:part.label||part.id,rejected:1,reason:String(e?.message||"Unsupported region")});continue;}
+  rejected+=result.rejected;omitted+=result.omitted;if(result.rejected||result.omitted||result.remaining)sourceDiagnostics.push({label:part.label||part.id,rejected:result.rejected,omitted:result.omitted,remaining:result.remaining,reasons:result.rejectionReasons});
   for(const [i,p] of result.proposals.entries()){const id="semantic-part-"+(position+1)+"-"+(i+1),label=String(part.label||part.id).slice(0,70)+(result.proposals.length>1?" "+(i+1):"");drafts.push({...p,id,label,sourcePart:part.id,sourceParent:part.parentId??null,assumedSubpart:i>0,position});}
  }
  const ranked=[...drafts].sort((a,b)=>b.samples-a.samples||a.position-b.position||a.id.localeCompare(b.id)),chosen=new Set(ranked.slice(0,limit).map(x=>x.id));omitted+=Math.max(0,drafts.length-limit);
  const kept=drafts.filter(p=>chosen.has(p.id));for(const p of [...kept].sort((a,b)=>b.samples-a.samples))if(!primary.has(p.sourcePart))primary.set(p.sourcePart,p.id);
  const byPart=new Map(parts.map(p=>[p.id,p]));function parentOf(p){if(primary.get(p.sourcePart)!==p.id)return primary.get(p.sourcePart);let id=p.sourceParent,seen=new Set([p.sourcePart]);while(id&&!seen.has(id)){seen.add(id);if(primary.has(id))return primary.get(id);id=byPart.get(id)?.parentId??null;}return null;}
- const candidates=kept.map(p=>({...p,parentId:parentOf(p)})),root=[...candidates].filter(p=>!p.parentId).sort((a,b)=>b.samples-a.samples||a.position-b.position)[0],covered=new Uint8Array(full.w*full.h);
+ const candidates=kept.map(p=>({...p,parentId:parentOf(p),paintFrontOf:kept.filter(q=>{if(q.position>=p.position||q.sourcePart===p.sourcePart)return false;let shared=0;const threshold=Math.max(5,Math.ceil(Math.min(p.samples,q.samples)*.015));for(let i=0;i<p.coverageMask.length;i++){if(p.coverageMask[i]&&q.coverageMask[i]&&++shared>=threshold)return true;}return false;}).map(q=>q.id)})),root=[...candidates].filter(p=>!p.parentId).sort((a,b)=>b.samples-a.samples||a.position-b.position)[0],covered=new Uint8Array(full.w*full.h);
  for(const p of candidates)for(let i=0;i<covered.length;i++)if(p.coverageMask[i])covered[i]=1;
  let visible=0,remaining=0;for(let i=0;i<covered.length;i++)if(full.rgba[i*4+3]>=128){visible++;if(!covered[i])remaining++;}
  // Each per-object discovery had a private texture budget. Reallocate one
@@ -135,7 +168,7 @@ export function semanticRasterVolumeProposals(parts,full,{limit=12}={}){
  const totalSamples=candidates.reduce((n,p)=>n+p.samples,0);
  function reducedField(field,grid){if(!field||field.grid<=grid)return field;let rgb="";for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){const sx=Math.min(field.grid-1,Math.floor((x+.5)*field.grid/grid)),sy=Math.min(field.grid-1,Math.floor((y+.5)*field.grid/grid));rgb+=field.rgb.slice((sy*field.grid+sx)*6,(sy*field.grid+sx)*6+6);}return {grid,rgb};}
  const proposals=candidates.map(({coverageMask,sourceParent,position,...p})=>({...p,projectedField:reducedField(p.projectedField,Math.max(12,Math.floor(Math.sqrt(16000*p.samples/Math.max(1,totalSamples)))))}));
- return {proposals,rejected,omitted,remaining,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,coverage:visible?1-remaining/visible:0};
+ return {proposals,rejected,omitted,remaining,sourceDiagnostics,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,coverage:visible?1-remaining/visible:0};
 }
 
 // Capture spatial variation only from pixels assigned to this approved region.

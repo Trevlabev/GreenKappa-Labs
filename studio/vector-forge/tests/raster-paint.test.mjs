@@ -51,3 +51,12 @@ test("spatial tile grids enforce bounds and allocate capacity by actual persiste
 });
 test("native selected pixels preserve straight color, exact binary partition and bounded masked alpha",async()=>{const {splitRasterSelectionPixels}=await import("../raster-paint.mjs");const src=new Uint8ClampedArray([255,10,20,180,200,55,70,255,20,50,80,110,100,20,30,240]);const keep=src.slice(),selection=new Uint8Array([128,255,0,70]),mask=new Uint8Array([110,170,255,240]);const split=splitRasterSelectionPixels(src,selection,{lift:true,maskAlpha:mask});assert.deepEqual(src,keep);assert.deepEqual([...split.remaining.slice(4,8)],[0,0,0,0]);assert.deepEqual([...split.remaining.slice(8,12)],[20,50,80,110]);for(let i=0;i<4;i++){const a=src[4*i+3],m=mask[i]/255,b=split.copied[4*i+3]*m,c=split.remaining[4*i+3]*m;assert.ok(Math.abs(b+c*(1-b/255)-a*m)<=1);}
 const copy=splitRasterSelectionPixels(src,selection);assert.equal(copy.remaining,null);assert.deepEqual(copy.copied,split.copied);assert.deepEqual(src,keep);});
+
+test("matching visible pigment selects disconnected tiled pixels without allocating or altering source paint",async()=>{
+ const {selectMatchingRasterColor}=await import("../raster-paint.mjs"),red=[230,0,0,255],blue=[0,0,230,255],clear=[230,0,0,0],left=new Uint8ClampedArray([...red,...blue,...clear,...red]),right=new Uint8ClampedArray([...red,...blue,...red,...clear]),mask=new Uint8Array(8),before=left.slice();
+ assert.equal(selectMatchingRasterColor(left,2,2,red,0,mask,{stride:4,x:0}),2);assert.equal(selectMatchingRasterColor(right,2,2,red,0,mask,{stride:4,x:2}),2);
+ assert.deepEqual([...mask],[255,0,255,0,0,255,255,0]);assert.deepEqual(left,before);
+ selectMatchingRasterColor(right,2,2,blue,0,mask,{stride:4,x:2,operation:"add"});assert.equal(mask[3],255);
+ selectMatchingRasterColor(left,2,2,red,0,mask,{stride:4,x:0,operation:"subtract"});assert.equal(mask[0],0);assert.equal(mask[5],0);assert.equal(mask[2],255);
+ assert.throws(()=>selectMatchingRasterColor(left,2,2,clear,10,mask),/Invalid visible pigment/);
+});

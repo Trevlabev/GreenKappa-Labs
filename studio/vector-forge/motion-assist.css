@@ -177,3 +177,8 @@ header{padding:8px 12px;gap:12px;background:#141417;border-bottom:1px solid #383
 
 #motion-geometry-dialog .geometry-motion-guide{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 #motion-geometry-dialog .geometry-motion-guide button{min-height:44px;flex:1 1 auto}
+
+/* Exact ordered gesture targets: bounded scrolling, visible tactile controls. */
+.geometry-gesture-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:4px;max-height:200px;overflow:auto;overscroll-behavior:contain}.geometry-gesture-parts label{display:flex;gap:8px;align-items:center;min-height:44px;padding:4px;border:1px solid var(--edge);border-radius:6px;overflow-wrap:anywhere}.geometry-gesture-parts input{flex:none;width:22px;height:22px;min-height:22px}.geometry-gesture-parts label:has(input:checked){box-shadow:inset 3px 0 var(--accent)}
+
+#motion-geometry-gestures .geometry-gesture-parts>label{display:flex;flex-direction:row;align-items:center}#motion-geometry-gestures>label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px}#motion-geometry-gestures>label input[type=checkbox]{width:22px;height:22px;min-height:22px}

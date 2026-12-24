@@ -34,3 +34,11 @@ test("local complex koi grammar produces 53–62 independent contour elements, b
  assert.notEqual(composeFlash({subject:"koi",variation:0}).elements.find(p=>p.key==="body").d,composeFlash({subject:"koi",variation:1}).elements.find(p=>p.key==="body").d);
 });
 test("authored ornamental chrysanthemum remains fully editable in the bounded complex local grammar",()=>{for(const variation of [0,.5,1])for(const palette of ["botanical","nocturne","monochrome"]){const raw=composeFlash({subject:"chrysanthemum",variation,palette,finish:"directional"});assert.equal(raw.elements.length,64);assert.equal(raw.elements.filter(x=>/^chrysanthemum-petal-\d+-\d+$/.test(x.key)).length,28);assert.equal(raw.elements.filter(x=>x.role==="highlight").length,30);assert.ok(raw.elements.every(x=>x.key==="flower-stem"||x.parent));assert.equal(planStructuredLayout(raw,()=>0,{complexLocal:true}).elements.length,64);}assert.notEqual(composeFlash({subject:"chrysanthemum",variation:0}).elements[9].d,composeFlash({subject:"chrysanthemum",variation:1}).elements[9].d);});
+test("fine-line fernwork and jewel scarab respect the same bounded editable schema across slider steps",()=>{
+ for(const subject of ["fernwork","scarab"]){
+  for(let i=0;i<=20;i++)for(const palette of ["etching","nocturne"]){const a=composeFlash({subject,variation:i/20,palette,finish:"directional"});assert.equal(a.elements.length,subject==="fernwork"?61:64);assert.ok(JSON.stringify(a,null,2).length<=64000);const plan=planStructuredLayout(a,()=>0,{complexLocal:true});assert.ok(plan.elements.every(e=>e.role&&e.kind));assert.equal(new Set(plan.elements.map(e=>e.key)).size,plan.elements.length);}
+  assert.notDeepEqual(composeFlash({subject,variation:0}),composeFlash({subject,variation:1}));
+ }
+ const fern=composeFlash({subject:"fernwork",palette:"etching"});assert.equal(fern.elements.filter(x=>/-[lr]$/.test(x.key)).length,36);assert.equal(fern.elements.filter(x=>x.key.endsWith("-vein")).length,18);assert.equal(fern.elements.filter(x=>/-[lr]$/.test(x.key)&&x.d.split("C").length>15).length,36);
+ const scarab=composeFlash({subject:"scarab"});assert.equal(scarab.elements.filter(x=>x.key.endsWith("-tibia")&&x.parent?.includes("-leg-")).length,6);assert.equal(scarab.elements.filter(x=>x.key.endsWith("-elytron")&&x.parent==="carapace").length,2);
+});

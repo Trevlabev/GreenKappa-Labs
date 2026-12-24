@@ -91,10 +91,10 @@ try{
   await small.locator("#motion-geometry-library").click();await small.locator("#motion-geometry-import").setInputFiles({name:"editable-3d-study.json",mimeType:"application/json",buffer:motionSource});await small.locator("#motion-geometry-status").filter({hasText:"fixed camera"}).waitFor();
   const rect=await small.locator("#motion-geometry-dialog").boundingBox();assert.ok(rect.x>=-1&&rect.y>=-1&&rect.x+rect.width<=w+2&&rect.y+rect.height<=h+2,label+" dialog fits viewport");
   await small.locator("#motion-geometry-time").fill("1");
-  await small.locator("#motion-geometry-editor summary").click();await small.locator("#motion-geometry-part").selectOption("vf-wing");
+  await small.locator("#motion-geometry-editor > summary").click();await small.locator("#motion-geometry-part").selectOption("vf-wing");
   const target=await small.locator("#motion-geometry-apply-track").boundingBox();assert.ok(target.height>=44);
   if(process.env.INKLITH_EVIDENCE_DIR)await small.locator("#motion-geometry-editor").screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/dimensional-editor-"+label+".png"});
-  await small.locator("#motion-geometry-editor summary").click();
+  await small.locator("#motion-geometry-editor > summary").click();
   if(process.env.INKLITH_EVIDENCE_DIR)await small.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/motion-dimensional-"+label+".png"});
   await small.locator("#motion-geometry-close").click();await small.locator("#motion-geometry-dialog").waitFor({state:"hidden"});
   if(label==="tablet-landscape"){

@@ -65,3 +65,25 @@ test("selected-part preview highlighting preserves mesh topology and native expo
  assert.deepEqual(highlight.mesh.positions,base.mesh.positions);assert.deepEqual(highlight.mesh.faces,base.mesh.faces);
  assert.notDeepEqual(highlight.mesh.vertexColors,base.mesh.vertexColors);assert.ok(highlight.mesh.faceMaterials.every(c=>c.every(Number.isFinite)&&c[3]===1));assert.deepEqual(motionCore.geometryMotionPreview(pose),base);
 });
+test("native timing curves are bounded, monotone, preserve exact keys and keep legacy linear bytes",()=>{
+ const {rest}=validateGeometryMotion(recipe,animation);
+ for(const curve of motionCore.GEOMETRY_TIMING){const values=Array.from({length:101},(_,i)=>motionCore.geometryTimingFraction(curve,i/100));assert.equal(values[0],0);assert.equal(values.at(-1),1);assert.ok(values.every((v,i)=>v>=0&&v<=1&&(!i||v>=values[i-1])));}
+ const eased=structuredClone(animation);eased.tracks[0].interpolation="smooth";assert.notDeepEqual(geometryMotionPose(rest,eased,.25),geometryMotionPose(rest,animation,.25));for(const t of [0,1,2])assert.deepEqual(geometryMotionPose(rest,eased,t),geometryMotionPose(rest,animation,t));
+ const explicitlyLinear=structuredClone(animation);explicitlyLinear.tracks[0].interpolation="linear";assert.deepEqual(exportGeometryMotion(recipe,explicitlyLinear),exportGeometryMotion(recipe,animation));
+ assert.throws(()=>validateGeometryMotion(recipe,{...animation,tracks:[{...animation.tracks[0],interpolation:"unbounded"}]}),/timing curve/);
+});
+test("organic and mechanical cascades preserve authored pivots, exact neutral endpoints, order and existing tracks",()=>{
+ const source=motionCore.openGeometryMotionDraft(recipe),before=structuredClone(source);
+ const gesture={partIds:["stem","head"],axis:"z",amplitude:32,overlap:.35,style:"organic"};
+ const next=reviseGeometryMotion(source,{gesture}),mechanical=reviseGeometryMotion(source,{gesture:{...gesture,style:"mechanical"}});
+ assert.deepEqual(source,before);assert.deepEqual(next.recipe,recipe);assert.deepEqual(mechanical.recipe,recipe);
+ const a=next.animation,rest=validateGeometryMotion(recipe,a).rest;assert.ok(a.tracks.find(t=>t.partId==="head").keys[1].time>0);assert.equal(a.tracks.find(t=>t.partId==="stem").keys[1].time,.3);
+ assert.equal(a.tracks.find(t=>t.partId==="stem").interpolation,"smooth");assert.notDeepEqual(a,mechanical.animation);
+ for(const t of [0,a.duration])assert.deepEqual(geometryMotionPose(rest,a,t).nodes.map(n=>[n.worldRotation,n.worldTranslation]),rest.nodes.map(n=>[n.worldRotation,n.worldTranslation]));
+ assert.throws(()=>reviseGeometryMotion(next,{gesture}),/already contain motion/);assert.doesNotThrow(()=>reviseGeometryMotion(next,{gesture:{...gesture,replace:true}}));
+ assert.throws(()=>reviseGeometryMotion(source,{gesture:{...gesture,partIds:["head","head"]}}),/distinct/);assert.throws(()=>reviseGeometryMotion(source,{gesture:{...gesture,amplitude:NaN}}),/range/);
+ assert.deepEqual(openAndExport(next),openAndExport(motionCore.openGeometryMotionDraft(next)));
+ function openAndExport(x){return exportGeometryMotion(x.recipe,x.animation)}
+ const bytes=openAndExport(next),v=new DataView(bytes.buffer),n=v.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+n))),bin=28+n,clip=json.animations[0],acc=json.accessors[clip.samplers[0].input],offset=json.bufferViews[acc.bufferView].byteOffset;
+ const times=Array.from({length:acc.count},(_,i)=>v.getFloat32(bin+offset+i*4,true));assert.equal(times[0],0);assert.equal(times.at(-1),2);assert.ok(times.every((x,i)=>!i||x>times[i-1]));for(const t of a.tracks.flatMap(t=>t.keys.map(k=>k.time)))assert.ok(times.some(x=>Math.abs(x-t)<1e-6));
+});
