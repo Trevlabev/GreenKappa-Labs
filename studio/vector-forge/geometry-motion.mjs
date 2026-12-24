@@ -57,14 +57,24 @@ export function exportGeometryMotion(recipe,animation){
 export function staggeredGeometryGesture(recipe,animation,{partIds,axis="z",amplitude=24,overlap=.22,style="organic",replace=false}={}){
  const rest=evaluateFramedJSON(JSON.stringify(recipe)),ids=new Set(rest.nodes.map(n=>n.id));
  check(Array.isArray(partIds)&&partIds.length>=2&&partIds.length<=12&&new Set(partIds).size===partIds.length&&partIds.every(id=>ids.has(id)),"Choose 2–12 distinct existing parts in gesture order.");
- check(["x","y","z"].includes(axis)&&["organic","mechanical"].includes(style)&&Number.isFinite(amplitude)&&Math.abs(amplitude)>=5&&Math.abs(amplitude)<=75&&Number.isFinite(overlap)&&overlap>=0&&overlap<=.5,"Choose a supported gesture axis, style, range and stagger.");
+ check(["x","y","z"].includes(axis)&&["organic","mechanical","hierarchical-sway"].includes(style)&&Number.isFinite(amplitude)&&Math.abs(amplitude)>=5&&Math.abs(amplitude)<=75&&Number.isFinite(overlap)&&overlap>=0&&overlap<=.5,"Choose a supported gesture axis, style, range and stagger.");
  check(Number.isFinite(animation?.duration)&&animation.duration>=.25&&animation.duration<=12&&Array.isArray(animation.tracks),"Invalid clip.");
  // Only neutral placeholder tracks may be replaced without explicit approval.
  const animated=animation.tracks.filter(t=>partIds.includes(t.partId)&&t.keys.some(k=>k.degrees!==0));
  check(replace===true||animated.length===0,"Selected parts already contain motion. Confirm replacing those tracks, or choose unanimated parts.");
  const duration=animation.duration,tracks=animation.tracks.filter(t=>!partIds.includes(t.partId)).map(t=>structuredClone(t));
  check(tracks.length+partIds.length<=12,"Gesture exceeds the 12-track animation budget.");
+ const parents=new Map(rest.nodes.map(n=>[n.id,n.parent])),selected=new Set(partIds);
+ function selectedDepth(id){let depth=0;for(let p=parents.get(id);p;p=parents.get(p))if(selected.has(p))depth++;return depth;}
  for(const [i,partId] of partIds.entries()){
+  if(style==="hierarchical-sway"){
+   // A smooth closed wind impulse in the actual authored hierarchy. Parent
+   // motion carries children; selected descendants add smaller local sway
+   // with delayed phase instead of duplicating their parent's full amplitude.
+   const depth=selectedDepth(partId),delay=Math.min(.5,overlap*i/(partIds.length-1)+depth*.08),angle=amplitude*Math.pow(.58,depth);
+   const keys=Array.from({length:13},(_,k)=>{const f=k/12,envelope=Math.sin(Math.PI*f)**2;return {time:k===12?duration:Number((duration*f).toFixed(7)),degrees:k===0||k===12?0:Number((angle*envelope*Math.sin((f*1.65-delay)*Math.PI*2)).toFixed(5))};});
+   tracks.push({partId,axis,interpolation:"smooth",keys});continue;
+  }
   const delay=overlap*i/(partIds.length-1),span=1-delay,phase=f=>Number(((delay+span*f)*duration).toFixed(7)),curve=style==="organic"?[[.15,-.13],[.43,1],[.68,.3],[.83,-.19]]:[[.16,0],[.36,1],[.70,1],[.87,0]];
   const keys=[{time:0,degrees:0}];if(delay>0)keys.push({time:phase(0),degrees:0});
   for(const [f,m] of curve)keys.push({time:phase(f),degrees:Number((amplitude*m).toFixed(5))});keys.push({time:duration,degrees:0});

@@ -32,13 +32,19 @@ export function layerAtoms(svg,mode="groups"){
  }walk(svg);return atoms;
 }
 export function isolatePSDLayer(svg,mode,first,last,{rawClipping=false}={}){
+ const count=layerAtoms(svg,mode).length;
+ if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<=first||last>count)throw Error("Invalid PSD layer selection.");
+ return isolateArtworkAtoms(svg,mode,Array.from({length:last-first},(_,i)=>first+i),{rawClipping});
+}
+// Exact original stacking and dependencies for a non-contiguous production
+// partition. No layer/clip mutation on source, no flattening across groups.
+export function isolateArtworkAtoms(svg,mode,indices,{rawClipping=false}={}){
  const clone=svg.cloneNode(true),parts=layerAtoms(clone,mode);
- if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<=first||last>parts.length)throw Error("Invalid PSD layer selection.");
- const keep=new Set(parts.slice(first,last).map(a=>a.el)),dependencies=new Set();
- for(const {el,clipBase} of parts.slice(first,last)){if(!clipBase)continue;if(rawClipping){stripLayerClipRendering(el);continue;}const base=[...clone.querySelectorAll("[id]")].find(n=>n.id===clipBase);if(base&&!keep.has(base)&&parts.some(a=>a.el===base))dependencies.add(base);}
+ if(!Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=parts.length))throw Error("Invalid source layer selection.");
+ const wanted=new Set(indices),picked=parts.filter((_,i)=>wanted.has(i)),keep=new Set(picked.map(a=>a.el)),dependencies=new Set();
+ for(const {el,clipBase} of picked){if(!clipBase)continue;if(rawClipping){stripLayerClipRendering(el);continue;}const base=[...clone.querySelectorAll("[id]")].find(n=>n.id===clipBase);if(base&&!keep.has(base)&&parts.some(a=>a.el===base))dependencies.add(base);}
  if(dependencies.size){let defs=[...clone.children].find(n=>n.localName==="defs");if(!defs){defs=clone.ownerDocument.createElementNS("http://www.w3.org/2000/svg","defs");clone.prepend(defs);}for(const base of dependencies)defs.append(base.cloneNode(true));}
- parts.forEach(({el},i)=>{if(i<first||i>=last)el.remove();});const rootIds=new Set([...clone.children].map(e=>e.id));writeLayerFolders(clone,readLayerFolders(clone).map(f=>({...f,members:f.members.filter(id=>rootIds.has(id))})).filter(f=>f.members.length));
- return clone;
+ parts.forEach(({el},i)=>{if(!wanted.has(i))el.remove();});const rootIds=new Set([...clone.children].map(e=>e.id));writeLayerFolders(clone,readLayerFolders(clone).map(f=>({...f,members:f.members.filter(id=>rootIds.has(id))})).filter(f=>f.members.length));return clone;
 }
 export function cropPSDLayer(name,rgba,w,h){
  const box=alphaBounds(rgba,w,h),width=box.right-box.left,height=box.bottom-box.top;

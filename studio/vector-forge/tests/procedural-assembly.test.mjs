@@ -231,3 +231,31 @@ test("whole-design recovery uses disjoint source-visible patches without inventi
  const recipe=assemblyFromArtwork(recovered.proposals,{rootId:recovered.rootId,width:.3,depth:.04,inflated:true,rounded:true,preserveColor:true});assert.equal(evaluateFramedJSON(recipe).nodes.length,3);
  assert.equal(baseline.proposals[0].label,recovered.proposals[0].label);
 });
+
+test("selective branch refinement preserves intact sibling grouping, every member and attachment ancestry",async()=>{
+ const {authoredStructuralBranches}=await import("../procedural-assembly.mjs");
+ const groups=[{id:"root",members:["root-detail"],parentId:null},{id:"left",members:["left-stem"],parentId:"root"},{id:"left-leaf",members:["l1"],parentId:"left"},{id:"left-vein",members:["l2"],parentId:"left-leaf"},{id:"right",members:["right-stem"],parentId:"root"},{id:"right-leaf",members:["r1"],parentId:"right"}];
+ const original=structuredClone(groups),refined=authoredStructuralBranches(groups,1,{refineIds:["left"]});
+ assert.deepEqual(refined.find(x=>x.id==="right").members,["right-stem","r1"]);
+ assert.deepEqual(refined.find(x=>x.id==="left-leaf").members,["l1","l2"]);assert.equal(refined.find(x=>x.id==="left-leaf").parentId,"left");assert.deepEqual(groups,original);
+ assert.deepEqual(refined.flatMap(x=>x.members).sort(),groups.flatMap(x=>x.members).sort());
+ assert.throws(()=>authoredStructuralBranches(groups,1,{refineIds:["unknown"]}),/Unknown/);
+});
+
+test("actual mesh projection distinguishes front-mask recall from precision and source-sample retention",async()=>{
+ const {projectedAssemblyCoverage,assemblyFromArtwork}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const w=50,h=50,sourceMask=Uint8Array.from({length:w*h},(_,i)=>i%w>=10&&i%w<30&&Math.floor(i/w)>=10&&Math.floor(i/w)<30?1:0);
+ const p={id:"rectangle",outline:{d:"M10 10 L30 10 L30 30 L10 30 Z",matrix:[1,0,0,1,0,0]},material:[.2,.3,.4,1]},width=.3;
+ const mesh=evaluateFramedJSON(assemblyFromArtwork([p],{width,depth:.02,inflated:true}));
+ const exact=projectedAssemblyCoverage(mesh,[p],{w,h,width,sourceMask});assert.equal(exact.recall,1);assert.equal(exact.precision,1);assert.equal(exact.iou,1);
+ const missing=Uint8Array.from(sourceMask,(v,i)=>v||i%w>=30&&i%w<40&&Math.floor(i/w)>=10&&Math.floor(i/w)<30?1:0);
+ const score=projectedAssemblyCoverage(mesh,[p],{w,h,width,sourceMask:missing});assert.ok(Math.abs(score.recall-2/3)<1e-9);assert.equal(score.precision,1);assert.ok(Math.abs(score.iou-2/3)<1e-9);
+});
+
+test("explicit small authored contours use their own occupied-area threshold, not the full canvas",async()=>{
+ const {semanticRasterVolumeProposals}=await import("../procedural-assembly.mjs"),w=160,h=160,rgba=new Uint8ClampedArray(w*h*4);
+ function part(id,x,y,n){const a=new Uint8ClampedArray(rgba.length);for(let j=y;j<y+n;j++)for(let i=x;i<x+n;i++){a.set([100,140,80,255],(j*w+i)*4);rgba.set([100,140,80,255],(j*w+i)*4);}return {id,label:id,w,h,rgba:a};}
+ const parts=[part("master",30,30,20),part("small-authored-leaf",80,80,6)];
+ const baseline=semanticRasterVolumeProposals(parts,{w,h,rgba}),refined=semanticRasterVolumeProposals(parts,{w,h,rgba},{refineSmall:true,preferOutline:true});
+ assert.equal(baseline.proposals.length,1);assert.equal(refined.proposals.length,2);assert.equal(refined.coverage,1);assert.ok(refined.proposals.some(p=>p.label==="small-authored-leaf"));
+});

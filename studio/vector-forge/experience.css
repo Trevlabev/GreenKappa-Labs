@@ -1026,3 +1026,7 @@ body.experience #experience-tattoo-steps button[aria-pressed=true]{color:var(--i
 }
 
 .geometry-quick-views{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.geometry-quick-views button{flex:1 1 60px;min-height:44px}.geometry-large-actions #geometry-large-part-list{margin:6px 0}.geometry-large-actions #geometry-large-parts{max-height:150px;overflow:auto;margin:4px 0;padding-left:24px;font-size:12px}
+
+.geometry-large-actions #geometry-large-projection-map{display:block;max-width:100%;max-height:260px;width:auto;height:auto;image-rendering:auto;background:#222f32;margin:5px auto}.geometry-large-actions .geometry-preview-backdrop{display:flex;align-items:center;gap:8px}.geometry-preview-backdrop select{flex:1;min-height:44px}
+
+.geometry-production-controls{border:1px solid var(--edge);border-radius:8px;padding:8px;margin-bottom:8px}.geometry-production-controls .geometry-quick-convert{width:100%}.geometry-production-controls ol,.geometry-large-actions #geometry-large-plan-list{max-height:200px;overflow:auto;font-size:12px;padding-left:24px}.experience-artist-task-tools #experience-plan-subject-3d{border-color:var(--experience-accent);white-space:normal;min-width:56px}

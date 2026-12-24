@@ -95,6 +95,16 @@ test("password auth, same-origin login, expiry generation, logout and protected 
   assert.equal((await worker.fetch(organize({...input,metadataConsent:false}),aiEnv)).status,400);assert.equal(calls,0);
   const result=await worker.fetch(organize(input),aiEnv);assert.equal(result.status,200);assert.deepEqual((await result.json()).proposal,response);assert.equal(calls,1);
  }finally{globalThis.fetch=oldFetch;}
+ const geometry=(body={},origin=site,sessionCookie=cookie)=>new Request(site+"/api/ai/geometry-plan",{method:"POST",headers:{origin,cookie:sessionCookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ assert.equal((await worker.fetch(geometry({},site,""),env)).status,401);
+ assert.equal((await worker.fetch(geometry({},"https://other.example.test"),env)).status,403);
+ assert.equal((await worker.fetch(geometry(),env)).status,503);
+ const geometryInput={layers:[{id:"atom-1",name:"Emblem",kind:"vector",bounds:[0,0,.5,.5],role:"base",owner:null,ownerName:null,parentOwner:null,locked:false}],proposals:[],metadataConsent:true,includePreview:false,image:null};
+ const geometryPlan={summary:"Fixture",parts:[{id:"subject",name:"Emblem",members:["atom-1"],parent:null,procedure:"inflated",depthScale:1,frontShare:.5}]};let geometryCalls=0;
+ try{globalThis.fetch=async(url,opts)=>{geometryCalls++;assert.equal(url,"https://api.openai.com/v1/responses");const request=JSON.parse(opts.body);assert.equal(request.store,false);assert.equal(request.text.format.name,"inklith_geometry_production_plan");assert.equal(request.input[1].content.length,1);return new Response(JSON.stringify({status:"completed",model:"mock",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(geometryPlan)}]}]}),{headers:{"Content-Type":"application/json"}});};
+  assert.equal((await worker.fetch(geometry({...geometryInput,metadataConsent:false}),aiEnv)).status,400);assert.equal(geometryCalls,0);
+  const result=await worker.fetch(geometry(geometryInput),aiEnv);assert.equal(result.status,200);assert.deepEqual((await result.json()).proposal,geometryPlan);assert.equal(geometryCalls,1);
+ }finally{globalThis.fetch=oldFetch;}
  assert.equal(await authorize(get("/",cookie),{...env,STUDIO_OWNER_PASSWORD:"test-only-rotated-owner-password"}),null);
  assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);

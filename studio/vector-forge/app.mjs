@@ -3,6 +3,7 @@ import {splitRasterSelectionPixels} from "./raster-paint.mjs";
 import {captureEditingHistory,restoreEditingHistory,rememberSelection,recoverSelection} from "./editing-history.mjs";
 import {composeFlash} from "./creative-composer.mjs";
 import {authoredStructuralBranches} from "./procedural-assembly.mjs";
+import {localGeometryProductionPlan,validateGeometryProductionPlan,GEOMETRY_PLAN_LIMITS} from "./geometry-production-plan.mjs";
 import {ornamentDesign} from "./ornament-design.mjs";
 import {createProjectArchive,readProjectArchive,PROJECT_ARCHIVE_LIMIT} from "./project-archive.mjs";
 import {importProjectAttachments} from "./motion-project-store.mjs";
@@ -54,7 +55,7 @@ import {LAYER_FOLDERS_ATTR,decodeLayerFolders,readLayerFolders,writeLayerFolders
 import {CLIP_BASE,eligibleClipBase,validateLayerClips,normalizeRenderedClips,renderLayerClips,refreshRenderedClips,originalLayerMask} from "./layer-clip.mjs";
 import {createSparseSmudgeStroke,SMUDGE_MAX_RADIUS} from "./raster-smudge.mjs";
 import {LAYER_BLEND_MODES,readLayerBlendStyle,writeLayerBlend,canvasBlend} from "./layer-blend.mjs";
-import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
+import {layerAtoms,isolatePSDLayer,isolateArtworkAtoms,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,validPaintOrder,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
 import {normalizePathData,isValidPathData} from "./svg-path.mjs";
 let phoneShellReady=false,componentMapSnapshot=null,pixelProtectionProject=null,pixelProtectedIds=new Set();
@@ -931,7 +932,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   nativeBusy=true;const epoch=compositionEpoch;let image;
   try{const exact=await motionProjectIdentity(structuredClone(state));if(exact.projectId!==identity.projectId||exact.revision!==identity.revision)throw Error("Artwork changed before placement.");await nativeLoad();if(epoch!==compositionEpoch)throw Error("Project changed before placement.");const check=await motionProjectIdentity(structuredClone(state));if(check.projectId!==identity.projectId||check.revision!==identity.revision||epoch!==compositionEpoch)throw Error("Artwork changed before placement.");image=reducedImage(frame);nativeAdd(image,name);image=null;setPanel("body3d");nativeStatus("Rendered 3D frame added as a separate tattoo. Drag to move; editable geometry is preserved.");}
   finally{if(image)releaseImage(image);nativeBusy=false;}
- },options=>sampleAuthoredVolumeParts(options));
+ },options=>sampleAuthoredVolumeParts(options),options=>geometryProductionSource(options));
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -2036,7 +2037,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   finishStatus("Study applied as a new local draft. Undo restores the prior master. Save explicitly to keep this version.");
  }
  const treatmentName=(base,suffix)=>(base.name+" · "+suffix).slice(0,100);
- async function sampleAuthoredVolumeParts({granularity="role-aware"}={}){
+ async function sampleAuthoredVolumeParts({granularity="role-aware",refineIds=[]}={}){
   const base=structuredClone(state),source=parse(base.svg),registry=logicalRegistry(source),groupParts=registry.groups.filter(g=>g.members.length),hasClips=!!source.querySelector("["+CLIP_BASE+"]"),named=[...source.children].filter(el=>isDrawingLayer(el,source)||isRasterPaint(el));if(granularity!=="visible-parts"&&(groupParts.length<2||hasClips)&&named.length<2)return null;const rendered=materialize(base.svg,base.effects),full=await sampleArtwork(base,320),parts=[];
   if(granularity==="visible-parts"){
    // Use exact visible rendered layer atoms, even for ungrouped imports.
@@ -2053,18 +2054,91 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    // manual groups without role annotations remain separate.
    function nearestStructural(id){const seen=new Set();for(let current=id;current&&!seen.has(current);current=byId.get(current)?.parentId??null){seen.add(current);if(structural.has(current))return current;}return null;}
    let definitions;
-   if(granularity==="major"||granularity==="nested"){definitions=new Map(authoredStructuralBranches(registry.groups,granularity==="major"?1:2).map(g=>[g.id,g]));}
+   if(granularity==="major"||granularity==="nested"){definitions=new Map(authoredStructuralBranches(registry.groups,granularity==="major"?1:2,{refineIds}).map(g=>[g.id,g]));}
    else{for(const g of groupParts)if(!nearestStructural(g.id))structural.add(g.id);
     definitions=new Map(groupParts.filter(g=>structural.has(g.id)).map(g=>[g.id,{...g,members:[],parentId:nearestStructural(g.parentId)}]));
     for(const g of groupParts){const id=nearestStructural(g.id);if(id)definitions.get(id).members.push(...g.members);}}
    const ordered=[...definitions.values()].sort((a,b)=>Math.min(...a.members.map(id=>paintOrder.get(id)??Infinity))-Math.min(...b.members.map(id=>paintOrder.get(id)??Infinity)));
    for(const g of ordered.slice(0,24)){const selectedIds=new Set(g.members),clone=rendered.cloneNode(true);for(const el of regions(clone)){const owner=el.closest("[data-vf-owner]")?.getAttribute("data-vf-owner");if(!selectedIds.has(el.id)&&!selectedIds.has(owner))el.remove();}for(const el of rasterLayers(clone))el.remove();for(const el of clone.querySelectorAll("use"))if(!el.closest("defs,mask,clipPath"))el.remove();
     const c=await rasterCanvas(clone,full.w,full.h);try{parts.push({id:g.id,label:g.name,parentId:g.parentId??null,w:full.w,h:full.h,rgba:c.getContext("2d").getImageData(0,0,full.w,full.h).data});}finally{c.width=c.height=1;}}
-   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during semantic part sampling.");return {parts,full,omittedGroups:Math.max(0,ordered.length-24),mode:granularity==="major"?"artist-selected major structural branches":granularity==="nested"?"artist-selected nested structural branches":declaredRoles?"authored semantic structures (detail colors preserved)":"authored semantic objects"};
+   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during semantic part sampling.");return {parts,full,omittedGroups:Math.max(0,ordered.length-24),mode:granularity==="major"?(refineIds.length?"selectively refined authored branches":"artist-selected major structural branches"):granularity==="nested"?"artist-selected nested structural branches":declaredRoles?"authored semantic structures (detail colors preserved)":"authored semantic objects"};
   }
   if(named.length<2)return null;
   const atoms=layerAtoms(rendered,"groups");for(const el of named.slice(0,24)){const i=atoms.findIndex(a=>a.layerId===el.id);if(i<0)continue;const isolated=isolatePSDLayer(rendered,"groups",i,i+1),c=await rasterCanvas(isolated,full.w,full.h);try{parts.push({id:el.id,label:label(el),parentId:el.getAttribute(CLIP_BASE)||null,w:full.w,h:full.h,rgba:c.getContext("2d").getImageData(0,0,full.w,full.h).data});}finally{c.width=c.height=1;}}
   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during layer sampling.");return parts.length>=2?{parts,full,omittedGroups:Math.max(0,named.length-24),mode:"authored drawing and paint layers"}:null;
+ }
+ // Whole-subject geometry planning inventory: analyze exact visible layer atoms.
+ // Local contextual contour evidence can support grouping; uncertain objects
+ // remain independent. No mutation of the original logical registry or paint.
+ async function geometryProductionSource({provider=false,includePreview=false}={}){
+  const base=structuredClone(state),source=parse(base.svg),rendered=materialize(base.svg,base.effects),atoms=layerAtoms(rendered,"components"),originalRegions=regions(source),registry=logicalRegistry(source);
+  if(!atoms.length||atoms.length>GEOMETRY_PLAN_LIMITS.layers)throw Error("Whole-subject planning supports 1–256 visible layer atoms. Divide larger compositions into intentional subjects; no layers were discarded.");
+  const host=node("svg",{width:1,height:1});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";host.append(source);document.body.append(host);
+  let layers=[],proposals=[],hiddenRegions=0;const nestedByAtom=new Map();
+  try{
+   const hierarchy=authoredStructuralBranches(registry.groups,1),nested=authoredStructuralBranches(registry.groups,2),nestedByMember=new Map(nested.flatMap(g=>g.members.map(id=>[id,g]))),ownerBy=new Map(hierarchy.flatMap(g=>g.members.map(id=>[id,g]))),owners=new Map(registry.groups.flatMap(g=>g.members.map(id=>[id,g.id]))),measured=measureSemanticSources(source,originalRegions,owners,base.effects),records=measured.records,byId=new Map(records.map(r=>[r.id,r])),view=parseViewBox(source.getAttribute("viewBox")),atomByRegion=new Map();
+   hiddenRegions=measured.excluded.filter(x=>x.reason==="hidden").length;
+   for(const [i,atom] of atoms.entries()){
+    const exactId=atom.layerId,el=lookup(source,exactId),ownedIds=originalRegions.filter(r=>r.id===exactId||el?.contains(r)).map(r=>r.id),measuredRows=ownedIds.map(id=>byId.get(id)).filter(Boolean),ownerSet=new Set(ownedIds.map(id=>ownerBy.get(id)?.id||null)),owner=ownerSet.size===1&&ownerSet.has(null)===false?hierarchy.find(g=>g.id===[...ownerSet][0]):null;
+    for(const id of ownedIds)atomByRegion.set(id,"atom-"+(i+1));const nestedSet=new Set(ownedIds.map(id=>nestedByMember.get(id)?.id||null)),nestedOwner=nestedSet.size===1&&!nestedSet.has(null)?nestedByMember.get(ownedIds[0]):null;if(nestedOwner)nestedByAtom.set("atom-"+(i+1),{id:nestedOwner.id,name:nestedOwner.name});
+    let b=null;if(measuredRows.length){const bb=measuredRows.map(r=>r.bounds),x=Math.min(...bb.map(q=>q.x)),y=Math.min(...bb.map(q=>q.y)),right=Math.max(...bb.map(q=>q.x+q.width)),bottom=Math.max(...bb.map(q=>q.y+q.height));const norm=[(x-view[0])/view[2],(y-view[1])/view[3],(right-x)/view[2],(bottom-y)/view[3]];if(norm.every(v=>Number.isFinite(v)&&Math.abs(v)<=8))b=norm.map(v=>Number(v.toFixed(5)));}
+    const rawRole=el?.getAttribute("data-vf-art-role"),roles=["base","plane","shadow","occlusion","highlight","contour","detail","texture","other"],safeName=String(atom.name||exactId||"Visible component "+(i+1)).replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120)||"Visible component "+(i+1),kind=el&&isRasterPaint(el)?"raster":el?.localName==="g"?"group":el?"vector":"other";
+    layers.push({id:"atom-"+(i+1),name:safeName,kind,bounds:b,role:roles.includes(rawRole)?rawRole:"other",owner:owner?.id??null,ownerName:owner?String(owner.name||owner.id).replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100):null,parentOwner:owner?.parentId??null,locked:!!el&&lockChain(el,source).some(n=>isLayerLocked(n.id))});
+   }
+   // The local grouping uses both conservative relationship affinity and
+   // independent sampled contour evidence. Ambiguous or unmeasurable layers
+   // are accounted for separately, never guessed into the same object.
+   if(records.length&&records.length<=512){try{
+    const conservative=proposeSemanticGroups(records,{threshold:.76,method:"complete-link"}),context=prepareContextReview(records,source,originalRegions,{revision:"geometry-production-local"}).inspect(),uncertain=new Set(context.unresolved||[]),contourSets=new Set(context.proposals.map(p=>[...p.members].sort().join("|")));
+    const byAtom=new Map(layers.map(l=>[l.id,l]));
+    for(const p of conservative.proposals){if(p.ambiguous||p.members.some(id=>uncertain.has(id))||!contourSets.has([...p.members].sort().join("|")))continue;const mapped=[...new Set(p.members.map(id=>atomByRegion.get(id)).filter(Boolean))];if(mapped.length>=2&&mapped.every(id=>!byAtom.get(id)?.owner&&!byAtom.get(id)?.locked))proposals.push(mapped);}
+   }catch{/* Keep uncertain layers independent. */}}
+  }finally{host.remove();}
+  let image=null;
+  if(provider&&atoms.length>GEOMETRY_PLAN_LIMITS.providerLayers)throw Error("Provider planning supports up to 128 visible layers; local planning covers all 256 without truncation.");
+  if(provider&&includePreview){
+   // Only the artist's explicit visual consent permits this small composite
+   // plus indexed contact sheet. Every visible atom is independently rendered,
+   // cropped to visible alpha, and associated with its exact plan input ID.
+   // Hidden layers and private references are not included.
+   const cols=10,cell=68,header=244,sheet=document.createElement("canvas");sheet.width=cols*cell;sheet.height=header+Math.ceil(atoms.length/cols)*cell;
+   const ctx=sheet.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#efede8";ctx.fillRect(0,0,sheet.width,sheet.height);ctx.fillStyle="#263238";ctx.font="14px sans-serif";ctx.fillText("Whole visible artwork · indexed layer evidence below",12,20);
+   const v=parseViewBox(rendered.getAttribute("viewBox")),scale=200/Math.max(v[2],v[3]),master=await rasterCanvas(rendered,Math.max(1,Math.round(v[2]*scale)),Math.max(1,Math.round(v[3]*scale)));try{ctx.drawImage(master,(sheet.width-master.width)/2,30);}finally{master.width=master.height=1;}
+   for(const [i] of atoms.entries()){
+    const isolated=isolateArtworkAtoms(rendered,"components",[i]),ratio=96/Math.max(v[2],v[3]),c=await rasterCanvas(isolated,Math.max(1,Math.round(v[2]*ratio)),Math.max(1,Math.round(v[3]*ratio)));
+    try{const raw=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,cropped=cropPSDLayer("atom",raw,c.width,c.height),x=(i%cols)*cell,y=header+Math.floor(i/cols)*cell,fit=Math.min(58/Math.max(cropped.width,1),47/Math.max(cropped.height,1));ctx.strokeStyle="#c7ceca";ctx.strokeRect(x+.5,y+.5,cell-1,cell-1);if(cropped.width>0&&cropped.height>0)ctx.drawImage(c,cropped.left,cropped.top,cropped.width,cropped.height,x+(cell-cropped.width*fit)/2,y+3+(47-cropped.height*fit)/2,cropped.width*fit,cropped.height*fit);ctx.fillStyle="#263238";ctx.font="11px sans-serif";ctx.fillText("atom-"+(i+1),x+5,y+62);}finally{c.width=c.height=1;}
+   }
+   image=sheet.toDataURL("image/jpeg",.60);sheet.width=sheet.height=1;if(image.length>GEOMETRY_PLAN_LIMITS.image)throw Error("Contact sheet exceeds the private preview size limit; use metadata-only planning.");
+  }
+
+  const input={layers,proposals,metadataConsent:provider,includePreview:provider&&includePreview,image};
+  let plan=localGeometryProductionPlan(input),origin="local semantic evidence";if(provider&&input.layers.length>GEOMETRY_PLAN_LIMITS.providerLayers)throw Error("Provider planning supports up to 128 visible layers; local planning can cover all 256 without truncation.");
+  if(provider){const control=aiSignal(GEOMETRY_PLAN_LIMITS.timeoutMs+5000);try{const response=await api("/api/ai/geometry-plan",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});plan=validateGeometryProductionPlan(response.proposal,input);origin="provider-assisted validated semantic plan";}finally{control.dispose?.();}}
+  if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Source changed while planning. Analyze the current design again.");
+  const full=await sampleArtwork(base,320),byID=new Map(layers.map((x,i)=>[x.id,{...x,i}])),priority=p=>p.members.reduce((a,id)=>{const b=byID.get(id)?.bounds;return a+(b?b[2]*b[3]:0);},0);
+  async function renderExecution(refineIds=[]){
+   // Preserve the original validated plan. A failed native group may be
+   // subdivided by actual authored nested ownership, or by exact independent
+   // atoms when no child ownership exists; this is a local execution change,
+   // not another provider request, guessed object or source mutation.
+   const wanted=new Set(refineIds),execution=[];
+   for(const p of plan.parts){
+    if(!wanted.has(p.id)||p.members.length<2){execution.push({...p,plannedOwner:p.id});continue;}
+    const groups=new Map();
+    for(const id of p.members){const nested=nestedByAtom.get(id),key=nested?.id||id;if(!groups.has(key))groups.set(key,{name:nested?.name||byID.get(id).name,members:[]});groups.get(key).members.push(id);}
+    if(groups.size<2){execution.push({...p,plannedOwner:p.id});continue;}
+    const items=[...groups.values()].sort((a,b)=>Number(b.members.some(id=>byID.get(id).role==="base"))-Number(a.members.some(id=>byID.get(id).role==="base"))||priority(b)-priority(a));
+    items.forEach((g,i)=>execution.push({...p,id:i===0?p.id:p.id+"-ref-"+i,name:i===0?p.name:String(g.name||p.name+" subpart "+i).slice(0,100),members:g.members,parent:i===0?p.parent:p.id,depthScale:i===0?p.depthScale:Math.max(.25,p.depthScale*.75),plannedOwner:p.id}));
+   }
+   const root=execution.find(p=>p.parent===null),chosen=new Set([root.id,...execution.filter(p=>p!==root).sort((a,b)=>priority(b)-priority(a)).slice(0,23).map(p=>p.id)]),byPart=new Map(execution.map(p=>[p.id,p])),parts=[];
+   const ordered=execution.filter(p=>chosen.has(p.id)).sort((a,b)=>Math.min(...a.members.map(id=>byID.get(id).i))-Math.min(...b.members.map(id=>byID.get(id).i)));
+   for(const p of ordered){let parent=p.parent;while(parent&&!chosen.has(parent))parent=byPart.get(parent)?.parent??null;const isolated=isolateArtworkAtoms(rendered,"components",p.members.map(id=>byID.get(id).i)),c=await rasterCanvas(isolated,full.w,full.h);
+    try{parts.push({id:p.id,label:p.name,parentId:parent,w:full.w,h:full.h,rgba:c.getContext("2d").getImageData(0,0,full.w,full.h).data,procedure:p.procedure,depthScale:p.depthScale,frontShare:p.frontShare,plannedOwner:p.plannedOwner});}finally{c.width=c.height=1;}}
+   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during planned production.");
+   return {parts,full,plan,origin,visibleLayers:layers.length,hiddenRegions,omittedGroups:execution.length-parts.length,mode:origin+" · named production groups",refine:renderExecution,refined:refineIds};
+  }
+  return renderExecution();
+
  }
  async function sampleArtwork(base,edge){
   const svg=materialize(base.svg,base.effects),vb=parseViewBox(svg.getAttribute("viewBox")),ratio=edge/Math.max(vb[2],vb[3]),w=Math.max(1,Math.round(vb[2]*ratio)),h=Math.max(1,Math.round(vb[3]*ratio));

@@ -87,3 +87,12 @@ test("organic and mechanical cascades preserve authored pivots, exact neutral en
  const bytes=openAndExport(next),v=new DataView(bytes.buffer),n=v.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+n))),bin=28+n,clip=json.animations[0],acc=json.accessors[clip.samplers[0].input],offset=json.bufferViews[acc.bufferView].byteOffset;
  const times=Array.from({length:acc.count},(_,i)=>v.getFloat32(bin+offset+i*4,true));assert.equal(times[0],0);assert.equal(times.at(-1),2);assert.ok(times.every((x,i)=>!i||x>times[i-1]));for(const t of a.tracks.flatMap(t=>t.keys.map(k=>k.time)))assert.ok(times.some(x=>Math.abs(x-t)<1e-6));
 });
+
+test("hierarchical wind attenuates selected descendants, preserves exact native hierarchy and closed motion",()=>{
+ const source=motionCore.openGeometryMotionDraft(recipe),before=structuredClone(source),gesture={partIds:["base","stem","head"],axis:"y",amplitude:25,overlap:.25,style:"hierarchical-sway"};
+ const next=reviseGeometryMotion(source,{gesture});assert.deepEqual(source,before);assert.deepEqual(next.recipe,recipe);
+ const {rest}=validateGeometryMotion(next.recipe,next.animation),tracks=next.animation.tracks,peak=id=>Math.max(...tracks.find(t=>t.partId===id).keys.map(k=>Math.abs(k.degrees)));
+ assert.ok(peak("base")>peak("stem")&&peak("stem")>peak("head"));assert.ok(tracks.every(t=>t.keys.length===13&&t.interpolation==="smooth"));
+ assert.deepEqual(geometryMotionPose(rest,next.animation,0),geometryMotionPose(rest,next.animation,next.animation.duration));assert.notDeepEqual(geometryMotionPose(rest,next.animation,.7),geometryMotionPose(rest,next.animation,0));
+ assert.deepEqual(exportGeometryMotion(next.recipe,next.animation),exportGeometryMotion(motionCore.openGeometryMotionDraft(next).recipe,next.animation));
+});
