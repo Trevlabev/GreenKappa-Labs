@@ -1,3 +1,4 @@
+import {applyArt} from './use-revised-art.mjs';
 /**
  * One Cloudflare Worker with four AGENT/FAULT experiences.
  * Rebuild both existing editions and publish a two-edition static asset bundle.
@@ -57,6 +58,7 @@ function rewriteTree(dir) {
   }
 }
 rewriteTree(cascadeOut);
+applyArt(output);applyArt(cascadeOut);
 // Public, non-secret build identity. Match the deployed source to GitHub.
 let commit = 'unknown';
 try {
