@@ -1,3 +1,4 @@
+import './studio-release-listings.mjs';
 import './content-integrity.mjs';
 import './motion-integrity.mjs';
 import fs from 'node:fs';

@@ -1,6 +1,6 @@
 {
   "schema": "greenkappa.public-portfolio.v1",
-  "updated": "2026-12-15",
+  "updated": "2026-12-24",
   "studio": {
     "name": "GreenKappa Labs",
     "tagline": "Strange ideas. Serious systems.",
@@ -367,14 +367,14 @@
         "streaming",
         "broadcast"
       ],
-      "status": "Independent application in development",
-      "access": "Dedicated product website",
+      "status": "Windows Studio Beta 1.0 · Update 8",
+      "access": "Windows download and browser Lite",
       "route": "https://kappadex.site/",
       "description": "Free unofficial Pokémon creator companion for adventure records, party and PC management, scene composition, recording and broadcast output.",
-      "limits": "1.0.0-rc.2 preview family; real Twitch, physical OBS and creator hardware acceptance remain unverified.",
+      "limits": "Windows Studio supports local recording and direct Twitch streaming. Lite uses a compatible external broadcaster; device support varies.",
       "repository": "https://github.com/Trevlabev/KappaDex",
       "type": "Creator software",
-      "stageKey": "public-preview",
+      "stageKey": "public-beta",
       "experience": "try",
       "actionLabel": "Visit KappaDex",
       "actionUrl": "https://kappadex.site/",
@@ -385,9 +385,9 @@
         "version": "1.0",
         "evidence": "docs/content-evidence-20261209.md",
         "kind": "historical public exhibit (retired)",
-        "updated": "2026-12-13",
-        "release": "1.0.0-rc.2 (development preview)",
-        "releaseEvidence": "https://github.com/Trevlabev/KappaDex/blob/main/RELEASE-QUALIFICATION.md"
+        "updated": "2026-12-24",
+        "release": "Beta 1.0 · Update 8",
+        "releaseEvidence": "https://github.com/Trevlabev/KappaDex/releases/tag/v1.0.0-beta.8"
       }
     },
     {
@@ -602,15 +602,20 @@
       "status": "Private working alpha",
       "access": "Authorized sign-in required",
       "route": "/tools/inklith/lite/",
-      "description": "Authenticated browser studio for vector artwork, linework, materials, semantic component editing, card composition, placement and production exports.",
-      "limits": "0.64.0 documented provider-verified baseline; 0.65.0 candidate. Physical Procreate, Apple Pencil and authenticated runtime acceptance remain separate.",
+      "description": "Authenticated creative workspace for vector and raster artwork, semantic editing, pigment planning, tattoo placement, dimensional studies and motion.",
+      "limits": "Lite 0.112.0 is available after sign-in. Professional tablet and production-workflow acceptance remains in progress.",
       "stageKey": "private-alpha",
       "experience": "try",
       "actionLabel": "Open studio · sign-in required",
       "actionUrl": "https://vector-forge-private.grenkappa459.workers.dev/",
       "image": "/assets/promos/inklith-line-color.svg",
       "visibility": "listed",
-      "featuredRank": 2
+      "featuredRank": 2,
+      "editorial": {
+        "release": "0.112.0",
+        "updated": "2026-12-24",
+        "releaseEvidence": "https://github.com/Trevlabev/INKLITH/commit/7c3da51589d2fbf4db1a3d127820a4aaa6fc29b8"
+      }
     },
     {
       "id": "inklith-motion",
