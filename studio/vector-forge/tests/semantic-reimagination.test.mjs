@@ -41,3 +41,22 @@ test("AI interpretation stays one consent-bound plan, strict response exact sour
  const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({plan,scene})}]}]};
  assert.deepEqual(readReimaginationResponse(response,input),{plan,scene});assert.throws(()=>readReimaginationResponse({...response,status:"incomplete"},input),/complete/);
 });
+
+test("actual authored fern branch evidence constructs a connected trunk, multiple rachises and paired spatial leaflets",()=>{
+ const input={layers:[
+ {name:"Curving ornamental root",bounds:[.48,.74,.04,.23],owner:"root",ownerName:"Curving ornamental root",parentOwner:null},
+ ...["Left","Right","Crown"].flatMap((side,i)=>{
+ const bounds=[[.15,.24,.36,.52],[.5,.27,.36,.49],[.43,.1,.13,.67]][i],owner="branch-"+i,ownerName=side+" frond rachis";
+ return [{name:ownerName,bounds,owner,ownerName,parentOwner:"root"},...Array.from({length:6},(_,j)=>({name:side+" frond pinna "+(j+1)+" "+(j%2?"left":"right"),bounds:[bounds[0]+bounds[2]*(j/7),bounds[1]+bounds[3]*(j/7),.085,.12],owner,ownerName,parentOwner:"root"}))]})
+ ].map((l,i)=>({...l,id:"a"+i,kind:"vector",role:"base",locked:false})),proposals:[],metadataConsent:false,includePreview:false,image:null};
+ const plan=localGeometryProductionPlan(input),scene=localReimaginationPlan(plan,input);
+ assert.equal(scene.unresolvedGroups.length,0);const root=scene.parts.find(x=>x.parent===null),branches=scene.parts.filter(x=>x.parent===root.id&&/rachis/i.test(x.label));
+ assert.equal(branches.length,3);assert.ok(scene.parts.length>=20);const tip=root.path.at(-1).map((p,i)=>p+root.position[i]);for(const b of branches){assert.deepEqual(b.position,tip);assert.ok(b.path.some(p=>Math.abs(p[2])>.04));const leaves=scene.parts.filter(x=>x.parent===b.id);assert.ok(leaves.length>=5);for(const leaf of leaves){const closest=Math.min(...b.path.map(p=>Math.hypot(...p.map((v,i)=>v+b.position[i]-leaf.position[i]))));assert.ok(closest<1e-8,"every leaf must root on its rachis path");}}
+ const recipe=compileReimaginationScene(scene,plan),native=evaluateFramedJSON(JSON.stringify(recipe));assert.equal(native.nodes.length,scene.parts.length);assert.ok(native.nodes.every(x=>x.asset.report.valid));
+});
+
+const beetle=source([["Scarab abdomen",[.35,.28,.3,.64]],["Embossed shield",[.32,.16,.36,.2]],["Scarab head",[.40,.07,.2,.14]],["left sculpted wing case",[.35,.33,.145,.55]],["right sculpted wing case",[.505,.33,.145,.55]],...["left","right"].flatMap((s,i)=>[0,1,2].map(j=>[s+" articulated femur "+(j+1),[i?.61:.12,.35+j*.17,.25,.15]])),["left curved antenna",[.28,.01,.17,.14]],["right curved antenna",[.55,.01,.17,.14]]]);
+test("named beetle evidence creates dimensional shell and separate six articulated limbs without invented ownership",()=>{
+ const plan=localGeometryProductionPlan(beetle),scene=localReimaginationPlan(plan,beetle);assert.equal(scene.unresolvedGroups.length,0);const native=evaluateFramedJSON(JSON.stringify(compileReimaginationScene(scene,plan)));assert.equal(scene.parts.filter(x=>/femur/i.test(x.label)).length,6);assert.equal(scene.parts.filter(x=>/tibia/i.test(x.label)).length,6);assert.equal(scene.parts.filter(x=>/wing case/i.test(x.label)).length,2);assert.ok(native.nodes.every(x=>x.asset.report.valid));assert.ok(native.nodes.find(x=>x.id==="abdomen").asset.mesh.positions.some(p=>Math.abs(p[2])>.09));
+ for(const leg of scene.parts.filter(x=>/tibia/i.test(x.label))){const femur=scene.parts.find(x=>x.id===leg.parent);assert.ok(femur);assert.deepEqual(leg.position,femur.path.at(-1).map((x,i)=>x+femur.position[i]));}
+});

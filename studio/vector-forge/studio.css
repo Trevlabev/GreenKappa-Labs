@@ -487,3 +487,10 @@ body:not(.experience) section[data-panel="layers"]:not([hidden]){display:flex;fl
  #geometry-large-preview[open]:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{max-height:40dvh}
  #geometry-large-preview[open]:has(#geometry-large-quick-actions:not([hidden])){padding:8px}
 }
+
+/* Artist-visible interpretation reference, not a retained project asset. */
+#geometry-large-source-compare{margin:12px 0 10px;padding:10px;border:1px solid #53676b;border-radius:8px}
+#geometry-large-source-compare[hidden]{display:none}
+#geometry-large-source-compare summary{cursor:pointer;min-height:32px}
+#geometry-large-source-canvas{display:block;width:auto;max-width:100%;height:auto;max-height:230px;object-fit:contain;margin:8px auto;background:#f0efeb;border-radius:5px}
+@media(max-width:899px){#geometry-large-source-compare summary{min-height:44px}#geometry-large-source-canvas{max-height:170px}}

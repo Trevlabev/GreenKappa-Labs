@@ -51,10 +51,14 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  const display=document.createElement("div");display.className="geometry-large-display";const light=document.createElement("label");light.textContent="Lighting";light.innerHTML+=' <select id="geometry-large-lighting"><option value="studio">Studio form</option><option value="artwork">Artwork colors</option><option value="clay">Neutral clay</option></select>';display.append(light,backdrop);
  largeCanvas.before(stage);stage.append(largeCanvas,views,camera,display,largeAt("motion-controls"));large.append(quickActions);
  quickActions.insertBefore(quickActions.querySelector(".grid2"),largeAt("production-plan"));
+ const sourceCompare=document.createElement("details");sourceCompare.id="geometry-large-source-compare";sourceCompare.hidden=true;sourceCompare.innerHTML='<summary>Original artwork · local comparison</summary><canvas id="geometry-large-source-canvas" width="1" height="1" aria-label="Original visible artwork for interpretation comparison"></canvas><p class="hint">Private local preview only. A creative interpretation can simplify details or change proportions; compare the original and rotate the model before saving.</p>';quickActions.insertBefore(sourceCompare,largeAt("production-plan"));
+ 
  largeAt("lighting").onchange=()=>rotatePreview();
  let activeProduction=null;
- function openQuickPreview(summary,comparison=null,production=null){
+ function openQuickPreview(summary,comparison=null,production=null,sourcePreview=null){
   quickActions.hidden=false;largeAt("quick-status").textContent=summary;applyBackdrop();
+  const reference=largeAt("source-canvas");sourceCompare.hidden=!sourcePreview;sourceCompare.open=Boolean(sourcePreview)&&innerWidth>=900;
+  if(sourcePreview&&sourcePreview.w>=1&&sourcePreview.h>=1&&sourcePreview.w<=320&&sourcePreview.h<=320&&sourcePreview.rgba?.length===sourcePreview.w*sourcePreview.h*4){reference.width=sourcePreview.w;reference.height=sourcePreview.h;const ctx=reference.getContext("2d"),pixels=ctx.createImageData(sourcePreview.w,sourcePreview.h);pixels.data.set(sourcePreview.rgba);ctx.putImageData(pixels,0,0);}else{sourceCompare.hidden=true;reference.width=reference.height=1;}
   activeProduction=production;largeAt("production-plan").hidden=!production;largeAt("production-plan").open=false;largeAt("plan-summary").textContent=production?production.summary:"";
   largeAt("plan-list").replaceChildren(...(production?.parts||[]).map(part=>{const li=document.createElement("li");li.textContent=part.name+" · "+part.members.length+" source layers"+(production.format==="inklith.semantic-reimagination-report"?" · semantic construction":" · "+part.procedure+" · depth "+part.depthScale.toFixed(2)+"×")+(part.parent?" · attaches to "+(production.parts.find(x=>x.id===part.parent)?.name||part.parent):" · subject root")+(part.produced?.length?" · "+part.produced.length+" built ("+part.produced.map(p=>p.family.replace("artwork-","")).join(", ")+")":" · not produced");return li;}));
   largeAt("parts").replaceChildren(...(result?.source?.parts||[]).map(p=>{const li=document.createElement("li");li.textContent=p.label||p.id;return li;}));
@@ -72,7 +76,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  largeAt("edit").onclick=()=>{large.close();if(document.body.classList.contains("experience"))document.querySelector("#experience-destination-geometry")?.click();else{document.querySelector('.workspaces [data-workspace="studio"]')?.click();document.querySelector('.tabs [data-tab="geometry"]')?.click();}revealFeature(!editBox.hidden?"geometry-edit-part":"procedural-geometry-family");};
  largeAt("save").onclick=async()=>{await projectSave.onclick();largeAt("quick-status").textContent=studyStatus.textContent;};
  largeAt("download").onclick=()=>save.click();largeAt("editable").onclick=()=>source.click();
- largeAt("close").onclick=()=>large.close();large.addEventListener("close",()=>{stopMotion();quickActions.hidden=true;activeProduction=null;largeAt("projection-map").width=largeAt("projection-map").height=1;largeCanvas.style.removeProperty("background-color");enlarge.focus();});
+ largeAt("close").onclick=()=>large.close();large.addEventListener("close",()=>{stopMotion();quickActions.hidden=true;activeProduction=null;sourceCompare.hidden=true;sourceCompare.open=false;largeAt("source-canvas").width=largeAt("source-canvas").height=1;largeAt("projection-map").width=largeAt("projection-map").height=1;largeCanvas.style.removeProperty("background-color");enlarge.focus();});
  function rotatePreview(){if(!activePreview)return;if(motionRest&&animation.tracks.length){shotCache=null;stopMotion();renderAll(activePreview);return;}renderAll(activePreview);}
  yaw.oninput=pitch.oninput=rotatePreview;yaw.onchange=pitch.onchange=()=>{if(animation.tracks.length)motionPreview(Number(mt.value));};largeAt("yaw").oninput=()=>{yaw.value=largeAt("yaw").value;rotatePreview();};largeAt("pitch").oninput=()=>{pitch.value=largeAt("pitch").value;rotatePreview();};largeAt("yaw").onchange=largeAt("pitch").onchange=()=>{if(animation.tracks.length)motionPreview(Number(mt.value));};
  largeAt("time").oninput=()=>{mt.value=largeAt("time").value;mt.oninput();};largeAt("play").onclick=()=>mot("play").click();largeAt("pause").onclick=()=>mot("stop").click();
@@ -141,9 +145,9 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   try{
    const identity=await projectIdentity(),data=await sourceGeometryPlan({provider,includePreview,reimagine:true});if(projectMotionKey(identity)!==projectMotionKey(await projectIdentity()))throw Error("Artwork changed during structural planning.");
    const recipe=compileReimaginationScene(data.scene,data.plan,{width:baseWidth.valueAsNumber}),report=reimaginationReport({...data,recipe});validateGeometryProductionReport(report,recipe);
-   const summary="Semantic 3D reimagination · "+data.visibleLayers+" visible layers analyzed into "+data.plan.parts.length+" groups · "+recipe.parts.length+" genuine editable 3D components. "+(data.scene.unresolvedGroups.length?data.scene.unresolvedGroups.length+" unresolved groups preserved in the original. ":"All named groups represented. ")+"Creative interpretation, not recovered hidden depth. Original artwork unchanged.";
+   const summary="Semantic 3D reimagination · "+data.visibleLayers+" visible layers analyzed into "+data.plan.parts.length+" groups · "+recipe.parts.length+" genuine editable 3D components. "+(data.scene.unresolvedGroups.length?data.scene.unresolvedGroups.length+" unresolved groups preserved in the original. ":"All named groups represented. ")+"Creative interpretation, not recovered hidden depth. Fine source details may be simplified. Original artwork unchanged.";
    planFeedback.textContent=summary;clearReference();if(family.value!=="linked-assembly"){family.value="linked-assembly";setup();}root.open=true;recipeText.value=JSON.stringify(recipe,null,2);validatedText=null;
-   dispatch({family:"linked-assembly",text:recipeText.value},{identity,summary,production:report});
+   dispatch({family:"linked-assembly",text:recipeText.value},{identity,summary,production:report,sourcePreview:data.sourcePreview});
   }catch(e){planFeedback.textContent=e.message+" No source changes were made.";}finally{quickBusy=false;reimagineButton.disabled=planButton.disabled=quickButton.disabled=false;}
  };
 
@@ -461,7 +465,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
      status.textContent=data.pose?"Pose: "+data.pose.partId+" at "+data.pose.degrees+"° on "+data.pose.axis.toUpperCase()+". Rest recipe unchanged.":partCount?partCount+" linked parts · "+faceCount+" faces. Artwork unchanged.":vertexCount+" vertices, "+faceCount+" faces · closed solid. Artwork unchanged.";
     }catch{end("failed","INTERNAL");status.textContent="Could not preview this mesh.";}
     controlsState();
-    if(quick){quickHint.textContent=result?quick.summary:status.textContent;if(result){enlarge.scrollIntoView({block:"center"});openQuickPreview(quick.summary,quick.comparison,quick.production);}}
+    if(quick){quickHint.textContent=result?quick.summary:status.textContent;if(result){enlarge.scrollIntoView({block:"center"});openQuickPreview(quick.summary,quick.comparison,quick.production,quick.sourcePreview);}}
 
    };
    current.onerror=()=>{if(worker===current){current.terminate();worker=null;end("failed","INTERNAL");controlsState();status.textContent="The local geometry worker could not start.";if(quick)quickHint.textContent=status.textContent;}};

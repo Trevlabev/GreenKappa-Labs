@@ -1,15 +1,15 @@
 // Bounded constructive solids for semantic 3D reimagination. Geometry exists
 // independently of any source silhouette, planar projection or hidden pixels.
-const families=Object.freeze(["semantic-ellipsoid","semantic-open-box","semantic-box-band","semantic-vault","semantic-icosahedron","semantic-block","semantic-crystal","semantic-crest","semantic-star"]);
+const families=Object.freeze(["semantic-ellipsoid","semantic-open-box","semantic-box-band","semantic-vault","semantic-icosahedron","semantic-block","semantic-crystal","semantic-crest","semantic-star","semantic-leaf","semantic-elytron"]);
 const finite=(v,a,b)=>typeof v==="number"&&Number.isFinite(v)&&v>=a&&v<=b;
 const exact=(o,k)=>o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const dims=["width","height","depth"],size=p=>dims.every(k=>finite(p[k],.01,4));
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export const semanticSolidFamily=f=>families.includes(f);
-export const smoothSemanticFamily=f=>f==="semantic-ellipsoid"||f==="semantic-vault";
+export const smoothSemanticFamily=f=>f==="semantic-ellipsoid"||f==="semantic-vault"||f==="semantic-leaf"||f==="semantic-elytron";
 export function semanticSolidParameters(f,p){
  if(["semantic-ellipsoid","semantic-block","semantic-crystal","semantic-star"].includes(f))return exact(p,dims)&&size(p);
- if(f==="semantic-crest")return exact(p,[...dims,"edgeColor"])&&size(p)&&Array.isArray(p.edgeColor)&&p.edgeColor.length===3&&p.edgeColor.every(v=>finite(v,0,1));
+ if(["semantic-crest","semantic-leaf","semantic-elytron"].includes(f))return exact(p,[...dims,"edgeColor"])&&size(p)&&Array.isArray(p.edgeColor)&&p.edgeColor.length===3&&p.edgeColor.every(v=>finite(v,0,1));
  if(f==="semantic-icosahedron")return exact(p,["radius","edgeColor"])&&finite(p.radius,.01,2)&&Array.isArray(p.edgeColor)&&p.edgeColor.length===3&&p.edgeColor.every(v=>finite(v,0,1));
  if(f==="semantic-vault")return exact(p,[...dims,"wall"])&&size(p)&&finite(p.wall,.002,Math.min(p.height,p.depth/2)*.48);
  if(f==="semantic-open-box"||f==="semantic-box-band")return exact(p,[...dims,"wall","roundness"])&&size(p)&&finite(p.roundness,.04,.4)&&finite(p.wall,.002,Math.min(p.width,p.depth)*.22)&&(f==="semantic-box-band"||p.wall<p.height*.65);
@@ -65,15 +65,50 @@ function crest({width:w,height:h,depth:d,edgeColor},material){
  ring(-h/2,.86,edgeColor);ring(h*.27,1,edgeColor);ring(h*.5,.81,edgeColor);ring(h*.5,.73,navy);ring(h*.5,.63,navy,true);ring(h*.58,.57,edgeColor,true);ring(h*.62,.48,edgeColor,true);
  for(let i=1;i<rings.length;i++)connect(faces,rings[i-1],rings[i]);cap(faces,rings[0],positions.push([0,-h/2,0])-1,true);vertexColors.push([...edgeColor]);cap(faces,rings.at(-1),positions.push([0,h*.62,0])-1);vertexColors.push([...edgeColor]);return {positions,faces,vertexColors};
 }
+// True thin curved botanical lamina: a closed serrated longitudinal mesh,
+// with a central raised midrib and material-colored edge on both surfaces.
+function leafBlade({width:w,height:h,depth:d,edgeColor},material){
+ const positions=[[0,0,0]],faces=[],vertexColors=[edgeColor.slice()],rings=[],n=16,levels=12,base=material.slice(0,3);
+ for(let k=1;k<levels;k++){
+  const t=k/levels,spread=Math.sin(Math.PI*t)**.68*(1+.11*Math.sin(t*Math.PI*8)),bow=h*.16*Math.sin(Math.PI*t);
+  const ring=[];for(let j=0;j<n;j++){
+   const a=2*Math.PI*j/n,x=Math.cos(a),z=Math.sin(a),ridge=Math.pow(Math.abs(z),5);
+   ring.push(positions.push([w*.5*spread*x,h*t,bow+spread*d*(z*.34+Math.sign(z)*ridge*.16)-h*.045*spread*x*x])-1);
+   const edge=Math.abs(x)>.96,vein=Math.abs(x)<.10,mix=edge?.38:vein?.52:.05+.09*Math.abs(x);
+   vertexColors.push(base.map((v,i)=>Math.max(0,Math.min(1,v*(1-mix)+edgeColor[i]*mix))));
+  }rings.push(ring);
+ }
+ cap(faces,rings[0],0,true);for(let k=1;k<rings.length;k++)connect(faces,rings[k-1],rings[k]);const tip=positions.push([0,h,0])-1;vertexColors.push(base);cap(faces,rings.at(-1),tip);return {positions,faces,vertexColors};
+}
+// Convex/tapered dorsal wing case, flattened inner face rather than an
+// inflated silhouette. Raised axial rib and metallic rim are native vertices.
+function elytron({width:w,height:h,depth:d,edgeColor},material){
+ const positions=[[0,-h/2,0]],faces=[],rings=[],vertexColors=[edgeColor.slice()],base=material.slice(0,3),n=32,levels=26;
+ for(let k=1;k<levels;k++){
+  const t=k/levels,a=Math.PI*t,spread=Math.sin(a)**.58*(.70+.30*t),ring=[];
+  for(let j=0;j<n;j++){
+   const q=j*2*Math.PI/n,x=Math.cos(q),z=Math.sin(q),top=z>=0,radial=Math.abs(z),rib=top?Math.pow(radial,8)*d*.065:0;
+   // Five small recessed/raised bands engraved into the dorsal surface,
+   // with a geometric central rib and polished outer rim.
+   const bandDist=Math.min(...[.22,.36,.50,.64,.78].map(c=>Math.abs(t-c))),gemDistance=Math.abs(x)/.50+bandDist/.052,inset=top&&gemDistance<1;
+   const relief=inset?d*.040*(1-gemDistance):0;
+   ring.push(positions.push([w*.5*spread*x,h*(t-.5),spread*(top?d*.48*radial+rib+relief:-d*.12*radial)])-1);
+   const mix=Math.abs(x)>.92?.88:inset?.85:top&&Math.abs(x)<.13?.24:top?.05:.16;vertexColors.push(base.map((v,i)=>v*(1-mix)+edgeColor[i]*mix));
+  }rings.push(ring);
+ }
+ cap(faces,rings[0],0,true);for(let i=1;i<rings.length;i++)connect(faces,rings[i-1],rings[i]);const tip=positions.push([0,h/2,0])-1;vertexColors.push(edgeColor.slice());cap(faces,rings.at(-1),tip);return {positions,faces,vertexColors};
+}
 export function semanticSolidMesh(f,p,material,extrude,loft){
  if(!semanticSolidParameters(f,p))throw RangeError("Invalid semantic solid parameters or wall fit");
  if(f==="semantic-ellipsoid")return ellipsoid(p);
+ if(f==="semantic-leaf")return leafBlade(p,material);
+ if(f==="semantic-elytron")return elytron(p,material);
  if(f==="semantic-block"){const {width:w,height:h,depth:d}=p,profile=roundRing(w,d,0,.18).map(([x,,z])=>[x,z]);return loft(profile,[[-h/2,.89],[-h*.36,1],[h*.36,1],[h/2,.89]]);}
  if(f==="semantic-star"){const {width:w,height:h,depth:d}=p,profile=Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,k=i%2?.36:1;return [w/2*k*Math.cos(a),d/2*k*Math.sin(a)]});return loft(profile,[[-h/2,.42],[-h*.14,1],[h*.14,1],[h/2,.42]]);}
  if(f==="semantic-crystal"){const {width:w,height:h,depth:d}=p,profile=Array.from({length:6},(_,i)=>[w/2*Math.cos(i*Math.PI/3),d/2*Math.sin(i*Math.PI/3)]);return loft(profile,[[-h/2,.42],[-h*.32,1],[h*.28,1],[h/2,.24]]);}
  if(f==="semantic-open-box"||f==="semantic-box-band")return box(p,f==="semantic-box-band");
  if(f==="semantic-vault")return vault(p,extrude);
  if(f==="semantic-icosahedron")return faceted(p,material);
- if(f==="semantic-crest")return crest(p,material);
+ if(["semantic-crest","semantic-leaf","semantic-elytron"].includes(f))return crest(p,material);
  throw RangeError("Unknown semantic solid family");
 }

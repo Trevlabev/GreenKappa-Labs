@@ -22,3 +22,8 @@ test("semantic solids validate wall fit, dimensions and color",()=>{
  assert.throws(()=>build("semantic-ellipsoid",{width:.8,height:0,depth:.5}),/parameters/);
  assert.throws(()=>build("semantic-icosahedron",{radius:.16,edgeColor:[2,.65,.15]}),/parameters/);
 });
+test("closed constructive serrated leaf and asymmetric dorsal shell have geometric and vertex-material detail",()=>{
+ const leaf=build("semantic-leaf",{width:.09,height:.26,depth:.022,edgeColor:[.05,.12,.19]});
+ assert.ok(leaf.report.valid);assert.equal(leaf.report.components,1);assert.equal(leaf.report.euler,2);assert.equal(leaf.report.bounds[1][0],0);assert.ok(Math.abs(leaf.report.bounds[1][1]-.26)<1e-8);assert.ok(leaf.mesh.positions.some(p=>p[2]>.022),"blade should bow through depth");assert.ok(leaf.mesh.vertexColors.some(c=>c[0]<.09)&&leaf.mesh.vertexColors.some(c=>c[0]>.11));assert.ok(exportGLB(leaf).byteLength>1000);
+ const shell=build("semantic-elytron",{width:.20,height:.53,depth:.19,edgeColor:[.9,.6,.2]});assert.ok(shell.report.valid);assert.equal(shell.report.euler,2);assert.ok(shell.report.bounds[2][1]>Math.abs(shell.report.bounds[2][0])*2);assert.ok(shell.mesh.vertexColors.some(c=>c[0]>.7));assert.ok(exportGLB(shell).byteLength>1000);
+});
