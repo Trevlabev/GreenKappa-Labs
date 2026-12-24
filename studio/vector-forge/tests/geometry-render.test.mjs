@@ -12,3 +12,13 @@ test("texture colors remain spatially detailed even on a single coarse triangle 
  const image=rasterizeGeometryFaces(14,14,points,points,mesh,[1,1,1,1]),at=(x,y)=>Array.from(image.slice((y*14+x)*4,(y*14+x)*4+4));
  assert.ok(at(5,2)[0]>at(5,2)[2]);assert.ok(at(2,2)[2]>at(2,2)[0]);assert.equal(at(5,2)[3],255);
 });
+
+test("studio lighting reveals full axial form with correct reflected-camera normals and neutral clay preserves exact silhouette",async()=>{
+ const {artworkAxialMesh}=await import("../procedural-geometry-core.mjs"),{projectGeometryPoints,geometryStudioLight}=await import("../geometry-render.mjs");
+ const mesh=artworkAxialMesh([[-.1,-.2],[.1,-.2],[.18,-.1],[.2,0],[.18,.1],[.1,.2],[-.1,.2],[-.18,.1],[-.2,0],[-.18,-.1]],.4,48);
+ const field={grid:4,rgb:"346e71".repeat(16)};mesh.faceTextures=mesh.faces.map(()=>field);mesh.vertexUVs=mesh.positions.map(()=>[.5,.5]);
+ const points=projectGeometryPoints(mesh.positions,90,0,true),screen=points.map(([x,y,z])=>[80+300*x,80+300*y,z]),render=lighting=>rasterizeGeometryFaces(160,160,screen,points,mesh,[.2,.4,.5,1],{lighting}),art=render("artwork"),studio=render("studio"),clay=render("clay");
+ const alpha=a=>a.filter((_,i)=>i%4===3),green=a=>a.filter((_,i)=>i%4===1&&a[i+2]===255),range=a=>Math.max(...green(a))-Math.min(...green(a));
+ assert.deepEqual(alpha(art),alpha(studio));assert.deepEqual(alpha(art),alpha(clay));assert.ok(range(studio)>range(art)*2);assert.ok(range(clay)>30);
+ assert.ok(geometryStudioLight([0,0,-1])[0]>geometryStudioLight([0,0,1])[0]);assert.notDeepEqual(studio,art);assert.notDeepEqual(clay,studio);
+});

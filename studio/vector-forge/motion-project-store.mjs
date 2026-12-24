@@ -1,6 +1,7 @@
 // Local project-associated Motion continuity. No network, no document-schema
 // migration, no guessed association between edited artwork and an older rig.
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
+import {validateGeometryProductionReport} from "./geometry-production-plan.mjs";
 import {LIMITS} from "./motion-scene.mjs";
 const DB="inklith-studio-project-v1",STORE="scenes",GEOMETRY="geometry";
 const validId=id=>typeof id==="string"&&/^vf-[\w-]{1,100}$/.test(id);
@@ -48,6 +49,7 @@ function validStudy(s){
  if(!s||typeof s.id!=="string"||typeof s.label!=="string"||s.label.length>100||typeof s.recipe!=="string"||new TextEncoder().encode(s.recipe).byteLength>GEOMETRY_BYTES)throw Error("Invalid saved geometry study.");
  const data=JSON.parse(s.recipe);if(!data||![1,2].includes(data.version))throw Error("Unsupported geometry study.");
  if(s.pose!==null&&(!s.pose||typeof s.pose.partId!=="string"||!["x","y","z"].includes(s.pose.axis)||!Number.isFinite(s.pose.degrees)||Math.abs(s.pose.degrees)>180))throw Error("Invalid saved geometry pose.");
+ if(s.production!==undefined)validateGeometryProductionReport(s.production,data);
  return s;
 }
 function studiesFor(record,key){
@@ -59,12 +61,12 @@ export async function readProjectGeometry(identity){
  const key=projectMotionKey(identity),db=await openStore();
  try{return await new Promise((resolve,reject)=>{const tx=db.transaction(GEOMETRY,"readonly"),r=tx.objectStore(GEOMETRY).get(key);tx.oncomplete=()=>{try{resolve(studiesFor(r.result,key));}catch(e){reject(e);}};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
 }
-export async function saveProjectGeometry(identity,data,pose=null){
+export async function saveProjectGeometry(identity,data,pose=null,production=null){
  const key=projectMotionKey(identity),recipe=JSON.stringify(data),label=(data.family||data.id||"Linked assembly").slice(0,100);
- const value=validStudy({id:crypto.randomUUID(),label,recipe,pose:pose?{partId:pose.partId,axis:pose.axis,degrees:pose.degrees}:null}),db=await openStore();
+ const value=validStudy({id:crypto.randomUUID(),label,recipe,pose:pose?{partId:pose.partId,axis:pose.axis,degrees:pose.degrees}:null,...(production?{production}: {})}),db=await openStore();
  try{return await new Promise((resolve,reject)=>{
   const tx=db.transaction(GEOMETRY,"readwrite"),store=tx.objectStore(GEOMETRY),r=store.get(key);let failure=null,chosen=value.id;
-  r.onsuccess=()=>{try{const prior=studiesFor(r.result,key),same=prior.find(x=>x.recipe===recipe&&JSON.stringify(x.pose)===JSON.stringify(value.pose));if(same){chosen=same.id;return;}if(prior.length>=GEOMETRY_STUDY_LIMIT)throw Error("This artwork already has 12 local geometry studies. Export the editable recipe as a separate file.");store.put({key,studies:[...prior,value]});}catch(e){failure=e;tx.abort();}};
+  r.onsuccess=()=>{try{const prior=studiesFor(r.result,key),same=prior.find(x=>x.recipe===recipe&&JSON.stringify(x.pose)===JSON.stringify(value.pose)&&JSON.stringify(x.production??null)===JSON.stringify(value.production??null));if(same){chosen=same.id;return;}if(prior.length>=GEOMETRY_STUDY_LIMIT)throw Error("This artwork already has 12 local geometry studies. Export the editable recipe as a separate file.");store.put({key,studies:[...prior,value]});}catch(e){failure=e;tx.abort();}};
   tx.oncomplete=()=>{try{geometryChannel()?.postMessage(key);}catch{/* Save is authoritative even without notification. */}resolve(chosen);};tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||Error("Local geometry save cancelled."));
  });}finally{db.close();}
 }

@@ -1,6 +1,11 @@
+import {decodeProjectedTexture} from "./geometry-texture.mjs";
 import {vertexNormals} from "./procedural-geometry-core.mjs";
 import {geometryMotionPose} from "./geometry-motion.mjs";
 import {rotate} from "./frames.mjs";
+// Reuse bounded decoded texels across pose frames. The exact field signature
+// invalidates any changed source; WeakMap never retains old project assets.
+const projectedTextureCache=new WeakMap();
+function cachedProjectedTexture(field){const signature=field.rgb??field.data,w=field.width??field.grid,h=field.height??field.grid,old=projectedTextureCache.get(field);if(old&&old.signature===signature&&old.w===w&&old.h===h&&old.encoding===field.encoding)return old.decoded;const decoded=decodeProjectedTexture(field);projectedTextureCache.set(field,{signature,w,h,encoding:field.encoding,decoded});return decoded;}
 export function projectGeometryPoints(positions,yaw,pitch,artworkCamera=false){
  const a=yaw*Math.PI/180,b=pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
  return positions.map(p=>{const [x,y,z]=artworkCamera?[p[0],p[2],-p[1]]:p;return [ca*x-sa*z,sb*(sa*x+ca*z)-cb*y,cb*(sa*x+ca*z)+sb*y];});
@@ -18,15 +23,26 @@ export function geometryShotBounds(rest,animation,yaw,pitch){
 // geometry. Unlike triangle-average painter fills it retains sampled color and
 // normal variation across faces, avoids artificial triangle seams, and handles
 // interpenetrating/overlapping part depths independently of submission order.
-export function rasterizeGeometryFaces(w,h,projected,points,mesh,material){
+// The screen camera reflects the Y axis. Cross-product normals computed in
+// screen coordinates therefore point inward; reverse them for physical-facing
+// preview lights. Preserve the legacy artwork-color path exactly by default.
+export function geometryStudioLight(n){
+ const len=Math.hypot(...n)||1,x=-n[0]/len,y=-n[1]/len,z=-n[2]/len;
+ const key=Math.max(0,-.55*x-.48*y+.683*z),fill=Math.max(0,.72*x-.08*y+.689*z),half=Math.max(0,-.298*x-.260*y+.918*z);
+ return [.39+.72*key+.15*fill,.10*Math.pow(half,18)];
+}
+export function rasterizeGeometryFaces(w,h,projected,points,mesh,material,{lighting="artwork"}={}){
+ if(!["artwork","studio","clay"].includes(lighting))throw Error("Unsupported preview lighting");
+ const lit=lighting!=="artwork",clay=lighting==="clay";
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>4_194_304)throw Error("Geometry preview pixel budget");
  const rgba=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h);depth.fill(-Infinity);
  const textures=new Map();const normals=vertexNormals(points,mesh.faces),shade=n=>{const len=Math.hypot(...n)||1;return .52+.42*Math.max(0,(n[0]*-.35+n[1]*-.4+n[2]*.848)/len);};
- const color=(base,n)=>base.slice(0,3).map(v=>255*Math.min(1,v*shade(n)+.12));
+ const color=(base,n)=>{if(!lit)return base.slice(0,3).map(v=>255*Math.min(1,v*shade(n)+.12));const [diffuse,spec]=geometryStudioLight(n);return (clay?[.64,.67,.67]:base.slice(0,3)).map(v=>255*Math.min(1,v*diffuse+spec));};
+ const illumination=lit&&!clay?normals.map(geometryStudioLight):null;
  const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
  for(const [index,[i,j,k]] of mesh.faces.entries()){
   const a=projected[i],b=projected[j],c=projected[k],area=edge(a,b,c[0],c[1]);if(Math.abs(area)<=1e-8)continue;
-  const field=mesh.faceTextures?.[index];let rgb;if(field){if(!textures.has(field))textures.set(field,Uint8Array.from(field.rgb.match(/../g),v=>parseInt(v,16)));rgb=textures.get(field);}const uv=field?[i,j,k].map(n=>mesh.vertexUVs[n]):null;
+  const field=clay?null:mesh.faceTextures?.[index];let texture;if(field){if(!textures.has(field))textures.set(field,cachedProjectedTexture(field));texture=textures.get(field);}const uv=field?[i,j,k].map(n=>mesh.vertexUVs[n]):null;
   const m=mesh.faceMaterials?.[index]??material,smooth=mesh.faceSmooth?.[index]??true;let colors;
   if(smooth)colors=[i,j,k].map(n=>color(mesh.vertexColors?.[n]??m,normals[n]));
   else{const u=points[j].map((v,n)=>v-points[i][n]),v=points[k].map((x,n)=>x-points[i][n]),normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],rgb=color(m,normal);colors=[rgb,rgb,rgb];}
@@ -34,14 +50,14 @@ export function rasterizeGeometryFaces(w,h,projected,points,mesh,material){
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const u=edge(b,c,x+.5,y+.5)/area,v=edge(c,a,x+.5,y+.5)/area,t=1-u-v;if(u< -1e-7||v< -1e-7||t< -1e-7)continue;
    const z=u*a[2]+v*b[2]+t*c[2],ix=y*w+x;if(z<depth[ix])continue;depth[ix]=z;const p=ix*4;
-   if(field){const n=field.grid,xx=Math.max(0,Math.min(n-1,(u*uv[0][0]+v*uv[1][0]+t*uv[2][0])*(n-1))),yy=Math.max(0,Math.min(n-1,(u*uv[0][1]+v*uv[1][1]+t*uv[2][1])*(n-1))),x0=Math.floor(xx),y0=Math.floor(yy),x1=Math.min(n-1,x0+1),y1=Math.min(n-1,y0+1),ax=xx-x0,ay=yy-y0,light=.84+.16*(u*shade(normals[i])+v*shade(normals[j])+t*shade(normals[k]));
-    for(let d=0;d<3;d++)rgba[p+d]=light*((1-ay)*((1-ax)*rgb[(y0*n+x0)*3+d]+ax*rgb[(y0*n+x1)*3+d])+ay*((1-ax)*rgb[(y1*n+x0)*3+d]+ax*rgb[(y1*n+x1)*3+d]));
+   if(field){const {width:tx,height:ty,rgb}=texture,xx=Math.max(0,Math.min(tx-1,(u*uv[0][0]+v*uv[1][0]+t*uv[2][0])*(tx-1))),yy=Math.max(0,Math.min(ty-1,(u*uv[0][1]+v*uv[1][1]+t*uv[2][1])*(ty-1))),x0=Math.floor(xx),y0=Math.floor(yy),x1=Math.min(tx-1,x0+1),y1=Math.min(ty-1,y0+1),ax=xx-x0,ay=yy-y0,light=lit?u*illumination[i][0]+v*illumination[j][0]+t*illumination[k][0]:.84+.16*(u*shade(normals[i])+v*shade(normals[j])+t*shade(normals[k])),spec=lit?255*(u*illumination[i][1]+v*illumination[j][1]+t*illumination[k][1]):0;
+    for(let d=0;d<3;d++)rgba[p+d]=spec+light*((1-ay)*((1-ax)*rgb[(y0*tx+x0)*3+d]+ax*rgb[(y0*tx+x1)*3+d])+ay*((1-ax)*rgb[(y1*tx+x0)*3+d]+ax*rgb[(y1*tx+x1)*3+d]));
    }else for(let d=0;d<3;d++)rgba[p+d]=u*colors[0][d]+v*colors[1][d]+t*colors[2][d];rgba[p+3]=255;
   }
  }
  return rgba;
 }
-export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null,{antialias=false}={}){
+export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null,{antialias=false,lighting="artwork"}={}){
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
  if(!ctx)throw Error("Preview canvas unavailable");
  ctx.clearRect(0,0,w,h);
@@ -49,8 +65,8 @@ export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null,{an
  const bounds=fixedBounds||geometryBounds(points);
  const scale=.83*Math.min(w/(bounds[0][1]-bounds[0][0]||1),h/(bounds[1][1]-bounds[1][0]||1));
  const projected=points.map(p=>[w/2+scale*(p[0]-(bounds[0][0]+bounds[0][1])/2),h/2+scale*(p[1]-(bounds[1][0]+bounds[1][1])/2),p[2]]);
- if(asset.mesh.faceSmooth?.some(Boolean)||["artwork-rounded-volume","artwork-inflated-volume"].includes(asset.recipe.family)){
-  let rgba;if(antialias&&w*h*4<=4_194_304){const hi=rasterizeGeometryFaces(w*2,h*2,projected.map(p=>[p[0]*2,p[1]*2,p[2]]),points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);rgba=downsampleGeometryRGBA(hi,w,h);}else rgba=rasterizeGeometryFaces(w,h,projected,points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);ctx.putImageData(new ImageData(rgba,w,h),0,0);return;
+ if(lighting!=="artwork"||asset.mesh.faceSmooth?.some(Boolean)||["artwork-rounded-volume","artwork-inflated-volume","artwork-axial-volume"].includes(asset.recipe.family)){
+  let rgba;if(antialias&&w*h*4<=4_194_304){const hi=rasterizeGeometryFaces(w*2,h*2,projected.map(p=>[p[0]*2,p[1]*2,p[2]]),points,asset.mesh,asset.recipe.material??[.5,.5,.5,1],{lighting});rgba=downsampleGeometryRGBA(hi,w,h);}else rgba=rasterizeGeometryFaces(w,h,projected,points,asset.mesh,asset.recipe.material??[.5,.5,.5,1],{lighting});ctx.putImageData(new ImageData(rgba,w,h),0,0);return;
  }
  const smooth=null;
  const order=asset.mesh.faces.map((f,i)=>[f,f.reduce((n,i)=>n+points[i][2],0),i]).sort((a,b)=>a[1]-b[1]);
