@@ -75,3 +75,8 @@ test("artwork coverage ranks alpha-weighted sampled colors and shows actual owne
  const plan=artworkInkPlan(coverage,rows);assert.equal(plan[0].owned.name,"Owned red");assert.equal(plan[1].catalog.name,"Catalog blue");assert.equal(plan[1].owned.name,"Owned red");assert.ok(plan[1].owned.distance>plan[1].catalog.distance);
  assert.throws(()=>artworkPigmentCoverage(rgba,3,2,["#ff0000"]));assert.throws(()=>artworkPigmentCoverage(new Uint8Array(4),1,1,["#ff0000"]));
 });
+test("perceptual zone maps include translucent artwork, and digital reference substitution preserves source alpha and input",async()=>{
+ const {inkMapPalette,artworkInkRegionMap,renderInkRegionMap,recolorTattooReferencePixels}=await import("../pigment-inventory.mjs");
+ const rgba=Uint8ClampedArray.from([128,0,0,32,0,128,0,64,255,255,255,0]),raw=rgba.slice(),palette=inkMapPalette(rgba,4);assert.deepEqual(new Set(palette),new Set(["#800000","#008000"]));const map=artworkInkRegionMap(rgba,3,1,palette);assert.equal(map.labels[2],255);assert.deepEqual(map.coverage.map(r=>r.fraction),[2/3,1/3]);const zone=renderInkRegionMap(map,rgba,"#800000");assert.equal(zone[3],32);assert.equal(zone[7],13);assert.equal(zone[11],0);
+ const owned=readPigmentCatalog({version:1,inks:[ink("Fixture","Teal","#006060",true),ink("Fixture","Coral","#aa5555",true)]}),study=recolorTattooReferencePixels(rgba,3,1,palette,owned);assert.deepEqual(study.rgba.filter((_,i)=>i%4===3),rgba.filter((_,i)=>i%4===3));assert.deepEqual(rgba,raw);assert.notDeepEqual(study.rgba,rgba);assert.throws(()=>recolorTattooReferencePixels(rgba,3,1,palette,[]),/owned/);
+});

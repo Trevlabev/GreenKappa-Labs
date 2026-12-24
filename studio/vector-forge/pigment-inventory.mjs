@@ -35,11 +35,28 @@ export function rankPigments(palette,rows,{ownedOnly=true}={}){
 // The nearest displayed palette cluster receives each visible pixel's
 // fractional alpha weight. This is sampled display-color coverage, not a
 // physical estimate of ink quantity or skin saturation.
-export function artworkPigmentCoverage(rgba,w,h,palette){
+// Alpha-weighted representative screen colors. A soft wash remains evidence
+// even when no pixel reaches 50% opacity. The bounded 12-bit bins keep sampling
+// deterministic without conflating RGB hue distance with OKLab matching.
+export function inkMapPalette(rgba,count=8){
+ if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||rgba.length%4||rgba.length>320*320*4||!Number.isInteger(count)||count<2||count>16)throw Error("Invalid ink map sample.");
+ const bins=new Map();for(let i=0;i<rgba.length;i+=4){const a=rgba[i+3]/255;if(!a)continue;const r=rgba[i],g=rgba[i+1],b=rgba[i+2],key=(r>>4)*256+(g>>4)*16+(b>>4),v=bins.get(key)||[0,0,0,0];v[0]+=r*a;v[1]+=g*a;v[2]+=b*a;v[3]+=a;bins.set(key,v);}
+ const hex=v=>"#"+v.map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,"0")).join("");
+ const points=[...bins.values()].map(v=>{const h=hex(v.slice(0,3).map(x=>x/v[3]));return {hex:h,lab:lab(h),n:v[3]};}).sort((a,b)=>b.n-a.n||a.hex.localeCompare(b.hex));
+ if(!points.length)throw Error("No visible artwork colors.");const picked=[points[0]];while(picked.length<Math.min(count,points.length)){let best=null,score=-1;for(const p of points){if(picked.some(q=>q.hex===p.hex))continue;const value=Math.min(...picked.map(q=>distance(p.lab,q.lab)))*Math.sqrt(p.n);if(value>score){best=p;score=value;}}if(!best)break;picked.push(best);}return picked.map(p=>p.hex);
+}
+export function artworkInkRegionMap(rgba,w,h,palette){
  if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||rgba.length!==w*h*4||!Array.isArray(palette))throw Error("Invalid artwork color coverage sample.");
- const colors=paletteText(palette.join(",")),rgb=colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))),weights=new Float64Array(colors.length);let total=0;
- for(let i=0;i<rgba.length;i+=4){const a=rgba[i+3];if(!a)continue;let best=0,dist=Infinity;for(let j=0;j<rgb.length;j++){const c=rgb[j],d=(rgba[i]-c[0])**2+(rgba[i+1]-c[1])**2+(rgba[i+2]-c[2])**2;if(d<dist){best=j;dist=d;}}weights[best]+=a;total+=a;}
- if(!total)throw Error("No visible artwork colors.");return colors.map((target,i)=>({target,fraction:weights[i]/total})).sort((a,b)=>b.fraction-a.fraction||a.target.localeCompare(b.target));
+ const colors=paletteText(palette.join(",")),labs=colors.map(lab),weights=new Float64Array(colors.length),labels=new Uint8Array(w*h);labels.fill(255);let total=0;const cache=new Map();
+ for(let i=0;i<rgba.length;i+=4){const a=rgba[i+3];if(!a)continue;const key=rgba[i]*65536+rgba[i+1]*256+rgba[i+2];let best=cache.get(key);if(best===undefined){const c=lab("#"+key.toString(16).padStart(6,"0"));let dist=Infinity;best=0;for(let j=0;j<labs.length;j++){const d=distance(c,labs[j]);if(d<dist){best=j;dist=d;}}cache.set(key,best);}labels[i/4]=best;weights[best]+=a;total+=a;}
+ if(!total)throw Error("No visible artwork colors.");
+ const coverage=colors.map((target,i)=>({target,fraction:weights[i]/total})).sort((a,b)=>b.fraction-a.fraction||a.target.localeCompare(b.target));return {w,h,palette:colors,labels,coverage};
+}
+export function artworkPigmentCoverage(rgba,w,h,palette){return artworkInkRegionMap(rgba,w,h,palette).coverage;}
+export function renderInkRegionMap(map,rgba,selected=null){
+ if(!(map?.labels instanceof Uint8Array)||map.labels.length*4!==rgba.length||selected!==null&&!map.palette.includes(selected))throw Error("Invalid ink zone preview.");
+ const colors=map.palette.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),out=new Uint8ClampedArray(rgba.length);
+ for(let i=0;i<map.labels.length;i++){const idx=map.labels[i],k=i*4;if(idx===255)continue;if(idx>=colors.length)throw Error("Invalid ink zone label.");const active=selected===null||map.palette[idx]===selected;if(active){out.set([...colors[idx],rgba[k+3]],k);}else{const gray=Math.round(.2126*rgba[k]+.7152*rgba[k+1]+.0722*rgba[k+2]);out.set([gray,gray,gray,rgba[k+3]*.2],k);}}return out;
 }
 export function artworkInkPlan(coverage,rows){
  if(!Array.isArray(coverage)||coverage.length<1||coverage.length>32||coverage.some(x=>!validHex(x?.target)||!Number.isFinite(x.fraction)||x.fraction<0||x.fraction>1)||new Set(coverage.map(x=>x.target.toLowerCase())).size!==coverage.length)throw Error("Invalid artwork color coverage.");
@@ -171,4 +188,15 @@ export function samplePigmentReference(rgba,w,h,x,y){
  for(let j=Math.max(0,cy-2);j<=Math.min(h-1,cy+2);j++)for(let i=Math.max(0,cx-2);i<=Math.min(w-1,cx+2);i++){const k=(j*w+i)*4;if(rgba[k+3]<200)continue;for(let q=0;q<3;q++)c[q].push(rgba[k+q]);}
  if(!c[0].length)throw Error("Choose an opaque area of the chart.");
  return "#"+c.map(a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)].toString(16).padStart(2,"0")).join("");
+}
+
+// Artist-reviewed digital reference substitution for a tattoo texture. The
+// original shade offsets within each target zone and exact alpha are retained.
+// This is not spectral simulation, skin chemistry, or a healed prediction.
+export function recolorTattooReferencePixels(rgba,w,h,targets,ownedRows){
+ if(!(rgba instanceof Uint8ClampedArray||rgba instanceof Uint8Array)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>4_000_000||rgba.length!==w*h*4||!Array.isArray(targets))throw Error("Tattoo reference preview exceeds pixel budget.");
+ const rows=rankPigments(targets,ownedRows,{ownedOnly:true});if(!rows.length||rows.some(r=>!r.matches.length))throw Error("Mark owned ink references in Color Studio before previewing.");
+ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),entries=rows.map(r=>({target:r.target,pigment:r.matches[0],lab:lab(r.target),delta:rgb(r.matches[0].hex).map((v,i)=>v-rgb(r.target)[i])})),out=new Uint8ClampedArray(rgba),lookup=new Map();
+ for(let k=0;k<rgba.length;k+=4){if(!rgba[k+3])continue;const key=(rgba[k]>>4)*256+(rgba[k+1]>>4)*16+(rgba[k+2]>>4);let entry=lookup.get(key);if(!entry){const h="#"+[rgba[k],rgba[k+1],rgba[k+2]].map(v=>((v>>4)*16+8).toString(16).padStart(2,"0")).join(""),c=lab(h);entry=entries.reduce((a,b)=>distance(c,b.lab)<distance(c,a.lab)?b:a);lookup.set(key,entry);}for(let j=0;j<3;j++)out[k+j]=rgba[k+j]+entry.delta[j];}
+ return {rgba:out,mappings:entries.map(({target,pigment})=>({target,pigment:{id:pigment.id,brand:pigment.brand,name:pigment.name,hex:pigment.hex}}))};
 }

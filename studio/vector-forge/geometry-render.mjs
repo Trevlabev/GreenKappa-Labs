@@ -41,7 +41,7 @@ export function rasterizeGeometryFaces(w,h,projected,points,mesh,material){
  }
  return rgba;
 }
-export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null){
+export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null,{antialias=false}={}){
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
  if(!ctx)throw Error("Preview canvas unavailable");
  ctx.clearRect(0,0,w,h);
@@ -50,7 +50,7 @@ export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null){
  const scale=.83*Math.min(w/(bounds[0][1]-bounds[0][0]||1),h/(bounds[1][1]-bounds[1][0]||1));
  const projected=points.map(p=>[w/2+scale*(p[0]-(bounds[0][0]+bounds[0][1])/2),h/2+scale*(p[1]-(bounds[1][0]+bounds[1][1])/2),p[2]]);
  if(asset.mesh.faceSmooth?.some(Boolean)||["artwork-rounded-volume","artwork-inflated-volume"].includes(asset.recipe.family)){
-  const rgba=rasterizeGeometryFaces(w,h,projected,points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);ctx.putImageData(new ImageData(rgba,w,h),0,0);return;
+  let rgba;if(antialias&&w*h*4<=4_194_304){const hi=rasterizeGeometryFaces(w*2,h*2,projected.map(p=>[p[0]*2,p[1]*2,p[2]]),points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);rgba=downsampleGeometryRGBA(hi,w,h);}else rgba=rasterizeGeometryFaces(w,h,projected,points,asset.mesh,asset.recipe.material??[.5,.5,.5,1]);ctx.putImageData(new ImageData(rgba,w,h),0,0);return;
  }
  const smooth=null;
  const order=asset.mesh.faces.map((f,i)=>[f,f.reduce((n,i)=>n+points[i][2],0),i]).sort((a,b)=>a[1]-b[1]);
@@ -63,3 +63,7 @@ export function renderGeometry(canvas,asset,yaw=30,pitch=35,fixedBounds=null){
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke();
  }
 }
+
+// Area average true rendered subpixels with premultiplied alpha; no enlargement
+// of an existing low-resolution preview and no alteration to editable geometry.
+export function downsampleGeometryRGBA(hi,w,h){if(hi.length!==w*h*16)throw Error("Invalid supersampled frame");const out=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4;let a=0,r=0,g=0,b=0;for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const i=((y*2+dy)*w*2+x*2+dx)*4,z=hi[i+3];a+=z;r+=hi[i]*z;g+=hi[i+1]*z;b+=hi[i+2]*z;}if(a){out[k]=r/a;out[k+1]=g/a;out[k+2]=b/a;out[k+3]=a/4;}}return out;}

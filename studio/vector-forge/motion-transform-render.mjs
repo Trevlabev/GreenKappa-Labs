@@ -9,7 +9,7 @@ export function containFit(source,width,height){
  return {scale,x:(width-source.width*scale)/2,y:(height-source.height*scale)/2};
 }
 export function registeredBounds(scene,ids){
- const selected=new Set(ids),layers=scene.objects.filter(o=>selected.has(o.id));
+ const selected=new Set(ids),layers=scene.objects.filter(o=>o.kind!=="group"&&o.asset&&selected.has(o.id));
  check(layers.length===selected.size&&layers.length>0,"Missing registered layer");
  const x=Math.min(...layers.map(o=>o.origin[0])),y=Math.min(...layers.map(o=>o.origin[1]));
  const right=Math.max(...layers.map(o=>o.origin[0]+o.asset.width)),bottom=Math.max(...layers.map(o=>o.origin[1]+o.asset.height));
@@ -20,7 +20,7 @@ export function interpolatedBounds(a,b,p,offset){
  return {x:mix(a.x,b.x,p)+offset[0],y:mix(a.y,b.y,p)+offset[1],width:mix(a.width,b.width,p),height:mix(a.height,b.height,p)};
 }
 export function contiguousGroup(scene,ids){
- const set=new Set(ids),indices=scene.objects.map((o,i)=>set.has(o.id)?i:-1).filter(i=>i>=0);
+ const set=new Set(ids),indices=scene.objects.filter(o=>o.kind!=="group").map((o,i)=>set.has(o.id)?i:-1).filter(i=>i>=0);
  return indices.length===set.size&&indices.length>0&&indices.at(-1)-indices[0]+1===indices.length;
 }
 function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
@@ -77,7 +77,7 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
  const events=plan.events||[],eventMaps=[new Map(),new Map()];
  for(const e of events)eventMaps[e.side==="source"?0:1].set(e.layerId,e);
  const earliest=Math.min(first,...events.map(e=>e.startMs)),latest=Math.max(last,...events.map(e=>e.endMs));
- const leftovers=(scene,used,fit)=>scene.objects.flatMap((o,i)=>used.has(o.id)?[]:[{id:o.id,z:i/scene.objects.length,bounds:fittedBounds(registeredBounds(scene,[o.id]),fit)}]);
+ const leftovers=(scene,used,fit)=>scene.objects.filter(o=>o.kind==="layer").flatMap((o,i)=>used.has(o.id)?[]:[{id:o.id,z:i/scene.objects.length,bounds:fittedBounds(registeredBounds(scene,[o.id]),fit)}]);
  const leftoverS=leftovers(S,usedS,fitS),leftoverT=leftovers(T,usedT,fitT);
  let disposed=false;
  const nativeCount=groups.filter(g=>g.vector).length;
@@ -95,8 +95,8 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,out.width,out.height);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
    ctx.translate(fit.x,fit.y);ctx.scale(fit.scale,fit.scale);ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
    // Endpoints use the full original registered artwork, not a resized morph field.
-   if(ms<=earliest){draw(ctx,sourceSession,S.objects.map(o=>o.id),fitS);return;}
-   if(ms>=latest){draw(ctx,targetSession,T.objects.map(o=>o.id),fitT);return;}
+   if(ms<=earliest){draw(ctx,sourceSession,S.objects.filter(o=>o.kind==="layer").map(o=>o.id),fitS);return;}
+   if(ms>=latest){draw(ctx,targetSession,T.objects.filter(o=>o.kind==="layer").map(o=>o.id),fitT);return;}
    const global=Math.max(0,Math.min(1,(ms-first)/(last-first))),fade=global*global*(3-2*global),items=[];
    for(const [i,session,fit,alpha,layers] of [[0,sourceSession,fitS,1-fade,leftoverS],[1,targetSession,fitT,fade,leftoverT]]){
     for(const o of layers){const event=eventMaps[i].get(o.id);

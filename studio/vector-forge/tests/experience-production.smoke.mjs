@@ -26,7 +26,7 @@ try{
   });
   const theme=async value=>page.locator("#theme").evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event("change",{bubbles:true}));},value);
   for(const scheme of ["dark","light","neutral"]){await theme(scheme);for(const id of ["back","print","check"]){
-   const target=page.locator("#experience-production-"+id);await target.click();assert.equal(await target.getAttribute("aria-pressed"),"true");assert.ok(await contrast(target)>=4.5,scheme+" selected "+id);
+   const legacy=page.locator("#experience-production-"+id),step=id==="print"?"print":id==="check"?"preflight":null,route=step?page.locator('[data-tattoo-step="'+step+'"]'):legacy;await (await legacy.isVisible()?legacy:route).click();const target=step?route:legacy;assert.equal(await target.getAttribute("aria-pressed"),"true");assert.ok(await contrast(target)>=4.5,scheme+" selected "+id);
    if(width>600){await target.hover();assert.ok(await contrast(target)>=4.5,scheme+" hovered "+id);await target.focus();assert.ok(await contrast(target)>=4.5,scheme+" focused "+id);}
   }}
   await theme("dark");await page.locator("#experience-production-back").click();await choose("share");
@@ -36,7 +36,7 @@ try{
   await choose("animate");assert.ok(await page.locator('[data-production-section=animate] #export-motion').isVisible());
   await choose("tattoo");await page.locator('[data-production-section=tattoo] button').filter({hasText:"Size & print PDF"}).click();
   assert.ok(await page.locator("#print-size").isVisible());await page.locator("#print-plan").click();assert.ok((await page.locator("#print-status").textContent()).trim());
-  await page.locator("#experience-production-check").click();assert.ok(await page.locator("#preflight-run").isVisible());
+  await page.locator('[data-tattoo-step="preflight"]').click();assert.ok(await page.locator("#preflight-run").isVisible());
   await page.locator("#experience-production-back").click();await choose("present");await page.locator('[data-production-section=present] button').filter({hasText:"Private photo mockup"}).click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"placement");
   await page.locator("#quick-export").click();await page.locator(".account-menu > summary").click();await page.locator("#experience-toggle").click();

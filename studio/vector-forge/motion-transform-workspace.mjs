@@ -39,7 +39,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
  }
  function drawArtworkSummary(side){
   const host=$(side?"transform-target-summary":"transform-source-summary");host.replaceChildren();
-  const session=sessions[side];if(!session)return;const s=session.initial(),ids=s.objects.map(o=>o.id),thumb=document.createElement("canvas");
+  const session=sessions[side];if(!session)return;const s=session.initial(),ids=s.objects.filter(o=>o.kind==="layer").map(o=>o.id),thumb=document.createElement("canvas");
   thumb.width=240;thumb.height=Math.max(48,Math.round(240*s.source.height/Math.max(s.source.width,s.source.height)));thumb.setAttribute("aria-label",side?"Destination artwork preview":"Source artwork preview");
   session.renderer(s).render(thumb,0);host.append(thumb);
  }
@@ -54,7 +54,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
  function eventLists(){
   const side=$("transform-event-side").value,session=sessions[side==="source"?0:1],host=$("transform-event-layers"),list=$("transform-events");host.replaceChildren();list.replaceChildren();
   const current=(plan?.events||[]).find(e=>e.id===selectedEvent);
-  if(session)for(const o of session.initial().objects){
+  if(session)for(const o of session.initial().objects.filter(o=>o.kind==="layer")){
    const label=document.createElement("label"),input=document.createElement("input");label.className="transform-event-layer";input.type="checkbox";input.dataset.eventLayer="1";input.value=o.id;input.checked=current?.side===side&&current.layerId===o.id;
    label.append(input,document.createTextNode(layerName(side,o.id)));host.append(label);
   }
@@ -73,7 +73,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
    if(!sessions[side])continue;
    const key=side?"targetIds":"sourceIds",used=new Set((plan?.clips||[]).filter(c=>c.id!==selected).flatMap(c=>c[key]));
    const chosen=new Set(plan?.clips.find(c=>c.id===selected)?.[key]||[]);
-   for(const o of sessions[side].initial().objects){
+   for(const o of sessions[side].initial().objects.filter(o=>o.kind==="layer")){
     const label=document.createElement("label"),input=document.createElement("input");label.className="transform-layer";input.type="checkbox";input.value=o.id;input.checked=chosen.has(o.id);input.disabled=busy||used.has(o.id);
     const thumb=thumbnail(sessions[side],[o.id],48,48);label.append(input,thumb,document.createTextNode(layerLabels[side].get(o.id)||o.id));host.append(label);
    }

@@ -1,3 +1,6 @@
+import {folderForLayer,readLayerFolders,writeLayerFolders} from "./layer-folders.mjs";
+import {CLIP_BASE,stripLayerClipRendering} from "./layer-clip.mjs";
+import {layerBlend,psdBlend} from "./layer-blend.mjs";
 // PSD interoperability. Only the local, self-hosted library sees artwork.
 import {alphaBounds} from "./psd.mjs";
 export const PSD_COMPONENT_LIMIT=256,PSD_STACK_PIXEL_BUDGET=12000000;
@@ -9,20 +12,32 @@ export function canSplitPSDGroup(el){
  const own=el.getAttribute("data-vf-label");
  return el.localName==="g"&&el.getAttribute("data-vf-raster")!=="tile-layer"&&!GROUP_EFFECTS.some(k=>el.hasAttribute(k))&&!el.hasAttribute("data-vf-owner")&&!el.hasAttribute("class")&&!String(own||"").startsWith("Linework / ");
 }
+// Raw trusted interchange fixtures may have group opacity or other compositing
+// styles. Those stay in the isolated artwork pixels rather than being treated
+// as a native layer blend. Application SVG admission remains strictly separate.
+export function psdLayerBlend(el){
+ const declarations=(el.getAttribute("style")||"").split(";").map(s=>s.trim()).filter(s=>/^mix-blend-mode\s*:/i.test(s));
+ if(declarations.length>1)throw Error("Conflicting layer blend declarations.");
+ const mode=declarations.length?declarations[0].replace(/^mix-blend-mode\s*:\s*/i,"").trim():el.getAttribute("mix-blend-mode")||"normal";
+ return layerBlend(mode);
+}
 export function layerAtoms(svg,mode="groups"){
- const atoms=[];function walk(el,path=[]){
+ const atoms=[],clipBases=new Set([...svg.children].filter(e=>e.hasAttribute(CLIP_BASE)).map(e=>e.getAttribute(CLIP_BASE)));function walk(el,path=[]){
   for(const ch of [...el.children]){
    if(NON_PAINT.has(ch.localName)||ch.getAttribute("display")==="none"||ch.getAttribute("visibility")==="hidden"||/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i.test(ch.getAttribute("style")||""))continue;
    const own=ch.getAttribute("data-vf-label"),name=own||ch.id||ch.localName,trail=[...path,name];
-   const safe=canSplitPSDGroup(ch);
-   if(mode==="components"&&safe)walk(ch,trail);else atoms.push({el:ch,name:trail.join(" / ")});
+   const safe=canSplitPSDGroup(ch)&&!clipBases.has(ch.id)&&!ch.hasAttribute(CLIP_BASE);
+   if(mode==="components"&&safe)walk(ch,trail);else{let root=ch;while(root.parentElement&&root.parentElement!==svg)root=root.parentElement;const folder=folderForLayer(svg,root.id);atoms.push({el:ch,name:trail.join(" / "),blend:psdLayerBlend(ch),clipBase:ch.getAttribute(CLIP_BASE),layerId:ch.id,folder:folder?{id:folder.id,name:folder.name}:null});}
   }
  }walk(svg);return atoms;
 }
-export function isolatePSDLayer(svg,mode,first,last){
+export function isolatePSDLayer(svg,mode,first,last,{rawClipping=false}={}){
  const clone=svg.cloneNode(true),parts=layerAtoms(clone,mode);
  if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last<=first||last>parts.length)throw Error("Invalid PSD layer selection.");
- parts.forEach(({el},i)=>{if(i<first||i>=last)el.remove();});
+ const keep=new Set(parts.slice(first,last).map(a=>a.el)),dependencies=new Set();
+ for(const {el,clipBase} of parts.slice(first,last)){if(!clipBase)continue;if(rawClipping){stripLayerClipRendering(el);continue;}const base=[...clone.querySelectorAll("[id]")].find(n=>n.id===clipBase);if(base&&!keep.has(base)&&parts.some(a=>a.el===base))dependencies.add(base);}
+ if(dependencies.size){let defs=[...clone.children].find(n=>n.localName==="defs");if(!defs){defs=clone.ownerDocument.createElementNS("http://www.w3.org/2000/svg","defs");clone.prepend(defs);}for(const base of dependencies)defs.append(base.cloneNode(true));}
+ parts.forEach(({el},i)=>{if(i<first||i>=last)el.remove();});const rootIds=new Set([...clone.children].map(e=>e.id));writeLayerFolders(clone,readLayerFolders(clone).map(f=>({...f,members:f.members.filter(id=>rootIds.has(id))})).filter(f=>f.members.length));
  return clone;
 }
 export function cropPSDLayer(name,rgba,w,h){
@@ -80,15 +95,18 @@ export async function writeVerifiedPSD(w,h,layers,merged){
  const children=layers.map((l,i)=>{
   const width=l.width??w,height=l.height??h,left=l.left??0,top=l.top??0;
   if(![width,height,left,top].every(Number.isInteger)||width<1||height<1||left<0||top<0||left+width>w||top+height>h||l.rgba.length!==width*height*4)throw Error("Invalid registered layer: "+l.name);
-  return {name:l.name.slice(0,100),id:i+1,top,left,bottom:top+height,right:left+width,opacity:1,blendMode:"normal",imageData:data(l.rgba,width,height)};
+  return {name:l.name.slice(0,100),id:i+1,top,left,bottom:top+height,right:left+width,opacity:1,blendMode:psdBlend(l.blend??"normal"),...(l.clipping?{clipping:true}:{}),imageData:data(l.rgba,width,height)};
  });
- const bytes=lib.writePsd({width:w,height:h,bitsPerChannel:8,children,imageData:data(merged)},{noBackground:true,trimImageData:false,compress:false});
+ const hierarchy=[];let activeFolder=null,activeGroup=null;
+ for(let i=0;i<children.length;i++){const f=layers[i].folder;if(f){if(activeFolder!==f.id){activeFolder=f.id;activeGroup={name:f.name.slice(0,100),opened:true,children:[]};hierarchy.push(activeGroup);}activeGroup.children.push(children[i]);}else{activeFolder=null;activeGroup=null;hierarchy.push(children[i]);}}
+ const bytes=lib.writePsd({width:w,height:h,bitsPerChannel:8,children:hierarchy,imageData:data(merged)},{noBackground:true,trimImageData:false,compress:false});
  const decoded=lib.readPsd(bytes,{useImageData:true,skipCompositeImageData:false,skipThumbnail:true});
- if(decoded.width!==w||decoded.height!==h||decoded.children?.length!==layers.length)throw Error("PSD round-trip layer count or dimensions differ.");
+ const decodedFlat=[];function verifyHierarchy(actual,expected){if(!actual||actual.length!==expected.length)throw Error("PSD folder hierarchy differs.");for(let i=0;i<actual.length;i++){const a=actual[i],e=expected[i];if(e.children){if(a.name!==e.name||!a.children)throw Error("PSD folder name or structure differs.");verifyHierarchy(a.children,e.children);}else{if(a.children)throw Error("Unexpected PSD folder.");decodedFlat.push(a);}}}
+ verifyHierarchy(decoded.children,hierarchy);if(decoded.width!==w||decoded.height!==h||decodedFlat.length!==layers.length)throw Error("PSD round-trip layer count or dimensions differ.");
  verifyMergedPSD(w,h,merged,decoded.imageData);
  for(let i=0;i<layers.length;i++){
-  const l=decoded.children[i],p=l.imageData,source=layers[i].rgba;
-  if(l.name!==children[i].name||!p||p.width!==children[i].imageData.width||p.height!==children[i].imageData.height||(l.left??0)!==children[i].left||(l.top??0)!==children[i].top||p.data.length!==source.length)throw Error("PSD round-trip layer registration failed: "+children[i].name);
+  const l=decodedFlat[i],p=l.imageData,source=layers[i].rgba;
+  if(l.name!==children[i].name||l.blendMode!==children[i].blendMode||!!l.clipping!==!!children[i].clipping||!p||p.width!==children[i].imageData.width||p.height!==children[i].imageData.height||(l.left??0)!==children[i].left||(l.top??0)!==children[i].top||p.data.length!==source.length)throw Error("PSD round-trip layer registration failed: "+children[i].name);
   for(let j=0;j<source.length;j+=4){
    const a=source[j+3],b=p.data[j+3];
    if(a!==b||a&&(Math.abs(source[j]-p.data[j])*a/255>1||Math.abs(source[j+1]-p.data[j+1])*a/255>1||Math.abs(source[j+2]-p.data[j+2])*a/255>1))throw Error("PSD round-trip pixel or alpha mismatch: "+children[i].name);

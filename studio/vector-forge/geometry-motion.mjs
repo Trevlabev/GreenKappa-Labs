@@ -2,7 +2,7 @@ import {geometryFaceColor} from "./procedural-geometry-core.mjs";
 // Native glTF node animation from the existing validated, editable assembly.
 // No skinning or inferred joints; sampled transform tracks preserve source pivots.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
-import {poseAssembly} from "./pivot-pose.mjs";
+import {poseAssembly,pivotTowardParentMesh} from "./pivot-pose.mjs";
 const check=(v,m)=>{if(!v)throw RangeError(m);};
 export function validateGeometryMotion(recipe,animation){
  const rest=evaluateFramedJSON(JSON.stringify(recipe));check(rest.vertices<=12000&&rest.faces<=24000,"Assembly exceeds animation preview budget.");
@@ -59,4 +59,20 @@ export function reviseGeometryMotion(data,{duration=data.animation.duration,trac
  if(remove!==null){check(tracks.some(t=>t.partId===remove),"Choose an existing track.");tracks=tracks.filter(t=>t.partId!==remove);}
  if(track){const copy=structuredClone(track),index=tracks.findIndex(t=>t.partId===copy.partId);if(index<0)tracks.push(copy);else tracks[index]=copy;}
  return geometryMotionEnvelope(source.recipe,{duration,tracks});
+}
+
+
+// Artist-selected paired child hinges. This is a bounded authored motion preset,
+// not inferred anatomy. Artwork volumes live in the X/Z plane; Z is their
+// vertical hinge. Rest geometry remains unchanged.
+export function pairedArtworkHinge(recipe,animation,first,second,amplitude=34){
+ const rest=evaluateFramedJSON(JSON.stringify(recipe)),a=rest.nodes.find(n=>n.id===first),b=rest.nodes.find(n=>n.id===second);check(a&&b&&a.id!==b.id&&a.parent&&a.parent===b.parent,"Choose two distinct children attached to the same parent.");const parent=rest.nodes.find(n=>n.id===a.parent);
+ check([a,b].every(n=>n.asset.recipe.parameters?.projectedField&&Math.abs(n.worldRotation[3])>.999),"Paired artwork motion requires unrotated projected artwork volumes.");
+ const x1=a.worldTranslation[0]-parent.worldTranslation[0],x2=b.worldTranslation[0]-parent.worldTranslation[0];check(x1*x2< -1e-10,"Choose opposite left/right child volumes.");
+ check(Number.isFinite(amplitude)&&amplitude>=10&&amplitude<=55,"Choose a motion range from 10° to 55°.");const duration=animation.duration;check(Number.isFinite(duration)&&duration>=.25&&duration<=12,"Invalid duration.");
+ const source=structuredClone(recipe);for(const n of [a,b])source.parts.find(p=>p.id===n.id).pivot=pivotTowardParentMesh(rest,n.id);
+ const keys=sign=>Array.from({length:13},(_,i)=>{const f=i/12,s=Math.sin(2*Math.PI*f),v=s>=0?s:s*.38;return {time:i===12?duration:f*duration,degrees:i===0||i===12?0:Number((sign*amplitude*v).toFixed(4))};});
+ const tracks=[...animation.tracks.filter(t=>t.partId!==first&&t.partId!==second),{partId:first,axis:"z",keys:keys(x1<0?1:-1)},{partId:second,axis:"z",keys:keys(x2<0?1:-1)}];const next={duration,tracks},checked=validateGeometryMotion(source,next);
+ for(const n of rest.nodes){const moved=checked.rest.nodes.find(x=>x.id===n.id);check(moved.worldTranslation.every((v,i)=>Math.abs(v-n.worldTranslation[i])<1e-6),"Paired hinge would change rest registration; use manual pivots instead.");}
+ return {recipe:source,animation:next};
 }

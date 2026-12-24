@@ -1,3 +1,4 @@
+import {layerBlend} from "./layer-blend.mjs";
 // Independent, local-only 2D motion contract. No DOM, network, or artwork mutations.
 import {IDENTITY,multiply,translation,about,apply} from "./transform-tools.mjs";
 import {validateProgram,verifyProgramTracks} from "./motion-language.mjs";
@@ -82,14 +83,18 @@ export function sceneFromManifest(m,{artworkSHA256,manifestSHA256,durationMs=400
  check(Number.isSafeInteger(total)&&total>0&&integer(start,1,total)&&integer(end,start,total)&&Array.isArray(m.layers)&&m.layers.length>0&&m.layers.length<=LIMITS.objects&&m.layers.length===end-start+1,"Invalid registered layer range");
  // IDs remain package-local, including batches with source ordinals above the scene budget.
  // The exact manifest bytes bind the batch to its saved scene sidecar.
- const objects=[],paths=new Set();
+ const objects=[],paths=new Set(),folders=new Map();
  for(const [i,l] of m.layers.entries()){
-  check(l?.index===start-1+i&&text(l.name,1000)&&path(l.png)&&!paths.has(l.png)&&integer(l.x,0,W-1)&&integer(l.y,0,H-1)&&integer(l.width,1,W-l.x)&&integer(l.height,1,H-l.y),"Invalid layer registration");paths.add(l.png);
+  check(l?.index===start-1+i&&text(l.name,1000)&&path(l.png)&&!paths.has(l.png)&&integer(l.x,0,W-1)&&integer(l.y,0,H-1)&&integer(l.width,1,W-l.x)&&integer(l.height,1,H-l.y),"Invalid layer registration");paths.add(l.png);layerBlend(l.blend??"normal");
+  if(l.clipBaseIndex!==undefined){check(integer(l.clipBaseIndex,start-1,l.index-1),"Invalid clipping base index");const base=m.layers[l.clipBaseIndex-(start-1)];check(base&&base.clipBaseIndex===undefined,"A clipping base must be a distinct unclipped source");for(let j=l.clipBaseIndex+1;j<l.index;j++)check(m.layers[j-(start-1)].clipBaseIndex===l.clipBaseIndex,"Clipped layers must be contiguous with their base");}
+  if(l.clipBaked!==undefined)check(l.clipBaked===true&&l.clipBaseIndex===undefined,"Invalid baked clip metadata");
+  if(l.layerFolder!==undefined){const f=l.layerFolder;fields(f,["id","name"]);check(id(f.id)&&f.id.startsWith("folder-")&&text(f.name,100),"Invalid registered layer folder");const known=folders.get(f.id);check(!known||known.name===f.name&&known.lastIndex===i-1,"Layer folder source must be contiguous and consistently named");if(!known)folders.set(f.id,{id:f.id,name:f.name,lastIndex:i,members:[]});else known.lastIndex=i;}
   if(l.empty===true)continue;
   const p=pair(l.pivot,-100000,100000)?l.pivot:[l.x+l.width/2,l.y+l.height/2];
-  objects.push({id:"layer-"+String(i+1).padStart(5,"0"),name:l.name.slice(0,150),kind:"layer",parentId:null,origin:[l.x,l.y],pivot:[p[0]-l.x,p[1]-l.y],asset:{png:l.png,index:i,width:l.width,height:l.height},pose:{},visible:true});
+  objects.push({id:"layer-"+String(i+1).padStart(5,"0"),name:l.name.slice(0,150),kind:"layer",parentId:l.layerFolder?.id??null,origin:[l.x,l.y],pivot:[p[0]-l.x,p[1]-l.y],asset:{png:l.png,index:i,width:l.width,height:l.height},pose:{},visible:true});
  }
  check(objects.length>0,"No visible layer assets");
+ for(const f of folders.values()){const members=objects.filter(o=>o.parentId===f.id);if(!members.length)continue;const left=Math.min(...members.map(o=>o.origin[0])),top=Math.min(...members.map(o=>o.origin[1])),right=Math.max(...members.map(o=>o.origin[0]+o.asset.width)),bottom=Math.max(...members.map(o=>o.origin[1]+o.asset.height));objects.push({id:f.id,name:f.name,kind:"group",parentId:null,origin:[0,0],pivot:[(left+right)/2,(top+bottom)/2],asset:null,pose:{},visible:true});}
  return validateMotionScene({format:MOTION_FORMAT,version:MOTION_VERSION,source:{artworkSHA256,manifestSHA256,width:W,height:H},durationMs,fps,objects,tracks:[]});
 }
 export function assertSource(scene,source){check(scene.source.artworkSHA256===source?.artworkSHA256&&scene.source.manifestSHA256===source?.manifestSHA256,"Motion source changed; explicit rebind required");}
@@ -98,6 +103,9 @@ export function kappaPackageCompatibility(m,zipBytes){
  if(!integer(zipBytes,1,25*1024*1024))reasons.push("KappaMotion v0.2 candidate archive limit: 25 MiB.");
  if(!Array.isArray(m?.layers)||m.layers.length>200||!m.layers.length)reasons.push("KappaMotion v0.2 candidate limit: 200 registered layers.");
  if(m?.range?.start!==1||m?.range?.end!==m?.totalComponents||m?.totalComponents!==m?.layers?.length)reasons.push("A full component range is required.");
+ if(m?.layers?.some(l=>l.layerFolder))reasons.push("KappaMotion v0.2 native folder import is not qualified.");
+ if(m?.layers?.some(l=>l.clipBaseIndex!==undefined))reasons.push("KappaMotion v0.2 live clipping support is not qualified.");
+ if(m?.layers?.some(l=>l.blend&&l.blend!=="normal"))reasons.push("KappaMotion v0.2 blend-mode support is not qualified.");
  if(!integer(m?.artboard?.width,1,16000000)||!integer(m?.artboard?.height,1,16000000)||m.artboard.width*m.artboard.height>16000000)reasons.push("Invalid or oversized artboard.");
  return {withinKnownLimits:!reasons.length,reasons,verifiedImport:false};
 }

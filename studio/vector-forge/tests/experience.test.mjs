@@ -9,15 +9,11 @@ test("experience shell reaches all existing routes and illustration commands",()
  assert.deepEqual([...panels].sort(),Object.values(WORKSPACES).flatMap(w=>w.panels).sort());
  for(const id of WORKSPACES.studio.tools){assert.ok(TOOL_GROUPS.some(g=>g.items.some(i=>i[1]===id)),id);assert.ok(html.includes('id="'+id+'"'),id);}
  assert.equal(currentDestination("color"),"illustrate");assert.equal(currentDestination("materials"),"illustrate");
- assert.ok(!DESTINATIONS.some(d=>d.id==="motion"));
- assert.deepEqual(DESTINATIONS.map(d=>d.label),["Home","Illustrate"]);
+ assert.ok(DESTINATIONS.some(d=>d.id==="motion"));
+ assert.deepEqual(DESTINATIONS.map(d=>d.label),["Gallery","Illustrate","Tattoo","Motion"]);
  assert.deepEqual(HOME_TABS.map(t=>t.id),["projects","director","body","assets"]);
  for(const [panel,tab] of [["project","projects"],["shared","projects"],["ai","director"],["body3d","body"],["placement","body"],["assets","assets"],["styles",null],["layers",null],["export",null]])assert.equal(homeTabForPanel(panel),tab,panel);
- for(const workspace of ["library","ai","body"])assert.equal(primaryDestination(workspace),"gallery");
- for(const workspace of ["studio","color","materials"])assert.equal(primaryDestination(workspace),"illustrate");
- assert.equal(primaryDestination("production"),"export");
- assert.equal(primaryDestination("materials","assets"),"gallery");assert.equal(primaryDestination("materials","styles"),"illustrate");
- for(const tab of HOME_TABS)for(const panel of tab.panels)assert.equal(primaryDestination(Object.keys(WORKSPACES).find(w=>WORKSPACES[w].panels.includes(panel)),panel),"gallery");
+ assert.equal(primaryDestination("library","project"),"gallery");assert.equal(primaryDestination("ai","ai"),"illustrate");assert.equal(primaryDestination("body","body3d"),"tattoo");assert.equal(primaryDestination("body","placement"),"tattoo");assert.equal(primaryDestination("production","print"),"tattoo");assert.equal(primaryDestination("production","preflight"),"tattoo");assert.equal(primaryDestination("studio","layers"),"illustrate");assert.equal(primaryDestination("materials","assets"),"gallery");assert.equal(primaryDestination("materials","styles"),"illustrate");assert.equal(primaryDestination("color","color","tattoo"),"tattoo");assert.equal(primaryDestination("color","color","illustrate"),"illustrate");
 });
 test("candidate is packaged, explicit and reversible",()=>{
  const prepare=readFileSync(new URL("../worker/prepare.mjs",import.meta.url),"utf8");

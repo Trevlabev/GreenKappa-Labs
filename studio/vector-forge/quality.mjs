@@ -99,14 +99,15 @@ function structuredContour(e){
 }
 // Bounded authoring input, not a persisted artwork schema. Array order is physical paint order.
 // Semantic parent references are independent and may refer forward in the array.
-export function planStructuredLayout(input,measure){
+export function planStructuredLayout(input,measure,{complexLocal=false}={}){
+ const maximumElements=complexLocal===true?64:32;
  const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
  const exact=(o,keys)=>object(o)&&Object.keys(o).sort().join(",")===keys.split(",").sort().join(",");
  const number=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
  const key=v=>typeof v==="string"&&/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(v);
  const name=v=>typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=80&&!/[\u0000-\u001f\u007f]/.test(v)&&!/(url\s*\(|javascript:|https?:|data:)/i.test(v);
  const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
- if(!exact(input,"version,name,width,height,elements"+(Object.hasOwn(input??{},"treatment")?",treatment":""))||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>32)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–32 elements.");
+ if(!exact(input,"version,name,width,height,elements"+(Object.hasOwn(input??{},"treatment")?",treatment":""))||input.version!==1||!name(input.name)||!number(input.width,64,4096)||!number(input.height,64,4096)||typeof measure!=="function"||!Array.isArray(input.elements)||input.elements.length<1||input.elements.length>maximumElements)throw Error("Invalid layout plan: use version 1, a name, 64–4096 artboard dimensions, and 1–"+maximumElements+" elements.");
  if(Object.hasOwn(input,"treatment")&&(!exact(input.treatment,"mode,angle")||input.treatment.mode!=="directional"||!number(input.treatment.angle,-180,180)))throw Error("Invalid bounded lighting treatment.");
  const byId=new Map(),elements=[];let textCount=0,lineCount=0,wordingChars=0;
  for(const e of input.elements){
@@ -130,8 +131,8 @@ export function planStructuredLayout(input,measure){
  for(const e of elements){const seen=new Set([e.key]);let p=e.parent;while(p!==null){if(seen.has(p)||seen.size>=16||!byId.has(p))throw Error("Unknown, cyclic or excessively deep semantic parent in "+e.label+".");seen.add(p);p=byId.get(p).parent;}}
  return {name:input.name,viewBox:[0,0,input.width,input.height],elements,textCount,lineCount,...(input.treatment?{treatment:{...input.treatment}}:{})};
 }
-export function readStructuredLayout(text,measure){
- if(typeof text!=="string"||text.length>32000)throw Error("Layout JSON exceeds 32,000 characters.");
+export function readStructuredLayout(text,measure,{complexLocal=false}={}){
+ if(typeof text!=="string"||text.length>(complexLocal===true?64000:32000))throw Error("Layout JSON exceeds "+(complexLocal===true?"64,000":"32,000")+" characters.");
  let raw;try{raw=JSON.parse(text);}catch{throw Error("Invalid layout JSON.");}
- return planStructuredLayout(raw,measure);
+ return planStructuredLayout(raw,measure,{complexLocal});
 }

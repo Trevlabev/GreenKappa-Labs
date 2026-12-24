@@ -69,3 +69,10 @@ test("retiming a key preserves easing, source, and atomic history; collisions fa
  const after=h.execute(move(400));assert.deepEqual(after.tracks[0].keys[0],{ms:400,value:12,ease:"ease-in"});assert.deepEqual(after.objects,before.objects);assert.deepEqual(after.source,before.source);
  assert.deepEqual(h.undo(),before);assert.deepEqual(h.redo(),after);
 });
+test("registered clipping is bound to a prior contiguous unclipped source and not silently claimed KappaMotion-compatible",()=>{
+ const m=structuredClone(manifest);m.layers[1].clipBaseIndex=0;
+ assert.equal(sceneFromManifest(m,source).objects.length,2);assert.equal(kappaPackageCompatibility(m,1024).withinKnownLimits,false);
+ for(const invalid of [1,2,-1,"0"]){const q=structuredClone(m);q.layers[1].clipBaseIndex=invalid;assert.throws(()=>sceneFromManifest(q,source),/clipping base/i);}
+ const q=structuredClone(m);q.layers[1].clipBaked=true;assert.throws(()=>sceneFromManifest(q,source),/baked clip/i);
+ const three=structuredClone(m);three.totalComponents=3;three.range.end=3;three.layers[1].clipBaseIndex=undefined;three.layers.push({...three.layers[1],index:2,name:"Third",png:"layers/00003_Third.png",clipBaseIndex:0});assert.throws(()=>sceneFromManifest(three,source),/contiguous/);
+});

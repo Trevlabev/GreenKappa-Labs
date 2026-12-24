@@ -50,7 +50,7 @@ export function prepareReview(records,root,elements,{revision,signal}={}){
    }
   }
  }
- const format=(proposals,decision=null)=>{const assigned=new Set(proposals.flatMap(p=>p.members));return {method:'context-review',proposals:structuredClone(proposals),eligibleCount:baseline.eligibleCount,protectedCount:baseline.protectedCount,degenerateCount:baseline.degenerateCount,omittedGroups:baseline.omittedGroups,unassigned:eligible.filter(r=>!assigned.has(r.id)).map(r=>r.id),unsupported:[...baseline.unsupported],maskBytes:baseline.maskBytes,nested:[],unresolved:[...new Set([...baseline.unresolved,...affected])],separateShells,review:choices?structuredClone(choices):null,decision};};
+ const format=(proposals,decision=null)=>{const assigned=new Set(proposals.flatMap(p=>p.members));return {method:'context-review',proposals:structuredClone(proposals),contourVetoes:baseline.contourVetoes,contourPairs:baseline.contourPairs,eligibleCount:baseline.eligibleCount,protectedCount:baseline.protectedCount,degenerateCount:baseline.degenerateCount,omittedGroups:baseline.omittedGroups,unassigned:eligible.filter(r=>!assigned.has(r.id)).map(r=>r.id),unsupported:[...baseline.unsupported],maskBytes:baseline.maskBytes,nested:[],unresolved:[...new Set([...baseline.unresolved,...affected])],separateShells,review:choices?structuredClone(choices):null,decision};};
  const base=format(safe);
  return Object.freeze({inspect:()=>structuredClone(base),choose:(choice,live)=>{
   signal?.throwIfAborted();

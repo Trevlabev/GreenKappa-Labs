@@ -161,3 +161,16 @@ export function rasterTileRegistration(grid,box,col,row){
  const x=col*RASTER_TILE_EDGE,y=row*RASTER_TILE_EDGE,w=Math.min(RASTER_TILE_EDGE,grid.width-x),h=Math.min(RASTER_TILE_EDGE,grid.height-y);
  return {col,row,x,y,w,h,box:[box[0]+x*box[2]/grid.width,box[1]+y*box[3]/grid.height,w*box[2]/grid.width,h*box[3]/grid.height]};
 }
+
+// Split selected pixel coverage without flattening or resampling. For a lift,
+// solve the residual alpha so compositing the two layers at their original
+// position preserves visible alpha (including fractional independent masks).
+export function splitRasterSelectionPixels(rgba,selection,{lift=false,maskAlpha=null}={}){
+ if(!(rgba instanceof Uint8ClampedArray)||rgba.length%4||!(selection instanceof Uint8Array||selection instanceof Uint8ClampedArray)||selection.length*4!==rgba.length||maskAlpha!==null&&(!(maskAlpha instanceof Uint8Array||maskAlpha instanceof Uint8ClampedArray)||maskAlpha.length!==selection.length))throw Error("Invalid selected pixel transaction.");
+ const copied=new Uint8ClampedArray(rgba.length),remaining=lift?rgba.slice():null;let changed=false;
+ for(let i=0;i<selection.length;i++){const k=i*4,alpha=rgba[k+3],fraction=selection[i]/255;if(!alpha||!fraction)continue;const top=Math.round(alpha*fraction);if(!top)continue;copied[k]=rgba[k];copied[k+1]=rgba[k+1];copied[k+2]=rgba[k+2];copied[k+3]=top;
+  if(lift){const m=maskAlpha?maskAlpha[i]/255:1,den=1-top/255*m;remaining[k+3]=den>1e-10?Math.round((alpha-top)/den):0;if(!remaining[k+3])remaining.fill(0,k,k+4);}
+  changed=true;
+ }
+ return {copied,remaining,changed};
+}

@@ -109,6 +109,17 @@ export function infer(records,root,elements,{method="joint",signal}={}){
  }
  // A common shell, even inside a composition, can connect distinct supported child branches.
  // Abstain rather than silently label the shell a background or merge its descendants.
+ // Compare comparable-size candidate pairs too: previous containment tests
+ // only considered a substantially larger putative parent, allowing two
+ // equal-envelope but disjoint filled contours to be merged by AABB affinity.
+ let contourVetoes=0,contourPairs=0;
+ for(const g of seed.proposals)for(let i=0;i<g.members.length;i++)for(let j=i+1;j<g.members.length;j++){
+  signal?.throwIfAborted();const a=rows.get(g.members[i]),b=rows.get(g.members[j]);if(!a||!b)continue;
+  const overlap=Math.max(0,Math.min(a.b.x+a.b.width,b.b.x+b.b.width)-Math.max(a.b.x,b.b.x))*Math.max(0,Math.min(a.b.y+a.b.height,b.b.y+b.b.height)-Math.max(a.b.y,b.b.y));
+  if(overlap/Math.min(area(a.b),area(b.b))<.2)continue;if(++contourPairs>4096)throw new RangeError("Use a smaller semantic region for contour verification");
+  const evidencePair=[];if(method!=="vector")evidencePair.push(support(a,b,true),support(b,a,true));if(method!=="mask")evidencePair.push(support(a,b,false),support(b,a,false));
+  if(evidencePair.every(v=>v!==null&&v<.06)){const key=[a.r.id,b.r.id].sort().join("/");if(!blocked.has(key))contourVetoes++;blocked.add(key);}
+ }
  const boxes=nodes.map(n=>n.b), minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y));
  const maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));
  const envelopeArea=(maxX-minX)*(maxY-minY), children=new Map(),suspectContainers=new Set();
@@ -141,7 +152,7 @@ export function infer(records,root,elements,{method="joint",signal}={}){
   if(a===b||a.length+b.length>32||uncertain.has(x)||uncertain.has(y))return;
   if(a.some(i=>suspectContainers.has(i))||b.some(i=>suspectContainers.has(i)))return;
   if(a.some(i=>b.some(j=>{const x=branchOf.get(i),y=branchOf.get(j);return x&&y&&x.container===y.container&&x.branch!==y.branch;})))return;
-  if(seedEdge&&a.some(i=>b.some(j=>blocked.has([i,j].sort().join("/")))))return;
+  if(seedEdge&&a.some(i=>b.some(j=>!rows.has(i)||!rows.has(j)||blocked.has([i,j].sort().join("/")))))return;
   const merged=[...a,...b];
   for(const i of merged)owner.set(i,merged);
  };
@@ -156,5 +167,5 @@ export function infer(records,root,elements,{method="joint",signal}={}){
   if(subset.length>1&&subset.length<members.length)nested.push({anchor:id,members:subset});
  }
  signal?.throwIfAborted();
- return {method,proposals,nested,edges,suspectContainers:[...suspectContainers],unresolved:[...uncertain],eligibleCount:ids.length,protectedCount:seed.protectedCount,degenerateCount:seed.degenerateCount,omittedGroups:groups.length-proposals.length,unassigned:ids.filter(x=>!assigned.has(x)),unsupported:ids.filter(x=>!rows.has(x)),maskBytes:method==="vector"?0:rows.size*N*N};
+ return {method,proposals,nested,edges,contourVetoes,contourPairs,suspectContainers:[...suspectContainers],unresolved:[...uncertain],eligibleCount:ids.length,protectedCount:seed.protectedCount,degenerateCount:seed.degenerateCount,omittedGroups:groups.length-proposals.length,unassigned:ids.filter(x=>!assigned.has(x)),unsupported:ids.filter(x=>!rows.has(x)),maskBytes:method==="vector"?0:rows.size*N*N};
 }

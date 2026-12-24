@@ -28,7 +28,7 @@ try{
   assert.equal(await page.locator("#project-heading").textContent(),"ICE named project");
   await open("experience-tools");await page.locator('[data-command="draw-mode"]').click();
   assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
-  await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
+  const size=page.locator('#experience-paint-rail input[aria-label="Quick size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
   await page.keyboard.press("Escape");
   const direct=page.locator("#experience-art-tools");assert.ok(await direct.isVisible(),"direct Illustrate tools");assert.equal(await page.locator("#experience-direct-draw-mode").getAttribute("aria-pressed"),"true");
   const rail=page.locator("#experience-paint-rail");assert.ok(await rail.isVisible());
@@ -49,10 +49,10 @@ try{
   await page.getByRole("button",{name:"Remove favorite Round ink",exact:true}).click();assert.equal(await round.count(),0);await category.selectOption("All tips");await search.fill("no matching brush ICE");assert.equal(await page.locator(".experience-brush-pick").count(),0);await search.fill("");assert.equal(await page.locator(".experience-brush-pick").count(),149);
   await page.keyboard.press("Escape");await page.locator('[data-panel="brush"] #asset-pen-tip').waitFor({state:"attached"});
   await page.locator("#experience-direct-select-mode").click();
-  assert.ok(await rail.isVisible());assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#experience-rail-undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
+  assert.equal(await rail.isVisible(),false);assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
   await open("experience-ink");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","colors do not activate paint");await page.getByRole("textbox",{name:"Ink HEX value"}).fill("#654321");await page.getByRole("textbox",{name:"Ink HEX value"}).press("Tab");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#brush-color").inputValue(),"#654321");await page.keyboard.press("Escape");
   await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.notEqual(await page.locator("#experience-brush-library").getAttribute("open"),null,"first tap opens library and activates brush");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
-  await open("experience-shortcuts");
+  await page.keyboard.press("q");await page.locator("#experience-shortcuts[open]").waitFor({state:"visible"});
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
   // IKX-04: opening or cancelling the chooser is view-only; each choice is one command.
@@ -173,21 +173,21 @@ try{
   assert.equal(await child.count(),1);assert.ok(await parent.locator(".logical-tree-children").count());await parent.locator(".logical-tree-expand").first().click();assert.equal(await child.isVisible(),false);await parent.locator(".logical-tree-expand").first().click();assert.ok(await child.isVisible());
   await page.locator('#layer-view-switch [data-layer-view="layers"]').click();assert.ok(await page.locator("#object-list").isVisible());
   assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"semantic tree does not change paint order");
-  const primary=page.locator("#experience-mode"),home=primary.getByRole("button",{name:"Home",exact:true}),illustrate=primary.getByRole("button",{name:"Illustrate",exact:true});
-  assert.equal(await primary.locator("[data-destination]").count(),2);assert.equal(await primary.locator("summary").count(),0);
+  const primary=page.locator("#experience-mode"),home=primary.getByRole("button",{name:"Gallery",exact:true}),illustrate=primary.getByRole("button",{name:"Illustrate",exact:true});
+  assert.equal(await primary.locator("[data-destination]").count(),4);assert.equal(await primary.locator("summary").count(),0);
   assert.ok(await home.isVisible());assert.ok(await illustrate.isVisible());assert.equal(await illustrate.getAttribute("aria-current"),"page");
   for(const button of [home,illustrate]){const bounds=await button.boundingBox();assert.ok(bounds&&bounds.width>=44&&bounds.height>=44,"primary navigation touch target "+width);}
   const sourceBeforeHome=await page.locator("#stage svg").evaluate(el=>el.outerHTML);
   await home.click();
-  assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await illustrate.getAttribute("aria-current"),"false");assert.ok(await page.locator("#experience-home-tabs").isVisible());
+  assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await illustrate.getAttribute("aria-current"),"false");assert.equal(await page.locator("#experience-home-tabs").isVisible(),false);
   assert.equal(await page.locator('[data-home-tab="projects"]').getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#experience-layers").isVisible(),false);
-  assert.equal(await page.locator("#experience-home-tabs button").count(),4);
+  assert.equal(await page.locator("#experience-bar").isVisible(),false);
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);assert.equal(await direct.isVisible(),false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
-  assert.ok(await page.locator("#experience-home-workspaces").isVisible());
-  assert.equal(await page.locator("#experience-home-workspaces [data-home-workspace]").count(),8);
-  await page.locator('#experience-home-workspaces [data-home-workspace="assets"]').click();
+  assert.equal(await page.locator("#experience-home-workspaces").isVisible(),false);
+  assert.ok(await page.locator(".experience-gallery-options").isVisible());
+  await page.locator(".experience-gallery-options summary").click();await page.locator('[data-home-tab="assets"]').click();
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"assets");
   assert.equal(await home.getAttribute("aria-current"),"page");assert.equal(await page.locator('[data-home-tab="assets"]').getAttribute("aria-pressed"),"true");
   assert.ok(await page.locator("#assets-stage").isVisible());assert.equal(await page.locator("#experience-layers").isVisible(),false);
@@ -195,9 +195,9 @@ try{
   for(const title of ["Find a studio asset","Open selected resource","Load a pack","Find an asset in the pack","Use or export"])await page.locator("#assets-stage").getByRole("group",{name:title,exact:true}).waitFor();
   await page.locator("#asset-search").fill("unlikely-test-asset-name");assert.equal(await page.locator("#asset-library option").count(),1,"search filters existing asset selector");
   await page.locator("#asset-search").fill("");
-  await page.locator('[data-home-tab="projects"]').click();
+  await home.click();
   assert.equal(await page.locator('[data-panel="assets"] #asset-search').count(),1,"asset controls restore to original panel");
-  assert.ok(await page.locator("#experience-home-workspaces").isVisible());
+  assert.equal(await page.locator("#experience-home-workspaces").isVisible(),false);
   assert.equal(await page.locator("#stage svg").evaluate(el=>el.outerHTML),sourceBeforeHome,"asset browsing leaves source unchanged");
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());

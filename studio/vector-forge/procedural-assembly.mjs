@@ -74,7 +74,7 @@ export function compileAssemblyStudy(text,pose=null){
 // occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
-export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color"}={}){
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false}={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
  const discovery=discoverConnectedRegions(rgba,w,h,{mode,tolerance,edgeTolerance:tolerance,minArea:Math.max(14,Math.floor(w*h*.003)),limit});
  if(discovery.opaque>w*h*.94)throw Error("Isolate the subject on transparent artwork first. An opaque photograph cannot establish hidden geometry or separate its background reliably.");
@@ -107,10 +107,35 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
    const projectedField=sampleRegionColorField(rgba,w,h,candidate,sample,Math.max(12,Math.min(144,Math.floor(144*Math.sqrt(candidate.samples/discovery.opaque)))));
-   proposals.push({colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
+   proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch{rejected++;}
  }
  return {proposals,rejected,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
+}
+// Use artist-authored semantic objects or separately named source layers, not
+// guessed anatomy. Disconnected regions remain separate volume candidates.
+export function semanticRasterVolumeProposals(parts,full,{limit=12}={}){
+ if(!Array.isArray(parts)||parts.length<2||parts.length>24||!Number.isInteger(limit)||limit<2||limit>12||!full?.rgba||full.rgba.length!==full.w*full.h*4)throw Error("Choose a bounded set of authored source parts.");
+ const ids=new Set(),drafts=[],primary=new Map();let rejected=0,omitted=0;
+ for(const part of parts){if(typeof part.id!=="string"||ids.has(part.id)||part.w!==full.w||part.h!==full.h||part.rgba.length!==full.rgba.length)throw Error("Semantic parts must have unique IDs and a shared source registration.");ids.add(part.id);}
+ for(const [position,part] of parts.entries()){
+  let result;try{result=rasterVolumeProposals(part,{mode:"alpha",limit:Math.min(4,limit),includeCoverage:true});}catch{rejected++;continue;}
+  rejected+=result.rejected;omitted+=result.omitted;
+  for(const [i,p] of result.proposals.entries()){const id="semantic-part-"+(position+1)+"-"+(i+1),label=String(part.label||part.id).slice(0,70)+(result.proposals.length>1?" "+(i+1):"");drafts.push({...p,id,label,sourcePart:part.id,sourceParent:part.parentId??null,assumedSubpart:i>0,position});}
+ }
+ const ranked=[...drafts].sort((a,b)=>b.samples-a.samples||a.position-b.position||a.id.localeCompare(b.id)),chosen=new Set(ranked.slice(0,limit).map(x=>x.id));omitted+=Math.max(0,drafts.length-limit);
+ const kept=drafts.filter(p=>chosen.has(p.id));for(const p of [...kept].sort((a,b)=>b.samples-a.samples))if(!primary.has(p.sourcePart))primary.set(p.sourcePart,p.id);
+ const byPart=new Map(parts.map(p=>[p.id,p]));function parentOf(p){if(primary.get(p.sourcePart)!==p.id)return primary.get(p.sourcePart);let id=p.sourceParent,seen=new Set([p.sourcePart]);while(id&&!seen.has(id)){seen.add(id);if(primary.has(id))return primary.get(id);id=byPart.get(id)?.parentId??null;}return null;}
+ const candidates=kept.map(p=>({...p,parentId:parentOf(p)})),root=[...candidates].filter(p=>!p.parentId).sort((a,b)=>b.samples-a.samples||a.position-b.position)[0],covered=new Uint8Array(full.w*full.h);
+ for(const p of candidates)for(let i=0;i<covered.length;i++)if(p.coverageMask[i])covered[i]=1;
+ let visible=0,remaining=0;for(let i=0;i<covered.length;i++)if(full.rgba[i*4+3]>=128){visible++;if(!covered[i])remaining++;}
+ // Each per-object discovery had a private texture budget. Reallocate one
+ // shared budget for the linked assembly, rather than multiplying 144² by
+ // the number of semantic parts and producing an invalid recipe.
+ const totalSamples=candidates.reduce((n,p)=>n+p.samples,0);
+ function reducedField(field,grid){if(!field||field.grid<=grid)return field;let rgb="";for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){const sx=Math.min(field.grid-1,Math.floor((x+.5)*field.grid/grid)),sy=Math.min(field.grid-1,Math.floor((y+.5)*field.grid/grid));rgb+=field.rgb.slice((sy*field.grid+sx)*6,(sy*field.grid+sx)*6+6);}return {grid,rgb};}
+ const proposals=candidates.map(({coverageMask,sourceParent,position,...p})=>({...p,projectedField:reducedField(p.projectedField,Math.max(12,Math.floor(Math.sqrt(16000*p.samples/Math.max(1,totalSamples)))))}));
+ return {proposals,rejected,omitted,remaining,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,coverage:visible?1-remaining/visible:0};
 }
 
 // Capture spatial variation only from pixels assigned to this approved region.

@@ -9,7 +9,7 @@ try{
   const at=s=>page.locator(s),click=s=>at(s).click();
   await page.goto("http://127.0.0.1:8765/index.html?experience=1");
   await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
-  await click('#experience-mode [data-destination="gallery"]');await click('[data-home-tab="body"]');
+  await click('#experience-mode [data-destination="gallery"]');await click('[data-destination="tattoo"]');
   await at("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached"});
   await click("#experience-body-camera > summary");
   await at("#native-uv-region").selectOption("r-forearm");

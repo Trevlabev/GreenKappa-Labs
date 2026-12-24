@@ -9,10 +9,10 @@ try{
  await at("#import-svg").setInputFiles({name:"beta-botanical-moth.svg",mimeType:"image/svg+xml",buffer:await readFile(new URL("fixtures/beta-botanical-moth.svg",import.meta.url))});
  await at('#stage path[fill="#557a60"]').first().waitFor({state:"attached"});
  // Save a real Color Studio reference before entering anatomical work.
- if(experience)await at("#experience-destination-ink").click();else await at('.workspaces button[data-workspace="color"]').click();
+ if(experience){await at('[data-destination="tattoo"]').click();await at("#experience-destination-ink").click();}else await at('.workspaces button[data-workspace="color"]').click();
  if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();
  await at("#pigment-project-skin").fill("#a36f55");await at("#pigment-project-opacity").fill("70");await at("#pigment-project-opacity").dispatchEvent("change");
- if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
+ if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-destination="tattoo"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
  await at("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached"});
  if(experience){await at("#experience-body-tattoo > summary").click();await at('#experience-body-tattoo [data-body-command="native-uv-capture"]').click();}else await at("#native-uv-capture").click();await at("#native-uv-list option").nth(1).waitFor({state:"attached"});
  // The placement list updates immediately, but the atlas is composed in the
@@ -78,10 +78,10 @@ try{
  const complete=JSON.parse(await save("export-complete"));assert.equal(complete.version,2);assert.deepEqual(complete.anatomy,mapped);
  await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  // Save a real Color Studio reference before entering anatomical work.
- if(experience)await at("#experience-destination-ink").click();else await at('.workspaces button[data-workspace="color"]').click();
+ if(experience){await at('[data-destination="tattoo"]').click();await at("#experience-destination-ink").click();}else await at('.workspaces button[data-workspace="color"]').click();
  if(!await at("#pigment-inventory").evaluate(e=>e.open))await at("#pigment-inventory > summary").click();
  await at("#pigment-project-skin").fill("#a36f55");await at("#pigment-project-opacity").fill("70");await at("#pigment-project-opacity").dispatchEvent("change");
- if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
+ if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-destination="tattoo"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
  await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
  assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),atlas);
  const resumed=JSON.parse(await save("export-complete"));assert.deepEqual(resumed,complete);
