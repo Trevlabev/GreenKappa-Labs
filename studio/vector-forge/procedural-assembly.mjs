@@ -1,3 +1,4 @@
+import {smoothSemanticFamily} from "./semantic-solids.mjs";
 import {encodeProjectedTexture,PROJECTED_TEXTURE_LIMIT} from "./geometry-texture.mjs";
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
@@ -96,7 +97,7 @@ export function compileAssemblyStudy(text,pose=null){
  for(const part of assembly.nodes){
   const offset=positions.length;
   for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3));vertexUVs.push(part.asset.mesh.vertexUVs?.[k]??[0,0]);}
-  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceTextures.push(part.asset.recipe.parameters?.projectedField??null);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume","artwork-axial-volume"].includes(part.asset.recipe.family));}
+  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceTextures.push(part.asset.recipe.parameters?.projectedField??null);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume","artwork-axial-volume"].includes(part.asset.recipe.family)||smoothSemanticFamily(part.asset.recipe.family)||part.asset.mesh.smooth===true);}
  }
  return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors,vertexUVs,faceTextures},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }

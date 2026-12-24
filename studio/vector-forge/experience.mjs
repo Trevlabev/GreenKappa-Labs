@@ -245,6 +245,7 @@ export function installExperience(doc=document){
  function reveal3DTools(){revealStudioFeature("geometry","geometry-feature-guide");}
  function convertDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-quick-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
  function planDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-plan-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
+ function reimagineDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-reimagine-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
 
  const studioDestinations=make("nav","experience-studio-destinations");studioDestinations.id="experience-studio-destinations";studioDestinations.setAttribute("aria-label","Creative studio destinations");
  const destinationButtons=[
@@ -927,7 +928,7 @@ export function installExperience(doc=document){
  const step=(label,panel)=>{const b=button(label,()=>{body.dataset.creativeIntent="tattoo";route(panel,true,panel!=="body3d");},"experience-direct");b.dataset.tattooStep=panel;tattooSteps.append(b);return b;};
  inkAction.addEventListener("click",()=>{body.dataset.creativeIntent="tattoo";},{capture:true});tattooSteps.append(inkAction);step("Placement","body3d");step("Stencil & print","print");step("Preflight","preflight");bar.prepend(tattooSteps);
  // Keep original command identifiers discoverable from their actual artist context.
- const planAction=button("Plan & build 3D",planDesign3D,"experience-direct");planAction.id="experience-plan-subject-3d";planAction.title="Analyze every eligible visible layer, create a semantic production plan and build named native assets";artistTasks.append(planAction,convertAction,geometryAction);
+ const planAction=button("Plan & build 3D",planDesign3D,"experience-direct");planAction.id="experience-plan-subject-3d";planAction.title="Analyze every eligible visible layer, create a semantic production plan and build named native assets";const reimagineAction=button("Reimagine 3D",reimagineDesign3D,"experience-direct");reimagineAction.id="experience-reimagine-subject-3d";reimagineAction.title="Construct a new volumetric interpretation of the semantic composition";artistTasks.append(reimagineAction,planAction,convertAction,geometryAction);
  const advancedDestinations=make("div","experience-advanced-destinations");advancedDestinations.append(bodyAction,motionAction);edit.content.append(advancedDestinations);
  const galleryOptions=make("details","experience-gallery-options");galleryOptions.append(make("summary","","More project actions"));
  const oldGalleryButtons=[...galleryActions.querySelectorAll("button")].filter(b=>!b.matches('[data-action="new-named-project"]'));for(const b of oldGalleryButtons)galleryOptions.append(b);

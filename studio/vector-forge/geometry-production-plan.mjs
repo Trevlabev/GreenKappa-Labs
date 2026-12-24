@@ -77,6 +77,21 @@ export function readGeometryPlanResponse(response,input){
 // The report is inert metadata, not a new executable or regeneration request.
 export function validateGeometryProductionReport(r,data){
  const recipe=data?.format==="inklith.geometry-motion"?data.recipe:data;
+ if(r?.format==="inklith.semantic-reimagination-report"){
+  const fail="Invalid or mismatched saved semantic reimagination report.";
+  check(exact(r,["format","version","origin","summary","visibleLayers","hiddenRegions","recipeJSON","parts","unresolvedGroups"])&&r.version===1&&["local semantic reimagination","provider-assisted semantic reimagination"].includes(r.origin)&&text(r.summary,1200)&&Number.isInteger(r.visibleLayers)&&r.visibleLayers>0&&r.visibleLayers<=256&&Number.isInteger(r.hiddenRegions)&&r.hiddenRegions>=0&&recipe?.version===2&&Array.isArray(recipe.parts)&&typeof r.recipeJSON==="string"&&r.recipeJSON.length<=200000&&r.recipeJSON===JSON.stringify(recipe)&&new TextEncoder().encode(JSON.stringify(r)).length<=240000,fail);
+  const groups=new Map(),members=new Set(),built=new Map(recipe.parts.map(p=>[p.id,p])),seen=new Set();
+  check(Array.isArray(r.parts)&&r.parts.length>=1&&r.parts.length<=256&&Array.isArray(r.unresolvedGroups)&&new Set(r.unresolvedGroups).size===r.unresolvedGroups.length,fail);
+  for(const p of r.parts){
+   check(exact(p,["id","name","members","parent","produced"])&&id(p.id)&&!groups.has(p.id)&&text(p.name,100)&&Array.isArray(p.members)&&p.members.length>0&&p.members.length<=256&&(p.parent===null||id(p.parent))&&Array.isArray(p.produced)&&p.produced.length<=32,fail);
+   groups.set(p.id,p);for(const m of p.members){check(id(m)&&!members.has(m),fail);members.add(m);}
+   for(const q of p.produced){const a=built.get(q?.id);check(exact(q,["id","label","family"])&&a&&!seen.has(q.id)&&q.label===a.label&&q.family===(a.recipe?.family||"sweep"),fail);seen.add(q.id);}
+  }
+  check(members.size===r.visibleLayers&&seen.size===built.size&&r.parts.filter(p=>p.parent===null).length===1&&r.unresolvedGroups.every(id=>groups.has(id)&&!groups.get(id).produced.length)&&r.parts.every(p=>p.produced.length||r.unresolvedGroups.includes(p.id)),fail);
+  for(const p of r.parts){const path=new Set([p.id]);let q=p.parent;while(q!==null){check(groups.has(q)&&!path.has(q),fail);path.add(q);q=groups.get(q).parent;}}
+  return r;
+ }
+
  const fail="Invalid or mismatched saved geometry production report.";
  check(exact(r,["format","version","origin","summary","visibleLayers","hiddenRegions","sourceRetention","frontProjection","refinedGroups","parts","recovery","unresolved"])&&r.format==="inklith.geometry-production-report"&&r.version===1&&recipe?.version===2&&Array.isArray(recipe.parts)&&new TextEncoder().encode(JSON.stringify(r)).length<=240000,fail);
  const count=(v,max=100000000)=>Number.isSafeInteger(v)&&v>=0&&v<=max;

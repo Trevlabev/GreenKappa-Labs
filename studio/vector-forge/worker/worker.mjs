@@ -1,3 +1,4 @@
+import {buildReimaginationRequest,readReimaginationResponse} from "../semantic-reimagination.mjs";
 import {GEOMETRY_PLAN_LIMITS,validateGeometryPlanInput,buildGeometryPlanRequest,readGeometryPlanResponse} from "../geometry-production-plan.mjs";
 import {validateComponentScope,assertComponentOperations} from "../artistic-scene.mjs";
 import {DIRECTOR_LIMITS,validateDirectorInput,buildDirectorRequest,readDirectorResponse,validateOrganizationInput,buildOrganizationRequest,readOrganizationResponse} from "../motion-director.mjs";
@@ -158,22 +159,23 @@ export default {
    }catch{return fail("Shared library request failed.",400);}
   }
   if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,dailyLimit:null,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
-  if(!["/api/ai/propose","/api/ai/image","/api/ai/motion","/api/ai/motion-organize","/api/ai/geometry-plan"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
+  if(!["/api/ai/propose","/api/ai/image","/api/ai/motion","/api/ai/motion-organize","/api/ai/geometry-plan","/api/ai/geometry-reimagine"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
-  if(url.pathname==="/api/ai/geometry-plan"){
+  if(url.pathname==="/api/ai/geometry-plan"||url.pathname==="/api/ai/geometry-reimagine"){
+   const reimagine=url.pathname==="/api/ai/geometry-reimagine";
    let b;try{b=validateGeometryPlanInput(await readBody(request,GEOMETRY_PLAN_LIMITS.bodyBytes));if(!b.metadataConsent)throw Error("Explicit provider metadata consent is required.");if(b.layers.length>GEOMETRY_PLAN_LIMITS.providerLayers)throw Error("Provider planning supports up to 128 visible layers per request; use local planning for larger subjects.");}catch(e){return fail(e.message);}
    // Explicit bounded metadata/approved preview only; one provider call, no
    // automatic retry, source ZIP, portfolio, client photographs or raw SVG.
    try{
-    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildGeometryPlanRequest(b,env)),signal:AbortSignal.timeout(GEOMETRY_PLAN_LIMITS.timeoutMs)});
+    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(reimagine?buildReimaginationRequest(b,env):buildGeometryPlanRequest(b,env)),signal:AbortSignal.timeout(GEOMETRY_PLAN_LIMITS.timeoutMs)});
     if(!upstream.ok){let code="";try{code=(await readBody(upstream,64000))?.error?.code||"";}catch{}
      if(code==="insufficient_quota")return fail("AI provider billing or API quota is exhausted.",502);
      if(code==="model_not_found"||upstream.status===401||upstream.status===403)return fail("Configured model access or API credentials are unavailable.",502);
      if(upstream.status===429)return fail("AI provider rate limit reached.",502);
      return fail("Geometry planner provider rejected the request (HTTP "+upstream.status+").",502);
     }
-    const data=await readBody(upstream,240000),proposal=readGeometryPlanResponse(data,b);
+    const data=await readBody(upstream,240000),proposal=reimagine?readReimaginationResponse(data,b):readGeometryPlanResponse(data,b);
     return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null}});
    }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Geometry planner timed out.":"No valid complete geometry plan returned; the original remains unchanged.",502);}
   }

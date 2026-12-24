@@ -1,3 +1,4 @@
+import {localReimaginationPlan,validateReimaginationScene} from "./semantic-reimagination.mjs";
 import {brushTipMask,privateBrushAsset,readPrivateTipPack,makePrivateTipPack,PRIVATE_TIP_LIMIT} from "./brush-tip-author.mjs";
 import {splitRasterSelectionPixels} from "./raster-paint.mjs";
 import {captureEditingHistory,restoreEditingHistory,rememberSelection,recoverSelection} from "./editing-history.mjs";
@@ -2070,7 +2071,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Whole-subject geometry planning inventory: analyze exact visible layer atoms.
  // Local contextual contour evidence can support grouping; uncertain objects
  // remain independent. No mutation of the original logical registry or paint.
- async function geometryProductionSource({provider=false,includePreview=false}={}){
+ async function geometryProductionSource({provider=false,includePreview=false,reimagine=false}={}){
   const base=structuredClone(state),source=parse(base.svg),rendered=materialize(base.svg,base.effects),atoms=layerAtoms(rendered,"components"),originalRegions=regions(source),registry=logicalRegistry(source);
   if(!atoms.length||atoms.length>GEOMETRY_PLAN_LIMITS.layers)throw Error("Whole-subject planning supports 1–256 visible layer atoms. Divide larger compositions into intentional subjects; no layers were discarded.");
   const host=node("svg",{width:1,height:1});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";host.append(source);document.body.append(host);
@@ -2078,8 +2079,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{
    const hierarchy=authoredStructuralBranches(registry.groups,1),nested=authoredStructuralBranches(registry.groups,2),nestedByMember=new Map(nested.flatMap(g=>g.members.map(id=>[id,g]))),ownerBy=new Map(hierarchy.flatMap(g=>g.members.map(id=>[id,g]))),owners=new Map(registry.groups.flatMap(g=>g.members.map(id=>[id,g.id]))),measured=measureSemanticSources(source,originalRegions,owners,base.effects),records=measured.records,byId=new Map(records.map(r=>[r.id,r])),view=parseViewBox(source.getAttribute("viewBox")),atomByRegion=new Map();
    hiddenRegions=measured.excluded.filter(x=>x.reason==="hidden").length;
+   // SVG authors often encode true object names in named group containers
+   // without a separate SOI registry. Reimagination may recover that explicit
+   // membership when the registry has not assigned an owner; never overwrite
+   // existing authority or merge an ambiguous atom across group boundaries.
+   const importedOwners=new Map(),declaredGroups=reimagine?[...source.querySelectorAll("g[data-vf-label][data-vf-object-kind]")].filter(g=>!g.closest("defs,clipPath,mask")):[];
+   declaredGroups.forEach((g,i)=>{const name=String(g.getAttribute("data-vf-label")||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100);if(name)importedOwners.set(g,{id:"svg-declared-"+(i+1),name,parentId:null});});
+   const explicitGroup=el=>{for(let g=el?.parentElement;g&&g!==source;g=g.parentElement)if(importedOwners.has(g))return importedOwners.get(g);return null;};
+   for(const [g,value] of importedOwners)value.parentId=explicitGroup(g)?.id??null;
    for(const [i,atom] of atoms.entries()){
-    const exactId=atom.layerId,el=lookup(source,exactId),ownedIds=originalRegions.filter(r=>r.id===exactId||el?.contains(r)).map(r=>r.id),measuredRows=ownedIds.map(id=>byId.get(id)).filter(Boolean),ownerSet=new Set(ownedIds.map(id=>ownerBy.get(id)?.id||null)),owner=ownerSet.size===1&&ownerSet.has(null)===false?hierarchy.find(g=>g.id===[...ownerSet][0]):null;
+    const exactId=atom.layerId,el=lookup(source,exactId),ownedIds=originalRegions.filter(r=>r.id===exactId||el?.contains(r)).map(r=>r.id),measuredRows=ownedIds.map(id=>byId.get(id)).filter(Boolean),ownerSet=new Set(ownedIds.map(id=>ownerBy.get(id)?.id||null)),registeredOwner=ownerSet.size===1&&ownerSet.has(null)===false?hierarchy.find(g=>g.id===[...ownerSet][0]):null;
+    const declared=ownerSet.size===1&&ownerSet.has(null)&&reimagine?new Set(ownedIds.map(id=>explicitGroup(lookup(source,id))?.id??null)):new Set(),declaredOwner=declared.size===1&&!declared.has(null)?[...importedOwners.values()].find(g=>g.id===[...declared][0]):null,owner=registeredOwner||declaredOwner;
     for(const id of ownedIds)atomByRegion.set(id,"atom-"+(i+1));const nestedSet=new Set(ownedIds.map(id=>nestedByMember.get(id)?.id||null)),nestedOwner=nestedSet.size===1&&!nestedSet.has(null)?nestedByMember.get(ownedIds[0]):null;if(nestedOwner)nestedByAtom.set("atom-"+(i+1),{id:nestedOwner.id,name:nestedOwner.name});
     let b=null;if(measuredRows.length){const bb=measuredRows.map(r=>r.bounds),x=Math.min(...bb.map(q=>q.x)),y=Math.min(...bb.map(q=>q.y)),right=Math.max(...bb.map(q=>q.x+q.width)),bottom=Math.max(...bb.map(q=>q.y+q.height));const norm=[(x-view[0])/view[2],(y-view[1])/view[3],(right-x)/view[2],(bottom-y)/view[3]];if(norm.every(v=>Number.isFinite(v)&&Math.abs(v)<=8))b=norm.map(v=>Number(v.toFixed(5)));}
     const rawRole=el?.getAttribute("data-vf-art-role"),roles=["base","plane","shadow","occlusion","highlight","contour","detail","texture","other"],safeName=String(atom.name||exactId||"Visible component "+(i+1)).replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120)||"Visible component "+(i+1),kind=el&&isRasterPaint(el)?"raster":el?.localName==="g"?"group":el?"vector":"other";
@@ -2112,10 +2122,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }
 
   const input={layers,proposals,metadataConsent:provider,includePreview:provider&&includePreview,image};
-  let plan=localGeometryProductionPlan(input),origin="local semantic evidence";if(provider&&input.layers.length>GEOMETRY_PLAN_LIMITS.providerLayers)throw Error("Provider planning supports up to 128 visible layers; local planning can cover all 256 without truncation.");
-  if(provider){const control=aiSignal(GEOMETRY_PLAN_LIMITS.timeoutMs+5000);try{const response=await api("/api/ai/geometry-plan",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});plan=validateGeometryProductionPlan(response.proposal,input);origin="provider-assisted validated semantic plan";}finally{control.dispose?.();}}
+  let plan=localGeometryProductionPlan(input),origin="local semantic evidence",scene=null;if(provider&&input.layers.length>GEOMETRY_PLAN_LIMITS.providerLayers)throw Error("Provider planning supports up to 128 visible layers; local planning can cover all 256 without truncation.");
+  if(provider){const control=aiSignal(GEOMETRY_PLAN_LIMITS.timeoutMs+5000);try{const response=await api(reimagine?"/api/ai/geometry-reimagine":"/api/ai/geometry-plan",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});if(reimagine){plan=validateGeometryProductionPlan(response.proposal.plan,input);scene=validateReimaginationScene(response.proposal.scene,plan);origin="provider-assisted semantic reimagination";}else{plan=validateGeometryProductionPlan(response.proposal,input);origin="provider-assisted validated semantic plan";}}finally{control.dispose?.();}}
   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Source changed while planning. Analyze the current design again.");
-  const full=await sampleArtwork(base,320),byID=new Map(layers.map((x,i)=>[x.id,{...x,i}])),priority=p=>p.members.reduce((a,id)=>{const b=byID.get(id)?.bounds;return a+(b?b[2]*b[3]:0);},0);
+  const full=await sampleArtwork(base,320);
+  if(reimagine){if(!scene){scene=localReimaginationPlan(plan,input,full);origin="local semantic reimagination";}if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during semantic planning.");return {plan,scene,origin,visibleLayers:layers.length,hiddenRegions};}
+  const byID=new Map(layers.map((x,i)=>[x.id,{...x,i}])),priority=p=>p.members.reduce((a,id)=>{const b=byID.get(id)?.bounds;return a+(b?b[2]*b[3]:0);},0);
   async function renderExecution(refineIds=[]){
    // Preserve the original validated plan. A failed native group may be
    // subdivided by actual authored nested ownership, or by exact independent

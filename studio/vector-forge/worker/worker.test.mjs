@@ -105,6 +105,16 @@ test("password auth, same-origin login, expiry generation, logout and protected 
   assert.equal((await worker.fetch(geometry({...geometryInput,metadataConsent:false}),aiEnv)).status,400);assert.equal(geometryCalls,0);
   const result=await worker.fetch(geometry(geometryInput),aiEnv);assert.equal(result.status,200);assert.deepEqual((await result.json()).proposal,geometryPlan);assert.equal(geometryCalls,1);
  }finally{globalThis.fetch=oldFetch;}
+ const reimagine=(body={},origin=site,sessionCookie=cookie)=>new Request(site+"/api/ai/geometry-reimagine",{method:"POST",headers:{origin,cookie:sessionCookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ assert.equal((await worker.fetch(reimagine({},site,""),env)).status,401);
+ assert.equal((await worker.fetch(reimagine({},"https://other.example.test"),env)).status,403);
+ assert.equal((await worker.fetch(reimagine(),env)).status,503);
+ const scene={summary:"A real faceted medallion",parts:[{id:"medallion",label:"Faceted emblem",groupId:"subject",parent:null,kind:"crest",dimensions:[.65,.12,.65],position:[0,0,0],rotation:[90,0,0],pivot:[0,0,0],color:[.1,.3,.4],edgeColor:[.9,.7,.2],detail:.4,path:[],scales:[]}],unresolvedGroups:[]};let reimagineCalls=0,proposal={plan:geometryPlan,scene};
+ try{globalThis.fetch=async(url,opts)=>{reimagineCalls++;assert.equal(url,"https://api.openai.com/v1/responses");const request=JSON.parse(opts.body);assert.equal(request.store,false);assert.equal(request.text.format.name,"inklith_semantic_reimagination");assert.equal(request.input[1].content.length,1);return new Response(JSON.stringify({status:"completed",model:"mock",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(proposal)}]}]}),{headers:{"Content-Type":"application/json"}});};
+  assert.equal((await worker.fetch(reimagine({...geometryInput,metadataConsent:false}),aiEnv)).status,400);assert.equal(reimagineCalls,0);
+  const result=await worker.fetch(reimagine(geometryInput),aiEnv);assert.equal(result.status,200);assert.deepEqual((await result.json()).proposal,proposal);assert.equal(reimagineCalls,1);
+  proposal=structuredClone(proposal);proposal.scene.parts[0].groupId="unknown";assert.equal((await worker.fetch(reimagine(geometryInput),aiEnv)).status,502);assert.equal(reimagineCalls,2);
+ }finally{globalThis.fetch=oldFetch;}
  assert.equal(await authorize(get("/",cookie),{...env,STUDIO_OWNER_PASSWORD:"test-only-rotated-owner-password"}),null);
  assert.equal((await worker.fetch(post("/auth/logout",{},"https://other.example.test",cookie),env)).status,403);
  assert.equal((await worker.fetch(post("/auth/logout",{},site,cookie),env)).status,200);

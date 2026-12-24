@@ -73,6 +73,7 @@ const workflowTools=[
  ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
  ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
  ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
+ ["Reimagine current design as 3D","Build a true spatial interpretation with editable primitive constructions","geometry","#geometry-reimagine-convert"],
  ["Convert current design to 3D","Generate an editable preview from the active design; original artwork is preserved","geometry","#geometry-quick-convert"],
  ["Build editable 3D geometry","Construct artwork volumes, image regions, linked assemblies and native 3D motion models","geometry","#procedural-geometry > summary"],
  ["Find ink swatches","Browse manufacturer references and your owned pigments","color","#pigment-inventory > summary"],
