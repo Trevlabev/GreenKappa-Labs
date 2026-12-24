@@ -184,7 +184,7 @@ function move(step){
 }
 function paint(){
  if(!tv||tv.closed||!model)return;
- const d=tv.document,get=id=>d.getElementById(id),m=model;
+ const d=tv.document,get=id=>d.getElementById(id),m=model;if(!get('stage')||!get('board'))return;
  const write=(id,value)=>{get(id).textContent=value||''};
  d.body.className=m.edition;
  write('edition',m.edition==='classic'?'Testing Chamber':'Containment Chamber');
@@ -208,17 +208,29 @@ function paint(){
 }
 function openTV(){
  if(tv&&!tv.closed){tv.focus();return}
- tv=window.open('about:blank','_blank','popup,width=1280,height=720');
- if(!tv){controls.querySelector('small').textContent='Allow a pop-up for the TV, or keep playing here.';return}
- tv.opener=null;
+ const displayURL=new URL('/shared-media/broadcast.html',location.origin);
+ const opened=window.open(displayURL.href,'_blank','popup,width=1280,height=720');
+ if(!opened){controls.querySelector('small').textContent='Allow a pop-up for the TV, or keep playing here.';return}
+ tv=opened;opened.opener=null;
  document.getElementById('af-chamber').open=false;
- const d=tv.document;d.title='AGENT/FAULT • Table display';d.documentElement.lang='en';
- const style=d.createElement('link');style.rel='stylesheet';style.href='/shared-media/broadcast.css';d.head.append(style);
- d.body.innerHTML='<header><strong>AGENT<span>/</span>FAULT</strong><span id="edition"></span><span id="round"></span></header><main><section><iframe id="stage" title="Game show performance" referrerpolicy="no-referrer"></iframe><h1 id="title"></h1><div id="count"></div><div id="hint"></div></section><article id="copy" tabindex="0" aria-live="polite"><img id="card" alt=""><h2 id="scene"></h2><div id="job"></div><aside id="previous"></aside><h3 id="cue"></h3><div id="answer"></div></article></main><footer id="board"></footer>';
- const stage=d.getElementById('stage');stage.onload=paint;stage.src='/shared-media/chamber/index.html';
- tv.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
- tv.onpagehide=()=>{tv=null};paint();
+ // Use an actual same-origin document (not an about:blank document assembled
+ // with relative resources): the browser independently loads its stylesheet.
+ // Only the existing public model is painted across the window boundary.
+ let attempts=0;
+ const ready=()=>{
+  if(tv!==opened||opened.closed)return;
+  let d;try{d=opened.document}catch{return;}
+  if(opened.location.pathname!==displayURL.pathname||!d.getElementById('stage')){
+   if(++attempts<150)setTimeout(ready,100);else controls?.querySelector('small')?.replaceChildren('TV did not load. Close it and reopen the display.');return;
+  }
+  const stage=d.getElementById('stage');stage.addEventListener('load',paint);
+  d.getElementById('fullscreen').onclick=()=>{if(d.fullscreenElement)void d.exitFullscreen().catch(()=>{});else void d.documentElement.requestFullscreen().catch(()=>{});};
+  opened.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+  opened.onpagehide=()=>{if(tv===opened)tv=null};paint();
+ };
+ ready();
 }
+
 export function directShow(section,edition,state,solo){
  const next=solo?null:publicShow(edition,state);
  const key=edition+':'+state?.code;
