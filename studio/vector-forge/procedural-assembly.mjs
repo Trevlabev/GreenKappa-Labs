@@ -143,11 +143,11 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
    proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch(e){rejected++;const reason=String(e?.message||"Unsupported geometry").slice(0,120);rejectionReasons[reason]=(rejectionReasons[reason]??0)+1;}
  }
- return {proposals,rejected,rejectionReasons,remaining:discovery.remaining,omitted:discovery.omitted,w,h};
+ return {proposals,rejected,rejectionReasons,remaining:discovery.opaque-proposals.reduce((sum,p)=>sum+p.samples,0),omitted:discovery.omitted,w,h};
 }
 // Use artist-authored semantic objects or separately named source layers, not
 // guessed anatomy. Disconnected regions remain separate volume candidates.
-export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false}={}){
+export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false,recoverVisible=false}={}){
  if(!Array.isArray(parts)||parts.length<2||parts.length>24||!Number.isInteger(limit)||limit<2||limit>12||!full?.rgba||full.rgba.length!==full.w*full.h*4)throw Error("Choose a bounded set of authored source parts.");
  const ids=new Set(),drafts=[],primary=new Map(),sourceDiagnostics=[];let rejected=0,omitted=0;
  for(const part of parts){if(typeof part.id!=="string"||ids.has(part.id)||part.w!==full.w||part.h!==full.h||part.rgba.length!==full.rgba.length)throw Error("Semantic parts must have unique IDs and a shared source registration.");ids.add(part.id);}
@@ -162,13 +162,26 @@ export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask
  const candidates=kept.map(p=>({...p,parentId:parentOf(p),paintFrontOf:kept.filter(q=>{if(q.position>=p.position||q.sourcePart===p.sourcePart)return false;let shared=0;const threshold=Math.max(5,Math.ceil(Math.min(p.samples,q.samples)*.015));for(let i=0;i<p.coverageMask.length;i++){if(p.coverageMask[i]&&q.coverageMask[i]&&++shared>=threshold)return true;}return false;}).map(q=>q.id)})),root=[...candidates].filter(p=>!p.parentId).sort((a,b)=>b.samples-a.samples||a.position-b.position)[0],covered=new Uint8Array(full.w*full.h);
  for(const p of candidates)for(let i=0;i<covered.length;i++)if(p.coverageMask[i])covered[i]=1;
  let visible=0,remaining=0;for(let i=0;i<covered.length;i++)if(full.rgba[i*4+3]>=128){visible++;if(!covered[i])remaining++;}
+ let recovered=0,recoveredSamples=0;
+ // A whole-design opt-in can separately represent visible pixels of unresolved
+ // branches without pretending those patches are recovered semantic objects.
+ // Masked-out source pixels remain transparent; no existing part is merged,
+ // altered or silently replaced. Existing root anchors only group the scene.
+ if(recoverVisible&&root&&remaining>0&&remaining>=visible*.02&&candidates.length<limit){
+  const rgba=new Uint8ClampedArray(full.rgba.length);for(let i=0;i<covered.length;i++)if(!covered[i]&&full.rgba[i*4+3]>=128)rgba.set(full.rgba.subarray(i*4,i*4+4),i*4);
+  const room=limit-candidates.length,possibilities=[];
+  for(const mode of ["alpha","color"]){try{const result=rasterVolumeProposals({rgba,w:full.w,h:full.h},{mode,tolerance:36,limit:room,includeCoverage:true,allowFineMask});if(result.proposals.length)possibilities.push(result);}catch{}}
+  possibilities.sort((a,b)=>a.remaining-b.remaining||a.proposals.length-b.proposals.length);
+  for(const p of possibilities[0]?.proposals??[]){const id="visible-recovery-"+(++recovered);for(let i=0;i<covered.length;i++)if(p.coverageMask[i]&&!covered[i]&&full.rgba[i*4+3]>=128){covered[i]=1;remaining--;recoveredSamples++;}
+   candidates.push({...p,id,label:"Unresolved visible patch "+recovered,sourcePart:id,parentId:root.id,assumedSubpart:true,paintFrontOf:[]});}
+ }
  // Each per-object discovery had a private texture budget. Reallocate one
  // shared budget for the linked assembly, rather than multiplying 144² by
  // the number of semantic parts and producing an invalid recipe.
  const totalSamples=candidates.reduce((n,p)=>n+p.samples,0);
  function reducedField(field,grid){if(!field||field.grid<=grid)return field;let rgb="";for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){const sx=Math.min(field.grid-1,Math.floor((x+.5)*field.grid/grid)),sy=Math.min(field.grid-1,Math.floor((y+.5)*field.grid/grid));rgb+=field.rgb.slice((sy*field.grid+sx)*6,(sy*field.grid+sx)*6+6);}return {grid,rgb};}
  const proposals=candidates.map(({coverageMask,sourceParent,position,...p})=>({...p,projectedField:reducedField(p.projectedField,Math.max(12,Math.floor(Math.sqrt(16000*p.samples/Math.max(1,totalSamples)))))}));
- return {proposals,rejected,omitted,remaining,sourceDiagnostics,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,coverage:visible?1-remaining/visible:0};
+ return {proposals,rejected,omitted,remaining,sourceDiagnostics,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,recovered,recoveredSamples,coverage:visible?1-remaining/visible:0};
 }
 
 // Capture spatial variation only from pixels assigned to this approved region.

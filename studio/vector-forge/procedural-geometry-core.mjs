@@ -248,8 +248,11 @@ function colorFields(p,keys){return fields(p,keys)||(fields(p,[...keys,"colorFie
 // are preserved. Tone is a local sculpt guide, never recovered depth.
 function validSculptSurface(surface){
  if(!surface||!finite(surface.frontShare,.15,.85)||!finite(surface.relief,-1,1))return false;
- if(fields(surface,["frontShare","relief"]))return surface.relief===0;
- const h=surface.heightField;return fields(surface,["frontShare","relief","heightField"])&&fields(h,["grid","gray"])&&int(h.grid,2,16)&&typeof h.gray==="string"&&h.gray.length===h.grid*h.grid*2&&/^[a-f0-9]+$/i.test(h.gray);
+ const keys=["frontShare","relief",...(own(surface,"heightField")?["heightField"]:[]),...(own(surface,"thicknessProfile")?["thicknessProfile"]:[])];
+ if(!fields(surface,keys))return false;
+ const profile=surface.thicknessProfile;if(own(surface,"thicknessProfile")&&(!fields(profile,["axis","weights"])||!["horizontal","vertical"].includes(profile.axis)||!Array.isArray(profile.weights)||profile.weights.length!==5||profile.weights.some(x=>!finite(x,.25,2))))return false;
+ if(!own(surface,"heightField"))return surface.relief===0;
+ const h=surface.heightField;return fields(h,["grid","gray"])&&int(h.grid,2,16)&&typeof h.gray==="string"&&h.gray.length===h.grid*h.grid*2&&/^[a-f0-9]+$/i.test(h.gray);
 }
 function inflatedFields(p){
  const keys=["profile","depth","subdivisions",...(own(p??{},"mask")?["mask"]:[]),...(own(p??{},"surface")?["surface"]:[])];
@@ -260,7 +263,11 @@ function sculptFrontSurface(mesh,profile,surface){
  const field=surface.heightField,min=[0,1].map(i=>Math.min(...profile.map(p=>p[i]))),max=[0,1].map(i=>Math.max(...profile.map(p=>p[i]))),grid=field?.grid||0,
  values=grid?field.gray.match(/../g).map(s=>parseInt(s,16)/255):[];
  const tone=(x,z)=>{if(!grid)return .5;const u=Math.max(0,Math.min(grid-1,(x-min[0])/(max[0]-min[0])*(grid-1))),v=Math.max(0,Math.min(grid-1,(-z-min[1])/(max[1]-min[1])*(grid-1))),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=Math.min(grid-1,i+1),l=Math.min(grid-1,j+1);return (1-b)*((1-a)*values[j*grid+i]+a*values[j*grid+k])+b*((1-a)*values[l*grid+i]+a*values[l*grid+k]);};
- mesh.positions=mesh.positions.map(([x,y,z])=>[x,y*(y>0?2*surface.frontShare*(1+.5*surface.relief*(2*tone(x,z)-1)):2*(1-surface.frontShare)),z]);
+ const thickness=(x,z)=>{const p=surface.thicknessProfile;if(!p)return 1;const k=p.axis==="horizontal"?0:1,q=k===0?x:-z,t=Math.max(0,Math.min(1,(q-min[k])/(max[k]-min[k])))*4,i=Math.min(3,Math.floor(t)),f=t-i,e=f*f*(3-2*f);return p.weights[i]+(p.weights[i+1]-p.weights[i])*e;};
+ // Positive, continuous artist-defined thickness modulation. X/Z positions,
+ // seam, cutout topology, UV registration, and front/back correspondence
+ // are preserved; both surfaces are shaped in their existing local frame.
+ mesh.positions=mesh.positions.map(([x,y,z])=>[x,y*(y>0?2*surface.frontShare*(1+.5*surface.relief*(2*tone(x,z)-1)):2*(1-surface.frontShare))*thickness(x,z),z]);
 }
 function geometryProvenance(recipe){
  const f=recipe?.family,p=recipe?.parameters;

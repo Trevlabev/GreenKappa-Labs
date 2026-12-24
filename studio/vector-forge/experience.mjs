@@ -247,7 +247,7 @@ export function installExperience(doc=document){
  const studioDestinations=make("nav","experience-studio-destinations");studioDestinations.id="experience-studio-destinations";studioDestinations.setAttribute("aria-label","Creative studio destinations");
  const destinationButtons=[
   ["ink","Ink & color","Ink inventory, artwork matching and digital palettes",revealInkLibrary],
-  ["design-3d","Design to 3D","Turn the current artwork into an editable dimensional preview",convertDesign3D],
+  ["design-3d","Make design 3D","Automatically build separate editable 3D assets from the entire current artwork",convertDesign3D],
   ["geometry","3D tools","Construct image volumes, editable geometry and 3D motion",reveal3DTools],
   ["motion","Motion Studio","Open registered artwork and saved 3D studies in Motion Studio",()=>{closeMenus();invoke("open-motion-assist");}],
   ["body","Body Studio","Place artwork on anatomy or a photo",()=>route("body3d",true)]
@@ -266,7 +266,7 @@ export function installExperience(doc=document){
  const edit=menu("experience-edit","Adjust");
  const createShortcut=button("Create editable artwork",()=>{route("geometry");const target=$("creative-preview");if(target){target.closest("details").open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});}},"experience-choice");
  createShortcut.id="experience-create-shortcut";
- actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",revealInkLibrary,"experience-choice"),button("3D construction",reveal3DTools,"experience-choice")]);
+ actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",revealInkLibrary,"experience-choice"),button("Make entire design 3D",convertDesign3D,"experience-choice"),button("3D construction",reveal3DTools,"experience-choice")]);
  for(const g of PANEL_GROUPS)actionGroup(edit.content,g.label,g.items.map(([label,panel])=>{const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;return b;}));
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
@@ -938,7 +938,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience"),panel=body.dataset.activePanel,primary=primaryDestination(body.dataset.activeWorkspace,panel,body.dataset.creativeIntent),galleryMode=primary==="gallery",tattoo=primary==="tattoo";
   body.dataset.professionalWorkspace=enabled?primary:"classic";if(enabled&&panel==="ai"){if(localCreate.nextElementSibling!==taskTabs)localCreate.after(taskTabs,taskLabel,brief);}else{if(directorTaskMarker.nextSibling!==taskTabs)directorTaskMarker.after(taskTabs);if(directorTaskLabelMarker.nextSibling!==taskLabel)directorTaskLabelMarker.after(taskLabel);if(directorBriefMarker.nextSibling!==brief)directorBriefMarker.after(brief);}const compactDirector=enabled&&phone()?edit.content:enabled&&compact()?artistTasks:headerActions;if(directorContext.parentElement!==compactDirector)compactDirector.prepend(directorContext);const geometryHost=enabled&&phone()?edit.content:artistTasks;if(geometryAction.parentElement!==geometryHost)geometryHost.append(geometryAction);if(enabled&&panel==="layers"){ $("workspace-label").textContent="Layers";const x=$("layer-view-switch")?.querySelector("[data-layer-view=objects]");if(x)x.textContent="Elements";}
   modes.hidden=!enabled;view.d.hidden=!enabled;directorContext.hidden=!enabled||galleryMode;directorContext.setAttribute("aria-pressed",String(panel==="ai"));
-  artistTasks.hidden=!enabled||primary!=="illustrate"||panel==="ai"||body.dataset.activeWorkspace!=="studio";
+  artistTasks.hidden=!enabled||primary!=="illustrate"||panel==="ai";
   tattooSteps.hidden=!enabled||!tattoo;if(enabled&&tattoo){productionPrint.hidden=true;productionCheck.hidden=true;}for(const b of tattooSteps.querySelectorAll("[data-tattoo-step]"))b.setAttribute("aria-pressed",String(b.dataset.tattooStep===panel));inkAction.setAttribute("aria-pressed",String(panel==="color"&&tattoo));
   bar.hidden=!enabled||galleryMode;
   for(const b of modes.querySelectorAll("[data-destination]")){b.setAttribute("aria-current",b.dataset.destination===primary?"page":"false");if(b.dataset.destination==="motion")b.disabled=!!$("open-motion-assist")?.disabled;}

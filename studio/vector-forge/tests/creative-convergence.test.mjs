@@ -42,3 +42,10 @@ test("fine-line fernwork and jewel scarab respect the same bounded editable sche
  const fern=composeFlash({subject:"fernwork",palette:"etching"});assert.equal(fern.elements.filter(x=>/-[lr]$/.test(x.key)).length,36);assert.equal(fern.elements.filter(x=>x.key.endsWith("-vein")).length,18);assert.equal(fern.elements.filter(x=>/-[lr]$/.test(x.key)&&x.d.split("C").length>15).length,36);
  const scarab=composeFlash({subject:"scarab"});assert.equal(scarab.elements.filter(x=>x.key.endsWith("-tibia")&&x.parent?.includes("-leg-")).length,6);assert.equal(scarab.elements.filter(x=>x.key.endsWith("-elytron")&&x.parent==="carapace").length,2);
 });
+
+test("arc-length dragon composition creates bounded continuous contours and distinct editable anatomy across all slider positions",async()=>{
+ const {artworkSpine}=await import("../creative-composer.mjs"),f=artworkSpine([[0,0],[20,40],[80,70],[120,120]]),steps=Array.from({length:20},(_,i)=>{const a=f.frame(i/20),b=f.frame((i+1)/20);return Math.hypot(b.x-a.x,b.y-a.y);});
+ assert.ok(Math.min(...steps)/Math.max(...steps)>.95);assert.ok(Number.isFinite(f.clearance(.45)));
+ for(let i=0;i<=20;i++){const a=composeFlash({subject:"serpent",variation:i/20,palette:i%2?"etching":"botanical",finish:"directional"});assert.equal(a.elements.length,64);assert.equal(a.elements.filter(e=>e.key.startsWith("serpent-scale-")).length,27);assert.equal(a.elements.find(e=>e.key==="serpent-head").parent,"serpent-body");assert.ok(a.elements.every(e=>e.kind&&e.role));assert.ok(JSON.stringify(a,null,2).length<=64000);}
+ assert.notDeepEqual(composeFlash({subject:"serpent",variation:0}),composeFlash({subject:"serpent",variation:1}));
+});

@@ -8,9 +8,19 @@ const palettes={
  etching:["#242322","#66635b","#aba69b","#454a44","#f4f0e6"]
 };
 const round=x=>Math.round(x*1000)/1000;
+// Arc-length-parametrized authored spine. Equal fractions represent equal
+// spatial progression, so fins, scales and shading share one flexible frame.
+export function artworkSpine(control){
+ if(!Array.isArray(control)||control.length<4||control.length>12||control.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))throw Error("Invalid artistic spine controls.");
+ const track=[];for(let i=0;i<control.length-1;i++){const a=control[Math.max(0,i-1)],b=control[i],c=control[i+1],d=control[Math.min(control.length-1,i+2)];for(let j=0;j<20;j++){const t=j/20,q=t*t,r=q*t;track.push([0,1].map(k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*q+(-a[k]+3*b[k]-3*c[k]+d[k])*r)));}}track.push(control.at(-1).slice());
+ const distances=[0];for(let i=1;i<track.length;i++)distances.push(distances.at(-1)+Math.hypot(track[i][0]-track[i-1][0],track[i][1]-track[i-1][1]));const length=distances.at(-1);if(length<1)throw Error("Degenerate artistic spine.");
+ const point=f=>{const dist=Math.max(0,Math.min(1,f))*length;let i=distances.findIndex(x=>x>=dist);if(i<1)return track[0];const n=distances[i]-distances[i-1],t=n?(dist-distances[i-1])/n:0;return track[i-1].map((v,k)=>v+(track[i][k]-v)*t);};
+ const frame=f=>{const p=point(f),a=point(f-.0025),b=point(f+.0025),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<1e-8)throw Error("Spine frame is degenerate.");return {x:p[0],y:p[1],tx:dx/l,ty:dy/l,nx:-dy/l,ny:dx/l};};
+ return {length,frame,clearance(f){const a=frame(Math.max(0,f-.018)),b=frame(Math.min(1,f+.018)),angle=Math.acos(Math.max(-1,Math.min(1,a.tx*b.tx+a.ty*b.ty))),arc=Math.min(1,f+.018)-Math.max(0,f-.018);let cap=angle>1e-5?length*arc/angle*.72:Infinity;const p=frame(f);for(let i=0;i<=40;i++){const u=i/40,delta=Math.abs(u-f);if(delta<.095)continue;const q=frame(u),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<length*delta*.60)cap=Math.min(cap,d*.44);}return Math.max(1,cap);}};
+}
 export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
- if(!["moth","vessel","mask","orchid","koi","chrysanthemum","fernwork","scarab"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
- const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study",chrysanthemum:"Ornamental chrysanthemum",fernwork:"Botanical fernwork",scarab:"Articulated jewel scarab"};
+ if(!["moth","vessel","mask","orchid","koi","chrysanthemum","fernwork","scarab","serpent"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
+ const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study",chrysanthemum:"Ornamental chrysanthemum",fernwork:"Botanical fernwork",scarab:"Articulated jewel scarab",serpent:"Ornamental serpent dragon"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
   const x=Math.min(...points.map(p=>p[0]))-.02,y=Math.min(...points.map(p=>p[1]))-.02,w=Math.max(...points.map(p=>p[0]))-x+.02,h=Math.max(...points.map(p=>p[1]))-y+.02;
@@ -112,6 +122,59 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
   ellipse("flower-heart","flower-stem","Layered central flower heart",cx,cy,19,18,main,1.8);
   for(let i=0;i<5;i++){const a=turn+i*Math.PI*2/5;ellipse("flower-heart-dot-"+i,"flower-heart","Central pollen highlight "+(i+1),cx+8*Math.cos(a),cy+8*Math.sin(a),3.4,3.1,gold,.7);}
+ }else if(subject==="serpent"){
+  // Sinuous fantasy dragon constructed from a single arc-length frame:
+  // contour, belly, scales and fins inherit the same changing proportions.
+  const v=(variation-.5)*30,spine=artworkSpine([[251,103],[174-v,142],[181-v,211],[297+v,244],[315,306],[245-v*.5,338],[172-v*.3,350],[131,383],[161,417],[239,429],[325,393-v*.6]]);
+  const frame=t=>spine.frame(t),radius=t=>7+27*(1-t)**.72+5*Math.sin(Math.PI*t),pt=(t,u=0,w=0)=>{const q=frame(t);return [q.x+q.nx*u+q.tx*w,q.y+q.ny*u+q.ty*w];};
+  const M=p=>["M",...p],C=(p,q,r)=>["C",...p,...q,...r],L=p=>["L",...p];
+  const smooth=points=>{const commands=[M(points[0])];for(let i=0;i<points.length;i++){const a=points[(i-1+points.length)%points.length],b=points[i],c=points[(i+1)%points.length],d=points[(i+2)%points.length];commands.push(C([b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6],[c[0]-(d[0]-b[0])/6,c[1]-(d[1]-b[1])/6],c));}return commands;};
+  const rails=Array.from({length:31},(_,i)=>i/30);
+  // Taper the tail to a flowing point without changing the registered spine.
+  const radiusSamples=Array.from({length:101},(_,i)=>{const t=i/100;return Math.min(spine.clearance(t),t>.91?radius(t)*Math.max(.075,(1-t)/.09):radius(t));});const r=t=>{const x=Math.max(0,Math.min(100,t*100)),i=Math.min(99,Math.floor(x)),f=x-i;return radiusSamples[i]+(radiusSamples[i+1]-radiusSamples[i])*f;};
+  // Rounded convex local corners are safer than unconstrained spline
+  // overshoot at tight U-turns. Recheck actual sampled quadratic edges and
+  // contract the same shared spine radius wherever independent edges cross.
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],closed=points=>[M(mid(points.at(-1),points[0])),...points.map((p,i)=>["Q",...p,...mid(p,points[(i+1)%points.length])])];
+  const ribbon=(ts,lo,hi)=>[...ts.map(t=>({t,p:pt(t,r(t)*lo)})),...ts.slice().reverse().map(t=>({t,p:pt(t,r(t)*hi)}))];
+  const crossings=points=>{const samples=[];for(let i=0;i<points.length;i++){const a=mid(points[(i+points.length-1)%points.length].p,points[i].p),b=points[i].p,c=mid(b,points[(i+1)%points.length].p);for(let j=0;j<4;j++){const t=j/4,u=1-t;samples.push({t:points[i].t,p:[0,1].map(k=>u*u*a[k]+2*u*t*b[k]+t*t*c[k])});}}
+   const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);const hit=[];
+   for(let i=0;i<samples.length;i++)for(let j=i+2;j<samples.length;j++){if(i===0&&j===samples.length-1)continue;const a=samples[i].p,b=samples[(i+1)%samples.length].p,c=samples[j].p,d=samples[(j+1)%samples.length].p;if(cross(a,b,c)*cross(a,b,d)<-1e-9&&cross(c,d,a)*cross(c,d,b)<-1e-9)hit.push(samples[i].t,samples[j].t);}return hit;
+  };
+  const strip=Array.from({length:22},(_,i)=>.035+i*.9/21);
+  for(let iteration=0;iteration<12;iteration++){const hits=[...crossings(ribbon(rails,-1,1)),...crossings(ribbon(strip,.35,.85))];if(!hits.length)break;for(const hit of new Set(hits.map(t=>Math.round(t*100))))for(let k=Math.max(0,hit-4);k<=Math.min(100,hit+4);k++)radiusSamples[k]*=.86;}
+  const bodyRibbon=ribbon(rails,-1,1),bellyRibbon=ribbon(strip,.35,.85);if(crossings(bodyRibbon).length||crossings(bellyRibbon).length)throw Error("The requested body proportions cross at a tight turn; choose a different silhouette.");
+  // Dorsal ridges are painted behind the main ribbon, separately articulated.
+  for(let i=0;i<7;i++){const t=.16+i*.095,rr=r(t),tip=pt(t,-rr-16*(1-t),-8);shape("spine-fin-"+i,"serpent-body","Dorsal spine "+(i+1),[M(pt(t,-rr*.78,-12)),C(pt(t,-rr-8,-13),pt(t,-rr-12,-14),tip),C(pt(t,-rr-5,2),pt(t,-rr*.9,9),pt(t,-rr*.73,13)),L(pt(t,-rr*.78,-12))],gold,1.4);}
+  shape("serpent-body",null,"Serpentine body silhouette",closed(bodyRibbon.map(q=>q.p)),green,3.6);
+  shape("serpent-belly","serpent-body","Curved abdominal band",closed(bellyRibbon.map(q=>q.p)),paper,1.3);
+  for(let j=0;j<9;j++){const t=.10+j*.087,rr=r(t);
+   for(let k=0;k<3;k++){const u=rr*(-.66+k*.34),span=Math.min(9,rr*.22),length=Math.min(16,rr*.46),key="serpent-scale-"+j+"-"+k;
+    shape(key,"serpent-body","Engraved scale "+(j+1)+"."+(k+1),[M(pt(t,u-span,-length*.5)),C(pt(t,u-span,1),pt(t,u-span*.45,length),pt(t,u,length)),C(pt(t,u+span*.45,length),pt(t,u+span,1),pt(t,u+span,-length*.5)),C(pt(t,u+span*.44,-length*.15),pt(t,u-span*.44,-length*.15),pt(t,u-span,-length*.5))],j%3===0?gold:main,.85);
+   }
+   shape("belly-rib-"+j,"serpent-belly","Abdominal segment "+(j+1),[M(pt(t,rr*.38,-4)),C(pt(t,rr*.52,-1),pt(t,rr*.72,5),pt(t,rr*.84,4)),C(pt(t,rr*.67,3),pt(t,rr*.48,1),pt(t,rr*.38,-4))],ink,0);
+  }
+  // Head-local coordinate system: negative tangent points outward from neck.
+  const head=frame(0),H=([x,y])=>[head.x-head.tx*x+head.nx*y,head.y-head.ty*x+head.ny*y];
+  for(const [side,sign] of [["left",-1],["right",1]]){
+   const T=([x,y])=>H([x,y*sign]);
+   shape(side+"-horn","serpent-head",side+" swept horn",[["M",10,18],["C",-8,39,-18,58,-2,72],["C",-2,50,20,34,27,24]],gold,2.2,T);
+   shape(side+"-whisker","serpent-head",side+" ornamental whisker",[["M",38,14],["C",54,36,67,52,86,41],["C",66,55,52,40,36,18]],ink,0,T);
+  }
+  shape("serpent-head","serpent-body","Dragon head silhouette",[["M",-10,-27],["C",10,-42,29,-33,43,-21],["C",67,-19,77,-12,77,0],["C",77,14,63,19,43,21],["C",29,33,8,41,-10,26],["C",-20,12,-20,-14,-10,-27]],green,3,H);
+  for(const [side,sign] of [["left",-1],["right",1]]){
+   const T=([x,y])=>H([x,y*sign]);
+   shape(side+"-cheek","serpent-head",side+" cheek plane",[["M",3,17],["C",10,28,23,29,38,17],["C",25,15,14,8,3,17]],main,1.25,T);
+   shape(side+"-brow","serpent-head",side+" carved brow",[["M",12,16],["C",20,7,37,7,44,15],["C",36,18,25,18,12,16]],gold,1.3,T);
+   const e=T([29,14]);ellipse(side+"-eye","serpent-head",side+" gold eye",e[0],e[1],5.5,5.5,paper,1);
+   ellipse(side+"-pupil",side+"-eye",side+" narrow pupil",e[0],e[1],1.9,3.8,ink,.1);
+   const n=T([60,9]);ellipse(side+"-nostril","serpent-head",side+" nostril",n[0],n[1],3.5,2.4,ink,0);
+  }
+  shape("serpent-crown","serpent-head","Central crest",[["M",3,-5],["C",16,-14,31,-11,45,0],["C",31,11,16,14,3,5]],gold,1.6,H);
+  shape("serpent-snout","serpent-head","Engraved muzzle ridge",[["M",47,-2],["Q",64,-7,74,0],["Q",60,5,47,2]],paper,.5,H);
+  shape("serpent-jaw","serpent-head","Fine jaw engraving",[["M",49,-17],["Q",57,-8,70,-7],["Q",57,-10,49,-17]],ink,.45,H);
+  shape("serpent-tongue","serpent-head","Forked tongue",[["M",76,-2],["Q",84,-3,94,-10],["L",89,-2],["L",99,2],["Q",83,3,76,2]],main,.75,H);
+
  }else if(subject==="fernwork"){
   // Three tapered pinnate fronds share a curved root. All leaflets and folds
   // are constructed in each stem's local tangent/normal frame.
@@ -237,6 +300,9 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    e.kind=k.startsWith("eddy")?"ornament":"anatomy";e.role=k==="body"||k==="tail"||k.endsWith("-fin")?"base":/color|light/.test(k)?"plane":/ray|gill|scale/.test(k)?"contour":/highlight/.test(k)?"highlight":"detail";
   }else if(subject==="chrysanthemum"){
    e.kind="ornament";e.role=k.endsWith("-fold")||k.endsWith("-vein")||k.includes("-dot-")?"highlight":/flower-leaf-|chrysanthemum-petal-|flower-heart/.test(k)?"base":"contour";
+  }else if(subject==="serpent"){
+   e.kind="anatomy";e.role=k==="serpent-body"||k==="serpent-head"||k.startsWith("spine-fin-")||k.endsWith("-horn")?"base":/belly|cheek|crown/.test(k)?"plane":/scale|rib|whisker|brow/.test(k)?"contour":/snout/.test(k)?"highlight":"detail";
+
   }else if(subject==="fernwork"){
    e.kind="ornament";e.role=k.endsWith("-vein")?"contour":/^fern-(left|right|crown)$|fern-root/.test(k)?"contour":"base";
   }else if(subject==="scarab"){
@@ -249,5 +315,5 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
  }
  const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements,...(finish==="directional"?{treatment:{mode:finish,angle:lightAngle}}:{})};
- planStructuredLayout(raw,()=>0,{complexLocal:["koi","chrysanthemum","fernwork","scarab"].includes(subject)});return raw;
+ planStructuredLayout(raw,()=>0,{complexLocal:["koi","chrysanthemum","fernwork","scarab","serpent"].includes(subject)});return raw;
 }

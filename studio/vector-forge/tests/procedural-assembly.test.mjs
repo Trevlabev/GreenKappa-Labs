@@ -221,3 +221,13 @@ test("artist-directed overlapping shells retain X/Z registration while moving vi
  for(const n of ordered.nodes){const old=legacy.nodes.find(x=>x.id===n.id);assert.deepEqual([n.worldTranslation[0],n.worldTranslation[2]],[old.worldTranslation[0],old.worldTranslation[2]]);assert.deepEqual(n.asset.mesh,old.asset.mesh);}
  assert.deepEqual(src,original);
 });
+
+test("whole-design recovery uses disjoint source-visible patches without inventing semantic ownership",async()=>{
+ const {semanticRasterVolumeProposals,assemblyFromArtwork}=await import("../procedural-assembly.mjs"),{evaluateFramedJSON}=await import("../frames.mjs");
+ const w=64,h=48,rgba=new Uint8ClampedArray(w*h*4),part=(id,x,y,parentId=null)=>{const data=new Uint8ClampedArray(rgba.length);for(let j=y;j<y+12;j++)for(let i=x;i<x+14;i++){const n=4*(j*w+i);data.set([60,120,90,255],n);rgba.set([60,120,90,255],n);}return {id,label:id,parentId,w,h,rgba:data};};
+ const a=part("root",5,6),b=part("branch",32,7,"root");part("unassigned",22,28);
+ const baseline=semanticRasterVolumeProposals([a,b],{w,h,rgba});const recovered=semanticRasterVolumeProposals([a,b],{w,h,rgba},{recoverVisible:true});
+ assert.ok(baseline.coverage<.8&&recovered.coverage===1);assert.equal(recovered.recovered,1);assert.equal(recovered.recoveredSamples,168);assert.equal(recovered.proposals.length,3);assert.match(recovered.proposals.at(-1).label,/Unresolved visible patch/);
+ const recipe=assemblyFromArtwork(recovered.proposals,{rootId:recovered.rootId,width:.3,depth:.04,inflated:true,rounded:true,preserveColor:true});assert.equal(evaluateFramedJSON(recipe).nodes.length,3);
+ assert.equal(baseline.proposals[0].label,recovered.proposals[0].label);
+});

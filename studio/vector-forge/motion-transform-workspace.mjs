@@ -81,7 +81,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
   const list=$("transform-mappings");list.replaceChildren();
   for(const c of plan?.clips||[]){
    const row=document.createElement("div"),edit=document.createElement("button"),del=document.createElement("button");row.className="pair";edit.type=del.type="button";
-   edit.textContent=c.id+" · "+c.sourceIds.length+"→"+c.targetIds.length+" · "+(c.startMs/1000)+"–"+(c.endMs/1000)+"s";edit.setAttribute("aria-pressed",String(selected===c.id));del.textContent="Remove";
+   edit.textContent=c.id+" · "+c.sourceIds.length+"→"+c.targetIds.length+" · "+(c.startMs/1000)+"–"+(c.endMs/1000)+"s · "+(renderer?.mappingModes?.[c.id]||c.interpolation||"raster");edit.setAttribute("aria-pressed",String(selected===c.id));del.textContent="Remove";
    edit.onclick=()=>{selected=c.id;for(const [id,v] of Object.entries({"transform-start":c.startMs/1000,"transform-end":c.endMs/1000,"transform-arc-x":c.arc[0],"transform-arc-y":c.arc[1],"transform-rotation":c.rotation,"transform-ease":c.ease,"transform-interpolation":c.interpolation||"raster"}))$(id).value=String(v);lists();};
    del.onclick=()=>{try{const next={...plan,clips:plan.clips.filter(x=>x.id!==c.id)};if(next.clips.length)install(next);else{if((plan.events||[]).length)throw Error("Remove reveal/exit events before deleting the last mapping.");clearCorrespondence();stop();previous=structuredClone(plan);renderer?.dispose();renderer=null;plan=next;dirty=true;selected=null;clearOutput();empty();lists();controls();status("Mapping removed.");}}catch(e){status(e.message,true);}};
    row.append(edit,del);list.append(row);
@@ -133,7 +133,7 @@ export function mountTransformWorkspace({currentFile=()=>null}={}){
    const ids=side=>[...$(side?"transform-target-layers":"transform-source-layers").querySelectorAll("input:checked")].map(e=>e.value);
    const ms=id=>Math.round(Number($(id).value)*1000),durationMs=ms("transform-duration");
    const prior=plan?.clips||[];let id=selected||"morph-"+(prior.length+1);while(!selected&&prior.some(c=>c.id===id))id+="x";
-   const mode=$("transform-interpolation").value,version=plan?.version===3||mode==="native-when-compatible"?3:plan?.version||1;
+   const mode=$("transform-interpolation").value,version=plan?.version===3||mode!=="raster"?3:plan?.version||1;
    const clip={id,sourceIds:ids(0),targetIds:ids(1),startMs:ms("transform-start"),endMs:ms("transform-end"),ease:$("transform-ease").value,arc:[Number($("transform-arc-x").value),Number($("transform-arc-y").value)],rotation:Number($("transform-rotation").value),...(version===3?{interpolation:mode}:{})};
    const clips=(selected?prior.map(c=>c.id===selected?clip:c):[...prior,clip]).map(c=>version===3?{...c,interpolation:c.interpolation||"raster"}:c);
    install({format:"inklith.motion-transform",version,source:sessions[0].initial().source,target:sessions[1].initial().source,durationMs,fps:30,clips,...(version>=2?{events:plan?.events||[]}: {})});

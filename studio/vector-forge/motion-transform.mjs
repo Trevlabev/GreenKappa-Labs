@@ -99,7 +99,7 @@ export function validateTransformPlan(raw,sourceScene,targetScene){
  check(int(raw.durationMs,1,30000)&&int(raw.fps,1,60)&&Array.isArray(raw.clips)&&raw.clips.length>0&&raw.clips.length<=16,"Transformation budget exceeded");
  const known=[sourceScene,targetScene].map(s=>new Set(s.objects.filter(o=>o.kind==="layer").map(o=>o.id))),used=[new Set(),new Set()],clipIds=new Set();
  for(const c of raw.clips){
-  check(obj(c,["id","sourceIds","targetIds","startMs","endMs","ease","arc","rotation",...(raw.version===3?["interpolation"]:[])])&&(raw.version!==3||["raster","native-when-compatible"].includes(c.interpolation))&&id(c.id)&&!clipIds.has(c.id),"Invalid or duplicate transformation clip");clipIds.add(c.id);
+  check(obj(c,["id","sourceIds","targetIds","startMs","endMs","ease","arc","rotation",...(raw.version===3?["interpolation"]:[])])&&(raw.version!==3||["raster","native-when-compatible","aligned-contour"].includes(c.interpolation))&&id(c.id)&&!clipIds.has(c.id),"Invalid or duplicate transformation clip");clipIds.add(c.id);
   for(const [i,k] of ["sourceIds","targetIds"].entries()){
    check(Array.isArray(c[k])&&c[k].length>0&&c[k].length<=64,"Invalid component group");
    for(const v of c[k]){check(id(v)&&known[i].has(v)&&!used[i].has(v),"Unknown or multiply mapped layer");used[i].add(v);}
@@ -195,4 +195,68 @@ export function compileVectorPathMorph(a,b){
  const orientation=topology(a.d);if(!orientation)return null;
  for(let i=1;i<=8;i++)if(topology(sample(i/8).d)!==orientation)return null;
  return Object.freeze({sample});
+}
+
+// Explicit, artist-selected unequal-contour correspondence. Elevate each line
+// and quadratic to a cubic, align cyclic starts, then split *both* curves at
+// their combined approximate arc-length breakpoints. De Casteljau subdivision
+// preserves the original Bézier geometry; only correspondence is estimated.
+// No direct source mutation, no implicit change to legacy v3 mappings.
+const blendPoint=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const lengthBetween=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function splitCubic(c,t){
+ const a=blendPoint(c[0],c[1],t),b=blendPoint(c[1],c[2],t),d=blendPoint(c[2],c[3],t),e=blendPoint(a,b,t),f=blendPoint(b,d,t),g=blendPoint(e,f,t);
+ return [[c[0],a,e,g],[g,f,d,c[3]]];
+}
+function toCubics(path){
+ const start=path.commands[0].slice(1),segments=[];let p=start;
+ for(const [cmd,...v] of path.commands.slice(1)){
+  const q=cmd==="Z"?start:v.slice(-2);
+  if(cmd==="Z"&&lengthBetween(p,q)<1e-9)continue;
+  const c=cmd==="C"?[p,v.slice(0,2),v.slice(2,4),q]:cmd==="Q"?[p,blendPoint(p,v.slice(0,2),2/3),blendPoint(q,v.slice(0,2),2/3),q]:[p,blendPoint(p,q,1/3),blendPoint(p,q,2/3),q];
+  segments.push(c);p=q;
+ }
+ return segments;
+}
+function curveTable(cubics){
+ const tables=cubics.map(c=>{let last=c[0],sum=0;const lengths=[0];for(let j=1;j<=24;j++){const q=splitCubic(c,j/24)[0][3];sum+=lengthBetween(last,q);lengths.push(sum);last=q;}return {c,lengths,sum};});
+ const total=tables.reduce((s,c)=>s+c.sum,0);if(!Number.isFinite(total)||total<1e-8||tables.some(c=>c.sum<total*1e-7))return null;
+ let n=0;const knots=[0];for(const t of tables){n+=t.sum/total;knots.push(n);}knots[knots.length-1]=1;
+ function parameter(i,u){const t=tables[i],distance=Math.max(0,Math.min(t.sum,(u-knots[i])*total));if(distance<=0)return 0;if(distance>=t.sum)return 1;let j=1;while(j<24&&t.lengths[j]<distance)j++;const d=t.lengths[j]-t.lengths[j-1];return (j-1+(d>0?(distance-t.lengths[j-1])/d:0))/24;}
+ function index(u){let i=0;while(i<tables.length-1&&u>=knots[i+1])i++;return i;}
+ return {knots,point(u){const i=index(u);return splitCubic(cubics[i],parameter(i,u))[0][3];},section(lo,hi){const i=index((lo+hi)/2),a=parameter(i,lo),b=parameter(i,hi);const left=splitCubic(cubics[i],b)[0];return a===0?left:splitCubic(left,a/b)[1];}};
+}
+function normalizedSamples(table){
+ const points=Array.from({length:32},(_,i)=>table.point(i/32)),center=[0,1].map(k=>points.reduce((s,p)=>s+p[k],0)/points.length);
+ const radius=Math.sqrt(points.reduce((s,p)=>s+lengthBetween(p,center)**2,0)/points.length);
+ return points.map(p=>p.map((v,k)=>(v-center[k])/radius));
+}
+export function compileAlignedVectorMorph(a,b){
+ if(!a||!b)return null;
+ const orientation=topology(a.d),targetOrientation=topology(b.d);if(!orientation||!targetOrientation)return null;
+ const A=toCubics(a);let B=toCubics(b);if(!A.length||!B.length||A.length+B.length>60)return null;
+ if(targetOrientation!==orientation)B=B.slice().reverse().map(c=>c.slice().reverse());
+ const sa=curveTable(A);if(!sa)return null;const reference=normalizedSamples(sa),candidates=[];
+ for(let phase=0;phase<B.length;phase++){
+  const sb=curveTable(B.slice(phase).concat(B.slice(0,phase)));if(!sb)continue;
+  const comparison=normalizedSamples(sb),cost=reference.reduce((sum,p,i)=>sum+lengthBetween(p,comparison[i])**2,0);
+  candidates.push({sb,cost,phase});
+ }
+ candidates.sort((x,y)=>x.cost-y.cost||x.phase-y.phase);
+ const color=t=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.color.slice(i,i+2),16)*(1-t)+parseInt(b.color.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+ // Try at most three plausible alignments. Test sampled intermediate geometry
+ // using the existing bounded adaptive contour intersection check.
+ for(const {sb} of candidates.slice(0,3)){
+  const knots=[...sa.knots,...sb.knots].sort((x,y)=>x-y).filter((v,i,l)=>!i||v-l[i-1]>1e-10);knots[knots.length-1]=1;
+  const pairs=knots.slice(1).map((hi,i)=>[sa.section(knots[i],hi),sb.section(knots[i],hi)]);
+  function sample(t){
+   check(Number.isFinite(t)&&t>=0&&t<=1,"Invalid vector morph progress");
+   if(t===0)return {d:a.d,fill:a.color};if(t===1)return {d:b.d,fill:b.color};
+   const curves=pairs.map(([p,q])=>p.map((v,i)=>blendPoint(v,q[i],t))),commands=[["M",...curves[0][0]],...curves.map(c=>["C",...c.slice(1).flat()]),["Z"]];
+   return {d:pathText(commands),fill:color(t)};
+  }
+  let valid=true;for(let i=1;i<32;i++){if(topology(sample(i/32).d)!==orientation){valid=false;break;}}
+  if(valid)return Object.freeze({sample});
+ }
+ return null;
 }

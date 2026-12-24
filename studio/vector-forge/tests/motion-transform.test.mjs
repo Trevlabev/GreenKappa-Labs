@@ -70,3 +70,15 @@ test("bounded native contour interpolation preserves exact commands and rejects 
  assert.equal(compileVectorPathMorph(a,parseMorphPath("M0 0 L10 0 L10 10Z","#527bd5")),null);
  assert.equal(compileVectorPathMorph(parseMorphPath("M0 0 L10 0 L10 10 L0 10Z","#bd553d"),parseMorphPath("M0 0 L0 10 L10 10 L10 0Z","#527bd5")),null);
 });
+
+test("registered unequal contours align cyclically and retain exact native curved endpoints",async()=>{
+ const {parseMorphPath,compileAlignedVectorMorph}=await import("../motion-transform.mjs"),assert=(await import("node:assert/strict")).default;
+ const a=parseMorphPath("M20 50 Q35 10 60 18 Q90 35 70 68 Q35 85 20 50Z","#277c64");
+ const b=parseMorphPath("M90 35 C95 55 75 78 53 75 Q32 73 24 48 Q33 22 55 16 Q76 17 90 35Z","#c78a38");
+ const m=compileAlignedVectorMorph(a,b);assert.ok(m);assert.equal(m.sample(0).d,a.d);assert.equal(m.sample(1).d,b.d);assert.match(m.sample(.5).d,/ C/);assert.equal(m.sample(.5).d,m.sample(.5).d);
+ const polygon=parseMorphPath("M0 0 L20 0 L20 20 L0 20Z","#ffffff");
+ const reordered=parseMorphPath("M20 20 L20 0 L0 0 L0 20Z","#ffffff");
+ const same=compileAlignedVectorMorph(polygon,reordered);assert.ok(same);assert.equal(same.sample(1).d,reordered.d);
+ assert.equal(compileAlignedVectorMorph(polygon,parseMorphPath("M0 0 L20 20 L20 0 L0 20Z","#ffffff")),null);
+ assert.throws(()=>m.sample(NaN));
+});

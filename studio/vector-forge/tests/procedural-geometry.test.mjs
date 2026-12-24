@@ -45,3 +45,12 @@ test("artist tone relief and asymmetric front/back retain indexed closed mesh an
  assert.equal(new TextDecoder().decode(exportGLB(sculpted).slice(0,4)),"glTF");
  for(const bad of [{...surface,frontShare:1},{...surface,relief:2},{...surface,heightField:{grid:2,gray:"ff"}},{frontShare:.5,relief:.3}])assert.throws(()=>evaluateRecipe({...base,parameters:{...base.parameters,surface:bad}}));
 });
+
+test("five-station artist thickness profile leaves registered planar contour, UVs, and closed topology intact",async()=>{
+ const {evaluateRecipe,exportGLB}=await import("../procedural-geometry-core.mjs"),profile=[[-.3,-.2],[.3,-.2],[.3,.2],[-.3,.2]],base={version:1,id:"artist-profile",family:"artwork-inflated-volume",parameters:{profile,depth:.09,subdivisions:3,projectedField:{grid:2,rgb:"a14135e1b75d44695fefe9c6"}},material:[.4,.6,.7,1]};
+ const raw=evaluateRecipe(base),profiled={...base,parameters:{...base.parameters,surface:{frontShare:.5,relief:0,thicknessProfile:{axis:"vertical",weights:[.35,.6,1.7,1.2,.5]}}}},sculpt=evaluateRecipe(profiled);
+ assert.deepEqual(raw.mesh.faces,sculpt.mesh.faces);assert.deepEqual(raw.mesh.vertexUVs,sculpt.mesh.vertexUVs);assert.deepEqual(raw.mesh.positions.map(p=>[p[0],p[2]]),sculpt.mesh.positions.map(p=>[p[0],p[2]]));assert.ok(sculpt.report.valid&&sculpt.report.euler===raw.report.euler);assert.notDeepEqual(raw.mesh.positions,sculpt.mesh.positions);
+ for(let i=0;i<raw.mesh.positions.length;i++){const a=raw.mesh.positions[i][1],b=sculpt.mesh.positions[i][1];if(a===0)assert.equal(b,0);else assert.ok(a*b>0&&Math.abs(b/a)>=.25&&Math.abs(b/a)<=2);}
+ assert.notDeepEqual(exportGLB(raw),exportGLB(sculpt));
+ for(const thicknessProfile of [{axis:"depth",weights:[1,1,1,1,1]},{axis:"vertical",weights:[1,1,0,1,1]},{axis:"vertical",weights:[1,1,1]},{axis:"vertical",weights:[1,1,3,1,1]}])assert.throws(()=>evaluateRecipe({...profiled,parameters:{...profiled.parameters,surface:{frontShare:.5,relief:0,thicknessProfile}}}));
+});

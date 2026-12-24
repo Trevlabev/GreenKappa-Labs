@@ -1,5 +1,5 @@
 // Two verified immutable package snapshots; no network, no scene-schema mutation.
-import {compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent,compileVectorPathMorph,parseMorphPath} from "./motion-transform.mjs";
+import {compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent,compileVectorPathMorph,compileAlignedVectorMorph,parseMorphPath} from "./motion-transform.mjs";
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const mix=(a,b,t)=>a+(b-a)*t;
 export const TRANSFORM_GRID=320;
@@ -64,9 +64,9 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
    check(contiguousGroup(S,c.sourceIds)&&contiguousGroup(T,c.targetIds),"Each mapped group must be contiguous in original layer order; split nonadjacent groups into separate mappings.");
    const sb=registeredBounds(S,c.sourceIds),tb=registeredBounds(T,c.targetIds);
    let vector=null;
-   if(c.interpolation==="native-when-compatible"&&c.sourceIds.length===1&&c.targetIds.length===1&&sourceSession.vectorPath&&targetSession.vectorPath){
+   if(["native-when-compatible","aligned-contour"].includes(c.interpolation)&&c.sourceIds.length===1&&c.targetIds.length===1&&sourceSession.vectorPath&&targetSession.vectorPath){
     const a=sourceSession.vectorPath(c.sourceIds[0]),b=targetSession.vectorPath(c.targetIds[0]),map=(p,f)=>p&&parseMorphPath(p.d,p.color,[f.scale,0,0,f.scale,f.x,f.y]);
-    vector=compileVectorPathMorph(map(a,fitS),map(b,fitT));
+    vector=(c.interpolation==="aligned-contour"?compileAlignedVectorMorph:compileVectorPathMorph)(map(a,fitS),map(b,fitT));
    }
    const engine=vector?null:compileMorph(normalized(sourceSession,c.sourceIds,sb),normalized(targetSession,c.targetIds,tb));
    groups.push({clip:c,engine,vector,a:fittedBounds(sb,fitS),b:fittedBounds(tb,fitT),rankA:rank(S,c.sourceIds),rankB:rank(T,c.targetIds)});
@@ -87,7 +87,8 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
    return {z:mix(g.rankA,g.rankB,p),svg:'<path id="vf-morph-'+g.clip.id+'" data-vf-label="Matched path '+g.clip.id+'" d="'+q.d+'" fill="'+q.fill+'" transform="'+transform+'"/>'};}).sort((a,b)=>a.z-b.z);
   return {svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'"><title>Editable matched contour frame — excludes raster mappings and unmapped artwork</title>'+shapes.map(s=>s.svg).join("")+'</svg>',count:nativeCount,total:groups.length};
  }
- return Object.freeze({nativeCount,editableFrame,durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
+ const mappingModes=Object.freeze(Object.fromEntries(groups.map(g=>[g.clip.id,g.vector?(g.clip.interpolation==="aligned-contour"?"aligned contour":"native path"):"raster silhouette"])));
+ return Object.freeze({nativeCount,mappingModes,editableFrame,durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
   check(!disposed&&Number.isFinite(ms)&&ms>=0&&ms<=plan.durationMs,"Invalid Transform render time");
   check(out.width>0&&out.height>0&&out.width*out.height<=16000000,"Invalid Transform canvas");
   const ctx=out.getContext("2d"),fit=containFit({width,height},out.width,out.height);

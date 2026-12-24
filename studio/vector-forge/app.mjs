@@ -2037,7 +2037,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  const treatmentName=(base,suffix)=>(base.name+" · "+suffix).slice(0,100);
  async function sampleAuthoredVolumeParts({granularity="role-aware"}={}){
-  const base=structuredClone(state),source=parse(base.svg),registry=logicalRegistry(source),groupParts=registry.groups.filter(g=>g.members.length),hasClips=!!source.querySelector("["+CLIP_BASE+"]"),named=[...source.children].filter(el=>isDrawingLayer(el,source)||isRasterPaint(el));if((groupParts.length<2||hasClips)&&named.length<2)return null;const rendered=materialize(base.svg,base.effects),full=await sampleArtwork(base,320),parts=[];
+  const base=structuredClone(state),source=parse(base.svg),registry=logicalRegistry(source),groupParts=registry.groups.filter(g=>g.members.length),hasClips=!!source.querySelector("["+CLIP_BASE+"]"),named=[...source.children].filter(el=>isDrawingLayer(el,source)||isRasterPaint(el));if(granularity!=="visible-parts"&&(groupParts.length<2||hasClips)&&named.length<2)return null;const rendered=materialize(base.svg,base.effects),full=await sampleArtwork(base,320),parts=[];
+  if(granularity==="visible-parts"){
+   // Use exact visible rendered layer atoms, even for ungrouped imports.
+   // Composite effects and clipping dependencies retain their actual isolation.
+   const atoms=layerAtoms(rendered,"components");if(atoms.length<2)return null;
+   for(let i=0;i<Math.min(24,atoms.length);i++){const atom=atoms[i],isolated=isolatePSDLayer(rendered,"components",i,i+1),c=await rasterCanvas(isolated,full.w,full.h);try{parts.push({id:"visible-"+(i+1),label:atom.name.slice(0,100),parentId:null,w:full.w,h:full.h,rgba:c.getContext("2d").getImageData(0,0,full.w,full.h).data});}finally{c.width=c.height=1;}}
+   if(JSON.stringify(base)!==JSON.stringify(state))throw Error("Artwork changed during visible component sampling.");return {parts,full,omittedGroups:Math.max(0,atoms.length-24),mode:"visible artwork components"};
+  }
   if(groupParts.length>=2&&!hasClips){
    const paintOrder=new Map(regions(source).map((el,i)=>[el.id,i])),roles=new Map(regions(source).map(el=>[el.id,el.getAttribute("data-vf-art-role")])),byId=new Map(registry.groups.map(g=>[g.id,g])),declaredRoles=groupParts.some(g=>g.members.some(id=>roles.get(id))),structural=new Set(groupParts.filter(g=>!declaredRoles||g.members.some(id=>roles.get(id)==="base")).map(g=>g.id));
    // Local authored compositions can contain dozens of scales, veining and

@@ -988,7 +988,7 @@ body.experience>.top #experience-mode .experience-direct{min-height:44px}
  body.experience>.top .header-actions #studio-menu-open::after{content:"Guide";font-size:10px}
  body.experience #experience-bar #experience-layers{max-width:105px;overflow:hidden;text-overflow:ellipsis}
  body.experience .experience-artist-task-tools:not([hidden]){flex:0 1 auto}
- body.experience .experience-artist-task-tools #experience-destination-design-3d{max-width:86px;white-space:nowrap}
+ body.experience .experience-artist-task-tools #experience-destination-design-3d{max-width:110px;white-space:normal;border-color:var(--experience-accent)}
  /* Keep the first full layer row above the artist toolbar on compact screens. */
  body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,57%)}
 }
@@ -1024,3 +1024,5 @@ body.experience #experience-tattoo-steps button[aria-pressed=true]{color:var(--i
 @media screen and (min-width:360px) and (max-width:600px){
  body.experience:not([data-professional-workspace=gallery])>.top .header-actions #quick-export{display:flex;min-width:42px;font-size:10px;padding:3px}
 }
+
+.geometry-quick-views{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.geometry-quick-views button{flex:1 1 60px;min-height:44px}.geometry-large-actions #geometry-large-part-list{margin:6px 0}.geometry-large-actions #geometry-large-parts{max-height:150px;overflow:auto;margin:4px 0;padding-left:24px;font-size:12px}
