@@ -329,7 +329,7 @@ try{
     await ensureDrawingLayers();await page.locator("#secondary-layer-clear").click();
     // Add native raster layer, then mark and batch hide/show using the same whole-layer controls.
     await page.locator("#experience-layer-create").click();await page.locator(".experience-layer-create-actions").getByRole("button",{name:"Raster layer",exact:true}).click();
-    const raster=page.locator('#stage svg > image[data-vf-raster="paint"]').last(),rasterId=await raster.getAttribute("id"),rasterRow=page.locator('.object-row[data-object-id="'+rasterId+'"]');
+    const raster=page.locator('#stage svg > [data-vf-raster="paint"], #stage svg > [data-vf-raster="tile-layer"]').last(),rasterId=await raster.getAttribute("id"),rasterRow=page.locator('.object-row[data-object-id="'+rasterId+'"]');assert.equal(await raster.getAttribute("data-vf-raster"),"tile-layer","named print project defaults to native spatial paint");
     await ensureDrawingLayers();await row.click();await rasterRow.click({modifiers:["Shift"]});assert.equal(await rasterRow.getAttribute("data-secondary"),"true");
     await page.locator("#secondary-layer-hide").click();assert.equal(await raster.getAttribute("display"),"none");await page.locator("#secondary-layer-show").click();assert.equal(await raster.getAttribute("display"),null);
     await page.locator("#secondary-layer-clear").click();await page.locator('#experience-layers[aria-expanded="true"]').click();
@@ -359,8 +359,8 @@ try{
    await page.evaluate(()=>document.getElementById("active-layer-isolate").click());await paintStroke();
    assert.equal(await page.locator('#stage g[id="'+id+'"] > path').count(),1);assert.ok(await page.locator("#drawing-isolation-banner").isVisible());await page.locator("#drawing-isolation-exit").click();
    await page.evaluate(()=>document.getElementById("layer-add-raster").click());
-   const rid=await page.locator("#raster-layer-list").inputValue(),raster=page.locator('#stage image[id="'+rid+'"]'),before=await raster.getAttribute("href");
-   await page.evaluate(()=>document.getElementById("active-layer-isolate").click());await paintStroke();await page.waitForFunction(({rid,before})=>document.querySelector('#stage image[id="'+rid+'"]').getAttribute("href")!==before,{rid,before});
+   const rid=await page.locator("#raster-layer-list").inputValue(),raster=page.locator('#stage svg > [id="'+rid+'"]'),before=await raster.evaluate(el=>JSON.stringify([el.getAttribute("href"),...Array.from(el.querySelectorAll(":scope > image"),n=>[n.getAttribute("data-vf-tile"),n.getAttribute("href")])]));
+   await page.evaluate(()=>document.getElementById("active-layer-isolate").click());await paintStroke();await page.waitForFunction(({rid,before})=>{const el=document.querySelector('#stage svg > [id="'+rid+'"]');return el&&JSON.stringify([el.getAttribute("href"),...Array.from(el.querySelectorAll(":scope > image"),n=>[n.getAttribute("data-vf-tile"),n.getAttribute("href")])])!==before;},{rid,before});
    assert.ok(await page.locator("#drawing-isolation-banner").isVisible());await page.locator("#drawing-isolation-exit").click();
   }
   assert.deepEqual(errors,[]);console.log("experience shell "+width+"x"+height+" passed");await context.close();

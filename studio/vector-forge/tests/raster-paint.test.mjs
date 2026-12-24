@@ -44,3 +44,8 @@ test("four-way native symmetry mirrors angle and tilt without duplicating axis d
  const {mirroredRasterDabs}=await import("../raster-paint.mjs"),d={x:20,y:30,diameter:8,angle:.7,tiltX:13,tiltY:4};
  const four=mirroredRasterDabs(d,100,80,"quad");assert.deepEqual(four.map(q=>[q.x,q.y]),[[20,30],[80,30],[20,50],[80,50]]);assert.equal(four[1].angle,-.7);assert.equal(four[1].tiltX,-13);assert.equal(four[3].angle,.7);assert.equal(four[3].flipY,true);assert.equal(mirroredRasterDabs({...d,x:50},100,80,"quad").length,2);
 });
+
+test("spatial tile grids enforce bounds and allocate capacity by actual persisted tile pixels",async()=>{
+ const {checkRasterCapacity,rasterTileGrid,rasterTileRegistration}=await import("../raster-paint.mjs"),grid=rasterTileGrid(2550,3300,true),last=rasterTileRegistration(grid,[0,0,850,1100],grid.cols-1,grid.rows-1);assert.equal(last.w,246);assert.equal(last.h,228);assert.throws(()=>rasterTileRegistration(grid,[0,0,850,1100],grid.cols,0));
+ const layers=Array.from({length:20},()=>({width:2550,height:3300,type:"paint",tiled:true,allocatedPixels:0}));layers[0].allocatedPixels=3*256*256;assert.equal(checkRasterCapacity(layers).pixels,196608);assert.throws(()=>checkRasterCapacity([{...layers[0],allocatedPixels:2550*3300+1}]));assert.throws(()=>checkRasterCapacity(Array.from({length:3},()=>({width:2550,height:3300,type:"paint"}))));
+});

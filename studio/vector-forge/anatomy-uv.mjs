@@ -128,8 +128,10 @@ export function surfacePatch(top,{u,v,width,rotation,aspect,height,warp}){
 }
 // Rasterize each connected surface triangle in the destination UV atlas, sampling artwork in tangent space.
 // One sample per destination texel avoids transparent antialias cracks at shared triangle edges.
-export function rasterSurfacePatch(patch,source,sw,sh,w,h,warp){
+export function rasterSurfacePatch(patch,source,sw,sh,w,h,warp,samples=1){
  if(![sw,sh,w,h].every(n=>Number.isInteger(n)&&n>0&&n<=2048)||source.length!==sw*sh*4)throw Error("Invalid projection raster");
+ if(![1,2].includes(samples))throw Error("Unsupported tattoo coverage sampling");
+ if(samples===2)return rasterSurfacePatchAA(patch,source,sw,sh,w,h,warp);
  const out=new Uint8ClampedArray(w*h*4),compiled=compileWarp(warp);
  for(const f of patch){const uv=f.uv.map(([u,v])=>[u*w,(1-v)*h]),xs=uv.map(p=>p[0]),ys=uv.map(p=>p[1]);const minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(w-1,Math.ceil(Math.max(...xs))),minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(h-1,Math.ceil(Math.max(...ys)));
  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const b=bary2(...uv,x+.5,y+.5);if(!b||Math.min(...b)<-1e-7)continue;const sx=b.reduce((n,z,i)=>n+z*f.xy[i][0],0),sy=b.reduce((n,z,i)=>n+z*f.xy[i][1],0),z=b.reduce((n,z,i)=>n+z*f.z[i],0);if(Math.abs(z)>f.depth)continue;const sourcePoint=inverseWarp(compiled,sx,sy);if(!sourcePoint)continue;
@@ -138,12 +140,33 @@ export function rasterSurfacePatch(patch,source,sw,sh,w,h,warp){
  }}
  return out;
 }
+// Area-aware tattoo projection for minified fine lines. Four individually
+// owned destination samples avoid cracks at UV triangle boundaries. Accumulate
+// premultiplied color in a cropped buffer (rather than a full supersampled atlas).
+function rasterSurfacePatchAA(patch,source,sw,sh,w,h,warp){
+ const out=new Uint8ClampedArray(w*h*4),compiled=compileWarp(warp);if(!patch.length)return out;
+ let left=w,top=h,right=0,bottom=0;for(const f of patch)for(const [u,v] of f.uv){left=Math.min(left,Math.max(0,Math.floor(u*w)));top=Math.min(top,Math.max(0,Math.floor((1-v)*h)));right=Math.max(right,Math.min(w,Math.ceil(u*w)+1));bottom=Math.max(bottom,Math.min(h,Math.ceil((1-v)*h)+1));}
+ if(right<=left||bottom<=top)return out;const cw=right-left,offsets=[[.25,.25],[.75,.25],[.25,.75],[.75,.75]];
+ const faces=patch.map(f=>{const uv=f.uv.map(([u,v])=>[u*w,(1-v)*h]),xs=uv.map(p=>p[0]),ys=uv.map(p=>p[1]);return {f,uv,minX:Math.max(left,Math.floor(Math.min(...xs))),maxX:Math.min(right-1,Math.ceil(Math.max(...xs))),minY:Math.max(top,Math.floor(Math.min(...ys))),maxY:Math.min(bottom-1,Math.ceil(Math.max(...ys)))};});
+ // Process scanline bands so a large sleeve cannot allocate a full atlas of
+ // supersample intermediates. Each destination sample has one owner.
+ for(let band=top;band<bottom;band+=256){const end=Math.min(bottom,band+256),ch=end-band,acc=new Uint16Array(cw*ch*4),owned=new Uint8Array(cw*ch);
+ for(const {f,uv,minX,maxX,minY,maxY} of faces){if(maxY<band||minY>=end)continue;
+  for(let y=Math.max(minY,band);y<=Math.min(maxY,end-1);y++)for(let x=minX;x<=maxX;x++){const k=(y-band)*cw+x-left,o=k*4;if(owned[k]===15)continue;
+   for(let si=0;si<4;si++){const bit=1<<si;if(owned[k]&bit)continue;const [dx,dy]=offsets[si],b=bary2(...uv,x+dx,y+dy);if(!b||Math.min(...b)<-1e-7)continue;const sx=b.reduce((n,z,i)=>n+z*f.xy[i][0],0),sy=b.reduce((n,z,i)=>n+z*f.xy[i][1],0),depth=b.reduce((n,z,i)=>n+z*f.z[i],0);if(Math.abs(depth)>f.depth)continue;const p=inverseWarp(compiled,sx,sy);if(!p)continue;
+    owned[k]|=bit;const fx=Math.max(0,Math.min(1,p[0]))*(sw-1),fy=Math.max(0,Math.min(1,p[1]))*(sh-1),ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy,neighbors=[[ix,iy,(1-ax)*(1-ay)],[Math.min(ix+1,sw-1),iy,ax*(1-ay)],[ix,Math.min(iy+1,sh-1),(1-ax)*ay],[Math.min(ix+1,sw-1),Math.min(iy+1,sh-1),ax*ay]];let a=0,r=0,g=0,bl=0;for(const [px,py,weight] of neighbors){const i=(py*sw+px)*4,q=source[i+3]*weight;a+=q;r+=source[i]*q;g+=source[i+1]*q;bl+=source[i+2]*q;}acc[o]+=Math.round(r/255);acc[o+1]+=Math.round(g/255);acc[o+2]+=Math.round(bl/255);acc[o+3]+=Math.round(a);
+   }
+  }
+ }
+ for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const k=(y*cw+x)*4,a=acc[k+3];if(!a)continue;const o=((y+band)*w+x+left)*4;out[o]=acc[k]*255/a;out[o+1]=acc[k+1]*255/a;out[o+2]=acc[k+2]*255/a;out[o+3]=a/4;}
+ }return out;
+}
 const projectionCache=new WeakMap();
 export function drawSurfaceDecals(canvas,mesh,placements){
  if(!Array.isArray(placements)||placements.length>12)throw Error("Maximum 12 anatomical placements");
  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height,top=surfaceTopology(mesh);ctx.clearRect(0,0,w,h);
  for(const p of placements){if(!p.visible)continue;const key=[p.u,p.v,p.width,p.height,p.rotation,p.projection,JSON.stringify(p.warp||null),w,h].join("/");let cached=projectionCache.get(p);
- if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=(p.projection==="wrap"?conformSurfacePatch:surfacePatch)(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h,p.warp),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY,patch};projectionCache.set(p,cached);}
+ if(!cached||cached.key!==key||cached.mesh!==mesh||cached.image!==p.image){const sw=p.image.width,sh=p.image.height,source=p.image.getContext("2d").getImageData(0,0,sw,sh).data,patch=(p.projection==="wrap"?conformSurfacePatch:surfacePatch)(top,{...p,aspect:sw/sh}),pixels=rasterSurfacePatch(patch,source,sw,sh,w,h,p.warp,2),layer=canvas.ownerDocument.createElement("canvas");let minX=w,minY=h,maxX=-1,maxY=-1;for(const face of patch)for(const [u,v] of face.uv){minX=Math.min(minX,Math.max(0,Math.floor(u*w)));maxX=Math.max(maxX,Math.min(w-1,Math.ceil(u*w)));minY=Math.min(minY,Math.max(0,Math.floor((1-v)*h)));maxY=Math.max(maxY,Math.min(h-1,Math.ceil((1-v)*h)));}if(maxX<minX||maxY<minY){minX=minY=0;maxX=maxY=0;}const cw=maxX-minX+1,ch=maxY-minY+1;layer.width=cw;layer.height=ch;const lc=layer.getContext("2d"),im=lc.createImageData(cw,ch);for(let y=0;y<ch;y++){const start=((y+minY)*w+minX)*4;im.data.set(pixels.subarray(start,start+cw*4),y*cw*4);}lc.putImageData(im,0,0);cached={key,mesh,image:p.image,layer,x:minX,y:minY,patch};projectionCache.set(p,cached);}
  ctx.save();ctx.globalAlpha=p.opacity;ctx.drawImage(cached.layer,cached.x,cached.y);ctx.restore();}
 }
 export function validateSurfaceLayout(data){

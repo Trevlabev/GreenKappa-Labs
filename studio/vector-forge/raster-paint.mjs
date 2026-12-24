@@ -29,7 +29,7 @@ export function printRasterSize(vb,longMM,ppi=300){
 export function checkRasterCapacity(records){
  if(!Array.isArray(records)||records.length>MAX_RASTER_LAYERS*2)throw Error("Invalid raster inventory");
  let pixels=0,layers=0,masks=0;
- for(const r of records){if(![r.width,r.height].every(Number.isInteger)||r.width<1||r.height<1||r.width>PRINT_RASTER_EDGE||r.height>PRINT_RASTER_EDGE||r.width*r.height>PRINT_RASTER_PIXELS||!["paint","mask"].includes(r.type))throw Error("Invalid raster inventory dimensions");pixels+=r.width*r.height;if(r.type==="paint")layers++;else masks++;}
+ for(const r of records){if(![r.width,r.height].every(Number.isInteger)||r.width<1||r.height<1||r.width>PRINT_RASTER_EDGE||r.height>PRINT_RASTER_EDGE||r.width*r.height>PRINT_RASTER_PIXELS||!["paint","mask"].includes(r.type))throw Error("Invalid raster inventory dimensions");const backing=r.tiled===true?r.allocatedPixels:r.width*r.height;if(!Number.isInteger(backing)||backing<0||backing>r.width*r.height)throw Error("Invalid sparse backing pixel budget");pixels+=backing;if(r.type==="paint")layers++;else masks++;}
  if(layers>MAX_RASTER_LAYERS||masks>MAX_RASTER_LAYERS||pixels>DOCUMENT_RASTER_PIXELS)throw Error("Raster document decoded pixel budget exceeded. Remove a layer or mask, or choose a smaller canvas.");
  return {layers,masks,pixels,decodedBytes:pixels*4};
 }
@@ -37,7 +37,7 @@ export function rasterPoint(p,vb,w,h){return {x:(p.x-vb[0])*w/vb[2],y:(p.y-vb[1]
 export function paintDabs(from,to,size,spacing=.12){if(![to.x,to.y,to.p,size,spacing].every(Number.isFinite)||size<=0||spacing<=0)throw Error("Invalid paint stroke");if(!from)return [to];const d=Math.hypot(to.x-from.x,to.y-from.y);if(d<.01)return [];const count=Math.min(2048,Math.max(1,Math.ceil(d/Math.max(.5,size*spacing))));return Array.from({length:count},(_,i)=>{const t=(i+1)/count;return {x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,p:from.p+(to.p-from.p)*t};});}
 export function brushDab(p,size,flow,pressureSize,pressureFlow){return {radius:Math.max(.25,size*(pressureSize?.15+.85*p:1)/2),alpha:Math.max(0,Math.min(1,flow*(pressureFlow?p:1)))};}
 export function paintRasterDab(ctx,p,opts){const {radius,alpha}=brushDab(p.p,opts.size,opts.flow,opts.pressureSize,opts.pressureFlow);ctx.globalCompositeOperation=opts.erase?"destination-out":"source-over";ctx.globalAlpha=alpha;const gradient=ctx.createRadialGradient(p.x,p.y,radius*Math.max(0,Math.min(.99,opts.hardness)),p.x,p.y,radius);gradient.addColorStop(0,opts.color);gradient.addColorStop(1,opts.hardness>=.99?opts.color:"transparent");ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";}
-export function hasEmbeddedRaster(svg){return typeof svg==="string"&&/<(?:[\w-]+:)?image\b/i.test(svg);}
+export function hasEmbeddedRaster(svg){return typeof svg==="string"&&(/<(?:[\w-]+:)?image\b/i.test(svg)||/data-vf-raster=["']tile-layer["']/.test(svg));}
 export function centerlineFrame(points,t){
  const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths.at(-1)+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));const d=lengths.at(-1)*Math.max(0,Math.min(1,t));let j=1;while(j<points.length-1&&lengths[j]<=d)j++;while(j<points.length-1&&lengths[j]===lengths[j-1])j++;const a=points[j-1],b=points[j],l=lengths[j]-lengths[j-1];if(l<=0)throw Error("Invalid centerline segment");const f=(d-lengths[j-1])/l;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,nx:-(b[1]-a[1])/l,ny:(b[0]-a[0])/l};
 }
@@ -82,17 +82,26 @@ export function createSparseRasterStroke(width,height,makeCanvas,{tileSize=256}=
   const x0=Math.max(0,Math.floor((d.x-rx)/tileSize)),x1=Math.min(nx-1,Math.floor((d.x+rx)/tileSize)),y0=Math.max(0,Math.floor((d.y-ry)/tileSize)),y1=Math.min(ny-1,Math.floor((d.y+ry)/tileSize));
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){const t=tile(tx,ty);drawRasterStamp(t.ctx,image,{...d,x:d.x-t.x,y:d.y-t.y},tiltShape);dirty.add(t.key);}
  }
- function compose(ctx,original,opacity=1,erase=false,alphaLock=false,selection=null){
-  if(disposed)throw Error("Stroke disposed");if(selection!==null&&(!(selection instanceof Uint8Array)||selection.length!==width*height))throw Error("Invalid active pixel selection");if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error("Invalid stroke opacity");
-  ctx.save();try{for(const key of dirty){const t=tiles.get(key);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(t.x,t.y,t.w,t.h);ctx.drawImage(original,t.x,t.y,t.w,t.h,t.x,t.y,t.w,t.h);ctx.globalCompositeOperation=alphaLock?"source-atop":erase?"destination-out":"source-over";ctx.globalAlpha=opacity;
-   if(selection){clipCanvas??=makeCanvas(t.w,t.h);maskCanvas??=makeCanvas(t.w,t.h);if(clipCanvas.width!==t.w||clipCanvas.height!==t.h){clipCanvas.width=maskCanvas.width=t.w;clipCanvas.height=maskCanvas.height=t.h;}
-    const cc=clipCanvas.getContext("2d"),mc=maskCanvas.getContext("2d"),mask=mc.createImageData(t.w,t.h);let any=false;for(let y=0;y<t.h;y++)for(let x=0;x<t.w;x++){const a=selection[(y+t.y)*width+t.x+x];mask.data[(y*t.w+x)*4+3]=a;any||=a!==0;}
-    if(any){mc.putImageData(mask,0,0);cc.globalCompositeOperation="source-over";cc.clearRect(0,0,t.w,t.h);cc.drawImage(t.canvas,0,0);cc.globalCompositeOperation="destination-in";cc.drawImage(maskCanvas,0,0);cc.globalCompositeOperation="source-over";ctx.drawImage(clipCanvas,t.x,t.y);}
-   }else ctx.drawImage(t.canvas,t.x,t.y);composited+=t.w*t.h;}}finally{ctx.restore();}
-  dirty.clear();
+ function checkCompose(opacity,selection){if(disposed)throw Error("Stroke disposed");if(selection!==null&&(!(selection instanceof Uint8Array)||selection.length!==width*height))throw Error("Invalid active pixel selection");if(!Number.isFinite(opacity)||opacity<0||opacity>1)throw Error("Invalid stroke opacity");}
+ function applyStamp(ctx,t,dx,dy,opacity,erase,alphaLock,selection){
+  ctx.globalCompositeOperation=alphaLock?"source-atop":erase?"destination-out":"source-over";ctx.globalAlpha=opacity;
+  if(selection){clipCanvas??=makeCanvas(t.w,t.h);maskCanvas??=makeCanvas(t.w,t.h);if(clipCanvas.width!==t.w||clipCanvas.height!==t.h){clipCanvas.width=maskCanvas.width=t.w;clipCanvas.height=maskCanvas.height=t.h;}
+   const cc=clipCanvas.getContext("2d"),mc=maskCanvas.getContext("2d"),mask=mc.createImageData(t.w,t.h);let any=false;for(let y=0;y<t.h;y++)for(let x=0;x<t.w;x++){const a=selection[(y+t.y)*width+t.x+x];mask.data[(y*t.w+x)*4+3]=a;any||=a!==0;}
+   if(any){mc.putImageData(mask,0,0);cc.globalCompositeOperation="source-over";cc.clearRect(0,0,t.w,t.h);cc.drawImage(t.canvas,0,0);cc.globalCompositeOperation="destination-in";cc.drawImage(maskCanvas,0,0);cc.globalCompositeOperation="source-over";ctx.drawImage(clipCanvas,dx,dy);}
+  }else ctx.drawImage(t.canvas,dx,dy);composited+=t.w*t.h;
  }
- function dispose(){if(disposed)return;disposed=true;for(const t of tiles.values()){t.canvas.width=t.canvas.height=1;}tiles.clear();dirty.clear();if(clipCanvas)clipCanvas.width=clipCanvas.height=1;if(maskCanvas)maskCanvas.width=maskCanvas.height=1;allocated=0;}
- return {stamp,compose,dispose,stats:()=>({tiles:tiles.size,dirtyTiles:dirty.size,allocatedPixels:allocated,compositedPixels:composited,fullPixels:width*height})};
+ function compose(ctx,original,opacity=1,erase=false,alphaLock=false,selection=null){
+  checkCompose(opacity,selection);ctx.save();try{for(const key of dirty){const t=tiles.get(key);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(t.x,t.y,t.w,t.h);ctx.drawImage(original,t.x,t.y,t.w,t.h,t.x,t.y,t.w,t.h);applyStamp(ctx,t,t.x,t.y,opacity,erase,alphaLock,selection);}}finally{ctx.restore();}dirty.clear();
+ }
+ // Native tiled path: only touched result tiles are allocated. Original
+ // transparent areas have no source image, no whole-layer Canvas backing.
+ function composeTiled(originals,opacity=1,erase=false,alphaLock=false,selection=null,whiteDefault=false){
+  checkCompose(opacity,selection);if(!(originals instanceof Map))throw Error("Invalid original tile collection");const updates=[];
+  for(const key of dirty){const t=tiles.get(key);t.result??=makeCanvas(t.w,t.h);const ctx=t.result.getContext("2d"),original=originals.get((t.x/tileSize)+" "+(t.y/tileSize));ctx.save();try{ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.clearRect(0,0,t.w,t.h);if(original)ctx.drawImage(original,0,0,t.w,t.h);else if(whiteDefault){ctx.fillStyle="#fff";ctx.fillRect(0,0,t.w,t.h);}applyStamp(ctx,t,0,0,opacity,erase,alphaLock,selection);}finally{ctx.restore();}updates.push({x:t.x,y:t.y,w:t.w,h:t.h,canvas:t.result});}
+  dirty.clear();return updates;
+ }
+ function dispose(){if(disposed)return;disposed=true;for(const t of tiles.values()){t.canvas.width=t.canvas.height=1;if(t.result)t.result.width=t.result.height=1;}tiles.clear();dirty.clear();if(clipCanvas)clipCanvas.width=clipCanvas.height=1;if(maskCanvas)maskCanvas.width=maskCanvas.height=1;allocated=0;}
+ return {stamp,compose,composeTiled,dispose,touchedTiles:()=>[...tiles.values()].map(t=>({x:t.x,y:t.y,w:t.w,h:t.h})),tileResults:()=>[...tiles.values()].filter(t=>t.result).map(t=>({x:t.x,y:t.y,w:t.w,h:t.h,canvas:t.result})),stats:()=>({tiles:tiles.size,dirtyTiles:dirty.size,allocatedPixels:allocated,compositedPixels:composited,fullPixels:width*height})};
 }
 
 // Contiguous, layer-local bucket fill. Alpha-aware comparisons avoid invisible
@@ -137,4 +146,18 @@ export function buildRasterSelection(w,h,kind,points,makeCanvas,prior=null,opera
   for(let i=0;i<out.length;i++){const v=bytes[i*4+3];out[i]=operation==="add"?Math.max(prior?.[i]??0,v):operation==="subtract"?Math.round((prior?.[i]??255)*(255-v)/255):v;if(out[i])count++;}
   return {mask:out,count};
  }finally{c.width=c.height=1;}
+}
+
+// Tiled paint layers use a registered native pixel grid. Transparent tiles
+// are absent, each nonempty tile has its own immutable PNG payload and position.
+export const RASTER_TILE_EDGE=256;
+export function rasterTileGrid(width,height,print=false){
+ const edge=print?PRINT_RASTER_EDGE:RASTER_EDGE;
+ if(![width,height].every(Number.isInteger)||width<1||height<1||width>edge||height>edge||width*height>PRINT_RASTER_PIXELS)throw Error("Invalid tiled layer dimensions");
+ return {width,height,cols:Math.ceil(width/RASTER_TILE_EDGE),rows:Math.ceil(height/RASTER_TILE_EDGE)};
+}
+export function rasterTileRegistration(grid,box,col,row){
+ if(!Number.isInteger(col)||!Number.isInteger(row)||col<0||row<0||col>=grid.cols||row>=grid.rows||!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0)throw Error("Invalid raster tile coordinate");
+ const x=col*RASTER_TILE_EDGE,y=row*RASTER_TILE_EDGE,w=Math.min(RASTER_TILE_EDGE,grid.width-x),h=Math.min(RASTER_TILE_EDGE,grid.height-y);
+ return {col,row,x,y,w,h,box:[box[0]+x*box[2]/grid.width,box[1]+y*box[3]/grid.height,w*box[2]/grid.width,h*box[3]/grid.height]};
 }

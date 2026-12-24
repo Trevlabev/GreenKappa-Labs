@@ -7,7 +7,7 @@ const NON_PAINT=new Set(["defs","title","desc","metadata","style","linearGradien
 const GROUP_EFFECTS=["opacity","mask","clip-path","filter","mix-blend-mode","isolation","enable-background","style"];
 export function canSplitPSDGroup(el){
  const own=el.getAttribute("data-vf-label");
- return el.localName==="g"&&!GROUP_EFFECTS.some(k=>el.hasAttribute(k))&&!el.hasAttribute("data-vf-owner")&&!el.hasAttribute("class")&&!String(own||"").startsWith("Linework / ");
+ return el.localName==="g"&&el.getAttribute("data-vf-raster")!=="tile-layer"&&!GROUP_EFFECTS.some(k=>el.hasAttribute(k))&&!el.hasAttribute("data-vf-owner")&&!el.hasAttribute("class")&&!String(own||"").startsWith("Linework / ");
 }
 export function layerAtoms(svg,mode="groups"){
  const atoms=[];function walk(el,path=[]){
