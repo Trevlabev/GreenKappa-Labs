@@ -61,3 +61,5 @@ try{
 
 // Same actual browser release gate covers single-finger ink sampling as well as multi-touch.
 await import("./canvas-ink-pick.smoke.mjs");
+await import("./color-drop.smoke.mjs");
+await import("./raster-shape-assist.smoke.mjs");

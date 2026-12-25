@@ -34,7 +34,9 @@ test("QuickMenu accepts only known commands and recovers malformed preferences",
  assert.deepEqual(normalizeQuickActions(null),[...DEFAULT_QUICK_ACTIONS]);
  assert.deepEqual(normalizeQuickActions(["shape","__proto__",null,"undo","fit","save","extra"]),["shape","draw","brush","undo","fit","save"]);
  assert.equal(new Set(QUICK_ACTIONS.map(a=>a.id)).size,QUICK_ACTIONS.length);
- for(const a of QUICK_ACTIONS.filter(a=>a.kind!=="panel"))assert.ok(html.includes('id="'+a.target+'"'),a.target);
+ for(const a of QUICK_ACTIONS.filter(a=>a.kind!=="panel"&&a.kind!=="ink"))assert.ok(html.includes('id="'+a.target+'"'),a.target);
+ assert.deepEqual(QUICK_ACTIONS.filter(a=>a.kind==="ink").map(a=>a.target).sort(),["fill","pick"],"Ink intents are exact existing canvas events, covered by actual browser gesture tests.");
+ assert.ok(html.includes('id="erase-mode"')&&html.includes('id="brush-mode"'));
 });
 
 test("Director input summary describes enabled artwork and image reference controls",()=>{

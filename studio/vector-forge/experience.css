@@ -1164,3 +1164,9 @@ body.experience #viewport.ink-sampling,body.experience #viewport.ink-sampling #s
 
 #canvas-ink-guide{position:fixed;z-index:1800;pointer-events:none;left:0;top:0;width:54px;height:54px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;outline:2px solid #16151d;box-shadow:0 0 0 1px #0006;color:#fff;font-size:11px;line-height:1;text-align:center;padding-top:4px;text-shadow:0 1px 3px #000;background:transparent}
 #canvas-ink-guide[hidden]{display:none!important}
+
+/* Drag the existing color chip; pointer ownership prevents an accidental canvas stroke. */
+.experience-drag-ink{touch-action:none}
+.experience-ink-drop-chip{position:fixed;z-index:1801;width:46px;height:46px;border:2px solid #fff;outline:2px solid #16151d;box-shadow:0 3px 12px #0008;border-radius:50%;transform:translate(-50%,-75%);pointer-events:none}
+.experience-ink-drop-chip[hidden]{display:none!important}
+body.experience #viewport.ink-dropping,body.experience #viewport.ink-dropping #stage *{cursor:crosshair!important}

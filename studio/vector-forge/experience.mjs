@@ -76,6 +76,12 @@ export const QUICK_ACTIONS=Object.freeze([
  {id:"select",label:"Select",kind:"tool",target:"select-mode"},
  {id:"draw",label:"Draw",kind:"tool",target:"draw-mode"},
  {id:"brush",label:"Brush",kind:"tool",target:"brush-mode"},
+ {id:"erase",label:"Eraser",kind:"tool",target:"erase-mode"},
+ {id:"brush-erase-toggle",label:"Switch brush / eraser",kind:"paint-toggle",target:"brush-mode"},
+ {id:"pick-ink",label:"Pick canvas ink",kind:"ink",target:"pick"},
+ {id:"fill-ink",label:"Fill with ink",kind:"ink",target:"fill"},
+ {id:"layer-alpha",label:"Toggle alpha lock",kind:"raster",target:"layer-raster-alpha-lock"},
+ {id:"layer-pixels",label:"Select painted pixels",kind:"raster",target:"layer-raster-select-alpha"},
  {id:"transform",label:"Transform",kind:"tool",target:"move-mode"},
  {id:"nodes",label:"Edit nodes",kind:"tool",target:"nodes-mode"},
  {id:"shape",label:"Add shape",kind:"tool",target:"add-shape"},
@@ -326,7 +332,7 @@ export function installExperience(doc=document){
  const zoom=make("label","","Zoom");const range=make("input");range.type="range";range.min="50";range.max="400";range.step=$("zoom")?.step||"1";range.setAttribute("aria-label","Canvas zoom");range.addEventListener("input",()=>{const src=$("zoom");if(src){src.value=range.value;src.dispatchEvent(new Event("input",{bubbles:true}));}});zoom.append(range);canvasActions.append(zoom);
  projectActions.append(make("h3","","Project & artwork"),button("Open Home",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Project references & notes",()=>{route("project",true);$( "project-notes").focus();}),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
  shareActions.append(make("h3","","Save & produce"),button("Export",()=>route("export",true,true)),button("Print size",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Shared project library",()=>route("shared",true)));
- helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Hold one finger on artwork while drawing, then slide and release to pick ink. Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Four-finger tap: toggle distraction-free canvas. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Full screen: use the expand button in the header. Escape exits the expanded canvas or closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
+ helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Hold one finger on artwork while drawing, then slide and release to pick ink. Drag the ink chip or a palette swatch onto artwork to fill. Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Four-finger tap: toggle distraction-free canvas. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence. Layers: two-finger tap opens actions, hold selects painted pixels, swipe right toggles raster alpha lock."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Full screen: use the expand button in the header. Escape exits the expanded canvas or closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
  const quick=make("div","experience-quick");quick.id="experience-quick";
  const fields=[["Size","range"],["Opacity","range"],["Ink","color"]].map(([label,type])=>{const l=make("label","experience-field",label),i=make("input");i.type=type;i.setAttribute("aria-label",label);l.append(i);quick.append(l);i.addEventListener("input",()=>{const src=$(i.dataset.source);if(!src)return;src.value=i.value;src.dispatchEvent(new Event("input",{bubbles:true}));});i.addEventListener("change",()=>{const src=$(i.dataset.source);if(src){src.value=i.value;src.dispatchEvent(new Event("change",{bubbles:true}));}});return {l,i};});
  tools.content.prepend(quick);
@@ -366,6 +372,28 @@ export function installExperience(doc=document){
  const resetInk=button("Reset panel position",()=>{inkPosition=null;ink.content.classList.remove("experience-ink-moved");});
  window.addEventListener("resize",()=>{if(inkPosition&&ink.d.open&&!phone())positionInk(inkPosition.x,inkPosition.y);});
  ink.d.addEventListener("toggle",()=>{if(ink.d.open&&inkPosition&&!phone())positionInk(inkPosition.x,inkPosition.y);});
+ // One stable pointer owner for the swatch drag, even after the menu closes.
+ let dropGesture=null,suppressInkClick=false,suppressInkTimer=null;
+ const dropChip=make("div","experience-ink-drop-chip");dropChip.hidden=true;dropChip.setAttribute("aria-hidden","true");doc.body.append(dropChip);
+ function positionDropChip(e){dropChip.style.left=e.clientX+"px";dropChip.style.top=e.clientY+"px";}
+ function cancelSwatchDrag(report=true){if(!dropGesture)return;const g=dropGesture;dropGesture=null;dropChip.hidden=true;if(g.active&&report)doc.dispatchEvent(new Event("inklith-color-drop-cancel"));if(ink.s.hasPointerCapture?.(g.id)){try{ink.s.releasePointerCapture(g.id);}catch{}}}
+ function bindDropSwatch(el,color){
+  el.classList.add("experience-drag-ink");el.title="Tap to choose ink; drag to a region to fill";
+  el.addEventListener("pointerdown",e=>{if(e.button!==0||!e.isPrimary||dropGesture)return;const c=color();if(!/^#[0-9a-f]{6}$/i.test(c||""))return;dropGesture={id:e.pointerId,x:e.clientX,y:e.clientY,color:c,active:false};});
+ }
+ doc.addEventListener("pointermove",e=>{const g=dropGesture;if(!g||g.id!==e.pointerId)return;if(!g.active&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>10){
+   const start=new CustomEvent("inklith-color-drop-start",{detail:{color:g.color},cancelable:true});if(!doc.dispatchEvent(start)){cancelSwatchDrag(false);return;}
+   g.active=true;try{ink.s.setPointerCapture(e.pointerId);}catch{}closeMenus();dropChip.style.backgroundColor=g.color;dropChip.hidden=false;
+  }if(g.active){e.preventDefault();e.stopImmediatePropagation();positionDropChip(e);}
+ },{capture:true});
+ doc.addEventListener("pointerdown",e=>{if(suppressInkClick){suppressInkClick=false;clearTimeout(suppressInkTimer);}if(dropGesture?.active&&e.pointerId!==dropGesture.id){cancelSwatchDrag();e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+ doc.addEventListener("pointerup",e=>{const g=dropGesture;if(!g||g.id!==e.pointerId)return;if(!g.active){cancelSwatchDrag(false);return;}e.preventDefault();e.stopImmediatePropagation();suppressInkClick=true;clearTimeout(suppressInkTimer);suppressInkTimer=setTimeout(()=>{suppressInkClick=false;},450);cancelSwatchDrag(false);doc.dispatchEvent(new CustomEvent("inklith-color-drop-end",{detail:{clientX:e.clientX,clientY:e.clientY}}));},{capture:true});
+ doc.addEventListener("pointercancel",e=>{if(dropGesture?.id===e.pointerId)cancelSwatchDrag();},{capture:true});
+ ink.s.addEventListener("lostpointercapture",e=>{if(e.target===ink.s&&dropGesture?.active&&dropGesture.id===e.pointerId)cancelSwatchDrag();});
+ doc.addEventListener("click",e=>{if(suppressInkClick&&e.target.closest?.("#experience-ink")){suppressInkClick=false;clearTimeout(suppressInkTimer);e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+ doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&dropGesture){cancelSwatchDrag();e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+ window.addEventListener("blur",()=>cancelSwatchDrag());
+ bindDropSwatch(ink.s,()=>lastInk);
  const exactHex=make("input");exactHex.type="text";exactHex.maxLength=7;exactHex.setAttribute("aria-label","Ink HEX value");
  const rgbFields=["Red","Green","Blue"].map(name=>{const field=make("input");field.type="number";field.min="0";field.max="255";field.step="1";field.setAttribute("aria-label","Ink "+name);return field;});
  const rgbBox=make("div","experience-ink-rgb"),colorError=make("p","hint");colorError.setAttribute("role","status");
@@ -373,7 +401,7 @@ export function installExperience(doc=document){
  const recentBox=make("div","experience-swatches"),previousButton=button("Previous color",()=>{if(previousInk)applyInkChoice(previousInk);});
  let recentInk=[],previousInk=null;
  try{const raw=JSON.parse(localStorage.getItem("inklith.recent-ink.v1")||"[]");if(Array.isArray(raw))recentInk=[...new Set(raw.filter(c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)))].slice(0,8);}catch{}
- function renderRecent(){recentBox.replaceChildren();for(const c of recentInk){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Recent ink "+c);recentBox.append(b);}previousButton.disabled=!previousInk;previousButton.style.borderColor=previousInk||"";}
+ function renderRecent(){recentBox.replaceChildren();for(const c of recentInk){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Recent ink "+c);bindDropSwatch(b,()=>c);recentBox.append(b);}previousButton.disabled=!previousInk;previousButton.style.borderColor=previousInk||"";}
  function rememberInk(c){recentInk=[c,...recentInk.filter(x=>x!==c)].slice(0,8);try{localStorage.setItem("inklith.recent-ink.v1",JSON.stringify(recentInk));}catch{}renderRecent();}
  function applyInkChoice(c){if(!inkSource)return;const prior=lastInk;setInk(c);if(prior&&prior!==c)previousInk=prior;rememberInk(c);}
  doc.addEventListener("inklith-canvas-ink-picked",e=>{if(/^#[0-9a-f]{6}$/i.test(e.detail?.color||""))applyInkChoice(e.detail.color);});
@@ -381,8 +409,13 @@ export function installExperience(doc=document){
  for(const field of rgbFields)field.addEventListener("change",()=>{const values=rgbFields.map(f=>Number(f.value));if(rgbFields.some(f=>!f.value.trim())||values.some(v=>!Number.isInteger(v)||v<0||v>255)){colorError.textContent="RGB channels must be integers from 0 to 255.";return;}colorError.textContent="";applyInkChoice("#"+values.map(v=>v.toString(16).padStart(2,"0")).join(""));});
 
  const labeled=(label,el)=>{const l=make("label","experience-field",label);l.append(el);return l;};
- ink.content.append(inkHeader,button("Pick from canvas",()=>{closeMenus();doc.dispatchEvent(new Event("inklith-arm-canvas-ink"));}),disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
- const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Ink inventory & matching",revealInkLibrary),button("Advanced color & palettes",()=>route("color")));renderRecent();
+ const sampleSource=make("select");sampleSource.setAttribute("aria-label","Color pickup source");sampleSource.append(new Option("Visible artwork","composite"),new Option("Active raster pigment","layer"));try{sampleSource.value=localStorage.getItem("inklith.experience.inkSource")==="layer"?"layer":"composite";}catch{}body.dataset.experienceInkSource=sampleSource.value;sampleSource.addEventListener("change",()=>{body.dataset.experienceInkSource=sampleSource.value;try{localStorage.setItem("inklith.experience.inkSource",sampleSource.value);}catch{}});const sampleSourceLabel=labeled("Sample from",sampleSource);
+ const fillTolerance=make("input");fillTolerance.type="range";fillTolerance.min=$("raster-fill-tolerance").min;fillTolerance.max=$("raster-fill-tolerance").max;fillTolerance.step=$("raster-fill-tolerance").step||"1";fillTolerance.setAttribute("aria-label","Color drop tolerance");const fillToleranceOutput=make("output");const fillToleranceLabel=labeled("Fill tolerance",fillTolerance);fillToleranceLabel.append(fillToleranceOutput);
+ function syncFillTolerance(){const source=$("raster-fill-tolerance");fillTolerance.value=source.value;fillToleranceOutput.textContent=source.value;fillToleranceLabel.hidden=sampleSourceLabel.hidden=!rasterFocused();}
+ for(const event of ["input","change"]){fillTolerance.addEventListener(event,()=>{const source=$("raster-fill-tolerance");source.value=fillTolerance.value;source.dispatchEvent(new Event(event,{bubbles:true}));syncFillTolerance();});$("raster-fill-tolerance").addEventListener(event,syncFillTolerance);}
+ function armInkFill(){if(!lastInk)return;closeMenus();doc.dispatchEvent(new CustomEvent("inklith-arm-color-fill",{detail:{color:lastInk}}));}
+ ink.content.append(inkHeader,button("Pick from canvas",()=>{closeMenus();doc.dispatchEvent(new Event("inklith-arm-canvas-ink"));}),button("Fill region with ink",armInkFill),sampleSourceLabel,fillToleranceLabel,make("p","hint","Drag the Ink chip or a swatch onto artwork to fill a region."),disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
+ const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);bindDropSwatch(b,()=>c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Ink inventory & matching",revealInkLibrary),button("Advanced color & palettes",()=>route("color")));renderRecent();
  let inkSource=null,inkHSV=[0,0,0],lastInk=null;
  function renderInk(){
   const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;wheel.style.setProperty("--wheel-angle",h+"deg");sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
@@ -589,6 +622,7 @@ export function installExperience(doc=document){
  $("object-list").addEventListener("click",e=>{
   if(!body.classList.contains("experience"))return;
   const row=e.target.closest('.object-row[aria-pressed="true"]');
+  if(row?.dataset.gestureSuppress==="true"){delete row.dataset.gestureSuppress;e.preventDefault();e.stopImmediatePropagation();return;}
   if(row&&!layerBatchMode){e.preventDefault();e.stopPropagation();layerContextOpen=!layerContextOpen;syncLayerContext();return;}
  },true);
  $("object-list").addEventListener("click",e=>{
@@ -598,6 +632,7 @@ export function installExperience(doc=document){
   layerContextOpen=!wasSelected||!layerContextOpen;syncLayerContext();
   if(layerContextOpen){const chosen=$("object-list").querySelector('.object-row[aria-pressed="true"]');chosen?.closest(".object-entry")?.querySelector(".object-more")?.focus({preventScroll:true});}
  });
+ doc.addEventListener("inklith-layer-gesture-actions",e=>{if(!body.classList.contains("experience")||!rasterFocused())return;layerContextOpen=true;syncLayerContext();$("layer-raster-opacity-slider")?.scrollIntoView({block:"nearest"});});
  layerPanel.addEventListener("keydown",e=>{if(e.key==="Escape"&&layerContextOpen){layerContextOpen=false;syncLayerContext();$("object-list").querySelector('.object-row[aria-pressed="true"]')?.closest(".object-entry")?.querySelector(".object-more")?.focus();e.stopPropagation();}});
  // Keep the canonical controls in place. The three views only change presentation.
  const stackNodes=[$("layer-object-quick"),$("layer-add-vector").parentElement,layerPanel.querySelector('[data-jump="brush"]'),layerPanel.querySelector(".layer-browser-tools"),layerOptions.previousElementSibling,$("object-list"),layerPanel.querySelector(".ik-empty-layers"),$("layer-show-all").parentElement].filter(Boolean);
@@ -730,7 +765,7 @@ export function installExperience(doc=document){
  function runShortcut(id){
   const a=QUICK_ACTIONS.find(a=>a.id===id);if(!a)return;
   closeMenus();
-  if(a.kind==="tool")tool(a.target);else if(a.kind==="panel")route(a.target);else if(a.kind!=="selection"||selectedID)invoke(a.target);
+  if(a.kind==="tool")tool(a.target);else if(a.kind==="panel")route(a.target);else if(a.kind==="paint-toggle"){const erasing=["erase-mode","raster-erase-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");tool(erasing?"brush-mode":"erase-mode");}else if(a.kind==="ink"){if(a.target==="pick")doc.dispatchEvent(new Event("inklith-arm-canvas-ink"));else armInkFill();}else if(a.kind==="raster"){if(rasterFocused()&&!$(a.target)?.disabled)$(a.target)?.click();}else if(a.kind!=="selection"||selectedID)invoke(a.target);
  }
  function saveShortcuts(){try{localStorage.setItem("inklith.experience.quick.v1",JSON.stringify(shortcutIDs));}catch{}syncShortcuts();}
  for(let i=0;i<DEFAULT_QUICK_ACTIONS.length;i++){
@@ -744,7 +779,7 @@ export function installExperience(doc=document){
  function syncShortcuts(){
   const enabled=body.classList.contains("experience"),artwork=currentDestination(body.dataset.activeWorkspace)==="illustrate"&&!body.classList.contains("task-workspace");
   quickHost.hidden=!enabled||!artwork;shortcutEntry.hidden=!enabled||!artwork;if(quickHost.hidden)shortcut.d.open=false;
-  shortcutIDs.forEach((id,i)=>{const a=QUICK_ACTIONS.find(a=>a.id===id),b=shortcutButtons[i];b.textContent=a.label;b.disabled=a.kind==="selection"&&!selectedID||a.kind==="command"&&!!$(a.target)?.disabled;shortcutSelects[i].value=id;});
+  shortcutIDs.forEach((id,i)=>{const a=QUICK_ACTIONS.find(a=>a.id===id),b=shortcutButtons[i];b.textContent=a.label;b.disabled=a.kind==="selection"&&!selectedID||a.kind==="command"&&!!$(a.target)?.disabled||a.kind==="raster"&&(!rasterFocused()||!!$(a.target)?.disabled);shortcutSelects[i].value=id;});
  }
  // Touch preferences are UI-only, not document properties.
  const fingerLabel=make("label","","Finger input"),fingerInput=make("select");fingerInput.setAttribute("aria-label","Finger input");
@@ -753,15 +788,16 @@ export function installExperience(doc=document){
  for(const [id,label] of [["off","Off"],["hold","Three-finger hold"]]){const o=make("option","",label);o.value=id;gestureInput.append(o);}
  const historyLabel=make("label","","Continuous history gestures"),historyInput=make("select");historyInput.setAttribute("aria-label","Continuous history gestures");for(const [id,label] of [["on","On"],["off","Off"]]){const o=make("option","",label);o.value=id;historyInput.append(o);}
  const inkHoldLabel=make("label","","Hold to pick canvas color"),inkHoldInput=make("select");inkHoldInput.setAttribute("aria-label","Hold to pick canvas color");for(const [v,n] of [["on","On"],["off","Off"]])inkHoldInput.append(new Option(n,v));
+ const delayLabel=make("label","","Color pickup hold delay"),delayInput=make("select");delayInput.setAttribute("aria-label","Color pickup hold delay");for(const [v,n] of [["300","Quick (0.3 s)"],["500","Standard (0.5 s)"],["750","Deliberate (0.75 s)"],["1000","Slow (1 s)"]])delayInput.append(new Option(n,v));delayInput.value="500";
  function setTouchPreferences(){
   body.dataset.experienceFingerInput=fingerInput.value==="navigate"?"navigate":"edit";
   body.dataset.experienceQuickGesture=gestureInput.value==="hold"?"hold":"off";
-  body.dataset.experienceHistoryHold=historyInput.value==="off"?"off":"on";body.dataset.experienceInkHold=inkHoldInput.value==="off"?"off":"on";
+  body.dataset.experienceHistoryHold=historyInput.value==="off"?"off":"on";body.dataset.experienceInkHold=inkHoldInput.value==="off"?"off":"on";body.dataset.experienceInkDelay=delayInput.value||"500";delayInput.disabled=inkHoldInput.value==="off";
  }
- try{fingerInput.value=localStorage.getItem("inklith.experience.fingerInput")==="navigate"?"navigate":"edit";gestureInput.value=localStorage.getItem("inklith.experience.quickGesture")==="hold"?"hold":"off";historyInput.value=localStorage.getItem("inklith.experience.historyHold")==="off"?"off":"on";inkHoldInput.value=localStorage.getItem("inklith.experience.inkHold")==="off"?"off":"on";}catch{}
+ try{fingerInput.value=localStorage.getItem("inklith.experience.fingerInput")==="navigate"?"navigate":"edit";gestureInput.value=localStorage.getItem("inklith.experience.quickGesture")==="hold"?"hold":"off";historyInput.value=localStorage.getItem("inklith.experience.historyHold")==="off"?"off":"on";inkHoldInput.value=localStorage.getItem("inklith.experience.inkHold")==="off"?"off":"on";const delay=localStorage.getItem("inklith.experience.inkDelay");if(["300","500","750","1000"].includes(delay))delayInput.value=delay;}catch{}
  setTouchPreferences();
- for(const el of [fingerInput,gestureInput,historyInput,inkHoldInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);localStorage.setItem("inklith.experience.historyHold",historyInput.value);localStorage.setItem("inklith.experience.inkHold",inkHoldInput.value);}catch{}});
- fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);historyLabel.append(historyInput);inkHoldLabel.append(inkHoldInput);preferenceActions.append(make("h3","","Touch & Pencil"),fingerLabel,inkHoldLabel,historyLabel,gestureLabel,make("p","hint","Two-finger tap / hold: undo / repeat undo. Three-finger tap / hold: redo / repeat redo. QuickMenu takes priority over repeat redo when assigned to three-finger hold. Two fingers move, zoom and rotate the canvas."));
+ for(const el of [fingerInput,gestureInput,historyInput,inkHoldInput,delayInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);localStorage.setItem("inklith.experience.historyHold",historyInput.value);localStorage.setItem("inklith.experience.inkHold",inkHoldInput.value);localStorage.setItem("inklith.experience.inkDelay",delayInput.value);}catch{}});
+ fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);historyLabel.append(historyInput);inkHoldLabel.append(inkHoldInput);delayLabel.append(delayInput);preferenceActions.append(make("h3","","Touch & Pencil"),fingerLabel,inkHoldLabel,delayLabel,historyLabel,gestureLabel,make("p","hint","Two-finger tap / hold: undo / repeat undo. Three-finger tap / hold: redo / repeat redo. QuickMenu takes priority over repeat redo when assigned to three-finger hold. Two fingers move, zoom and rotate the canvas."));
  doc.addEventListener("inklith-experience-quick",()=>{if(!quickHost.hidden){closeMenus();shortcut.d.open=true;shortcut.s.focus();}});
  // Director: move actual controls, not copies, and preserve the existing provider boundary.
  const director=doc.querySelector('[data-panel="ai"]'),prompt=$("ai-prompt").closest("label"),taskTabs=director.querySelector(".task-tabs"),taskLabel=$("ai-mode").closest("label");
@@ -1089,7 +1125,7 @@ export function installExperience(doc=document){
   if(ids[2])lastPaintInk=ids[2];else if(active==="erase"||active==="raster-erase")lastPaintInk="brush-color";
   const nextInk=artwork?(ids[2]||(rasterFocused()?"brush-color":lastPaintInk)):null;ink.d.hidden=!artwork;library.d.hidden=!artwork;
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
-  syncArtTools(artwork,active);syncPixelMenu();
+  syncArtTools(artwork,active);syncPixelMenu();syncFillTolerance();
   const paintState=$("drawing-layer-state");if(paintTargetLabel.parentElement!==layers)layers.append(paintTargetLabel);paintTargetLabel.hidden=!artwork||!paintState?.dataset.targetName;paintTargetLabel.textContent=paintState?.dataset.targetName||"";layers.title=paintState?.textContent||"Layers";layers.setAttribute("aria-label","Layers");
   layers.setAttribute("aria-expanded",String(layersVisible()));
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();syncStudioDestinations();syncProfessionalShell();syncProviderAvailability();localCreate.hidden=!(body.dataset.activePanel==="ai"&&providerState!=="available");
