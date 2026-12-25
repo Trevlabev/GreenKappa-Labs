@@ -58,3 +58,6 @@ try{
  assert.deepEqual(errors,[]);
  console.log("Experience multi-touch, history, pencil-first finger navigation and QuickMenu hold passed (Chromium CDP)");
 }finally{await browser.close();}
+
+// Same actual browser release gate covers single-finger ink sampling as well as multi-touch.
+await import("./canvas-ink-pick.smoke.mjs");

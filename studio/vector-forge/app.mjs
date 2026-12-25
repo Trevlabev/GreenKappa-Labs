@@ -1556,7 +1556,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function persistWorkingSelection(){try{if(state)rememberSelection(localStorage,state.id,selected,[...layerSet]);}catch{}}
  function resumeWorkingSelection(){try{const available=new Set(selectionCandidates(parse(state.svg)).map(e=>e.id)),saved=recoverSelection(localStorage,state.id,available);if(saved){layerSet=new Set(saved.batch);selected=saved.selected;render();}}catch{}}
  function select(id){clearOpacityPreview();if(layerIsolation&&id){const source=parse(state.svg);if(!lookup(source,layerIsolation.id)?.contains(lookup(source,id)))clearLayerIsolation();}if(id){layerRasterFocus=false;{const source=parse(state.svg),el=lookup(source,id),group=el?.closest('g[id^="vf-drawing-layer-"]');setDrawingFocus(isDrawingLayer(group,source)?group.id:null);}}selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();persistWorkingSelection();if(id)persistPaintTarget();}
- function setMode(next){if(next!=="raster-paint"){rasterSmudge=false;rasterClone=false;cloneSource=null;syncSmudgeControls();}cancelRasterSelectionGesture();cancelRasterFill();cancelLayerPick();if(next!=="move")wholeTransformIds=null;document.body.classList.toggle("whole-layer-transform-scope",!!wholeTransformIds&&next==="move");$("transform-multi").disabled=!!wholeTransformIds||rasterTransformActive&&next==="move";if(layerIsolation&&!["draw","brush","erase","raster-paint","raster-erase","pan"].includes(next))clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(["brush","raster-paint"].includes(mode)));$("brush-erase").setAttribute("aria-pressed",String(["erase","raster-erase"].includes(mode)));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(next!=="raster-paint"){rasterSmudge=false;rasterClone=false;cloneSource=null;syncSmudgeControls();}cancelRasterSelectionGesture();cancelRasterFill();cancelLayerPick();if(next!=="move")wholeTransformIds=null;document.body.classList.toggle("whole-layer-transform-scope",!!wholeTransformIds&&next==="move");$("transform-multi").disabled=!!wholeTransformIds||rasterTransformActive&&next==="move";if(layerIsolation&&!["draw","brush","erase","raster-paint","raster-erase","pan"].includes(next))clearLayerIsolation();if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){clearInkPick();navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(["brush","raster-paint"].includes(mode)));$("brush-erase").setAttribute("aria-pressed",String(["erase","raster-erase"].includes(mode)));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -3504,7 +3504,42 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // A first finger can edit; a second finger cancels its uncommitted preview before navigation.
  // Pen strokes take precedence over touch. Palm contacts never produce history commands.
  const experienceTouches=new Map(),experiencePens=new Set(),ignoredTouches=new Set();
- let touchSession=null,touchHistoryTimer=null;
+ let touchSession=null,touchHistoryTimer=null,inkHoldTimer=null,inkPickArmed=false,inkPickPointer=null,inkPickEpoch=0;
+ const inkGuide=document.createElement("div");inkGuide.id="canvas-ink-guide";inkGuide.hidden=true;inkGuide.setAttribute("aria-hidden","true");inkGuide.textContent="Pick ink";document.body.append(inkGuide);
+ function showInkGuide(p){inkGuide.style.left=p.x+"px";inkGuide.style.top=p.y+"px";inkGuide.hidden=false;}
+ function hideInkGuide(){inkGuide.hidden=true;}
+ // Color sampling uses the canonical artwork composite and ink control; it never edits source geometry or history.
+ function stopInkHold(){if(inkHoldTimer!==null){clearTimeout(inkHoldTimer);inkHoldTimer=null;}}
+ function canHoldInk(){return canvasFirstStudio()&&document.body.dataset.experienceInkHold!=="off"&&["draw","brush","raster-paint"].includes(mode)&&!rasterSelectionArmed&&!rasterFillArmed&&!rasterClone&&!rasterSmudge&&!layerPickMode&&!selectionRefinement&&!rasterColorSelectionBusy&&!(mode==="raster-paint"&&$("raster-mask-target").value==="mask");}
+ function clearInkPick(){stopInkHold();inkPickArmed=false;inkPickPointer=null;++inkPickEpoch;vp.classList.remove("ink-sampling");hideInkGuide();}
+ async function sampleCanvasInk(e){
+  const live=$("stage").querySelector("svg"),base=state,epoch=++inkPickEpoch,tool=mode,scope=layerIsolation?.id??null;
+  const inkBefore=[$("pen-color").value,$("brush-color").value];let canvas;
+  try{
+   if(!live||!canvasFirstStudio())return;
+   const p=point(e,live),svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(base.svg,base.effects):renderLayerClips(parse(base.svg)),vb=parseViewBox(svg.getAttribute("viewBox"));
+   if(p.x<vb[0]||p.y<vb[1]||p.x>=vb[0]+vb[2]||p.y>=vb[1]+vb[3])throw Error("Choose a color inside the artwork.");
+   if(scope){const source=parse(base.svg),g=lookup(source,scope);for(const child of svg.children){const owner=lookup(source,child.getAttribute("data-vf-owner"));if(!["defs","title","desc"].includes(child.localName)&&child.id!==scope&&!(owner&&g?.contains(owner)))child.setAttribute("display","none");}}
+   // Bounded display-composite raster; sample with the same viewBox/transform as the visible paper.
+   const ratio=Math.min(4096/Math.max(vb[2],vb[3]),Math.sqrt(8000000/(vb[2]*vb[3]))),w=Math.max(1,Math.round(vb[2]*ratio)),h=Math.max(1,Math.round(vb[3]*ratio));
+   canvas=await rasterCanvas(svg,w,h);
+   if(epoch!==inkPickEpoch||state!==base||mode!==tool||!canvasFirstStudio()||(layerIsolation?.id??null)!==scope||inkBefore[0]!==$("pen-color").value||inkBefore[1]!==$("brush-color").value)return;
+   const rgba=canvas.getContext("2d").getImageData(Math.min(w-1,Math.floor((p.x-vb[0])*w/vb[2])),Math.min(h-1,Math.floor((p.y-vb[1])*h/vb[3])),1,1).data;
+   if(rgba[3]===0)throw Error("No pigment at this point. Choose a visible mark.");
+   // The paper is white; match its visible composite, not a transparent hidden color.
+   const paper=getComputedStyle($("paper")).backgroundColor.match(/[\d.]+/g)?.map(Number)||[255,255,255];
+   const color="#"+Array.from(rgba.slice(0,3),(v,i)=>Math.round(v*rgba[3]/255+(paper[i]??255)*(1-rgba[3]/255)).toString(16).padStart(2,"0")).join("");
+   document.dispatchEvent(new CustomEvent("inklith-canvas-ink-picked",{detail:{color}}));status("Sampled ink "+color.toUpperCase()+" · ready to draw.");
+  }catch(error){if(epoch===inkPickEpoch)status("Color sample: "+error.message);}finally{if(canvas)canvas.width=canvas.height=1;}
+ }
+ document.addEventListener("inklith-arm-canvas-ink",()=>{if(!canvasFirstStudio())return;clearInkPick();inkPickArmed=true;vp.classList.add("ink-sampling");status("Pick a color from the artwork · tap or click the canvas. Escape cancels.");});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(inkPickArmed||inkPickPointer!==null)){clearInkPick();e.preventDefault();e.stopImmediatePropagation();status("Color sampling cancelled.");}},true);
+ function scheduleInkHold(s,e){
+  stopInkHold();if(!canHoldInk()||!e.target.closest?.("#stage svg")||s.peak!==1)return;
+  inkHoldTimer=setTimeout(()=>{inkHoldTimer=null;if(touchSession!==s||s.cancelled||s.released||s.peak!==1||s.travel>TOUCH_TAP_TRAVEL||experiencePens.size||s.mode!==mode||!canHoldInk())return;
+   cancelTouchEdit();s.inkHeld=true;vp.classList.add("ink-sampling");showInkGuide([...experienceTouches.values()][0].current);status("Color picker · slide to a color, release to sample.");
+  },500);
+ }
  function stopTouchHistory(){if(touchHistoryTimer!==null){clearTimeout(touchHistoryTimer);touchHistoryTimer=null;}}
  function historyHoldAction(s){
   return touchHistoryHoldAction({peak:s.peak,contacts:experienceTouches.size,travel:s.travel,cancelled:s.cancelled||s.mode!==mode||experiencePens.size>0||!experienceActive()||document.body.dataset.activeWorkspace!=="studio",released:s.released,enabled:document.body.dataset.experienceHistoryHold!=="off",quickHold:document.body.dataset.experienceQuickGesture==="hold"});
@@ -3548,8 +3583,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  vp.addEventListener("pointerdown",e=>{
   if(!experienceActive()||e.button>0||e.target.closest?.("#clone-desk"))return;
+  ++inkPickEpoch;
+  if(inkPickArmed&&e.target.closest?.("#stage svg")){
+   if(inkPickPointer!==null){clearInkPick();swallow(e);return;}
+   inkPickPointer=e.pointerId;showInkGuide(touchPoint(e));swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}return;
+  }
   if(e.pointerType==="pen"){
-   if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}
+   stopInkHold();
+   if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;hideInkGuide();vp.classList.remove("ink-sampling");}
    experiencePens.add(e.pointerId);return;
   }
   if(e.pointerType!=="touch")return;
@@ -3558,22 +3599,23 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const s=touchSession;
   if(s.released||s.mode!==mode||s.historyHeld)s.cancelled=true;
   const point=touchPoint(e);experienceTouches.set(e.pointerId,{start:point,current:point});s.peak=Math.max(s.peak,experienceTouches.size);
-  if(s.peak>=2)cancelTouchEdit();
+  if(s.peak>=2){stopInkHold();if(s.inkHeld){s.cancelled=true;vp.classList.remove("ink-sampling");hideInkGuide();}cancelTouchEdit();}
   if(s.peak>4)s.cancelled=true;
   if(s.peak>1||!s.editing||s.cancelled){
    swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}
   }
   if(!s.cancelled&&s.peak<=2)touchSnapshot();
-  scheduleTouchHistory(s);
+  scheduleTouchHistory(s);if(s.peak===1)scheduleInkHold(s,e);
  },{capture:true});
  vp.addEventListener("pointermove",e=>{
+  if(inkPickPointer===e.pointerId){showInkGuide(touchPoint(e));swallow(e);return;}
   if(!experienceActive()||e.pointerType!=="touch")return;
   if(experiencePens.size||ignoredTouches.has(e.pointerId)){swallow(e);return;}
   if(!experienceTouches.has(e.pointerId)||!touchSession)return;
-  const s=touchSession;updateTouch(e);if(s.travel>TOUCH_TAP_TRAVEL)stopTouchHistory();
+  const s=touchSession;updateTouch(e);if(s.inkHeld&&!s.cancelled)showInkGuide(touchPoint(e));if(s.travel>TOUCH_TAP_TRAVEL){stopTouchHistory();stopInkHold();}
   if(s.editing&&s.peak===1&&!s.cancelled&&s.mode===mode)return;
   swallow(e);
-  if(s.historyHeld||s.cancelled||s.released||s.mode!==mode||s.peak>2||s.travel<=TOUCH_TAP_TRAVEL||!s.base)return;
+  if(s.inkHeld||s.historyHeld||s.cancelled||s.released||s.mode!==mode||s.peak>2||s.travel<=TOUCH_TAP_TRAVEL||!s.base)return;
   const points=[...experienceTouches.values()].map(p=>p.current),a=s.base;
   if(points.length===1){vp.scrollLeft=a.left+a.x-points[0].x;vp.scrollTop=a.top+a.y-points[0].y;return;}
   if(points.length!==2||a.d<4)return;
@@ -3581,15 +3623,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("zoom").value=next.zoom;viewRotation=next.angle;fit();keepViewAnchor(a.anchor,v.x,v.y);drawNodes();
  },{capture:true});
  function finishExperienceTouch(e,cancel=false){
+  if(inkPickPointer===e.pointerId){inkPickArmed=false;inkPickPointer=null;vp.classList.remove("ink-sampling");hideInkGuide();swallow(e);if(!cancel)sampleCanvasInk(e);return;}
   if(e.pointerType!=="touch"||!experienceActive())return;
   if(ignoredTouches.delete(e.pointerId)){swallow(e);return;}
   if(!experienceTouches.has(e.pointerId)){if(experiencePens.size)swallow(e);return;}
-  const s=touchSession;if(!s)return;stopTouchHistory();updateTouch(e);if(cancel||s.mode!==mode)s.cancelled=true;
+  const s=touchSession;if(!s)return;stopTouchHistory();stopInkHold();updateTouch(e);if(cancel||s.mode!==mode)s.cancelled=true;
   const forward=s.editing&&s.peak===1&&!s.cancelled;
   if(!forward){if(s.editing)cancelTouchEdit();swallow(e);}
   experienceTouches.delete(e.pointerId);s.released=true;
   if(experienceTouches.size)return;
-  touchSession=null;if(s.historyHeld)return;
+  touchSession=null;if(s.inkHeld){vp.classList.remove("ink-sampling");hideInkGuide();if(!s.cancelled&&!experiencePens.size)sampleCanvasInk(e);return;}if(s.historyHeld)return;
   const action=touchGestureAction({peak:s.peak,travel:s.travel,elapsed:performance.now()-s.started,cancelled:s.cancelled||experiencePens.size>0,quickHold:document.body.dataset.experienceQuickGesture==="hold"});
   if(action==="undo"||action==="redo"){const btn=$(action),before=state;if(!btn.disabled){btn.click();if(before!==state)status(action==="undo"?"Undo · two-finger tap":"Redo · three-finger tap");}}
   else if(action==="quick")document.dispatchEvent(new Event("inklith-experience-quick"));
@@ -3597,18 +3640,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  vp.addEventListener("pointerup",e=>finishExperienceTouch(e),{capture:true});
  vp.addEventListener("pointercancel",e=>finishExperienceTouch(e,true),{capture:true});
- vp.addEventListener("lostpointercapture",e=>{if(experienceTouches.has(e.pointerId)||ignoredTouches.has(e.pointerId))finishExperienceTouch(e,true);},{capture:true});
+ vp.addEventListener("lostpointercapture",e=>{if(inkPickPointer===e.pointerId||experienceTouches.has(e.pointerId)||ignoredTouches.has(e.pointerId))finishExperienceTouch(e,true);},{capture:true});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>{if(e.pointerType==="pen")experiencePens.delete(e.pointerId);});
- window.addEventListener("blur",()=>{stopTouchHistory();if(touchSession){cancelTouchEdit();touchSession=null;}experienceTouches.clear();experiencePens.clear();ignoredTouches.clear();});
+ window.addEventListener("blur",()=>{clearInkPick();stopTouchHistory();if(touchSession){cancelTouchEdit();touchSession=null;}experienceTouches.clear();experiencePens.clear();ignoredTouches.clear();});
  // Reset transient contacts on workspace/mode changes and on classic fallback.
  let experienceRoute="";
  const touchRouteObserver=new MutationObserver(()=>{
-  const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput,b.dataset.experienceQuickGesture,b.dataset.experienceHistoryHold].join("/");
-  if(key===experienceRoute)return;experienceRoute=key;
+  const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput,b.dataset.experienceQuickGesture,b.dataset.experienceHistoryHold,b.dataset.experienceInkHold].join("/");
+  if(key===experienceRoute)return;experienceRoute=key;clearInkPick();
   if(touchSession){stopTouchHistory();cancelTouchEdit(false);touchSession.cancelled=true;}
   if(!experienceActive()){experienceTouches.clear();ignoredTouches.clear();touchSession=null;experiencePens.clear();}
  });
- touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input","data-experience-quick-gesture","data-experience-history-hold"]});
+ touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input","data-experience-quick-gesture","data-experience-history-hold","data-experience-ink-hold"]});
 
 
 

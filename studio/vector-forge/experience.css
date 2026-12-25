@@ -1158,3 +1158,9 @@ body.experience.studio-fullscreen-fallback .workspace #paper-frame{flex:none;mar
  body.experience>.top .header-actions #studio-menu-open::after{content:"Guide";font-size:11px}
  body.experience>.top .header-actions #quick-export{flex:0 0 44px;min-width:44px;min-height:44px;font-size:0;padding:4px}
 }
+
+/* Canvas color picking: no permanent chrome or artwork mutation. */
+body.experience #viewport.ink-sampling,body.experience #viewport.ink-sampling #stage,body.experience #viewport.ink-sampling #stage *{cursor:crosshair!important}
+
+#canvas-ink-guide{position:fixed;z-index:1800;pointer-events:none;left:0;top:0;width:54px;height:54px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;outline:2px solid #16151d;box-shadow:0 0 0 1px #0006;color:#fff;font-size:11px;line-height:1;text-align:center;padding-top:4px;text-shadow:0 1px 3px #000;background:transparent}
+#canvas-ink-guide[hidden]{display:none!important}
