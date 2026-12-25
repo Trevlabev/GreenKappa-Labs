@@ -87,6 +87,14 @@ export function inspectExportMotion(scene,renderer,background){
   return {motion:changed>=2,changed,samples:times.length,peak};
  }finally{canvas.width=canvas.height=1;}
 }
+// Compare the actual jointly opaque rendered/decoded pixels. GIF alpha is
+// binary, so subpixel silhouette edges are deliberately excluded. A successful
+// decode alone does not establish color fidelity.
+export function gifColorError(reference,decoded){
+ if(!reference||!decoded||reference.length!==decoded.length||reference.length%4)throw Error("Invalid GIF color audit.");
+ let count=0,error=0,severe=0;for(let i=0;i<reference.length;i+=4){if(reference[i+3]<250||decoded[i+3]<250)continue;const d=[0,1,2].map(c=>Math.abs(reference[i+c]-decoded[i+c]));count++;error+=d[0]+d[1]+d[2];if(Math.max(...d)>55)severe++;}
+ return {samples:count,mean:count?error/(3*count):0,severeFraction:count?severe/count:0};
+}
 export async function verifyExport(result,renderer,durationMs,background,signal,sourceMotion=null){
  const canvas=document.createElement("canvas");canvas.width=canvas.height=128;
  const ctx=canvas.getContext("2d",{willReadFrequently:true}),times=[...new Set([0,.25,.5,.75,.97].map(t=>t*durationMs).concat(sourceMotion?.peak===undefined?[]:[Math.min(durationMs*.999,sourceMotion.peak)]))].sort((a,b)=>a-b);
@@ -99,12 +107,17 @@ export async function verifyExport(result,renderer,durationMs,background,signal,
     if(typeof ImageDecoder!=="undefined"&&await ImageDecoder.isTypeSupported("image/gif")){
      decoder=new ImageDecoder({data:await result.blob.arrayBuffer(),type:"image/gif"});await bounded(decoder.tracks.ready,8000,"GIF decode timed out",signal);
      const track=decoder.tracks.selectedTrack;if(!track||track.frameCount!==result.frameCount)throw Error("GIF frame count differs from rendered schedule.");
-     let decoded=0,firstGif=null;
-     for(const i of [...new Set([0,Math.floor(track.frameCount/4),Math.floor(track.frameCount/2),Math.floor(track.frameCount*3/4),track.frameCount-1,...(sourceMotion?.peak===undefined?[]:[Math.min(track.frameCount-1,Math.round(sourceMotion.peak*result.fps/1000))])])]){
-      const f=await bounded(decoder.decode({frameIndex:i}),8000,"GIF frame decode timed out",signal);try{if(f.image.displayWidth!==result.width||f.image.displayHeight!==result.height)throw Error("GIF dimensions differ.");ctx.clearRect(0,0,128,128);ctx.drawImage(f.image,0,0,128,128);const pixels=snapshot();if(firstGif)decoded=Math.max(decoded,changedPixels(firstGif,pixels,16));else firstGif=pixels;}finally{f.image.close();}
-     }
+     let decoded=0,firstGif=null,colorMean=0,colorSevere=0,colorSamples=0;const auditCanvas=document.createElement("canvas");auditCanvas.width=result.width;auditCanvas.height=result.height;
+     try{for(const i of [...new Set([0,Math.floor(track.frameCount/4),Math.floor(track.frameCount/2),Math.floor(track.frameCount*3/4),track.frameCount-1,...(sourceMotion?.peak===undefined?[]:[Math.min(track.frameCount-1,Math.round(sourceMotion.peak*result.fps/1000))])])]){
+      const f=await bounded(decoder.decode({frameIndex:i}),8000,"GIF frame decode timed out",signal);try{if(f.image.displayWidth!==result.width||f.image.displayHeight!==result.height)throw Error("GIF dimensions differ.");
+       paint(renderer,auditCanvas,Math.round(i*1000000/result.fps)/1000,background);ctx.clearRect(0,0,128,128);ctx.drawImage(auditCanvas,0,0,128,128);const sourcePixels=snapshot();
+       ctx.clearRect(0,0,128,128);ctx.drawImage(f.image,0,0,128,128);const pixels=snapshot(),color=gifColorError(sourcePixels,pixels);colorMean=Math.max(colorMean,color.mean);colorSevere=Math.max(colorSevere,color.severeFraction);colorSamples+=color.samples;if(firstGif)decoded=Math.max(decoded,changedPixels(firstGif,pixels,16));else firstGif=pixels;}finally{f.image.close();}
+     }}finally{auditCanvas.width=auditCanvas.height=1;}
      if(expected>=8&&decoded<2)throw Error("Export decoded as static despite visible source motion.");
-     return {status:expected>=8&&decoded>=2?"verified":sourceMotion?.motion?"warning":"static",message:expected>=8&&decoded>=2?"GIF frame count and visible motion verified.":sourceMotion?.motion?"GIF decoded; source motion detected, but sampled output motion is inconclusive. Inspect the file.":"GIF decoded; sampled source appears static."};
+     if(colorSamples&&colorMean>24&&colorSevere>.22)throw Error("GIF decoded colors differ excessively from rendered artwork. Choose video or PNG.");
+     const colorMessage=colorSamples?" Sampled opaque RGB mean error "+colorMean.toFixed(1)+"/255.": " No jointly opaque color samples; inspect transparency.";
+     const motionMessage=expected>=8&&decoded>=2?"GIF frame count and visible motion verified.":sourceMotion?.motion?"GIF decoded; source motion detected, but sampled output motion is inconclusive. Inspect the file.":"GIF decoded; sampled source appears static.";
+     return {status:colorMean>12||!colorSamples?"warning":expected>=8&&decoded>=2?"verified":sourceMotion?.motion?"warning":"static",message:motionMessage+colorMessage};
     }
     img=new Image();img.src=url;await bounded(img.decode(),8000,"GIF could not be decoded",signal);
     if(img.naturalWidth!==result.width||img.naturalHeight!==result.height)throw Error("GIF dimensions differ.");

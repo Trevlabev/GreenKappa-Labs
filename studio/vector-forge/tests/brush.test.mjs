@@ -38,3 +38,13 @@ test("personal instruments preserve bounded settings and asset identities",async
  const {normalizePersonalBrushes}=await import("../brush.mjs"),input={name:"My liner",tip:"core-tip-1",grain:"",settings:{size:18,opacity:.55,pressureSize:true,stabilization:.31},hardness:72,tilt:true};
  const [p]=normalizePersonalBrushes([input,input,{...input,name:"Bad",tip:"javascript:alert(1)"}]);assert.equal(p.name,input.name);assert.equal(p.settings.size,18);assert.equal(p.settings.opacity,.55);assert.equal(p.hardness,72);assert.equal(p.tilt,true);assert.equal(normalizePersonalBrushes([input,input]).length,1);
 });
+
+test("portable instrument settings preserve same-name originals, missing tip identities and limits",async()=>{
+ const {mergePersonalBrushLibrary,normalizePersonalBrushes}=await import("../brush.mjs");
+ const item=(name,tip="",size=10)=>({name,tip,grain:"",settings:{size},hardness:70,tilt:true});
+ const current=normalizePersonalBrushes([item("Existing","round")]);
+ const raw={format:"inklith.instrument-library",version:1,instruments:[item("Existing","other"),item("Missing","private-absent"),item("New","round",27)]};
+ const result=mergePersonalBrushLibrary(current,raw,t=>t==="round");assert.deepEqual(result.conflicts,["Existing"]);assert.deepEqual(result.missing,["Missing"]);assert.deepEqual(result.added,["New"]);assert.equal(result.next[0].tip,"round");assert.equal(result.next[1].settings.size,27);assert.equal(result.next[1].tilt,true);
+ assert.throws(()=>mergePersonalBrushLibrary(current,{...raw,instruments:[item("Duplicate"),item("Duplicate")]}),/invalid or duplicate/i);
+ assert.throws(()=>mergePersonalBrushLibrary(current,{...raw,version:2}),/Invalid/);
+});

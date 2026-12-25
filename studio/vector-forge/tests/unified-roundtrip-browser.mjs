@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {assertPortableAnatomyCopy} from "./portable-anatomy-assert.mjs";
 
 // Called after the existing tablet placement/edit/layout-export workflow. All data synthetic.
 export async function verifyUnifiedRoundtrip(page){
@@ -52,7 +53,7 @@ export async function verifyUnifiedRoundtrip(page){
  await route("production","export");
  const restored=await downloadJSON("export-complete");
  assert.notEqual(restored.id,original.id,"restore allocates a new project namespace");
- assert.deepEqual(restored,{...original,id:restored.id,artwork:{...original.artwork,id:restored.id}},"all portable sections survive restore");
+ const rebound=assertPortableAnatomyCopy(original,restored);assert.deepEqual(restored,{...original,id:restored.id,artwork:{...original.artwork,id:restored.id},anatomy:rebound},"all portable sections survive restore");
  assert.deepEqual(await readStored(original.id),original,"restoring does not overwrite original project");
  assert.deepEqual(await readStored(restored.id),restored,"copy is saved independently");
  await page.reload();await ready();
@@ -65,7 +66,7 @@ export async function verifyUnifiedRoundtrip(page){
  await route("body","body3d");
  await page.locator("#native-save-state").filter({hasText:/Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});
  assert.equal(await page.locator("#native-uv-list option").count(),4);
- assert.deepEqual(await downloadJSON("native-uv-save"),anatomy,"rendered Body Studio restores exact placement data and artwork bytes");
+ assert.deepEqual(await downloadJSON("native-uv-save"),rebound,"rendered Body Studio restores exact placement data and artwork bytes");
  await route("production","export");
  assert.deepEqual(await downloadJSON("export-complete"),restored,"reload preserves the full envelope");
  // CI-01D: a delayed local layout file belongs to the project that started the import.
@@ -91,7 +92,7 @@ export async function verifyUnifiedRoundtrip(page){
  await page.locator("#status").filter({hasText:"Unified project restored as a new local project."}).waitFor({state:"attached",timeout:30000});
  await ready();await saved();
  await route("production","export");
- const target=await downloadJSON("export-complete");assert.notEqual(target.id,restored.id);assert.deepEqual(target.anatomy,anatomy);
+ const target=await downloadJSON("export-complete");assert.notEqual(target.id,restored.id);const targetLayout=assertPortableAnatomyCopy(restored,target);
  let unexpectedConfirmation=false;
  const onUnexpected=dialog=>{unexpectedConfirmation=true;return dialog.dismiss();};
  page.on("dialog",onUnexpected);
@@ -104,14 +105,14 @@ export async function verifyUnifiedRoundtrip(page){
  assert.deepEqual(await readStored(restored.id),restored,"source project remains unchanged");
  await route("body","body3d");
  await page.locator("#native-save-state").filter({hasText:/Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});
- assert.deepEqual(await downloadJSON("native-uv-save"),anatomy);
+ assert.deepEqual(await downloadJSON("native-uv-save"),targetLayout);
  page.once("dialog",dialog=>dialog.accept());
  await page.locator("#native-uv-import").setInputFiles({name:"valid-layout.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(subset))});
  await page.locator("#status").filter({hasText:"Surface layout restored."}).waitFor({state:"attached",timeout:30000});
  assert.deepEqual(await downloadJSON("native-uv-save"),subset,"fresh import succeeds after stale rejection");
  await page.locator("#native-undo").evaluate(el=>el.click());
  await page.locator("#native-uv-list option").nth(3).waitFor({state:"attached",timeout:30000});
- assert.deepEqual(await downloadJSON("native-uv-save"),anatomy,"successful layout import is one undo transaction");
+ assert.deepEqual(await downloadJSON("native-uv-save"),targetLayout,"successful layout import is one undo transaction");
  console.log("CI-01D layout file-read project-switch isolation, fresh import and undo PASS");
 
  console.log("CI-01C unified cross-workspace roundtrip: captured artwork, three placements, metric production settings, independent restore identity, original stored record and reload verified.");

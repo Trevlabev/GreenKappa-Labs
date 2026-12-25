@@ -494,3 +494,79 @@ body:not(.experience) section[data-panel="layers"]:not([hidden]){display:flex;fl
 #geometry-large-source-compare summary{cursor:pointer;min-height:32px}
 #geometry-large-source-canvas{display:block;width:auto;max-width:100%;height:auto;max-height:230px;object-fit:contain;margin:8px auto;background:#f0efeb;border-radius:5px}
 @media(max-width:899px){#geometry-large-source-compare summary{min-height:44px}#geometry-large-source-canvas{max-height:170px}}
+
+/* Native semantic material workflow: an explicit local treatment, not an
+   accidental consequence of touching the color picker or editing shape. */
+.geometry-semantic-material{display:grid;gap:7px;border:1px solid var(--line,#535f63);border-radius:8px;padding:10px;margin:10px 0;min-width:0}
+.geometry-semantic-material[hidden],.geometry-semantic-material [hidden]{display:none!important}
+.geometry-semantic-material label{min-width:0}
+.geometry-semantic-material .hint{margin:0;line-height:1.45}
+.geometry-semantic-material select,.geometry-semantic-material input{min-width:0;width:100%;min-height:40px}
+
+#geometry-material-preview{display:block;width:100%;height:auto;max-height:216px;object-fit:contain;background:#929b99;border-radius:6px;border:1px solid var(--line,#535f63)}
+#geometry-material-preview-box button{min-height:44px}
+
+/* Native raster selection controls, identical in Layers and Brush. */
+.raster-refine-panel{margin-block:8px;border:1px solid var(--line,#45515b);border-radius:9px;padding:8px}.raster-refine-panel>summary{font-weight:650;cursor:pointer;padding:8px 2px}.raster-refine-panel button{min-height:44px;white-space:normal}.raster-refine-panel input{min-height:40px;width:100%}
+
+#geometry-large-plan-list li{margin-block:8px;padding-block:6px}#geometry-large-plan-list li small{display:block;margin-block:4px;overflow-wrap:anywhere}#geometry-large-plan-list li button{margin:4px 4px 2px 0}#geometry-large-plan-list li button[aria-pressed="true"]{outline:2px solid #ffba62;outline-offset:2px}#geometry-large-source-clear[hidden],#geometry-large-source-focus[hidden]{display:none}
+
+@media(max-width:649px){#geometry-large-preview.source-focused[open]:has(#geometry-large-quick-actions:not([hidden])){grid-template-rows:auto minmax(0,1fr)}#geometry-large-preview.source-focused .geometry-large-stage{display:none}#geometry-large-preview.source-focused #geometry-large-source-canvas{max-height:42dvh}#geometry-large-preview.source-focused #geometry-large-source-clear{width:100%}}
+#geometry-large-preview .geometry-camera-settings,#geometry-large-preview .geometry-export-options{margin:6px 0;border:0;border-top:1px solid #526467;padding:3px 0}
+#geometry-large-preview :is(.geometry-camera-settings,.geometry-export-options)>summary{font-size:12px;min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--ink)}
+#geometry-large-preview :is(.geometry-camera-settings,.geometry-export-options)>summary::before{content:"›";font-size:18px}
+#geometry-large-preview :is(.geometry-camera-settings,.geometry-export-options)[open]>summary::before{content:"⌄"}
+#geometry-large-preview .geometry-large-actions>.grid2 button{min-height:44px}
+#geometry-large-preview .geometry-detail-actions button{min-height:44px;width:100%;margin-top:4px}
+@media(max-width:649px){#geometry-large-preview[open]:has(#geometry-large-quick-actions:not([hidden])) #geometry-large-canvas{height:min(33dvh,285px)}#geometry-large-preview .geometry-large-stage .geometry-camera-settings{margin:0}#geometry-large-preview .geometry-large-actions{padding-top:5px}}
+
+#raster-tone-dialog{color:var(--ink);background:var(--panel);border:1px solid var(--edge);width:min(740px,calc(100vw - 24px));max-height:94dvh;padding:16px;border-radius:10px;overflow:auto}
+#raster-tone-dialog::backdrop{background:#111318b8}
+#raster-tone-dialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#raster-tone-dialog h2{margin:3px 0;font-size:20px}
+#raster-tone-dialog button{min-height:44px}
+.tone-kicker{font-size:10px;letter-spacing:.13em;color:var(--muted);font-weight:700}
+.tone-comparison{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.tone-comparison figure{min-width:0;margin:0;display:grid;gap:4px}
+.tone-comparison canvas{display:block;width:100%;height:clamp(130px,33dvh,320px);object-fit:contain;background:#e9e3d8;border:1px solid var(--edge)}
+.tone-comparison figcaption{font-size:12px;color:var(--muted)}
+.tone-controls{display:grid;gap:3px}
+.tone-controls label{display:grid;grid-template-columns:1fr 50px;gap:1px;align-items:center;font-size:13px;font-weight:650}
+.tone-controls label input{grid-column:1/-1;width:100%;min-height:44px}
+.tone-controls output{text-align:right;font-variant-numeric:tabular-nums}
+.tone-footer{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px}
+@media(max-width:600px){#raster-tone-dialog{padding:10px}.tone-comparison canvas{height:min(25dvh,210px)}.tone-footer button{white-space:normal;min-width:0}}
+/* Keep the decision and exit in view instead of requiring a scroll to apply. */
+#raster-tone-dialog header{position:sticky;top:0;z-index:2;background:var(--panel);padding:0 0 5px;margin:0}
+#raster-tone-dialog .tone-footer{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:5px 0 0}
+#raster-tone-dialog .tone-controls label{margin:0;gap:0;line-height:1.25}
+#raster-tone-dialog .tone-controls input[type=range]{margin:0;padding:0}
+#raster-tone-dialog .tone-comparison canvas{height:clamp(120px,27dvh,280px)}
+#raster-tone-dialog p.hint{margin:5px 0;font-size:12px;line-height:1.35}
+#raster-tone-dialog .tone-comparison{margin:8px 0}
+@media(max-width:600px){#raster-tone-dialog .tone-comparison canvas{height:min(20dvh,170px)}#raster-tone-dialog .tone-footer{grid-template-columns:minmax(40px,.6fr) 1fr 1fr}#raster-tone-dialog .tone-footer button{font-size:12px;padding:4px}}
+/* One native adjustment desk, with progressively disclosed specialist tools. */
+#raster-tone-dialog [hidden]{display:none!important}
+.tone-sections{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--edge);margin:6px 0 8px}
+.tone-sections button{border-radius:0;border:none;border-bottom:2px solid transparent;background:transparent;font-size:12px;padding:4px;min-width:0}
+.tone-sections button[aria-pressed="true"]{border-bottom-color:var(--ink);font-weight:750;color:var(--ink)}
+.tone-channel select{grid-column:2;min-width:110px;min-height:44px}
+.tone-curve-layout{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.3fr);gap:14px;align-items:center}
+#tone-curve-chart{width:100%;max-height:190px;aspect-ratio:1;background:var(--panel);border:1px solid var(--edge);overflow:visible;color:var(--ink)}
+.tone-curve-grid,.tone-curve-identity{fill:none;stroke:var(--edge);stroke-width:1.2}.tone-curve-identity{stroke-dasharray:5 5;stroke:var(--muted)}
+#tone-curve-path{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
+#tone-curve-points circle{fill:currentColor;stroke:var(--panel);stroke-width:2}
+.tone-gradient-colors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tone-gradient-ramp{height:24px;border:1px solid var(--edge);margin:6px 0}
+@media(max-width:600px){.tone-curve-layout{gap:8px;grid-template-columns:minmax(88px,.75fr) minmax(0,1.25fr)}#tone-curve-chart{max-height:128px}.tone-channel{grid-template-columns:1fr 120px!important}}
+#raster-tone-dialog .tone-channel{grid-template-columns:1fr minmax(115px,200px)}
+
+#tone-curve-chart{justify-self:center;width:min(100%,190px);height:auto} 
+#raster-tone-dialog #tone-status{grid-column:1/-1;margin:0;min-height:16px;line-height:1.25}
+#raster-tone-dialog .tone-footer{gap:4px 6px}
+@media(max-width:600px){#tone-curve-chart{width:min(100%,128px)}#raster-tone-dialog .tone-comparison canvas{height:min(18dvh,150px)}}
+
+#raster-tone-dialog .tone-comparison canvas{height:clamp(110px,22dvh,250px)}
+.tone-view-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.tone-view-row span{font-size:11px;color:var(--muted);flex:1;min-width:100px}.tone-view-row button{font-size:11px;padding:4px 7px}
+#tone-before{cursor:crosshair}
+@media(max-width:600px){#raster-tone-dialog .tone-comparison canvas{height:min(18dvh,150px)}.tone-view-row{gap:3px}.tone-view-row span{flex-basis:100%}.tone-view-row button{flex:1}}

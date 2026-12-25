@@ -1,5 +1,6 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
+import {assertPortableAnatomyCopy} from "./portable-anatomy-assert.mjs";
 import {readFile} from "node:fs/promises";
 const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
@@ -88,7 +89,7 @@ try{
  await at("#import-complete").setInputFiles({name:"moth-complete.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(complete))});
  await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
- const imported=JSON.parse(await save("export-complete"));assert.notEqual(imported.id,complete.id);assert.deepEqual(imported.anatomy,complete.anatomy);assert.equal(imported.artwork.svg,complete.artwork.svg);
+ const imported=JSON.parse(await save("export-complete"));assert.notEqual(imported.id,complete.id);assertPortableAnatomyCopy(complete,imported);
  console.log("Complete artwork + two anatomy placements persist across browser close/reload and reversible backup re-import.");
  console.log("Two distinct tattoo placements, isolated existing reference locked, elbow articulation and exact layout restore PASS.");
  assert.deepEqual(errors,[]);console.log("Botanical moth Body Studio: artwork placement, private synthetic reference sampling, explicit screen-color apply, no raw photo in layout, exact atlas and layout reopen PASS");

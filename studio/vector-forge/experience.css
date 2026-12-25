@@ -990,7 +990,7 @@ body.experience>.top #experience-mode .experience-direct{min-height:44px}
  body.experience .experience-artist-task-tools:not([hidden]){flex:0 1 auto}
  body.experience .experience-artist-task-tools #experience-destination-design-3d{max-width:110px;white-space:normal;border-color:var(--experience-accent)}
  /* Keep the first full layer row above the artist toolbar on compact screens. */
- body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,57%)}
+ body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,min(100%,max(66%,375px)))}
 }
 body.experience #experience-direct-smudge[hidden]{display:none!important}
 body.experience #experience-direct-smudge{font-size:11px}
@@ -1033,3 +1033,103 @@ body.experience #experience-tattoo-steps button[aria-pressed=true]{color:var(--i
 
 .experience-artist-task-tools #experience-reimagine-subject-3d{border-color:var(--experience-accent);white-space:normal;min-width:56px;background:var(--experience-accent);color:#fff}
 @media(max-width:620px){body.experience .experience-artist-task-tools:not([hidden]){flex-wrap:wrap;max-width:100%;justify-content:flex-end}body.experience .experience-artist-task-tools #experience-reimagine-subject-3d{max-width:80px}}
+
+.geometry-artist-guide{margin:8px 0}.geometry-artist-guide summary{padding:10px 0;cursor:pointer}.geometry-guide-row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:6px;padding:8px 0;border-bottom:1px solid var(--edge);align-items:center}.geometry-guide-row canvas{width:58px;height:64px;object-fit:contain;grid-row:span 3;background:#a3a9a5;border-radius:4px}.geometry-guide-row strong{overflow-wrap:anywhere}.geometry-guide-row select{min-width:0;width:100%;min-height:44px}.geometry-artist-guide button{min-height:44px;width:100%;margin:4px 0}
+
+/* Tattoo production: a specimen-led print desk, not interchangeable export cards. */
+.fitted-print-desk{margin:14px 0 20px;padding:12px 0;border-top:2px solid var(--experience-accent,#f26c48);border-bottom:1px solid var(--edge);min-width:0}
+.fitted-print-desk header{margin:0 0 8px}.print-kicker,.print-group-heading{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);line-height:1.4}
+.fitted-print-desk h3{font-size:17px;margin:4px 0 8px;letter-spacing:-.02em}
+.fitted-print-specimen{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px;margin:8px 0 12px}
+.fitted-print-specimen canvas{display:block;width:96px;height:96px;box-sizing:border-box;background:#ece7dd;border:1px solid #bcb4a6}
+.fitted-print-specimen>div{display:grid;gap:4px;min-width:0}.fitted-print-specimen strong{overflow-wrap:anywhere;font-size:14px}.fitted-print-specimen output{display:block;color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}.fitted-print-specimen small{font-size:12px;color:var(--muted)}
+.fitted-print-desk button{width:100%;min-height:44px;margin:3px 0;white-space:normal}.fitted-print-desk #fitted-print-native-hint{margin:4px 0}
+.fitted-print-desk #fitted-print-feedback:empty{display:none}
+.print-group-heading{border-top:1px solid var(--edge);padding-top:12px;margin-top:18px}
+@media(max-width:600px){.fitted-print-desk{padding:10px 0;margin:8px 0 16px}.fitted-print-specimen{grid-template-columns:76px minmax(0,1fr);gap:10px}.fitted-print-specimen canvas{width:76px;height:76px}}
+
+/* Artist-first dimensional studio. One entry, one primary creative decision. */
+body.experience #experience-artist-task-tools #experience-destination-geometry{border:1px solid var(--edge);background:var(--panel);color:var(--ink);font-size:12px;padding-inline:12px;min-height:44px}
+body.experience #experience-artist-task-tools #experience-destination-geometry[aria-pressed=true]{border-color:var(--experience-accent);color:var(--experience-accent)}
+.geometry-studio-guide{border:0!important;border-top:2px solid var(--experience-accent,#f26c48)!important;border-radius:0!important;padding:12px 0!important}
+.geometry-studio-guide .geometry-eyebrow{letter-spacing:.14em;font-size:10px;color:var(--muted);font-weight:700;margin:0 0 4px}
+.geometry-studio-guide>h3{font-size:19px!important;line-height:1.15;letter-spacing:-.025em;margin:0 0 6px}
+.geometry-studio-guide .geometry-production-controls{border:0;padding:0;margin:14px 0 0}
+.geometry-studio-guide .geometry-production-controls button{min-height:44px;white-space:normal}
+.geometry-studio-guide .geometry-production-controls>button.primary{font-size:14px;min-height:48px}
+.geometry-studio-guide :is(.geometry-method-options,.geometry-other-workflows,.geometry-method-settings details,#geometry-detail-options){border:0;border-top:1px solid var(--edge);padding:2px 0;margin:6px 0;border-radius:0}
+.geometry-studio-guide :is(.geometry-method-options,.geometry-other-workflows,.geometry-method-settings details,#geometry-detail-options)>summary{min-height:44px;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:650;font-size:13px}
+.geometry-studio-guide :is(.geometry-method-options,.geometry-other-workflows,.geometry-method-settings details,#geometry-detail-options)>summary::before{content:"›";font-size:18px;color:var(--muted);line-height:1}
+.geometry-studio-guide :is(.geometry-method-options,.geometry-other-workflows,.geometry-method-settings details,#geometry-detail-options)[open]>summary::before{content:"⌄"}
+.geometry-studio-guide .geometry-method-options button{margin:3px 0}
+.geometry-studio-guide .studio-feature-grid{display:flex;flex-direction:column;gap:2px}
+.geometry-studio-guide .studio-feature-grid button{background:transparent;border:0;border-bottom:1px solid var(--edge);border-radius:0;min-height:48px;text-align:left;padding:5px 8px}
+.geometry-studio-guide .studio-feature-grid button small{display:block;color:var(--muted);font-size:11px}
+@media(max-width:600px){body.experience .experience-artist-task-tools:not([hidden]){width:auto;flex:0 1 auto;min-width:0;justify-content:flex-start}body.experience #experience-artist-task-tools #experience-destination-geometry{padding:4px 8px;min-width:64px}}
+.fitted-print-jumps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.fitted-print-jumps button{font-size:12px;min-height:44px}
+@media screen and (min-width:601px){
+ body.experience[data-active-panel=geometry]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.mobile-controls-closed):not(.experience-distraction-free) main{grid-template-columns:minmax(0,1fr) clamp(290px,34%,420px);grid-template-rows:minmax(0,1fr)}
+ body.experience[data-active-panel=geometry]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.mobile-controls-closed):not(.experience-distraction-free) main>.workspace{grid-area:1/1;min-width:0;min-height:0}
+ body.experience[data-active-panel=geometry]:not(.task-workspace):not(.inspector-collapsed):not(.focus):not(.mobile-controls-closed):not(.experience-distraction-free) main>.inspector{position:relative;grid-area:1/2;inset:auto;width:100%;height:100%;max-height:none;min-height:0;min-width:0;border:0;border-left:1px solid var(--edge);border-radius:0;box-shadow:none}
+}
+
+/* Everyday ink bench: named instruments before individual stamp masks. */
+body.experience #experience-brush-library .experience-pop{width:min(420px,calc(100vw - 16px));padding:12px;gap:8px}
+body.experience .experience-brush-header{display:grid;gap:4px;padding:0 0 8px;border-bottom:1px solid var(--edge)}
+body.experience .experience-brush-eyebrow{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:700}
+body.experience .experience-current-instrument{font-size:19px;letter-spacing:-.025em;overflow-wrap:anywhere}
+body.experience .experience-instrument-detail{font-size:12px;color:var(--muted);line-height:1.35}
+body.experience .experience-instrument-preview{display:grid;gap:2px;padding:4px 0}
+body.experience .experience-instrument-preview .brush-sample-wrap{margin:0;min-height:0}
+body.experience .experience-instrument-preview #brush-sample{display:block;width:100%;max-height:62px;object-fit:contain;background:#eee7db;border:1px solid #b2a897;border-radius:2px}
+body.experience .experience-instrument-preview #brush-tip-info{font-size:11px;margin:3px 0;color:var(--muted)}
+body.experience .experience-instrument-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+body.experience .experience-instrument-choice{display:grid;grid-template-columns:minmax(0,1fr);padding:5px 7px;gap:1px;text-align:left;min-width:0;min-height:44px;background:var(--raised);border:1px solid var(--edge);border-radius:4px}
+body.experience .experience-instrument-choice strong{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+body.experience .experience-instrument-choice[aria-pressed=true]{border-color:var(--experience-accent);box-shadow:inset 2px 0 var(--experience-accent)}
+body.experience .experience-instrument-stroke{width:100%;height:27px;object-fit:contain;background:#252729;border-radius:2px}
+body.experience .experience-brush-return{width:100%;min-height:44px;background:var(--experience-accent);color:#131719;font-weight:700}
+body.experience .experience-brush-disclosure{border-top:1px solid var(--edge);padding:2px 0;border-radius:0}
+body.experience .experience-brush-disclosure>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:650;font-size:13px}
+body.experience .experience-brush-disclosure>summary::before{content:"›";font-size:18px;color:var(--muted)}
+body.experience .experience-brush-disclosure[open]>summary::before{content:"⌄"}
+body.experience .experience-brush-host label{display:flex;flex-direction:column;gap:4px;margin:6px 0;font-size:12px}
+body.experience .experience-brush-host label:has(input[type=checkbox]){flex-direction:row;align-items:center;min-height:44px}
+body.experience .experience-brush-host input[type=range]{width:100%;min-height:44px}
+@media(max-width:600px){body.experience #experience-brush-library .experience-pop{width:auto!important;inset:auto 8px calc(env(safe-area-inset-bottom) + 112px) 8px!important;max-height:min(70dvh,calc(100dvh - 188px))}.experience-instrument-preview #brush-sample{max-height:46px!important}}
+body.experience .experience-brush-header{position:relative;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+body.experience .experience-brush-eyebrow{grid-column:1;grid-row:1}
+body.experience .experience-current-instrument{grid-column:1;grid-row:2}
+body.experience .experience-instrument-detail{grid-column:1/-1;grid-row:3}
+body.experience .experience-brush-return{grid-column:2;grid-row:1/3;width:auto;min-width:60px;align-self:start}
+body.experience #experience-brush-library :is(.experience-brush-disclosure,#personal-brush-presets)>summary{justify-content:flex-start;text-align:left;background:transparent;box-shadow:none;border:0;border-radius:0;white-space:normal;font-size:13px}
+body.experience .experience-paint-target{grid-column:1/-1;display:grid;gap:2px;padding:6px 8px;border-left:2px solid var(--experience-accent);background:var(--raised)}
+body.experience .experience-paint-target small{font-size:10px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+body.experience .experience-paint-target strong{font-size:12px;overflow-wrap:anywhere}
+body.experience .experience-paint-target.blocked{border-color:#f26c48}
+body.experience #experience-pixel-menu{min-width:54px}
+body.experience #experience-pixel-menu .experience-pop{width:min(360px,calc(100vw - 16px));gap:8px}
+body.experience .experience-pixel-title{font-size:17px}
+body.experience .experience-pixel-shapes,body.experience .experience-pixel-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+body.experience :is(.experience-pixel-shapes,.experience-pixel-actions) button{min-height:44px;text-align:left;white-space:normal}
+body.experience .experience-pixel-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+body.experience .experience-pixel-field :is(select,input){width:100%;min-height:44px}
+@media(max-width:600px){body.experience #experience-pixel-menu{min-width:44px}body.experience #experience-pixel-menu .experience-pop{width:auto!important;inset:auto 8px calc(env(safe-area-inset-bottom) + 112px) 8px!important;max-height:min(70dvh,calc(100dvh - 188px))}}
+/* Summaries are rows, not the icon-stack styling of the outer brush button. */
+body.experience #experience-brush-library :is(.experience-brush-disclosure,#personal-brush-presets)>summary,body.experience #experience-pixel-menu .experience-brush-disclosure>summary{flex-direction:row;justify-content:flex-start;align-items:center;min-height:44px;box-shadow:none;background:transparent;border:0;text-align:left;padding:3px 0;white-space:normal}
+
+/* Direct everyday raster production actions before advanced selection controls. */
+.ik-layer-production-actions{border-block-start:1px solid var(--line,#404046);padding-block:8px;margin-block:8px}.ik-layer-production-actions h4{font-size:12px;margin:0 0 7px;color:inherit}.ik-layer-production-actions select{width:100%;min-width:0}.ik-layer-production-actions .grid2{margin-top:6px}.ik-layer-production-actions .hint{margin:6px 0;font-size:11px;line-height:1.35}.ik-layer-production-actions [hidden],#layer-raster-convert[hidden]{display:none!important}
+
+/* Nested logical folders: keep depth readable on narrow touch inspectors. */
+body.experience .layer-folder-nested{margin-inline-start:5px;border-inline-start:2px solid var(--edge,#44444b)}
+body.experience .layer-folder-nested .layer-folder-toggle{min-width:0;overflow-wrap:anywhere;text-align:start}
+
+body.experience .drawing-layer-alpha{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+body.experience .drawing-layer-alpha::before{content:"⋯";font-size:18px;line-height:15px}
+/* The continuous round ink instrument is a first-class choice, distinct from raw stamps. */
+body.experience #experience-smooth-ink{min-height:44px;width:100%;margin:0 0 6px;padding:9px 12px;font-weight:650;text-align:left;background:var(--raised)}
+body.experience #experience-smooth-ink:after{content:"Editable vector geometry · round pigment on paint layers";font-size:11px;font-weight:400;color:var(--muted)}
+body.experience .experience-shape-assist{display:flex;gap:8px;align-items:center;min-height:44px;padding:4px 7px;font-size:12px;color:var(--ink)}
+body.experience .experience-shape-assist[hidden]{display:none!important}
+body.experience .experience-shape-assist input{width:20px;height:20px;flex:none}

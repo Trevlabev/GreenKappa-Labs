@@ -174,7 +174,16 @@ export function validateSurfaceLayout(data){
  if(!Number.isFinite(data.bodyHeight)||data.bodyHeight<130||data.bodyHeight>220)throw Error("Invalid reference body height");
  // Validate shared fields against the existing schema, allowing smaller surface widths.
  if(!Array.isArray(data.placements)||data.placements.some(p=>!p||!Number.isFinite(p.width)||p.width<.002||p.width>1||(p.projection!==undefined&&!["wrap","planar"].includes(p.projection))||(p.height!==undefined&&(!Number.isFinite(p.height)||p.height<.002||p.height>1))))throw Error("Invalid surface width");
- validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});for(const p of data.placements){if(p.warp!==undefined)validateWarp(p.warp);if(p.locked!==undefined&&typeof p.locked!=="boolean")throw Error("Invalid tattoo lock");}return data;
+ validateNativeLayout({...data,version:1,placements:data.placements.map(p=>({...p,width:Math.max(.01,p.width)}))});for(const p of data.placements){if(p.warp!==undefined)validateWarp(p.warp);if(p.locked!==undefined&&typeof p.locked!=="boolean")throw Error("Invalid tattoo lock");if(p.sourceArtwork!==undefined){const a=p.sourceArtwork;if(!a||typeof a!=="object"||Array.isArray(a)||Object.keys(a).length!==3||typeof a.projectId!=="string"||typeof a.revision!=="string"||typeof a.snapshotSHA256!=="string"||!/^vf-[\w-]{1,100}$/.test(a.projectId||"")||!/^[a-f0-9]{64}$/.test(a.revision||"")||!/^[a-f0-9]{64}$/.test(a.snapshotSHA256||""))throw Error("Invalid tattoo artwork source identity");}}return data;
+}
+
+// Rebase a receipt only in a deliberate whole-project copy with the exact
+// source revision verified independently. Detached/older receipts stay stale.
+export function rebindSurfaceArtworkSources(layout,oldIdentity,newIdentity){
+ if(!layout)return layout;
+ validateSurfaceLayout(layout);
+ if(!oldIdentity||!newIdentity||oldIdentity.revision!==newIdentity.revision)return layout;
+ return validateSurfaceLayout({...layout,placements:layout.placements.map(p=>p.sourceArtwork?.projectId===oldIdentity.projectId&&p.sourceArtwork?.revision===oldIdentity.revision?{...p,sourceArtwork:{...p.sourceArtwork,projectId:newIdentity.projectId}}:p)});
 }
 
 // Inches are a UI unit; the portable V2 schema retains centimetre reference height and model-relative dimensions.

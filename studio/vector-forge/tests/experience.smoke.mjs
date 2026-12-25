@@ -38,7 +38,7 @@ try{
   await open("experience-tools");await page.locator('[data-command="brush-mode"]').click();
   assert.ok(await rail.locator('input[aria-label="Quick opacity"]').isVisible());
   await rail.locator('input[aria-label="Quick opacity"]').fill("62");assert.equal(await page.locator("#brush-opacity").inputValue(),"62");
-  await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
+  await open("experience-brush-library");assert.equal(await page.locator(".experience-instrument-choice[data-instrument]").count(),8);assert.ok(await page.locator("#experience-smooth-ink").isVisible(),"continuous vector ink is a distinct available instrument");await page.locator("#experience-raw-brush-tips > summary").click();assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
   const search=page.getByRole("searchbox",{name:"Search brushes"}),category=page.getByRole("combobox",{name:"Brush category"});
   await page.locator("#asset-pen-tip option").nth(148).waitFor({state:"attached"});
   assert.match(await page.locator("#experience-brush-total").textContent(),/149 available brushes/);
@@ -51,7 +51,7 @@ try{
   await page.locator("#experience-direct-select-mode").click();
   assert.equal(await rail.isVisible(),false);assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
   await open("experience-ink");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","colors do not activate paint");await page.getByRole("textbox",{name:"Ink HEX value"}).fill("#654321");await page.getByRole("textbox",{name:"Ink HEX value"}).press("Tab");assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true");assert.equal(await page.locator("#brush-color").inputValue(),"#654321");await page.keyboard.press("Escape");
-  await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.notEqual(await page.locator("#experience-brush-library").getAttribute("open"),null,"first tap opens library and activates brush");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
+  await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.notEqual(await page.locator("#experience-brush-library").getAttribute("open"),null,"first tap opens library and activates brush");assert.ok(await page.locator(".experience-instrument-choice").first().isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
   await page.keyboard.press("q");await page.locator("#experience-shortcuts[open]").waitFor({state:"visible"});
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");

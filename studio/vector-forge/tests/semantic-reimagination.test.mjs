@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {localGeometryProductionPlan,validateGeometryProductionReport} from "../geometry-production-plan.mjs";
-import {localReimaginationPlan,compileReimaginationScene,validateReimaginationScene,reimaginationReport,buildReimaginationRequest,readReimaginationResponse} from "../semantic-reimagination.mjs";
+import {localReimaginationPlan,localReimaginationMaterial,compileReimaginationScene,validateReimaginationScene,reimaginationReport,buildReimaginationRequest,readReimaginationResponse} from "../semantic-reimagination.mjs";
 import {compileAssemblyStudy} from "../procedural-assembly.mjs";
 import {evaluateFramedJSON,rotate} from "../frames.mjs";
 const source=names=>({layers:names.map(([name,bounds],i)=>({id:"a"+i,name,kind:"vector",bounds,role:"base",owner:"g"+i,ownerName:name,parentOwner:null,locked:false})),proposals:[],metadataConsent:false,includePreview:false,image:null});
@@ -59,4 +59,22 @@ const beetle=source([["Scarab abdomen",[.35,.28,.3,.64]],["Embossed shield",[.32
 test("named beetle evidence creates dimensional shell and separate six articulated limbs without invented ownership",()=>{
  const plan=localGeometryProductionPlan(beetle),scene=localReimaginationPlan(plan,beetle);assert.equal(scene.unresolvedGroups.length,0);const native=evaluateFramedJSON(JSON.stringify(compileReimaginationScene(scene,plan)));assert.equal(scene.parts.filter(x=>/femur/i.test(x.label)).length,6);assert.equal(scene.parts.filter(x=>/tibia/i.test(x.label)).length,6);assert.equal(scene.parts.filter(x=>/wing case/i.test(x.label)).length,2);assert.ok(native.nodes.every(x=>x.asset.report.valid));assert.ok(native.nodes.find(x=>x.id==="abdomen").asset.mesh.positions.some(p=>Math.abs(p[2])>.09));
  for(const leg of scene.parts.filter(x=>/tibia/i.test(x.label))){const femur=scene.parts.find(x=>x.id===leg.parent);assert.ok(femur);assert.deepEqual(leg.position,femur.path.at(-1).map((x,i)=>x+femur.position[i]));}
+});
+
+test("ordered repeated anatomical landmarks produce an independent dimensional body and articulated fins",()=>{
+ const body={name:"Koi body",bounds:[.32,.12,.42,.65],owner:"body",ownerName:"Koi body",parentOwner:null};
+ const rows=Array.from({length:7},(_,j)=>[-1,0,1].map((k)=>({name:"Scale plate "+(j+1)+"."+(k+2),bounds:[.35+.12*Math.sin(j*.66)+k*.04,.20+j*.075,.035,.035],owner:"body",ownerName:"Koi body",parentOwner:null}))).flat();
+ const other=[["left eye",[.32,.13,.03,.04],"body","Koi body"],["right eye",[.44,.13,.03,.04],"body","Koi body"],["Flowing tail fin",[.28,.72,.22,.19],"tail","Flowing tail fin"],["left pectoral fin",[.15,.27,.24,.15],"left-fin","left pectoral fin"],["right pectoral fin",[.52,.30,.23,.17],"right-fin","right pectoral fin"],["Curling water ribbon",[.08,.30,.1,.35],"ribbon","Curling water ribbon"]].map(([name,bounds,owner,ownerName])=>({name,bounds,owner,ownerName,parentOwner:owner==="body"||owner==="ribbon"?null:"body"}));
+ const input={layers:[body,...rows,...other].map((l,i)=>({...l,id:"ax-"+i,kind:"vector",role:"base",locked:false})),proposals:[],metadataConsent:false,includePreview:false,image:null};
+ const copy=structuredClone(input),plan=localGeometryProductionPlan(input),scene=localReimaginationPlan(plan,input);
+ const root=scene.parts.find(x=>x.id==="axial-body");
+ assert.ok(scene.parts.filter(x=>x.id.startsWith("axial-fin-")).every(x=>x.kind==="fin"));
+ assert.ok(root&&root.kind==="sweep"&&root.path.length>=6);assert.ok(root.path.some(p=>Math.abs(p[2])>.04));assert.ok(root.scales.at(-1)<root.scales[3]);assert.ok(scene.parts.some(p=>p.label.includes("pectoral fin")));
+ const recipe=compileReimaginationScene(scene,plan),native=evaluateFramedJSON(JSON.stringify(recipe));assert.ok(native.nodes.every(n=>n.asset.report.valid));assert.deepEqual(input,copy);
+ for(const fin of scene.parts.filter(p=>p.id.startsWith("axial-fin-")))assert.ok(root.path.some(q=>Math.hypot(...q.map((x,i)=>x+root.position[i]-fin.position[i]))<1e-8));
+ const rgba=new Uint8ClampedArray(100*100*4);for(let j=0;j<rgba.length;j+=4){rgba[j]=80;rgba[j+1]=120;rgba[j+2]=190;rgba[j+3]=255;}
+ const field=localReimaginationMaterial(scene,plan,input,{rgba,w:100,h:100}),painted=compileReimaginationScene(scene,plan,{surfaceColors:field}),colored=evaluateFramedJSON(JSON.stringify(painted)).nodes.find(n=>n.id==="axial-body");
+ assert.deepEqual(colored.asset.mesh.vertexColors,field["axial-body"]);assert.ok(new Set(colored.asset.mesh.vertexColors.map(c=>c.join(","))).size>1);
+ const broken=structuredClone(painted);broken.parts.find(p=>p.id==="axial-body").sweep.vertexColors.pop();assert.throws(()=>evaluateFramedJSON(JSON.stringify(broken)),/vertex colors/);
+ assert.equal(scene.unresolvedGroups.length,0);
 });

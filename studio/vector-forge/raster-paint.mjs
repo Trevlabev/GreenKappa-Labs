@@ -46,7 +46,7 @@ export function centerlineFrame(points,t){
 export function createRasterStrokePlanner(settings,vb,w,h,emit){
  if(!Array.isArray(vb)||vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>PRINT_RASTER_EDGE||h>PRINT_RASTER_EDGE||w*h>PRINT_RASTER_PIXELS||typeof emit!=="function")throw Error("Invalid raster stroke registration");
  let count=0;const scale=w/vb[2];
- return dabPlanner(settings,d=>{if(++count>16000)throw Error("Stroke dab budget reached. Lift the pen and continue in a new stroke.");emit({...rasterPoint(d,vb,w,h),diameter:d.diameter*scale,alpha:d.alpha,angle:d.angle,tiltX:d.tiltX,tiltY:d.tiltY});});
+ const convert=d=>({...rasterPoint(d,vb,w,h),diameter:d.diameter*scale,alpha:d.alpha,angle:d.angle,tiltX:d.tiltX,tiltY:d.tiltY}),plan=dabPlanner(settings,d=>{if(++count>16000)throw Error("Stroke dab budget reached. Lift the pen and continue in a new stroke.");emit(convert(d));});return {add:plan.add,finish(){const final=plan.finish();return final?final.map(convert):null;}};
 }
 
 // A single reusable pigment/alpha stamp per stroke, with optional original brush assets.
@@ -107,24 +107,64 @@ export function createSparseRasterStroke(width,height,makeCanvas,{tileSize=256}=
 // Contiguous, layer-local bucket fill. Alpha-aware comparisons avoid invisible
 // RGB in transparent pixels. A bounded queue visits each admitted pixel once.
 // Input is a private ImageData buffer; the caller commits only after validation.
-export function fillRasterPixels(data,width,height,x,y,rgba,tolerance=0,alphaLock=false,selection=null){
+export function fillRasterPixels(data,width,height,x,y,rgba,tolerance=0,alphaLock=false,selection=null,reference=null){
  if(!(data instanceof Uint8ClampedArray)||![width,height,x,y].every(Number.isInteger)||width<1||height<1||width*height>PRINT_RASTER_PIXELS||data.length!==width*height*4||x<0||x>=width||y<0||y>=height||!Array.isArray(rgba)||rgba.length!==4||rgba.some(v=>!Number.isInteger(v)||v<0||v>255)||!Number.isFinite(tolerance)||tolerance<0||tolerance>100)throw Error("Invalid raster fill");
  if(selection!==null&&(!(selection instanceof Uint8Array)||selection.length!==width*height))throw Error("Invalid fill selection");
- const count=width*height,seed=y*width+x,i=seed*4,a=data[i+3],target=[data[i]*a/255,data[i+1]*a/255,data[i+2]*a/255,a],limit=tolerance*2.55;
- if(alphaLock&&a===0)return 0;
+ if(reference!==null&&(!(reference instanceof Uint8ClampedArray)||reference.length!==data.length||reference===data))throw Error("Invalid independent fill reference");
+ const source=reference||data,count=width*height,seed=y*width+x,i=seed*4,a=source[i+3],target=[source[i]*a/255,source[i+1]*a/255,source[i+2]*a/255,a],limit=tolerance*2.55;
+ if(alphaLock&&data[i+3]===0)return 0;
  const seen=new Uint8Array(count),queue=new Uint32Array(count);let head=0,tail=0,changed=0;
- function admit(p){if(seen[p])return;seen[p]=1;if(selection&&selection[p]<128)return;const k=p*4,q=data[k+3];if((alphaLock&&!q)||Math.abs(q-target[3])>limit||[0,1,2].some(c=>Math.abs(data[k+c]*q/255-target[c])>limit))return;queue[tail++]=p;}
+ function admit(p){if(seen[p])return;seen[p]=1;if(selection&&!selection[p])return;const k=p*4,q=source[k+3];if((alphaLock&&!data[k+3])||Math.abs(q-target[3])>limit||[0,1,2].some(c=>Math.abs(source[k+c]*q/255-target[c])>limit))return;queue[tail++]=p;}
  admit(seed);
- while(head<tail){const p=queue[head++],k=p*4,oldAlpha=data[k+3],nextAlpha=alphaLock?oldAlpha:rgba[3];if(data[k]!==rgba[0]||data[k+1]!==rgba[1]||data[k+2]!==rgba[2]||oldAlpha!==nextAlpha){data[k]=rgba[0];data[k+1]=rgba[1];data[k+2]=rgba[2];data[k+3]=nextAlpha;changed++;}
+ while(head<tail){const p=queue[head++],k=p*4,oldAlpha=data[k+3],targetAlpha=alphaLock?oldAlpha:rgba[3],coverage=selection?selection[p]:255;
+  // Match fractional coverage used by brush/mask/smudge and copy/lift.
+  // Interpolate replacement in premultiplied space, preserving old RGB
+  // contribution at partially selected edges (not a binary threshold).
+  const f=coverage/255,alpha=oldAlpha*(1-f)+targetAlpha*f,nextAlpha=Math.round(alpha);
+  const r=coverage===255?rgba[0]:alpha?Math.round((data[k]*oldAlpha*(1-f)+rgba[0]*targetAlpha*f)/alpha):0;
+  const g=coverage===255?rgba[1]:alpha?Math.round((data[k+1]*oldAlpha*(1-f)+rgba[1]*targetAlpha*f)/alpha):0;
+  const b=coverage===255?rgba[2]:alpha?Math.round((data[k+2]*oldAlpha*(1-f)+rgba[2]*targetAlpha*f)/alpha):0;
+  if(data[k]!==r||data[k+1]!==g||data[k+2]!==b||oldAlpha!==nextAlpha){data[k]=r;data[k+1]=g;data[k+2]=b;data[k+3]=nextAlpha;changed++;}
   if(p%width>0)admit(p-1);if(p%width<width-1)admit(p+1);if(p>=width)admit(p-width);if(p<count-width)admit(p+width);
  }
  return changed;
 }
 
+// Bounded native-pixel selection refinement. Two separable 8-bit passes,
+// no RGBA canvas, no radius-dependent full-frame kernel, no pixel mutation.
+// Grow/shrink use a square neighborhood (Chebyshev radius); feather uses a
+// normalized box per axis. Document edges are clamped, never wrapped.
+export const SELECTION_REFINE_MAX_RADIUS=128;
+export function refineRasterSelection(mask,w,h,operation,radius=1){
+ if(![w,h].every(Number.isInteger)||w<1||h<1||w>PRINT_RASTER_EDGE||h>PRINT_RASTER_EDGE||w*h>PRINT_RASTER_PIXELS||!["all","invert","grow","shrink","feather"].includes(operation)||!Number.isInteger(radius)||radius<1||radius>SELECTION_REFINE_MAX_RADIUS||mask!==null&&(!(mask instanceof Uint8Array)||mask.length!==w*h)||mask===null&&operation!=="all")throw Error("Invalid selection refinement");
+ const n=w*h,out=new Uint8Array(n);
+ if(operation==="all"){out.fill(255);return {mask:out,count:n,partial:0,scratchBytes:out.byteLength};}
+ if(operation==="invert"){let count=0,partial=0;for(let i=0;i<n;i++){const a=out[i]=255-mask[i];if(a)count++;if(a&&a<255)partial++;}return {mask:out,count,partial,scratchBytes:out.byteLength};}
+ const temp=new Uint8Array(n),max=operation==="grow",blur=operation==="feather",window=2*radius+1,deque=new Int32Array(Math.max(w,h)+2*radius+1);
+ function pass(src,dst,lines,length,lineStride,step){
+  for(let line=0;line<lines;line++){
+   const start=line*lineStride,at=i=>src[start+Math.max(0,Math.min(length-1,i))*step];
+   if(blur){let sum=0;for(let i=-radius;i<=radius;i++)sum+=at(i);for(let i=0;i<length;i++){dst[start+i*step]=Math.round(sum/window);sum+=at(i+radius+1)-at(i-radius);}continue;}
+   let head=0,tail=0;for(let j=-radius;j<length+radius;j++){
+    while(head<tail&&deque[head]<j-2*radius)head++;
+    const a=at(j);while(head<tail&&(max?at(deque[tail-1])<=a:at(deque[tail-1])>=a))tail--;deque[tail++]=j;
+    if(j>=radius)dst[start+(j-radius)*step]=at(deque[head]);
+   }
+  }
+ }
+ pass(mask,temp,h,w,w,1);pass(temp,out,w,h,1,w);
+ let count=0,partial=0;for(const a of out){if(a)count++;if(a&&a<255)partial++;}
+ return {mask:out,count,partial,scratchBytes:out.byteLength+temp.byteLength+deque.byteLength};
+}
+
 // Mirroring operates in native layer coordinates and uses the same actual
 // pressure, grain, tilt, scatter and eraser stamp as the original dab.
 export function mirroredRasterDabs(d,width,height,mode="off"){
- if(!["off","vertical","horizontal","quad"].includes(mode)||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error("Invalid raster symmetry axes");
+ if(!["off","vertical","horizontal","quad","radial-4","radial-6","radial-8"].includes(mode)||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error("Invalid raster symmetry axes");
+ if(mode.startsWith("radial-")){const n=Number(mode.slice(7)),out=[d],cx=width/2,cy=height/2,dx=d.x-cx,dy=d.y-cy,tx=d.tiltX||0,ty=d.tiltY||0;
+  for(let i=1;i<n;i++){const theta=i*2*Math.PI/n,c=Math.cos(theta),s=Math.sin(theta),x=cx+dx*c-dy*s,y=cy+dx*s+dy*c;if(out.some(p=>Math.abs(p.x-x)<.5&&Math.abs(p.y-y)<.5))continue;out.push({...d,x,y,angle:(d.angle||0)+theta,tiltX:tx*c-ty*s,tiltY:tx*s+ty*c,flipX:false,flipY:false});}
+  return out;
+ }
  const out=[d],vx=mode==="vertical"||mode==="quad",hy=mode==="horizontal"||mode==="quad";
  for(const [fx,fy] of [[true,false],[false,true],[true,true]]){
   if(fx&&!vx||fy&&!hy)continue;
@@ -183,4 +223,79 @@ export function splitRasterSelectionPixels(rgba,selection,{lift=false,maskAlpha=
   changed=true;
  }
  return {copied,remaining,changed};
+}
+
+// Artist-reviewed native-pixel tonal changes. Operate on RGB only; preserve
+// transparency, mask registration and exact unselected pixels. A full-document
+// selection mask can be sampled directly by a sparse tile without allocating a
+// cropped mask for every operation.
+// Shape-preserving cubic interpolation of the five fixed input anchors.
+// The artist can adjust the three interior outputs independently for each
+// channel. Flat segments and non-monotone artistic curves never overshoot.
+export function toneCurveTable(points=[64,128,192]){
+ if(!Array.isArray(points)||points.length!==3||!points.every(v=>Number.isInteger(v)&&v>=0&&v<=255))throw Error("Invalid curve points.");
+ const xs=[0,64,128,192,255],ys=[0,...points,255],ds=xs.slice(1).map((x,i)=>(ys[i+1]-ys[i])/(x-xs[i])),ms=[ds[0],0,0,0,ds[3]];
+ for(let i=1;i<4;i++)if(ds[i-1]*ds[i]>0)ms[i]=2/(1/ds[i-1]+1/ds[i]);
+ const out=new Float64Array(256);
+ for(let x=0,j=0;x<256;x++){while(j<3&&x>xs[j+1])j++;const h=xs[j+1]-xs[j],t=(x-xs[j])/h,t2=t*t,t3=t2*t;out[x]=Math.max(Math.min(ys[j],ys[j+1]),Math.min(Math.max(ys[j],ys[j+1]),(2*t3-3*t2+1)*ys[j]+(t3-2*t2+t)*h*ms[j]+(-2*t3+3*t2)*ys[j+1]+(t3-t2)*h*ms[j+1]));}
+ return out;
+}
+export function adjustRasterTone(rgba,w,h,{brightness=0,contrast=0,saturation=0,black=0,white=255,gamma=1,curves={},gradient=null}={},selection=null,{stride=w,x=0,y=0}={}){
+ if(!(rgba instanceof Uint8ClampedArray)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||rgba.length!==w*h*4||![brightness,contrast,saturation].every(v=>Number.isFinite(v)&&v>=-100&&v<=100))throw Error("Invalid tonal adjustment.");
+ if(!Number.isInteger(black)||!Number.isInteger(white)||black<0||white>255||black>=white||!Number.isFinite(gamma)||gamma<.25||gamma>4)throw Error("Invalid levels: black must be below white; gamma must be .25–4.");
+ if(!curves||typeof curves!=="object"||Array.isArray(curves)||Object.keys(curves).some(k=>!["rgb","r","g","b"].includes(k)))throw Error("Invalid tone curves.");
+ const identity=[64,128,192],tables=Object.fromEntries(["rgb","r","g","b"].map(k=>[k,toneCurveTable(curves[k]??identity)]));
+ if(gradient!==null&&(!gradient||!Array.isArray(gradient.dark)||!Array.isArray(gradient.light)||gradient.dark.length!==3||gradient.light.length!==3||![...gradient.dark,...gradient.light].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Number.isFinite(gradient.mix)||gradient.mix<0||gradient.mix>100))throw Error("Invalid gradient map.");
+ if(selection!==null&&(!(selection instanceof Uint8Array)||![stride,x,y].every(Number.isInteger)||stride<x+w||x<0||y<0||(y+h-1)*stride+x+w>selection.length))throw Error("Invalid tonal selection.");
+ const custom=Object.values(curves).some(v=>v.some((n,i)=>n!==identity[i])),levels=black!==0||white!==255||gamma!==1,mix=(gradient?.mix??0)/100;
+ if(brightness===0&&contrast===0&&saturation===0&&!custom&&!levels&&!mix)return 0;
+ const b=brightness*2.55,c=contrast>=0?1+contrast*.02:1+contrast/100,s=1+saturation/100,clamp=v=>Math.max(0,Math.min(255,v));let changed=0;
+ const lookup=(table,v)=>{const i=Math.floor(v);return table[i]+(table[Math.min(255,i+1)]-table[i])*(v-i);};
+ const adjust=(v,k)=>{if(levels)v=255*Math.pow(clamp((v-black)*255/(white-black))/255,1/gamma);if(custom)v=lookup(tables[k],lookup(tables.rgb,v));return v;};
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const at=(j*w+i)*4,weight=selection===null?1:selection[(y+j)*stride+x+i]/255;if(!rgba[at+3]||!weight)continue;
+  const r=rgba[at],g=rgba[at+1],blue=rgba[at+2],l=.2126*r+.7152*g+.0722*blue;
+  const base=(l*(1-s)-127.5)*c+127.5+b,k=s*c;
+  let nr=adjust(clamp(base+r*k),"r"),ng=adjust(clamp(base+g*k),"g"),nb=adjust(clamp(base+blue*k),"b");
+  if(mix){const t=(.2126*nr+.7152*ng+.0722*nb)/255;nr+=(gradient.dark[0]+(gradient.light[0]-gradient.dark[0])*t-nr)*mix;ng+=(gradient.dark[1]+(gradient.light[1]-gradient.dark[1])*t-ng)*mix;nb+=(gradient.dark[2]+(gradient.light[2]-gradient.dark[2])*t-nb)*mix;}
+  const rr=Math.round(r+(nr-r)*weight),gg=Math.round(g+(ng-g)*weight),bb=Math.round(blue+(nb-blue)*weight);
+  if(rr!==r||gg!==g||bb!==blue){rgba[at]=rr;rgba[at+1]=gg;rgba[at+2]=bb;changed++;}
+ }
+ return changed;
+}
+
+// Gaussian pigment softening / unsharp mask. Source includes a genuine
+// native-pixel halo on every side, supplied from immutable neighboring cells.
+// Blur is normalized by source alpha so transparent pixels cannot darken ink.
+// The original alpha silhouette is intentionally retained (including alpha lock).
+export function filterRasterPigment(rgba,w,h,padded,{radius=4,amount=0}={}){
+ if(!(rgba instanceof Uint8ClampedArray)||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||rgba.length!==w*h*4||!Number.isInteger(radius)||radius<1||radius>12||!Number.isFinite(amount)||amount< -100||amount>100)throw Error("Invalid detail filter.");
+ const pw=w+2*radius,ph=h+2*radius;
+ if(!(padded instanceof Uint8ClampedArray)||padded.length!==pw*ph*4||w*h>RASTER_TILE_EDGE*RASTER_TILE_EDGE)throw Error("Invalid native filter halo.");
+ if(!amount)return 0;
+ const kernel=Float64Array.from({length:radius*2+1},(_,i)=>Math.exp(-.5*((i-radius)/Math.max(.6,radius/2))**2));
+ const sum=kernel.reduce((a,b)=>a+b,0);for(let i=0;i<kernel.length;i++)kernel[i]/=sum;
+ const horizontal=new Float32Array(w*ph*4);
+ for(let y=0;y<ph;y++)for(let x=0;x<w;x++){const dst=(y*w+x)*4;let r=0,g=0,b=0,a=0;for(let k=0;k<kernel.length;k++){const src=(y*pw+x+k)*4,weight=kernel[k]*padded[src+3];r+=padded[src]*weight;g+=padded[src+1]*weight;b+=padded[src+2]*weight;a+=weight;}horizontal[dst]=r;horizontal[dst+1]=g;horizontal[dst+2]=b;horizontal[dst+3]=a;}
+ let changed=0;const factor=amount/100;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dst=(y*w+x)*4;if(!rgba[dst+3])continue;let r=0,g=0,b=0,a=0;for(let k=0;k<kernel.length;k++){const src=((y+k)*w+x)*4,weight=kernel[k];r+=horizontal[src]*weight;g+=horizontal[src+1]*weight;b+=horizontal[src+2]*weight;a+=horizontal[src+3]*weight;}if(a<=0)continue;
+  const nr=Math.round(Math.max(0,Math.min(255,rgba[dst]+(r/a-rgba[dst])*factor))),ng=Math.round(Math.max(0,Math.min(255,rgba[dst+1]+(g/a-rgba[dst+1])*factor))),nb=Math.round(Math.max(0,Math.min(255,rgba[dst+2]+(b/a-rgba[dst+2])*factor)));
+  if(nr!==rgba[dst]||ng!==rgba[dst+1]||nb!==rgba[dst+2]){rgba[dst]=nr;rgba[dst+1]=ng;rgba[dst+2]=nb;changed++;}
+ }
+ return changed;
+}
+// Blend once after the composed adjustment stack, preserving exact excluded
+// pixels and fractional selection coverage independently of tile boundaries.
+export function blendRasterAdjustment(rgba,original,w,h,selection=null,{stride=w,x=0,y=0}={}){
+ if(!(rgba instanceof Uint8ClampedArray)||!(original instanceof Uint8ClampedArray)||rgba.length!==original.length||rgba.length!==w*h*4||selection!==null&&(!(selection instanceof Uint8Array)||stride<x+w||x<0||y<0||(y+h-1)*stride+x+w>selection.length))throw Error("Invalid adjustment coverage.");
+ let changed=0;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const at=(j*w+i)*4,t=selection===null?1:selection[(y+j)*stride+x+i]/255;let different=false;for(let k=0;k<3;k++){const v=Math.round(original[at+k]+(rgba[at+k]-original[at+k])*t);rgba[at+k]=v;different||=v!==original[at+k];}rgba[at+3]=original[at+3];if(different)changed++;}
+ return changed;
+}
+
+// Apply native alpha from a registered source cell to a separate selection.
+// Transparent absent cells are handled by the caller's prior/zero initialization.
+export function combineLayerAlpha(out,rgba,width,height,{stride=width,x=0,y=0,operation="replace"}={}){
+ if(!(out instanceof Uint8Array)||!(rgba instanceof Uint8ClampedArray)||![width,height,stride,x,y].every(Number.isInteger)||width<1||height<1||stride<1||x<0||y<0||x+width>stride||out.length%stride!==0||(y+height)*stride>out.length||rgba.length!==width*height*4||!["replace","add","subtract"].includes(operation))throw Error("Invalid registered layer alpha.");
+ for(let row=0;row<height;row++)for(let col=0;col<width;col++){const i=(y+row)*stride+x+col,a=rgba[(row*width+col)*4+3];out[i]=operation==="add"?Math.max(out[i],a):operation==="subtract"?Math.round(out[i]*(255-a)/255):a;}
+ return out;
 }

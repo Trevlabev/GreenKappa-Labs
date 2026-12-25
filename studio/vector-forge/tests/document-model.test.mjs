@@ -19,3 +19,19 @@ test("explicit local reference, notes, print canvas mode and symmetry survive ex
  const cleared=mergeSettingChanges(merged,DEFAULT_SETTINGS,["reference-project-state"]);assert.equal(cleared.reference,undefined);assert.equal(cleared.notes,pending.notes);
  assert.throws(()=>normalizeSettings({reference:{uri:"https://example.test/p.png"}}),/invalid/);
 });
+
+test("project brush dynamics are bounded, portable and merge explicit fields without replacing the active instrument",()=>{
+ const source=normalizeSettings({brush:{size:70,flow:.35,spacing:.21,pressureCurve:[[0,.1],[.5,.45],[1,1]],hardness:61,tilt:true},assets:{"asset-pen-tip":"my-tip","asset-pen-grain":"my-grain"}});
+ const reopened=readDocument(JSON.parse(JSON.stringify(makeDocument(project,{settings:source})))).settings;
+ assert.deepEqual(reopened.brush,source.brush);assert.equal(reopened.brush.hardness,61);assert.equal(reopened.brush.tilt,true);
+ const resized=mergeSettingChanges(source,normalizeSettings({brush:{size:12}}),["brush-size"]);assert.equal(resized.brush.size,12);assert.equal(resized.brush.flow,.35);assert.deepEqual(resized.brush.pressureCurve,source.brush.pressureCurve);assert.equal(resized.assets["asset-pen-tip"],"my-tip");
+ const preset=mergeSettingChanges(source,normalizeSettings({brush:{size:5,flow:1},assets:{"asset-pen-tip":"fine"}}),["brush-instrument-state"]);assert.equal(preset.brush.size,5);assert.equal(preset.assets["asset-pen-tip"],"fine");assert.equal(preset.assets["asset-pen-grain"],undefined);assert.equal(preset.brush.pressureCurve,null);
+ const invalid=normalizeSettings({brush:{size:999,pressureCurve:[[0,0],[1,9999]],hardness:-2,tilt:"yes"}}).brush;assert.equal(invalid.size,160);assert.equal(invalid.pressureCurve,null);assert.equal(invalid.hardness,85);assert.equal(invalid.tilt,false);
+});
+
+test("paint target is portable as a typed identity; invalid targets are discarded",()=>{
+ const saved=normalizeSettings({paintTarget:{kind:"raster",id:"vf-liner"}});
+ assert.deepEqual(readDocument(makeDocument(project,{settings:saved})).settings.paintTarget,{kind:"raster",id:"vf-liner"});
+ assert.equal(normalizeSettings({paintTarget:{kind:"raster",id:"<script>"}}).paintTarget,undefined);
+ const cleared=mergeSettingChanges(saved,{paintTarget:{kind:"none"}},["paint-target-state"]);assert.deepEqual(cleared.paintTarget,{kind:"none"});
+});

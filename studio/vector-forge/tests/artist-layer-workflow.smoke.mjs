@@ -1,0 +1,32 @@
+import {chromium} from "playwright";import assert from "node:assert/strict";
+const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]}),dir=process.env.INKLITH_EVIDENCE_DIR;
+try{
+ const p=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true}),$=s=>p.locator(s),errors=[];p.on("pageerror",e=>errors.push(e.message));p.on("dialog",d=>d.accept());await p.route("**/api/**",r=>r.fulfill({json:{}}));await p.goto("http://127.0.0.1:8765/?experience=1");await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="vf-drawing-layer-a-b-c" data-vf-label="Botanical linework"><path id="vf-petal" d="M50 12 C20 10 15 35 50 53 C85 35 80 10 50 12Z M50 53 C8 40 8 83 50 90 C92 83 92 40 50 53Z" stroke="#272630" stroke-width="2" fill="none"/></g></svg>';
+ await $("#import-project").setInputFiles({name:"botanical.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-layer-workflow",name:"Botanical study",svg,effects:{}}))});await $("#stage #vf-petal").waitFor({state:"attached"});await $('[data-destination="illustrate"]').click();
+ const openLayers=async()=>{if(!await $("#object-list").isVisible())await $("#experience-layers").click();};
+ await openLayers();const line=$("#stage #vf-drawing-layer-a-b-c"),original=await line.evaluate(e=>e.outerHTML);
+ await $("#raster-storage").evaluate(e=>{e.value="tiles";e.dispatchEvent(new Event("change",{bubbles:true}));});await $("#experience-layer-create").click();await p.getByRole("button",{name:"Raster layer",exact:true}).click();await openLayers();
+ const raster=$("#stage svg>g[data-vf-raster=tile-layer]");await raster.waitFor({state:"attached"});const id=await raster.getAttribute("id");
+ const row=()=>$("#object-list .object-row[data-object-id='"+id+"']");
+ const context=async()=>{await openLayers();if(!await $("#layer-raster-inspector").isVisible()){await row().locator("..").locator(".object-more").click();}await $("#layer-raster-inspector").waitFor({state:"visible"});};
+ await context();await $("#layer-fill-reference").selectOption("vf-drawing-layer-a-b-c");await $("#brush-color").evaluate(e=>{e.value="#c45843";e.dispatchEvent(new Event("change",{bubbles:true}));});
+ if(dir){await $("#layer-fill-reference").scrollIntoViewIfNeeded();await p.screenshot({path:dir+"/reference-fill-control.png"});}
+ await $("#layer-raster-fill").click();const tap=async(x,y)=>{const point=await p.evaluate(([x,y])=>{const s=document.querySelector("#stage svg"),q=s.createSVGPoint();q.x=x;q.y=y;const pos=q.matrixTransform(s.getScreenCTM());return [pos.x,pos.y];},[x,y]);await p.mouse.click(...point);};
+ await tap(50,27);await $("#status").filter({hasText:"reference unchanged"}).waitFor({state:"attached",timeout:30000}).catch(async e=>{console.error(await $("#status").textContent());throw e});assert.equal(await line.evaluate(e=>e.outerHTML),original);
+ const tile=()=>raster.locator("image[data-vf-tile]").evaluateAll(es=>es.map(e=>e.getAttribute("href")));const filled=await tile();assert.ok(filled.length>0);await context();if(dir)await p.screenshot({path:dir+"/botanical-reference-filled.png"});
+ // Duplicate as a separate native layer, then explicitly merge down. The bottom stays registered and undo/redo retains the exact source.
+ await $("#layer-raster-duplicate").click();await $("#stage svg>g[data-vf-raster=tile-layer]").nth(1).waitFor({state:"attached"});await openLayers();
+ if(!await $("#layer-raster-inspector").isVisible())await $("#object-list .object-row[aria-pressed=true]").locator("..").locator(".object-more").click();
+ await $("#layer-raster-merge").click();await $("#stage svg>g[data-vf-raster=tile-layer]").nth(1).waitFor({state:"detached",timeout:10000}).catch(async e=>{console.error(await $("#status").textContent());throw e;});assert.deepEqual(await tile(),filled);
+ await $("#undo").click();assert.equal(await $("#stage svg>g[data-vf-raster=tile-layer]").count(),2);await $("#redo").click();assert.equal(await $("#stage svg>g[data-vf-raster=tile-layer]").count(),1);await context();assert.deepEqual(await tile(),filled);
+ await $("#layer-raster-mask").click();await $("#drawing-layer-state").filter({hasText:"Mask"}).waitFor({state:"attached"});await tap(50,27);await $("#status").filter({hasText:"Mask stroke applied"}).waitFor({state:"attached"});assert.deepEqual(await tile(),filled);assert.ok(await raster.getAttribute("mask"));assert.ok(await $("#stage mask [data-vf-raster=tile-mask] image[data-vf-tile]").count()>0);assert.equal(await line.evaluate(e=>e.outerHTML),original);
+ await openLayers();await $("#object-list [data-drawing-target='vf-drawing-layer-a-b-c']").click();await row().click();assert.equal(await $("#raster-mask-target").inputValue(),"paint");assert.match(await $("#drawing-layer-state").textContent(),/^Raster/);
+ await context();if(dir){await $("#layer-raster-mask").scrollIntoViewIfNeeded();await p.screenshot({path:dir+"/layer-mask-return.png"});}
+ // Mark linework while raster remains active; use actual same-layer grouping.
+ await openLayers();await $("#secondary-layer-mode").click();await $("#object-list [data-drawing-target='vf-drawing-layer-a-b-c']").click();await $("#secondary-layer-group").click();
+ const folder=JSON.parse(await $("#stage svg").getAttribute("data-vf-layer-folders")).folders[0];assert.ok(folder.members.includes(id));assert.ok(folder.members.includes("vf-drawing-layer-a-b-c"));assert.equal(await $("#object-list .layer-folder").count(),1);assert.equal(await line.evaluate(e=>e.outerHTML),original);
+ if(dir)await p.screenshot({path:dir+"/botanical-grouped.png"});
+ await $("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await p.reload();await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});assert.deepEqual(await tile(),filled);assert.equal(JSON.parse(await $("#stage svg").getAttribute("data-vf-layer-folders")).folders[0].id,folder.id);assert.deepEqual(errors,[]);
+ console.log("Artist layer workflow: separate reference fill; native duplicate, merge and undo/redo; original vector unchanged; mask hide without pigment changes; switch to vector/raster and pigment target reset; mark-to-folder, persist and reopen.");
+}finally{await browser.close();}

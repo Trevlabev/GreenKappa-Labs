@@ -5,11 +5,11 @@ try{
  const p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true}),$=s=>p.locator(s),errors=[],provider=[];
  p.on("pageerror",e=>errors.push(e.message));p.on("dialog",d=>d.accept());await p.route("**/api/**",r=>{if(r.request().url().includes("/api/ai/"))provider.push(r.request().url());return r.fulfill({json:{}})});
  await p.goto("http://127.0.0.1:8765/?experience=1");await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
- const grab=async s=>{const dl=p.waitForEvent("download",{timeout:90000});await $(s).click();return readFile(await(await dl).path());};
+ const grab=async s=>{const dl=p.waitForEvent("download",{timeout:90000});if(["#geometry-large-download","#geometry-large-editable"].includes(s)&&!await $(".geometry-export-options").evaluate(e=>e.open))await $(".geometry-export-options > summary").click();await $(s).click();return readFile(await(await dl).path());};
  for(const subject of ["fernwork","scarab"]){
   await $('[data-destination="illustrate"]').click();await $("#experience-edit > summary").click();await p.getByRole("button",{name:"Create editable artwork",exact:true}).click();await $("#creative-subject").selectOption(subject);await $("#creative-palette").selectOption("nocturne");await $("#creative-variation").fill("0.8");await $("#creative-finish").selectOption("directional");await $("#creative-preview").click();await $("#review-board").waitFor({state:"visible"});await $("#review-apply").click();await $("#review-board").waitFor({state:"hidden"});
   const source=await $("#stage svg").evaluate(e=>e.outerHTML);if(process.env.INKLITH_EVIDENCE_DIR)await p.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/"+subject+"-source.png"});
-  await $('[data-destination="illustrate"]').click();await $("#experience-reimagine-subject-3d").click();
+  await $('[data-destination="illustrate"]').click();await $("#experience-destination-geometry").click();await $("#geometry-reimagine-convert").click();
   try{await $("#geometry-large-preview").waitFor({state:"visible",timeout:30000})}catch(e){console.log("failure",subject,await $("#geometry-plan-feedback").textContent().catch(()=>""),await p.locator("body").innerText());throw e}
   const reference=await $("#geometry-large-source-canvas").evaluate(c=>({w:c.width,h:c.height,pixels:c.getContext("2d").getImageData(0,0,c.width,c.height).data.filter((x,i)=>i%4===3&&x>0).length}));assert.ok(reference.w>1&&reference.h>1&&reference.pixels>500);assert.ok(await $("#geometry-large-source-compare").isVisible());
   const status=await $("#geometry-large-quick-status").textContent();console.log(subject,status);

@@ -60,3 +60,62 @@ test("matching visible pigment selects disconnected tiled pixels without allocat
  selectMatchingRasterColor(left,2,2,red,0,mask,{stride:4,x:0,operation:"subtract"});assert.equal(mask[0],0);assert.equal(mask[5],0);assert.equal(mask[2],255);
  assert.throws(()=>selectMatchingRasterColor(left,2,2,clear,10,mask),/Invalid visible pigment/);
 });
+
+test("native tonal adjustment preserves alpha, unselected and transparent samples; fractional selections work in tile coordinates",async()=>{
+ const {adjustRasterTone}=await import("../raster-paint.mjs");
+ const src=new Uint8ClampedArray([200,50,20,255,200,50,20,128,200,50,20,0,200,50,20,255]),same=src.slice();
+ assert.equal(adjustRasterTone(src,2,2,{}),0);assert.deepEqual(src,same);
+ const sel=new Uint8Array(16);sel[5]=255;sel[6]=128;sel[9]=255;sel[10]=0;
+ assert.equal(adjustRasterTone(src,2,2,{saturation:-100},sel,{stride:4,x:1,y:1}),2);
+ assert.equal(src[0],src[1]);assert.equal(src[1],src[2]);assert.equal(src[3],255);
+ assert.ok(src[4]>src[5]&&src[4]<same[4]);assert.equal(src[7],128);assert.deepEqual(src.slice(8),same.slice(8));
+ assert.throws(()=>adjustRasterTone(src,2,2,{contrast:101}),/Invalid/);assert.throws(()=>adjustRasterTone(src,2,2,{contrast:10},new Uint8Array(1)),/Invalid/);
+});
+
+test("levels use native input endpoints and midtone gamma with exact neutral identity",async()=>{
+ const {adjustRasterTone}=await import("../raster-paint.mjs");
+ const a=new Uint8ClampedArray([32,128,224,255,64,128,192,127]),base=a.slice();
+ assert.equal(adjustRasterTone(a,2,1,{curves:{rgb:[64,128,192]},gradient:{dark:[0,0,0],light:[255,255,255],mix:0}}),0);assert.deepEqual(a,base);
+ adjustRasterTone(a,2,1,{black:32,white:224,gamma:2});assert.deepEqual([...a.slice(0,4)],[0,180,255,255]);assert.equal(a[7],127);
+ assert.throws(()=>adjustRasterTone(a,2,1,{black:200,white:100}),/Invalid levels/);
+});
+test("channel curves have bounded smooth interpolation, exact anchors, preserve alpha and selection",async()=>{
+ const {adjustRasterTone,toneCurveTable}=await import("../raster-paint.mjs");
+ const points=[30,160,230],lut=toneCurveTable(points);assert.deepEqual([lut[0],lut[64],lut[128],lut[192],lut[255]],[0,...points,255]);
+ for(let i=1;i<256;i++)assert.ok(lut[i]>=lut[i-1]);
+ const reversed=toneCurveTable([180,60,200]);for(let i=65;i<128;i++)assert.ok(reversed[i]>=60&&reversed[i]<=180);
+ const a=new Uint8ClampedArray([64,128,192,180,64,128,192,255,64,128,192,0]);const mask=new Uint8Array([255,128,255]);
+ assert.equal(adjustRasterTone(a,3,1,{curves:{r:points,b:[64,128,224]}},mask),2);
+ assert.deepEqual([...a],[30,128,224,180,47,128,208,255,64,128,192,0]);
+ assert.throws(()=>adjustRasterTone(a,3,1,{curves:{rgb:[-1,50,240]}}),/Invalid curve/);
+});
+test("gradient map uses post-curve luminance, controlled mix, preserves original alpha and unselected bytes",async()=>{
+ const {adjustRasterTone}=await import("../raster-paint.mjs");
+ const a=new Uint8ClampedArray([0,0,0,120,255,255,255,255,128,128,128,255,32,64,128,255]),selection=new Uint8Array([255,255,128,0]);
+ adjustRasterTone(a,4,1,{gradient:{dark:[10,20,30],light:[210,220,230],mix:100}},selection);
+ assert.deepEqual([...a],[10,20,30,120,210,220,230,255,119,124,129,255,32,64,128,255]);
+ assert.throws(()=>adjustRasterTone(a,4,1,{gradient:{dark:[0,0,0],light:[255,255,300],mix:100}}),/Invalid gradient/);
+});
+
+test("native Gaussian detail reads genuine neighboring halo without tile seams and avoids transparent-edge darkening",async()=>{
+ const {filterRasterPigment,blendRasterAdjustment}=await import("../raster-paint.mjs"),w=24,h=8,radius=4;
+ const original=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4;original.set(x<12?[40,90,150,180]:[220,170,70,255],k);}
+ original[3]=0;
+ const filter=(x0,ww,amount)=>{const core=new Uint8ClampedArray(ww*h*4),halo=new Uint8ClampedArray((ww+2*radius)*(h+2*radius)*4),pw=ww+2*radius;
+ for(let y=-radius;y<h+radius;y++)for(let x=-radius;x<ww+radius;x++){const sx=x+x0;if(sx<0||sx>=w||y<0||y>=h)continue;const src=(y*w+sx)*4;halo.set(original.subarray(src,src+4),((y+radius)*pw+x+radius)*4);if(x>=0&&x<ww)core.set(original.subarray(src,src+4),(y*ww+x)*4);}
+ filterRasterPigment(core,ww,h,halo,{radius,amount});return core;};
+ const full=filter(0,w,100),left=filter(0,12,100),right=filter(12,12,100);
+ for(let y=0;y<h;y++){assert.deepEqual(left.slice(y*48,(y+1)*48),full.slice(y*w*4,y*w*4+48));assert.deepEqual(right.slice(y*48,(y+1)*48),full.slice(y*w*4+48,(y+1)*w*4));}
+ assert.deepEqual([...full.slice(4,8)],[40,90,150,180]);assert.ok(full[(4*w+11)*4]>40&&full[(4*w+12)*4]<220);
+ const sharp=filter(0,w,-100);assert.ok(sharp[(4*w+11)*4]<40&&sharp[(4*w+12)*4]>220);
+ const mask=new Uint8Array(w*h);mask[4*w+11]=128;const candidate=full.slice();assert.equal(blendRasterAdjustment(candidate,original,w,h,mask),1);assert.equal(candidate[(4*w+11)*4],Math.round((full[(4*w+11)*4]-40)*128/255+40));
+ assert.deepEqual(candidate.slice((4*w+12)*4,(4*w+12)*4+4),original.slice((4*w+12)*4,(4*w+12)*4+4));for(let i=3;i<full.length;i+=4)assert.equal(full[i],original[i]);
+});
+
+test("radial symmetry rotates native center, nib and tilt without repeated center dabs",async()=>{
+ const {mirroredRasterDabs}=await import("../raster-paint.mjs"),d={x:70,y:40,diameter:10,angle:0,tiltX:18,tiltY:0,alpha:.75};
+ const a=mirroredRasterDabs(d,100,80,"radial-4"),round=v=>Math.round(v*1e6)/1e6;
+ assert.deepEqual(a.map(q=>[round(q.x),round(q.y)]),[[70,40],[50,60],[30,40],[50,20]]);assert.equal(a[1].angle,Math.PI/2);assert.deepEqual([round(a[1].tiltX),round(a[1].tiltY)],[0,18]);assert.equal(a[3].alpha,.75);
+ assert.equal(mirroredRasterDabs({...d,x:50},100,80,"radial-8").length,1);assert.equal(mirroredRasterDabs(d,100,80,"radial-6").length,6);
+});

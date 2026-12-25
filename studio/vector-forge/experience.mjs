@@ -1,4 +1,5 @@
 import {composeFlash} from "./creative-composer.mjs";
+import {TATTOO_BRUSH_PRESETS} from "./brush.mjs";
 // Canvas-first experience candidate. All edits use the existing Lite command handlers.
 export const DESTINATIONS=Object.freeze([
  {id:"gallery",label:"Gallery",panel:"project"},
@@ -243,15 +244,14 @@ export function installExperience(doc=document){
  }
  function revealInkLibrary(){revealStudioFeature("color","pigment-inventory");}
  function reveal3DTools(){revealStudioFeature("geometry","geometry-feature-guide");}
- function convertDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-quick-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
- function planDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-plan-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
- function reimagineDesign3D(){route("geometry",true,true);requestAnimationFrame(()=>{const target=$("geometry-reimagine-convert");if(!target)return;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});target.click();});}
+
+
+
 
  const studioDestinations=make("nav","experience-studio-destinations");studioDestinations.id="experience-studio-destinations";studioDestinations.setAttribute("aria-label","Creative studio destinations");
  const destinationButtons=[
   ["ink","Ink & color","Ink inventory, artwork matching and digital palettes",revealInkLibrary],
-  ["design-3d","Quick 3D","Direct local geometry conversion without the semantic production plan",convertDesign3D],
-  ["geometry","3D tools","Construct image volumes, editable geometry and 3D motion",reveal3DTools],
+  ["geometry","3D Studio","Open dimensional creation, editing and saved studies",reveal3DTools],
   ["motion","Motion Studio","Open registered artwork and saved 3D studies in Motion Studio",()=>{closeMenus();invoke("open-motion-assist");}],
   ["body","Body Studio","Place artwork on anatomy or a photo",()=>route("body3d",true)]
  ].map(([id,label,description,run])=>{const b=button(label,run,"experience-studio-destination");b.id="experience-destination-"+id;b.title=description;b.setAttribute("aria-label",label);b.dataset.studioDestination=id;const hint=make("small","experience-destination-hint",({ink:"Match and plan pigments","design-3d":"Create editable preview",geometry:"Images, shapes and volumes",motion:"Animate layers and 3D",body:"Place and preview tattoos"})[id]);hint.setAttribute("aria-hidden","true");b.append(hint);studioDestinations.append(b);return {id,b};});
@@ -267,9 +267,12 @@ export function installExperience(doc=document){
  const animateDirect=button("Animate this artwork",()=>{closeMenus();invoke("open-motion-assist");},"experience-choice");animateDirect.id="experience-animate-artwork";animateDirect.dataset.command="open-motion-assist";actionGroup(tools.content,"Motion Studio",[animateDirect]);
  const layers=button("Layers",()=>{closeMenus();if(layersVisible())inspector(false);else if(body.dataset.activePanel==="layers")inspector(true);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
  const edit=menu("experience-edit","Adjust");
+ const rasterAdjust=button("Tone & color",()=>{if(invoke("layer-raster-tone"))closeMenus(true);},"experience-choice");
+ actionGroup(edit.content,"Active paint layer",[rasterAdjust]);const rasterAdjustGroup=rasterAdjust.closest(".studio-action-group");rasterAdjustGroup.hidden=true;
+
  const createShortcut=button("Create editable artwork",()=>{route("geometry");const target=$("creative-preview");if(target){target.closest("details").open=true;target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});}},"experience-choice");
  createShortcut.id="experience-create-shortcut";
- actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",revealInkLibrary,"experience-choice"),button("Plan & produce subject 3D",planDesign3D,"experience-choice"),button("Make entire design 3D",convertDesign3D,"experience-choice"),button("3D construction",reveal3DTools,"experience-choice")]);
+ actionGroup(edit.content,"Create & explore",[createShortcut,button("Color & ink library",revealInkLibrary,"experience-choice"),button("3D Studio",reveal3DTools,"experience-choice")]);
  for(const g of PANEL_GROUPS)actionGroup(edit.content,g.label,g.items.map(([label,panel])=>{const b=button(label,()=>route(panel,panel!=="assets",["ai","export","print","preflight"].includes(panel)),"experience-choice");b.dataset.panelTarget=panel;return b;}));
  const view=menu("experience-view","Actions");
  const actionTabs=make("div","experience-action-tabs"),actionGroups=new Map(),actionButtons=new Map();actionTabs.setAttribute("role","group");actionTabs.setAttribute("aria-label","Actions category");view.content.append(actionTabs);
@@ -369,12 +372,38 @@ export function installExperience(doc=document){
  const previewObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.dispatchEvent(new Event("inklith-brush-card-preview",{bubbles:true}));previewObserver.unobserve(e.target);}}):null;
  const coreBrushState=make("p","hint","Loading original Core brush tips…");coreBrushState.id="experience-brush-core-state";coreBrushState.setAttribute("role","status");
  const libraryCount=make("strong","", "Brush library");libraryCount.id="experience-brush-total";
- const instrumentHost=make("div","experience-brush-instruments");library.content.append(libraryCount,instrumentHost,coreBrushState,brushSearch,brushCategory,brushPager,brushCards,make("p","hint","Standardized native brush samples. Core tips are experimental; MyPaint settings references are not runnable brushes."),make("h3","","Current brush"),brushHost,button("Create my own brush tip",()=>{route("brush");const d=$("private-tip-author");if(d){d.open=true;requestAnimationFrame(()=>d.scrollIntoView({block:"start"}));}}),button("Full brush settings",()=>route("brush")));
+ const instrumentHost=make("div","experience-brush-instruments"),instrumentGrid=make("div","experience-instrument-grid"),activeInstrument=make("strong","experience-current-instrument","Round ink"),instrumentDetail=make("small","experience-instrument-detail"),instrumentPreview=make("div","experience-instrument-preview"),curatedButtons=[];
+ const instrumentHeader=make("header","experience-brush-header");const eyebrow=make("span","experience-brush-eyebrow","INKLITH / INSTRUMENTS");instrumentHeader.append(eyebrow,activeInstrument,instrumentDetail);
+ const editDynamics=make("details","experience-brush-disclosure");editDynamics.id="experience-brush-dynamics";editDynamics.append(make("summary","","Customize current brush"),brushHost);
+ const rawTips=make("details","experience-brush-disclosure");rawTips.id="experience-raw-brush-tips";rawTips.append(make("summary","","Browse all brush tips"),libraryCount,coreBrushState,brushSearch,brushCategory,brushPager,brushCards,make("p","hint","Tip samples use standardized dynamics. Experimental Core masks are available; MyPaint settings are reference-only."));
+ const savedHost=make("div","experience-saved-brushes");
+ const nativePresetHost=make("div","experience-native-preset");nativePresetHost.hidden=true;
+ const smoothChoice=button("Smooth vector ink",()=>{$("brush-smooth-select").click();syncInstrumentCards();},"experience-instrument-choice");smoothChoice.id="experience-smooth-ink";smoothChoice.setAttribute("aria-pressed","false");smoothChoice.title="Continuous editable Bézier geometry for round outline work";const shapeChoice=make("label","experience-shape-assist");const shapeProxy=make("input");shapeProxy.type="checkbox";shapeProxy.setAttribute("aria-label","Hold to snap line or ellipse");shapeChoice.append(shapeProxy,make("span","","Hold to snap line or ellipse"));shapeProxy.addEventListener("change",()=>{const source=$("brush-shape-assist");source.checked=shapeProxy.checked;source.dispatchEvent(new Event("change",{bubbles:true}));});instrumentHost.append(smoothChoice,shapeChoice,instrumentGrid,nativePresetHost);
+ const drawNow=button("Done",()=>{library.d.open=false;library.s.focus({preventScroll:true});},"experience-brush-return");drawNow.setAttribute("aria-label","Return to canvas");instrumentHeader.append(drawNow);
+ library.content.append(instrumentHeader,instrumentPreview,instrumentHost,savedHost,editDynamics,rawTips,button("Create my own brush tip",()=>{route("brush",true,true);$("private-tip-author").open=true;$("private-tip-author").scrollIntoView({block:"nearest"});}));
+ for(const preset of TATTOO_BRUSH_PRESETS){
+  const b=button("",()=>{const source=$("brush-instrument");source.value=preset.id;source.dispatchEvent(new Event("change",{bubbles:true}));syncInstrumentCards();},"experience-instrument-choice");b.dataset.instrument=preset.id;b.setAttribute("aria-label",preset.name+" — "+preset.description);b.setAttribute("aria-pressed","false");
+  const title=make("strong","",preset.name),sample=make("canvas","experience-instrument-stroke");sample.width=192;sample.height=48;sample.dataset.instrumentId=preset.id;sample.setAttribute("aria-hidden","true");b.append(title,sample);b.title=preset.description;instrumentGrid.append(b);curatedButtons.push({b,sample,preset});
+ }
+ function syncInstrumentCards(){
+  const tip=$("asset-pen-tip"),instrument=$("brush-instrument"),name=tip.selectedOptions[0]?.textContent||"Round ink",p=TATTOO_BRUSH_PRESETS.find(x=>x.id===instrument.value);
+  const smooth=$("brush-smooth-ink")?.checked;activeInstrument.textContent=smooth?"Smooth vector ink":p?.name||name;smoothChoice.setAttribute("aria-pressed",String(!!smooth));shapeChoice.hidden=!smooth;shapeProxy.checked=$("brush-shape-assist").checked;
+  const target=$("experience-layer-target-label")?.textContent?.trim()||"";
+  instrumentDetail.textContent=(smooth?"Continuous editable round geometry on vector layers; round pigment on paint layers":p?.description||"Custom brush settings")+(target?" · "+target:"");
+  for(const {b,preset} of curatedButtons){b.disabled=![...tip.options].some(o=>!o.disabled&&o.textContent===preset.tip);b.setAttribute("aria-pressed",String(instrument.value===preset.id));}
+ }
+ let instrumentPreviewKey="";
+ function renderInstrumentCards(){syncInstrumentCards();const source=$("asset-pen-tip"),key=[...source.options].map(o=>o.value+":"+o.textContent).join("|");if(key===instrumentPreviewKey)return;instrumentPreviewKey=key;
+  for(const {b,sample} of curatedButtons)if(!b.disabled){sample.dispatchEvent(new Event("inklith-brush-card-preview",{bubbles:true}));}
+ }
+ doc.addEventListener("inklith-brush-state",syncInstrumentCards);
+ rawTips.addEventListener("toggle",()=>{if(rawTips.open)renderBrushCards();else{previewObserver?.disconnect();brushCards.replaceChildren();}});
+
  function renderBrushCards(){
 
   const source=$("asset-pen-tip");if(!source)return;
   const records=[...source.options].filter(o=>!o.disabled&&!o.textContent.startsWith("Unavailable asset")).map(o=>({id:o.value,name:o.textContent,category:brushLibraryCategory(o.textContent)}));
-  libraryCount.textContent=records.length+" available brushes";const badge=library.s.querySelector(".experience-tool-text");if(badge)badge.textContent="Brushes";library.s.title=records.length+" available brush tips";if(!library.d.open||!body.classList.contains("experience"))return;const coreCount=records.filter(r=>r.id.startsWith("core-")).length;coreBrushState.textContent=coreCount===100?"100 original Core tips · experimental alpha-mask presets.":$("brush-core-state")?.textContent||"Loading original Core brush tips…";const categories=["All tips","Favorites","Studio tips","Core tips (experimental)",...new Set(records.map(r=>r.category))],prior=brushCategory.value;
+  libraryCount.textContent=records.length+" available brushes";const badge=library.s.querySelector(".experience-tool-text");if(badge)badge.textContent="Brushes";library.s.title=records.length+" available brush tips";if(!library.d.open||!body.classList.contains("experience"))return;renderInstrumentCards();if(!rawTips.open)return;const coreCount=records.filter(r=>r.id.startsWith("core-")).length;coreBrushState.textContent=coreCount===100?"100 original Core tips · experimental alpha-mask presets.":$("brush-core-state")?.textContent||"Loading original Core brush tips…";const categories=["All tips","Favorites","Studio tips","Core tips (experimental)",...new Set(records.map(r=>r.category))],prior=brushCategory.value;
   const key=categories.join("|");if(key!==brushKey){brushKey=key;brushCategory.replaceChildren(...categories.map(c=>new Option(c,c)));brushCategory.value=categories.includes(prior)?prior:"All tips";}
   const query=brushSearch.value.trim().toLowerCase(),category=brushCategory.value;
   const matches=records.filter(r=>(category==="All tips"||category==="Favorites"&&favoriteTips.has(r.id)||category==="Studio tips"&&!r.id.startsWith("core-")||category==="Core tips (experimental)"&&r.id.startsWith("core-")||category===r.category)&&(!query||(r.name+" "+r.category).toLowerCase().includes(query)));
@@ -392,17 +421,57 @@ export function installExperience(doc=document){
  }
  function syncBrushSelection(){const id=$("asset-pen-tip")?.value;for(const b of brushCards.querySelectorAll(".experience-brush-pick"))b.setAttribute("aria-pressed",String(b.dataset.tipId===id));}
  for(const el of [brushSearch,brushCategory])el.addEventListener(el===brushSearch?"input":"change",()=>{renderBrushCards();});
- $("asset-pen-tip")?.addEventListener("change",syncBrushSelection);
+ $("asset-pen-tip")?.addEventListener("change",()=>{syncBrushSelection();syncInstrumentCards();});
  const brushAssetObserver=new MutationObserver(()=>{renderBrushCards();});brushAssetObserver.observe($("asset-pen-tip"),{childList:true,subtree:true});
 
- const brushNodes=[$("brush-instrument-label"),$("personal-brush-presets"),$("asset-pen-tip")?.closest("label"),$("asset-pen-grain")?.closest("label"),$("brush-sample")?.closest(".brush-sample-wrap"),$("brush-tip-info")].filter(Boolean).map(node=>({node,marker:doc.createComment("brush library origin")}));
+ const brushNodes=[$("brush-instrument-label"),$("personal-brush-presets"),$("asset-pen-tip")?.closest("label"),$("asset-pen-grain")?.closest("label"),$("brush-sample")?.closest(".brush-sample-wrap"),$("brush-tip-info"),...["brush-smooth-ink","brush-shape-assist","raster-symmetry","brush-size","brush-opacity","brush-flow","brush-spacing","brush-rotation","brush-angle","brush-scatter","brush-spin-jitter","brush-grain-strength","brush-stabilization","brush-taper-start","brush-taper-end","brush-taper-min","brush-speed-size","brush-speed-flow","brush-pressure-size","brush-pressure-flow","raster-hardness","raster-tilt-shape"].map(id=>$(id)?.closest("label")),$("brush-reset-tip"),$("core-pressure-active"),$("core-pressure-clear")].filter(Boolean).map(node=>({node,marker:doc.createComment("brush library origin")}));
  for(const item of brushNodes)item.node.before(item.marker);
- function syncBrushLibrary(){for(const {node,marker} of brushNodes){if(library.d.open&&body.classList.contains("experience"))(["brush-instrument-label","personal-brush-presets"].includes(node.id)?instrumentHost:brushHost).append(node);else if(marker.nextSibling!==node)marker.after(node);}}
- library.d.addEventListener("toggle",()=>{syncBrushLibrary();if(library.d.open)renderBrushCards();else {previewObserver?.disconnect();brushCards.replaceChildren();}});
+ function syncBrushLibrary(){for(const {node,marker} of brushNodes){if(library.d.open&&body.classList.contains("experience")){
+   const host=node.id==="brush-instrument-label"?nativePresetHost:node.id==="personal-brush-presets"?savedHost:node.querySelector?.("#brush-sample")||node.id==="brush-tip-info"?instrumentPreview:node.querySelector?.("#asset-pen-tip")?rawTips:brushHost;host.append(node);
+  }else if(marker.nextSibling!==node)marker.after(node);}}
+ library.d.addEventListener("toggle",()=>{syncBrushLibrary();if(library.d.open){renderBrushCards();syncInstrumentCards();}else{rawTips.open=false;editDynamics.open=false;previewObserver?.disconnect();brushCards.replaceChildren();}});
+
  // Direct illustration tools are a presentation layer over the existing engine commands.
  const artTools=make("div","experience-art-tools");artTools.id="experience-art-tools";artTools.hidden=true;artTools.setAttribute("role","group");artTools.setAttribute("aria-label","Illustrate quick tools");
  const toolIcon=(target,id,label)=>{const svg=$(id)?.querySelector("svg")?.cloneNode(true);if(svg){svg.setAttribute("aria-hidden","true");target.prepend(svg);}target.title=label;target.setAttribute("aria-label",label);};
  const directTools=[["Select","select-mode"],["Transform","move-mode"],["Draw","draw-mode"]].map(([name,id])=>{const b=button("",()=>tool(id),"experience-art-command");toolIcon(b,id,name);b.append(make("span","ik-tool-label",name));b.id="experience-direct-"+id;b.dataset.directCommand=id;artTools.append(b);return {b,id};});
+ const pixelMenu=menu("experience-pixel-menu","Select pixels",artTools);pixelMenu.d.hidden=true;artTools.prepend(pixelMenu.d);
+ pixelMenu.s.replaceChildren(make("span","experience-tool-text","Select"));toolIcon(pixelMenu.s,"select-mode","Select pixels");
+ const pixelTitle=make("strong","experience-pixel-title","Pixel selection"),pixelTarget=make("p","hint"),pixelGroup=make("div","experience-pixel-shapes"),pixelActions=make("div","experience-pixel-actions"),pixelRefine=make("details","experience-brush-disclosure");pixelRefine.append(make("summary","","Refine selection"));
+ const pixelCommands=[];
+ function pixelCommand(label,id,host,close=false){const b=button(label,()=>{if(invoke(id)&&close)closeMenus(true);},"experience-choice");b.dataset.pixelCommand=id;pixelCommands.push({b,id});host.append(b);return b;}
+ function pixelProxy(label,sourceId,host){const source=$(sourceId),l=make("label","experience-pixel-field",label),input=source.tagName==="SELECT"?make("select"):make("input");input.id="experience-"+sourceId;input.setAttribute("aria-label",label);
+  if(source.tagName==="SELECT")input.append(...Array.from(source.options).map(o=>new Option(o.textContent,o.value)));else{input.type=source.type;input.min=source.min;input.max=source.max;input.step=source.step||"1";}
+  input.addEventListener("input",()=>{source.value=input.value;source.dispatchEvent(new Event("input",{bubbles:true}));});
+  input.addEventListener("change",()=>{source.value=input.value;source.dispatchEvent(new Event("input",{bubbles:true}));source.dispatchEvent(new Event("change",{bubbles:true}));});
+  l.append(input);host.append(l);return {input,source};
+ }
+ const pixelProxies=[];
+ pixelMenu.content.append(pixelTitle,pixelTarget);
+ pixelProxies.push(pixelProxy("Combine with selection","layer-raster-selection-operation",pixelMenu.content));
+ for(const [name,value] of [["Freehand","freehand"],["Rectangle","rectangle"],["Ellipse","ellipse"],["Matching ink","color"]]){
+  const b=button(name,()=>{const source=$("layer-raster-selection-shape");if($("raster-select-pixels").getAttribute("aria-pressed")==="true")invoke("layer-raster-select");source.value=value;source.dispatchEvent(new Event("input",{bubbles:true}));if(invoke("layer-raster-select"))closeMenus(true);},"experience-choice");b.dataset.pixelShape=value;pixelGroup.append(b);
+ }
+ pixelMenu.content.append(pixelGroup);
+ const alphaActions=make("div","experience-pixel-actions");pixelCommand("Select pigment alpha","layer-raster-select-alpha",alphaActions,true);pixelCommand("Select reference alpha","layer-raster-select-reference-alpha",alphaActions,true);pixelMenu.content.append(alphaActions);
+ pixelProxies.push(pixelProxy("Matching ink tolerance","raster-selection-tolerance",pixelMenu.content));
+ pixelMenu.content.append(make("h3","","Work on selected pixels"),pixelActions);
+ for(const [name,id,close] of [["Fill region","layer-raster-fill",true],["Tone & color","layer-raster-tone",true],["Copy to new layer","layer-raster-copy-selection",false],["Lift to new layer","layer-raster-lift-selection",false],["Clear selection","layer-raster-clear-selection",false]])pixelCommand(name,id,pixelActions,close);
+ pixelProxies.push(pixelProxy("Edge radius (native px)","layer-raster-selection-radius",pixelRefine));
+ const refineGrid=make("div","experience-pixel-actions");
+ for(const [name,suffix] of [["Select all","all"],["Invert","invert"],["Grow","grow"],["Shrink","shrink"],["Feather","feather"],["Undo refinement","undo"]])pixelCommand(name,"layer-raster-selection-"+suffix,refineGrid);
+ pixelRefine.append(refineGrid);pixelMenu.content.append(pixelRefine,button("Select editable elements instead",()=>{closeMenus();tool("select-mode");},"experience-choice"));
+ function syncPixelMenu(){
+  const selected=rasterFocused(),state=$("drawing-layer-state");rasterAdjustGroup.hidden=!selected;rasterAdjust.disabled=$("layer-raster-tone").disabled;
+  pixelMenu.d.hidden=!selected||!body.classList.contains("experience");if(pixelMenu.d.hidden)pixelMenu.d.open=false;
+  pixelMenu.s.classList.toggle("experience-active-tool",$("raster-select-pixels").getAttribute("aria-pressed")==="true");
+  pixelTarget.textContent=(state?.dataset.targetName||"Paint layer")+" · "+(state?.dataset.targetBlocked==="true"?"Unlock or show to edit":$("layer-raster-copy-selection").disabled?"No active editable pixel selection":"Pixel selection active");
+  for(const {b,id} of pixelCommands)b.disabled=$(id).disabled;
+  for(const b of pixelGroup.children){b.disabled=$("layer-raster-select").disabled;b.setAttribute("aria-pressed",String($("raster-select-pixels").getAttribute("aria-pressed")==="true"&&$("layer-raster-selection-shape").value===b.dataset.pixelShape));}
+  for(const {input,source} of pixelProxies){if(doc.activeElement!==input)input.value=source.value;input.disabled=source.disabled;}
+ }
+ const pixelObserver=new MutationObserver(syncPixelMenu);for(const {id} of pixelCommands)pixelObserver.observe($(id),{attributes:true,attributeFilter:["disabled","aria-pressed"]});pixelObserver.observe($("raster-select-pixels"),{attributes:true,attributeFilter:["aria-pressed"]});
+ pixelMenu.d.addEventListener("toggle",()=>{if(pixelMenu.d.open)syncPixelMenu();else pixelRefine.open=false;});
  const paintTargetLabel=make("small","","");paintTargetLabel.id="experience-layer-target-label";paintTargetLabel.hidden=true;
  doc.addEventListener("inklith-paint-return-to-canvas",()=>{if(body.classList.contains("experience")){closeMenus();if(!layerPinned)inspector(false);}});
  const paintMode=()=>rasterFocused()||["raster-paint-mode","raster-erase-mode","raster-smudge-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
@@ -419,7 +488,7 @@ export function installExperience(doc=document){
   if(integrated&&layers.parentElement!==artTools)artTools.insertBefore(layers,ink.d);
   else if(!integrated&&layers.parentElement!==bar)bar.insertBefore(layers,edit.d);
   bar.classList.toggle("experience-integrated-layers",integrated);layers.classList.toggle("experience-art-command",integrated);
-  for(const {b,id} of directTools){const src=$(id),pixels=id==="draw-mode"&&rasterFocused();b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",String(pixels?active==="raster-paint":src?.getAttribute("aria-pressed")==="true"));if(id==="draw-mode"){b.querySelector(".ik-tool-label").textContent=pixels?"Paint":"Draw";b.title=pixels?"Paint on selected raster layer":"Draw editable vector strokes";}}
+  for(const {b,id} of directTools){const src=$(id),pixels=id==="draw-mode"&&rasterFocused();if(id==="select-mode")b.hidden=rasterFocused();b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",String(pixels?active==="raster-paint":src?.getAttribute("aria-pressed")==="true"));if(id==="draw-mode"){b.querySelector(".ik-tool-label").textContent=pixels?"Paint":"Draw";b.title=pixels?"Paint on selected raster layer":"Draw editable vector strokes";}}
   eraseDirect.setAttribute("aria-pressed",String(active==="erase"||active==="raster-erase"));smudgeDirect.hidden=!artwork||!rasterFocused();smudgeDirect.disabled=$("raster-smudge-mode").disabled;smudgeDirect.setAttribute("aria-pressed",String($("raster-smudge-mode").getAttribute("aria-pressed")==="true"));
   library.s.classList.toggle("experience-active-tool",["brush","raster-paint"].includes(active));library.s.setAttribute("aria-label","Brush library");ink.s.setAttribute("aria-label","Ink color");
   if(!artwork){ink.d.open=false;library.d.open=false;}
@@ -460,12 +529,13 @@ export function installExperience(doc=document){
  // the same canonical search into the compact header and restore it in Classic.
  const layerSearch=$("layer-search").closest("label"),searchOrigin=doc.createComment("layer search origin"),listOrigin=doc.createComment("layer list origin");
  layerSearch.before(searchOrigin);$("object-list").before(listOrigin);
- const stackEntry=make("div","experience-layer-entry ice-stack-only");createLayer.before(stackEntry);stackEntry.append(createLayer);
+ const stackEntry=make("div","experience-layer-entry ice-stack-only"),activePaintTarget=make("div","experience-paint-target"),targetKind=make("small"),targetName=make("strong");activePaintTarget.append(targetKind,targetName);createLayer.before(stackEntry);stackEntry.append(activePaintTarget,createLayer);
  function syncLayerStackOrder(){if(body.classList.contains("experience")){if(layerSearch.parentElement!==stackEntry)stackEntry.append(layerSearch);if(stackEntry.nextSibling!==$("object-list"))stackEntry.after($("object-list"));}else{if(searchOrigin.nextSibling!==layerSearch)searchOrigin.after(layerSearch);if(listOrigin.nextSibling!==$("object-list"))listOrigin.after($("object-list"));}}
 
 
+ const rasterActionPanel=$("layer-raster-inspector"),rasterActionOrigin=doc.createComment("raster action origin");rasterActionPanel.before(rasterActionOrigin);
  function syncLayerContext(){
-  syncLayerStackOrder();const enabled=body.classList.contains("experience"),stack=layerView==="layers";
+  syncLayerStackOrder();if(body.classList.contains("experience")){if($("object-list").nextElementSibling!==rasterActionPanel)$("object-list").after(rasterActionPanel);}else if(rasterActionOrigin.nextSibling!==rasterActionPanel)rasterActionOrigin.after(rasterActionPanel);const enabled=body.classList.contains("experience"),stack=layerView==="layers";const target=$("drawing-layer-state");targetKind.textContent="PAINT TARGET · "+(target.dataset.targetKind||"Independent strokes");targetName.textContent=(target.dataset.targetName||"Ungrouped drawing")+(target.dataset.targetBlocked==="true"?" · unavailable":"");activePaintTarget.classList.toggle("blocked",target.dataset.targetBlocked==="true");
   layerPanel.classList.toggle("ice-context-open",enabled&&layerContextOpen);
   layerPanel.classList.toggle("ice-batch-mode",enabled&&layerBatchMode);
   layerOptions.hidden=!enabled||!stack;layerPaint.hidden=!enabled||!stack;const paint=$("active-layer-paint");if(paint){layerPaint.textContent=paint.textContent;layerPaint.disabled=paint.disabled;}layerIsolate.hidden=!enabled||!stack;const isolate=$("active-layer-isolate");if(isolate){layerIsolate.textContent=isolate.textContent;layerIsolate.disabled=isolate.disabled;layerIsolate.setAttribute("aria-pressed",isolate.getAttribute("aria-pressed")||"false");}contextClose.hidden=!layerContextOpen;
@@ -536,6 +606,7 @@ export function installExperience(doc=document){
  galleryImports.append(importSummary,importHost);galleryImports.hidden=true;galleryActions.after(galleryImports);
  const importChoices=[
   ["import-svg","Bring in editable vector artwork from an SVG file."],
+  ["import-psd","Restore supported RGB raster layers, basic folders and blending at their native pixels. Unsupported features are refused; never silently flattened."],
   ["import-project","Open an INKLITH artwork file with its editable content."],
   ["import-complete","Restore artwork, anatomy and project settings from a Studio ZIP or unified JSON backup."]
  ];
@@ -553,8 +624,8 @@ export function installExperience(doc=document){
   galleryCard.hidden=galleryImports.hidden=galleryShared.hidden=galleryCount.hidden=!enabled;const heading=enabled?"Your artwork":"Your studio";if(galleryHeading.textContent!==heading)galleryHeading.textContent=heading;
   if(!active)galleryImports.open=false;
   for(const {input,node,marker,host,hint,originalDescription} of importNodes){
-   if(active&&node.parentNode!==host){host.prepend(node);input.setAttribute("aria-describedby",[originalDescription,hint.id].filter(Boolean).join(" "));}
-   else if(!active&&marker.nextSibling!==node){marker.after(node);if(originalDescription)input.setAttribute("aria-describedby",originalDescription);else input.removeAttribute("aria-describedby");}
+   if(active&&node.parentNode!==host){host.prepend(node);if(input.id==="import-psd")host.append($("psd-import-status"));input.setAttribute("aria-describedby",[originalDescription,hint.id].filter(Boolean).join(" "));}
+   else if(!active&&marker.nextSibling!==node){marker.after(node);if(input.id==="import-psd")node.after($("psd-import-status"));if(originalDescription)input.setAttribute("aria-describedby",originalDescription);else input.removeAttribute("aria-describedby");}
   }
   activeName.textContent=$("project-heading").textContent;activeStatus.textContent=$("save-state").textContent;
   const records=[...$("library").querySelectorAll("[data-project-name]")],shown=records.filter(row=>!row.hidden).length;records.forEach((row,i)=>{if(row.dataset.galleryRecent===undefined)row.dataset.galleryRecent=String(records.length-i);let options=row.querySelector(".experience-project-options");const remove=[...row.querySelectorAll("button")].find(b=>b.textContent.trim()==="Remove");if(enabled&&remove&&!options){options=make("details","experience-project-options");const toggle=make("summary","","⋯");toggle.setAttribute("aria-label","Project options for "+(row.querySelector("strong")?.textContent||"artwork"));remove.before(options);options.append(toggle,remove);}else if(!enabled&&options&&remove){options.before(remove);options.remove();}});if(active&&gallerySort.value==="name")sortGallery();
@@ -779,12 +850,12 @@ export function installExperience(doc=document){
  const cameraZoom=BODY_TOOLS.camera.filter(([,id])=>id.startsWith("native-zoom-")||id==="native-camera-reset");
  for(const [name,items] of [["Camera movement",cameraModes],["Preset views",cameraViews],["Zoom & fit",cameraZoom]])
   actionGroup(bodyCamera.content,name,items.map(([label,id])=>bodyCommand(label,id)));
- actionGroup(bodyTattoo.content,"Add artwork",[bodyCommand("Add current artwork","native-uv-capture"),button("Import tattoo or existing tattoo image",()=>{closeMenus(true);inspector(true);$("native-uv-image").click();})]);
+ actionGroup(bodyTattoo.content,"Add artwork",[bodyCommand("Add current artwork","native-uv-capture"),bodyCommand("Revise selected from current artwork","native-uv-revise"),button("Import tattoo or existing tattoo image",()=>{closeMenus(true);inspector(true);$("native-uv-image").click();})]);
  actionGroup(bodyTattoo.content,"Place & reshape",[...BODY_TOOLS.tattoo.map(([label,id])=>bodyCommand(label,id)),
   button("Size & rotation",()=>{closeMenus();inspector(true);bodySize.open=true;bodySize.scrollIntoView({block:"nearest"});bodySize.querySelector("summary")?.focus({preventScroll:true});})]);
  actionGroup(bodyMore.content,"Change presentation",[button("Photo mockup",()=>route("placement",true,true)),button("Anatomy settings",()=>{closeMenus();inspector(true,true);}),button("Client skin reference",()=>{closeMenus();inspector(true,true);bodyAppearance.open=true;const box=$("client-skin-reference");if(box){box.open=true;box.scrollIntoView({block:"nearest"});}}),button("Compare skin & tattoo appearance",()=>{closeMenus();invoke("native-appearance-open");})]);
  actionGroup(bodyMore.content,"Edit history",[bodyCommand("Undo tattoo edit","native-undo"),bodyCommand("Redo tattoo edit","native-redo")]);
- actionGroup(bodyMore.content,"Save & export",[bodyCommand("Save placement layout","native-uv-save"),bodyCommand("Export preview PNG","native-uv-view-export")]);
+ actionGroup(bodyMore.content,"Save & export",[bodyCommand("Save placement layout","native-uv-save"),bodyCommand("Export preview PNG","native-uv-view-export"),bodyCommand("Print selected tattoo packet","native-uv-print-packet"),bodyCommand("Print matching editable source","native-uv-print-source")]);
  const photoBack=button("3D anatomy",()=>route("body3d",false),"experience-direct");photoBack.id="experience-photo-back";bar.append(photoBack);
  const photoControls=button("Placement",()=>{closeMenus();inspector(true,true);},"experience-direct");photoControls.id="experience-photo-controls";bar.append(photoControls);
  const photoExport=button("Export",()=>invoke("placement-export"),"experience-direct");photoExport.id="experience-photo-export";bar.append(photoExport);
@@ -836,7 +907,7 @@ export function installExperience(doc=document){
  const bodyWorkflow=make("section","studio-feature-guide experience-body-workflow");bodyWorkflow.id="experience-body-workflow";bodyWorkflow.setAttribute("aria-label","Body Studio workflow");
  bodyWorkflow.append(make("h3","","Build a tattoo composition"),make("p","hint","1. Choose anatomy · 2. Place and size artwork · 3. Compare and export."));
  const bodyWorkflowGrid=make("div","studio-feature-grid");
- for(const [title,detail,id] of [["Place artwork","Add the current editable artwork","native-uv-capture"],["Add reference","Import a separate existing tattoo","native-uv-image"],["Compare appearance","Same pose, skin and digital ink studies","native-appearance-open"],["Export preview","Render the actual anatomy as PNG","native-uv-view-export"]]){
+ for(const [title,detail,id] of [["Place artwork","Add the current editable artwork","native-uv-capture"],["Revise selected tattoo","Keep placement while updating the artwork","native-uv-revise"],["Add reference","Import a separate existing tattoo","native-uv-image"],["Compare appearance","Same pose, skin and digital ink studies","native-appearance-open"],["Export preview","Render the actual anatomy as PNG","native-uv-view-export"],["Print selected tattoo","Flat calibrated stencil and selected ink reference","native-uv-print-packet"]]){
   const b=button(title,()=>{if(id==="native-uv-image"){inspector(true);invoke(id);}else invoke(id);},"experience-body-workflow-action");b.dataset.bodyWorkflow=id;b.append(make("small","",detail));bodyWorkflowGrid.append(b);
  }
  bodyWorkflow.append(bodyWorkflowGrid);bodyPanel.prepend(bodyWorkflow);
@@ -923,12 +994,13 @@ export function installExperience(doc=document){
  headerActions.prepend(view.d);view.s.textContent="Actions";
  const directorContext=button("Director",()=>{if(body.dataset.activePanel==="ai"){body.dataset.creativeIntent="illustrate";route("layers",false);}else{body.dataset.creativeIntent="illustrate";route("ai",true,false);}},"experience-direct experience-director-context");directorContext.id="experience-director-context";headerActions.prepend(directorContext);
  const artistTasks=make("div","experience-artist-task-tools");artistTasks.id="experience-artist-task-tools";bar.append(artistTasks);
- const inkAction=destinationButtons.find(x=>x.id==="ink").b,convertAction=destinationButtons.find(x=>x.id==="design-3d").b,geometryAction=destinationButtons.find(x=>x.id==="geometry").b,bodyAction=destinationButtons.find(x=>x.id==="body").b,motionAction=destinationButtons.find(x=>x.id==="motion").b;
+ const inkAction=destinationButtons.find(x=>x.id==="ink").b,geometryAction=destinationButtons.find(x=>x.id==="geometry").b,bodyAction=destinationButtons.find(x=>x.id==="body").b,motionAction=destinationButtons.find(x=>x.id==="motion").b;
  const tattooSteps=make("div","experience-tattoo-steps");tattooSteps.id="experience-tattoo-steps";tattooSteps.setAttribute("aria-label","Tattoo workflow");
  const step=(label,panel)=>{const b=button(label,()=>{body.dataset.creativeIntent="tattoo";route(panel,true,panel!=="body3d");},"experience-direct");b.dataset.tattooStep=panel;tattooSteps.append(b);return b;};
  inkAction.addEventListener("click",()=>{body.dataset.creativeIntent="tattoo";},{capture:true});tattooSteps.append(inkAction);step("Placement","body3d");step("Stencil & print","print");step("Preflight","preflight");bar.prepend(tattooSteps);
  // Keep original command identifiers discoverable from their actual artist context.
- const planAction=button("Plan & build 3D",planDesign3D,"experience-direct");planAction.id="experience-plan-subject-3d";planAction.title="Analyze every eligible visible layer, create a semantic production plan and build named native assets";const reimagineAction=button("Reimagine 3D",reimagineDesign3D,"experience-direct");reimagineAction.id="experience-reimagine-subject-3d";reimagineAction.title="Construct a new volumetric interpretation of the semantic composition";artistTasks.append(reimagineAction,planAction,convertAction,geometryAction);
+ // One Studio doorway; build choices belong in the dimensional workspace.
+ artistTasks.append(geometryAction);
  const advancedDestinations=make("div","experience-advanced-destinations");advancedDestinations.append(bodyAction,motionAction);edit.content.append(advancedDestinations);
  const galleryOptions=make("details","experience-gallery-options");galleryOptions.append(make("summary","","More project actions"));
  const oldGalleryButtons=[...galleryActions.querySelectorAll("button")].filter(b=>!b.matches('[data-action="new-named-project"]'));for(const b of oldGalleryButtons)galleryOptions.append(b);
@@ -939,9 +1011,9 @@ export function installExperience(doc=document){
  railHistory.hidden=true;
  function syncProfessionalShell(){
   const enabled=body.classList.contains("experience"),panel=body.dataset.activePanel,primary=primaryDestination(body.dataset.activeWorkspace,panel,body.dataset.creativeIntent),galleryMode=primary==="gallery",tattoo=primary==="tattoo";
-  body.dataset.professionalWorkspace=enabled?primary:"classic";if(enabled&&panel==="ai"){if(localCreate.nextElementSibling!==taskTabs)localCreate.after(taskTabs,taskLabel,brief);}else{if(directorTaskMarker.nextSibling!==taskTabs)directorTaskMarker.after(taskTabs);if(directorTaskLabelMarker.nextSibling!==taskLabel)directorTaskLabelMarker.after(taskLabel);if(directorBriefMarker.nextSibling!==brief)directorBriefMarker.after(brief);}const compactDirector=enabled&&phone()?edit.content:enabled&&compact()?artistTasks:headerActions;if(directorContext.parentElement!==compactDirector)compactDirector.prepend(directorContext);const geometryHost=enabled&&phone()?edit.content:artistTasks;if(geometryAction.parentElement!==geometryHost)geometryHost.append(geometryAction);if(enabled&&panel==="layers"){ $("workspace-label").textContent="Layers";const x=$("layer-view-switch")?.querySelector("[data-layer-view=objects]");if(x)x.textContent="Elements";}
+  body.dataset.professionalWorkspace=enabled?primary:"classic";if(enabled&&panel==="ai"){if(localCreate.nextElementSibling!==taskTabs)localCreate.after(taskTabs,taskLabel,brief);}else{if(directorTaskMarker.nextSibling!==taskTabs)directorTaskMarker.after(taskTabs);if(directorTaskLabelMarker.nextSibling!==taskLabel)directorTaskLabelMarker.after(taskLabel);if(directorBriefMarker.nextSibling!==brief)directorBriefMarker.after(brief);}const compactDirector=enabled&&phone()?edit.content:enabled&&compact()?artistTasks:headerActions;if(directorContext.parentElement!==compactDirector)compactDirector.prepend(directorContext);const geometryHost=artistTasks;if(geometryAction.parentElement!==geometryHost)geometryHost.append(geometryAction);if(enabled&&panel==="layers"){ $("workspace-label").textContent="Layers";const x=$("layer-view-switch")?.querySelector("[data-layer-view=objects]");if(x)x.textContent="Elements";}
   modes.hidden=!enabled;view.d.hidden=!enabled;directorContext.hidden=!enabled||galleryMode;directorContext.setAttribute("aria-pressed",String(panel==="ai"));
-  artistTasks.hidden=!enabled||primary!=="illustrate"||panel==="ai";
+  artistTasks.hidden=!enabled||primary!=="illustrate"||panel==="ai";geometryAction.setAttribute("aria-pressed",String(panel==="geometry"));
   tattooSteps.hidden=!enabled||!tattoo;if(enabled&&tattoo){productionPrint.hidden=true;productionCheck.hidden=true;}for(const b of tattooSteps.querySelectorAll("[data-tattoo-step]"))b.setAttribute("aria-pressed",String(b.dataset.tattooStep===panel));inkAction.setAttribute("aria-pressed",String(panel==="color"&&tattoo));
   bar.hidden=!enabled||galleryMode;
   for(const b of modes.querySelectorAll("[data-destination]")){b.setAttribute("aria-current",b.dataset.destination===primary?"page":"false");if(b.dataset.destination==="motion")b.disabled=!!$("open-motion-assist")?.disabled;}
@@ -972,7 +1044,7 @@ export function installExperience(doc=document){
   if(ids[2])lastPaintInk=ids[2];else if(active==="erase"||active==="raster-erase")lastPaintInk="brush-color";
   const nextInk=artwork?(ids[2]||(rasterFocused()?"brush-color":lastPaintInk)):null;ink.d.hidden=!artwork;library.d.hidden=!artwork;
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
-  syncArtTools(artwork,active);
+  syncArtTools(artwork,active);syncPixelMenu();
   const paintState=$("drawing-layer-state");if(paintTargetLabel.parentElement!==layers)layers.append(paintTargetLabel);paintTargetLabel.hidden=!artwork||!paintState?.dataset.targetName;paintTargetLabel.textContent=paintState?.dataset.targetName||"";layers.title=paintState?.textContent||"Layers";layers.setAttribute("aria-label","Layers");
   layers.setAttribute("aria-expanded",String(layersVisible()));
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();syncHomeNavigation();syncAssetHome();syncStudioDestinations();syncProfessionalShell();syncProviderAvailability();localCreate.hidden=!(body.dataset.activePanel==="ai"&&providerState!=="available");

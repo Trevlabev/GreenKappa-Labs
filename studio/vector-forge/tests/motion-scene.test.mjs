@@ -76,3 +76,12 @@ test("registered clipping is bound to a prior contiguous unclipped source and no
  const q=structuredClone(m);q.layers[1].clipBaked=true;assert.throws(()=>sceneFromManifest(q,source),/baked clip/i);
  const three=structuredClone(m);three.totalComponents=3;three.range.end=3;three.layers[1].clipBaseIndex=undefined;three.layers.push({...three.layers[1],index:2,name:"Third",png:"layers/00003_Third.png",clipBaseIndex:0});assert.throws(()=>sceneFromManifest(three,source),/contiguous/);
 });
+
+test("nested package folders preserve both parent and child transform scopes and reject malformed paths",()=>{
+ const m=structuredClone(manifest),root={id:"folder-root",name:"Composition"},child={id:"folder-child",name:"Ink"};
+ m.layers[0].layerFolder=child;m.layers[0].layerFolderPath=[root,child];m.layers[1].layerFolder=root;
+ let s=sceneFromManifest(m,source),a=s.objects.find(o=>o.id===child.id),r=s.objects.find(o=>o.id===root.id);assert.equal(a.parentId,r.id);assert.equal(s.objects[0].parentId,a.id);assert.equal(s.objects[1].parentId,r.id);
+ a.pose.x=100;let f=compileMotion(s).evaluate(0);assert.deepEqual(apply(f[0].matrix,{x:0,y:0}),{x:110,y:20});assert.deepEqual(apply(f[1].matrix,{x:0,y:0}),{x:70,y:40});
+ r.pose.y=50;f=compileMotion(s).evaluate(0);assert.deepEqual(apply(f[0].matrix,{x:0,y:0}),{x:110,y:70});assert.deepEqual(apply(f[1].matrix,{x:0,y:0}),{x:70,y:90});
+ m.layers[0].layerFolderPath=[root,root];assert.throws(()=>sceneFromManifest(m,source),/folder/i);
+});

@@ -1,0 +1,14 @@
+import test from "node:test";import assert from "node:assert/strict";import {decodeLayerFolders,writeLayerFolders,readLayerFolders,validateLayerFolders,folderForLayer,folderPathForLayer,createLayerFolder,dissolveLayerFolder,insertFolderSibling,removeFolderMember,remapLayerFolders} from "../layer-folders.mjs";
+const fixture=ids=>{const attrs={},el={children:ids.map(id=>({id,localName:"g"})),getAttribute:k=>attrs[k]??null,setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]};return el};
+test("nested groups preserve exact flat paint order, migrate flat registry, safely dissolve/reparent",()=>{
+ const ids=["vf-a","vf-b","vf-c","vf-d"],svg=fixture(ids);createLayerFolder(svg,{id:"folder-parent",name:"Tattoo",members:ids});createLayerFolder(svg,{id:"folder-child",name:"Linework",members:ids.slice(0,2)});
+ assert.deepEqual(folderPathForLayer(svg,"vf-a").map(f=>f.id),["folder-parent","folder-child"]);assert.equal(folderForLayer(svg,"vf-a").name,"Linework");
+ assert.equal(JSON.parse(svg.getAttribute("data-vf-layer-folders")).version,2);createLayerFolder(svg,{id:"folder-mid",name:"Illustration",members:ids.slice(0,3)});assert.deepEqual(folderPathForLayer(svg,"vf-a").map(f=>f.id),["folder-parent","folder-mid","folder-child"]);assert.deepEqual(svg.children.map(n=>n.id),ids);
+ dissolveLayerFolder(svg,"folder-mid");assert.deepEqual(folderPathForLayer(svg,"vf-a").map(f=>f.id),["folder-parent","folder-child"]);dissolveLayerFolder(svg,"folder-parent");assert.equal(JSON.parse(svg.getAttribute("data-vf-layer-folders")).version,1);assert.equal(folderForLayer(svg,"vf-a").id,"folder-child");
+});
+test("partial overlaps and cycles are refused; duplicate/delete/remap maintain ancestors",()=>{
+ const svg=fixture(["vf-a","vf-b","vf-c","vf-d"]);createLayerFolder(svg,{id:"folder-a",name:"A",members:["vf-a","vf-b","vf-c"]});createLayerFolder(svg,{id:"folder-b",name:"B",members:["vf-a","vf-b"]});const before=svg.getAttribute("data-vf-layer-folders");
+ assert.throws(()=>createLayerFolder(svg,{id:"folder-x",name:"X",members:["vf-b","vf-c"]}),/overlap|whole/);assert.equal(svg.getAttribute("data-vf-layer-folders"),before);
+ insertFolderSibling(svg,"vf-a","vf-x");svg.children.splice(1,0,{id:"vf-x",localName:"g"});assert.deepEqual(validateLayerFolders(svg,()=>true).map(f=>f.members),[["vf-a","vf-x","vf-b","vf-c"],["vf-a","vf-x","vf-b"]]);removeFolderMember(svg,"vf-x");svg.children.splice(1,1);validateLayerFolders(svg,()=>true);remapLayerFolders(svg,new Map([["vf-a","vf-aa"],["vf-b","vf-bb"],["vf-c","vf-cc"]]));assert.deepEqual(folderPathForLayer(svg,"vf-aa").map(f=>f.id),["folder-a","folder-b"]);
+ assert.throws(()=>decodeLayerFolders(JSON.stringify({version:2,folders:[{id:"folder-a",name:"A",parentId:"folder-b",members:["vf-a"]},{id:"folder-b",name:"B",parentId:"folder-a",members:["vf-a"]}]})),/cycle/i);
+});
