@@ -24,7 +24,7 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/courtflow/` | Synthetic court casework simulator and visual workflow designer | Working browser alpha v0.2 |
 | `/flowglass/` | Local-first dependency-map editor and structural impact analysis | Working browser alpha v0.1 |
 | `/tools/handoff-atlas/` | Procedure builder, branching guided runner and handoff history | Working browser alpha v0.1 |
-| `/tools/inklith/` | INKLITH product family | Lite 0.112.0 private alpha; flagship development |
+| [inklith.ink](https://inklith.ink/) | INKLITH product family (legacy studio routes remain available) | Lite 0.113.0 private alpha; flagship development |
 | [kappadex.site](https://kappadex.site/) | KappaDex Live streaming companion | Windows Studio Beta 1.0 · Update 8; browser Lite; dedicated product website |
 | `/media/` | Studio introduction, two published essays and Lab Notes | Public publishing hub |
 | `/live/` | Live entertainment, community programming and KappaDex creator technology | Hark’s December 12, 2026 Rejuvenation stream announced; Winds & Waves date TBA |

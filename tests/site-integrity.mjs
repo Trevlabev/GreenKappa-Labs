@@ -1,3 +1,4 @@
+import './inklith-navigation.mjs';
 import './studio-release-listings.mjs';
 import './content-integrity.mjs';
 import './motion-integrity.mjs';
@@ -49,6 +50,7 @@ const retired=fs.readFileSync('tools/kappadex/index.html','utf8');
 if(!retired.includes('content="0;url=https://kappadex.site/"')||!retired.includes('name="robots" content="noindex,follow"'))fail('tools/kappadex/index.html','missing compatibility redirect');
 if(!fs.readFileSync('_redirects','utf8').includes('/tools/kappadex/* https://kappadex.site/ 301'))fail('_redirects','missing legacy subtree redirect');
 for(const [file,markup] of html){if(file!=='tools/kappadex/index.html'&&/href=["'](?:https:\/\/greenkappalabs\.art)?\/?tools\/kappadex(?:\/|["'#?])/i.test(markup))fail(file,'stale KappaDex website link');}
+for(const [file,markup] of html){if(!file.startsWith('tools/inklith/')&&/href=["'](?:https:\/\/greenkappalabs\.art)?\/?tools\/inklith\//i.test(markup))fail(file,'stale INKLITH product navigation');}
 const sitemap=fs.readFileSync('sitemap.xml','utf8'),urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
 for(const p of routes){const s=html.get(p);if(!s){fail(p,'public page absent');continue}if(!/<meta\b[^>]*name=["']description["']/i.test(s))fail(p,'missing description');if(!/<main\b/i.test(s))fail(p,'missing main');if(!/<a\b[^>]*class=["'][^"']*skip/i.test(s))fail(p,'missing skip link');const actual=s.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];const expected=domain+'/'+(p==='index.html'?'':p==='privacy.html'?p:p.replace(/index\.html$/,''));if(actual!==expected)fail(p,'canonical '+actual+' expected '+expected);if(!urls.includes(expected))fail('sitemap.xml','missing '+expected)}
 if(urls.some(url=>url.includes('/tools/kappadex')))fail('sitemap.xml','retired KappaDex page is indexed');
@@ -212,6 +214,9 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
       const dest=local('index.html',p.route);
       if(p.id==='kappadex'){
         if(p.route!=='https://kappadex.site/'||p.actionUrl!==p.route||p.editorial?.exhibit)fail('data/products.json','KappaDex must use its dedicated site only');
+      }else if(['inklith','inklith-lite','inklith-motion'].includes(p.id)){
+        const routes={inklith:'https://inklith.ink/','inklith-lite':'https://inklith.ink/#inklith-lite','inklith-motion':'https://inklith.ink/#artwork-studies'};
+        if(p.route!==routes[p.id]||(p.id!=='inklith-lite'&&p.actionUrl!==p.route))fail('data/products.json','INKLITH must use dedicated product navigation '+p.id);
       }else if(p.id==='agent-fault'){
         if(p.route!=='https://agentfault.site/')fail('data/products.json','AGENT/FAULT must use dedicated website navigation');
       }else if(p.id==='small-gods'){
