@@ -18,6 +18,31 @@ export function pixelMetrics(a,w,h,black=45){
  return {visible,dark,mid,light,coverage:visible/(w*h),darkFraction:visible?dark/visible:0,edgeDensity:visible?edges/visible:0};
 }
 export function referencePixels(a,kind,black=45){const out=new Uint8ClampedArray(a);for(let i=0;i<out.length;i+=4){if(!out[i+3])continue;const y=value(out,i);if(kind==="black"){if(y>black)out[i+3]=0;out[i]=out[i+1]=out[i+2]=0;}else if(kind==="tones"||kind==="gray"){const v=kind==="gray"?y:y<65?0:y<125?80:y<190?160:235;out[i]=out[i+1]=out[i+2]=v;}}return out;}
+// One mask authority for the fitted screen proof and final PDF. Coverage is
+// the actual source frame (not ink quantity or physical skin coverage).
+export function darkStencilPixels(rgba,w,h,threshold=45){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>16000000||rgba.length!==w*h*4||!Number.isFinite(threshold)||threshold<0||threshold>255)throw Error("Invalid stencil sample or threshold");
+ const pixels=referencePixels(rgba,"black",threshold);let ink=0;
+ for(let i=3;i<pixels.length;i+=4)if(pixels[i]>=128)ink++;
+ return {pixels,ink,coverage:ink/(w*h)};
+}
+// Tiles are already composited onto white using the physical layout. Preserve
+// their gray values exactly; JPEG ringing is undesirable in transfer linework.
+export function stencilGrayBytes(rgba,w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>16000000||rgba.length!==w*h*4)throw Error("Invalid stencil page");
+ const out=new Uint8Array(w*h);
+ for(let i=0,j=0;i<rgba.length;i+=4,j++){
+  if(rgba[i]!==rgba[i+1]||rgba[i]!==rgba[i+2]||rgba[i+3]!==255)throw Error("Stencil page must contain opaque grayscale pixels");
+  out[j]=rgba[i];
+ }
+ return out;
+}
+export async function losslessStencilPage(rgba,w,h){
+ const gray=stencilGrayBytes(rgba,w,h);
+ if(typeof CompressionStream!=="function")throw Error("Lossless stencil PDF compression is unavailable in this browser. No lower-quality substitute was exported.");
+ const bytes=new Uint8Array(await new Response(new Blob([gray]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+ return {w,h,bytes,encoding:"gray-flate"};
+}
 export function makePrintPDF(layout,images,mirrored=false){
  if(images.length!==layout.tiles.length||!images.length)throw Error("Invalid page images");
  // All PDF syntax is ASCII; JPEG bytes remain binary.
@@ -27,7 +52,8 @@ export function makePrintPDF(layout,images,mirrored=false){
  push("%PDF-1.4\n");obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,"<< /Type /Pages /Count "+images.length+" /Kids ["+images.map((_,i)=>(4+3*i)+" 0 R").join(" ")+"] >>");obj(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
  images.forEach((im,i)=>{const t=layout.tiles[i],id=4+i*3,m=layout.margin,yy=layout.ph-m-t.h;
  obj(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pt(layout.pw)+" "+pt(layout.ph)+"] /Resources << /Font << /F1 3 0 R >> /XObject << /Im "+(id+1)+" 0 R >> >> /Contents "+(id+2)+" 0 R >>");
- obj(id+1,"<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>",im.bytes);
+ const gray=im.encoding==="gray-flate";
+ obj(id+1,"<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+" /ColorSpace "+(gray?"/DeviceGray":"/DeviceRGB")+" /BitsPerComponent 8 /Filter "+(gray?"/FlateDecode":"/DCTDecode")+" /Length "+im.bytes.length+" >>",im.bytes);
  let s="q "+pt(t.w)+" 0 0 "+pt(t.h)+" "+pt(m)+" "+pt(yy)+" cm /Im Do Q\n0 G 0.5 w\n";
  const line=(x,y,X,Y)=>pt(x)+" "+pt(y)+" m "+pt(X)+" "+pt(Y)+" l S\n";
  // Edge ticks and alignment ticks for overlapping pages; not automatic seam optimization.

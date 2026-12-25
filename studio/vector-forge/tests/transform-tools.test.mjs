@@ -35,3 +35,21 @@ test("viewport fit accounts for every padding boundary without changing zoom sem
  assert.equal(fitViewportSize(100,100,600,650,1,[50,0,50,0]),null);
  assert.equal(fitViewportSize(100,100,0,650,1,[0,0,0,0]),null);
 });
+
+import {precisionTransformMatrix} from "../transform-tools.mjs";
+test("absolute position and dimensions on true artboard content bounds",()=>{
+ const b={x:20,y:10,width:60,height:30};
+ let m=precisionTransformMatrix("position",b,{x:-5,y:40});pointNear(apply(m,{x:20,y:10}),{x:-5,y:40});
+ m=precisionTransformMatrix("size",b,{width:120,height:15,anchor:"top-left"});pointNear(apply(m,{x:20,y:10}),{x:20,y:10});pointNear(apply(m,{x:80,y:40}),{x:140,y:25});
+ m=precisionTransformMatrix("size",b,{width:30,height:999,uniform:true,anchor:"center"});pointNear(apply(m,{x:50,y:25}),{x:50,y:25});near(m[0],.5);near(m[3],.5);
+ assert.throws(()=>precisionTransformMatrix("size",b,{width:0,height:20}));
+ assert.throws(()=>precisionTransformMatrix("size",{...b,width:0},{width:10,height:20}));
+});
+test("precise rotation and affine shear keep chosen anchor and shared coordinates",()=>{
+ const b={x:20,y:10,width:60,height:30};
+ let m=precisionTransformMatrix("rotate",b,{degrees:30,anchor:"bottom-right"});pointNear(apply(m,{x:80,y:40}),{x:80,y:40});near(m[0],Math.sqrt(3)/2);
+ m=precisionTransformMatrix("shear-x",b,{degrees:45,anchor:"top-left"});pointNear(apply(m,{x:20,y:10}),{x:20,y:10});pointNear(apply(m,{x:20,y:40}),{x:50,y:40});
+ m=precisionTransformMatrix("shear-y",b,{degrees:30,anchor:"center"});pointNear(apply(m,{x:50,y:25}),{x:50,y:25});near(m[1],Math.tan(Math.PI/6));
+ assert.throws(()=>precisionTransformMatrix("shear-x",b,{degrees:90}));assert.throws(()=>precisionTransformMatrix("rotate",b,{degrees:NaN}));
+ assert.throws(()=>precisionTransformMatrix("position",b,{x:1e10,y:0}));
+});

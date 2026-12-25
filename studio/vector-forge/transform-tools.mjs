@@ -60,6 +60,32 @@ export function toolbarTransformMatrix(kind,b,viewBox){
  }
  throw Error("Unknown transform command");
 }
+// Precision is an affine edit in artboard coordinates, not a raster
+// resample or a projective/perspective warp. Every caller uses this same
+// delta with transformInParent and the existing selection/history contract.
+export function precisionTransformMatrix(kind,b,options={}){
+ if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0)throw Error("Invalid selection bounds");
+ const number=(value,min,max,label)=>{if(!Number.isFinite(value)||value<min||value>max)throw Error(label+" outside supported range");return value;};
+ if(kind==="position")return translation(number(options.x,-1e8,1e8,"X")-b.x,number(options.y,-1e8,1e8,"Y")-b.y);
+ const anchor=options.anchor??"center";
+ const pivots={"center":{x:b.x+b.width/2,y:b.y+b.height/2},"top-left":{x:b.x,y:b.y},"bottom-right":{x:b.x+b.width,y:b.y+b.height}};
+ if(!Object.hasOwn(pivots,anchor))throw Error("Invalid transform anchor");
+ const pivot=pivots[anchor];
+ if(kind==="size"){
+  if(!(b.width>0&&b.height>0))throw Error("Choose a selection with nonzero width and height");
+  const sx=number(options.width/b.width,.01,100,"Width scale"),sy=options.uniform?sx:number(options.height/b.height,.01,100,"Height scale");
+  return about([sx,0,0,sy,0,0],pivot);
+ }
+ if(kind==="rotate"){
+  const a=number(options.degrees,-360,360,"Rotation")*Math.PI/180;
+  return about([Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),0,0],pivot);
+ }
+ if(kind==="shear-x"||kind==="shear-y"){
+  const a=Math.tan(number(options.degrees,-75,75,"Shear")*Math.PI/180);
+  return about(kind==="shear-x"?[1,0,a,1,0,0]:[1,a,0,1,0,0],pivot);
+ }
+ throw Error("Unknown precision transform");
+}
 export function intersects(a,b){return a.x<=b.x+b.width&&a.x+a.width>=b.x&&a.y<=b.y+b.height&&a.y+a.height>=b.y;}
 
 // View-only rotation, in degrees, with shortest signed angular distance.
