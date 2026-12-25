@@ -18,7 +18,7 @@ try{
  await at("#stage").evaluate(e=>e.addEventListener("pointerdown",p=>{if(p.pointerType==="pen")window.tabletPenEvent({id:p.pointerId,pressure:p.pressure,tiltX:p.tiltX,tiltY:p.tiltY});}));
  const pen=async(type,x,y,force=.5,tiltX=20,tiltY=10)=>cdp.send("Input.dispatchMouseEvent",{type,x,y,button:type==="mouseMoved"?"none":"left",buttons:type==="mouseReleased"?0:1,clickCount:1,pointerType:"pen",force,tiltX,tiltY});
  const pathCount=()=>at('#stage path[data-vf-label="Freehand contour"]').count();
- for(const [label,w,h] of [["portrait",820,1180],["landscape",1180,820]]){
+ for(const [label,w,h] of [["portrait",820,1180],["landscape",1180,820],["compact-landscape",1110,820]]){
   await page.setViewportSize({width:w,height:h});await page.waitForTimeout(150);await drawTool();
   const b=await screen(),start=await pathCount();
   for(const [j,force] of [[0,.2],[1,.9]]){
@@ -42,7 +42,7 @@ try{
   await touch("touchStart",[{x:x-35,y,id:1},{x:x+35,y,id:2}]);await touch("touchMove",[{x:x-65,y:y-8,id:1},{x:x+65,y:y+8,id:2}]);await touch("touchEnd",[]);
   assert.ok(Number(await at("#zoom").inputValue())>100);
   assert.equal(await at("#stage svg").evaluate(e=>e.outerHTML),before);assert.equal(await page.evaluate(()=>window.scrollY),0);
-  for(const sel of ["#studio-menu-open","#experience-tools > summary"]){const rect=await at(sel).boundingBox();assert.ok(rect.width>=44&&rect.height>=44,sel+" touch target");}
+  for(const sel of ["#studio-menu-open","#studio-fullscreen","#experience-tools > summary"]){const rect=await at(sel).boundingBox();assert.ok(rect.width>=44&&rect.height>=44&&rect.x>=0&&rect.x+rect.width<=w+0.5,sel+" touch target "+JSON.stringify(rect));}
   if(evidence)await page.screenshot({path:evidence+"/tablet-"+label+"-pen.png"});
   await at("#fit").evaluate(e=>e.click());console.log(label,"CDP pencil pressure, exposed tilt, interrupted-stroke cancellation, pinch and no artwork mutation PASS");
  }

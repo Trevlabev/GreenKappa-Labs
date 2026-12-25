@@ -1133,3 +1133,28 @@ body.experience #experience-smooth-ink:after{content:"Editable vector geometry Â
 body.experience .experience-shape-assist{display:flex;gap:8px;align-items:center;min-height:44px;padding:4px 7px;font-size:12px;color:var(--ink)}
 body.experience .experience-shape-assist[hidden]{display:none!important}
 body.experience .experience-shape-assist input{width:20px;height:20px;flex:none}
+
+
+/* Full screen uses the existing document and focus canvas; no canvas clone. */
+.experience-fullscreen{flex:none;min-width:44px!important;min-height:44px!important}
+.experience-fullscreen[aria-pressed=true]{border-color:var(--accent);color:var(--ink);background:var(--raised)}
+.fullscreen-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The packaged build label includes a revision. Keep compact headers from
+   trading away an existing touch target to fit the new full screen action.
+   The same accessible label and Actions > Canvas entry remain available. */
+@media screen and (max-width:1280px){.experience-fullscreen .fullscreen-label{display:none}.experience-fullscreen{width:44px;padding:4px!important}}
+body.experience>.top .header-actions #studio-menu-open{min-inline-size:44px;min-block-size:44px}
+body.experience.studio-fullscreen-fallback main>.workspace{visibility:visible!important;pointer-events:auto!important;grid-area:1/1!important;min-height:0}
+body.experience.studio-fullscreen-fallback .experience-focus-exit:not([hidden]){top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));opacity:1}
+/* Reserve an exit strip so the control never obscures a zoomed illustration.
+   Auto margins center a fitted sheet but collapse for a scrollable oversized sheet. */
+body.experience.studio-fullscreen-fallback .workspace #viewport{padding:56px 4px 4px!important}
+body.experience.studio-fullscreen-fallback .workspace #viewport:not(:has(#fitted-proof-board:not([hidden]),#clone-desk:not([hidden]))){display:flex;flex-direction:column}
+body.experience.studio-fullscreen-fallback .workspace #paper-frame{flex:none;margin:auto}
+/* Compact landscape keeps the same controls and their semantic names without
+   painting long labels across adjacent buttons when the revision is shown. */
+@media screen and (min-width:901px) and (max-width:1280px){
+ body.experience>.top .header-actions #studio-menu-open{flex:0 0 52px;min-width:52px;font-size:0;white-space:nowrap;overflow:hidden}
+ body.experience>.top .header-actions #studio-menu-open::after{content:"Guide";font-size:11px}
+ body.experience>.top .header-actions #quick-export{flex:0 0 44px;min-width:44px;min-height:44px;font-size:0;padding:4px}
+}
