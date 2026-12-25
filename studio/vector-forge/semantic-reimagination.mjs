@@ -385,7 +385,7 @@ export function localReimaginationMaterial(scene,plan,input,sample){
     }
     // Preserve the observed front field; gradually return to the dominant
     // local pigment on the unobserved rear instead of inventing markings.
-    const front=source?clamp(v[2]/Math.max(r,.001)+.5,0,1):0;
+    const front=source?clamp((v[2]-native.sweep.path[ring][2])/Math.max(r,.001)+.5,0,1):0;
     return base.map((c,j)=>Math.round((c*(1-front)+(source?.[j]??c)*front)*1000)/1000);
    });
   }return fields;
@@ -752,10 +752,103 @@ function curvedContourScene(plan,input,sample,pal){
  return scene;
 }
 // One isolated, hole-free branching silhouette may supply several native
-// joints without inventing a new semantic source identity. Accept only a
-// single observed junction with exactly three substantial arms. A four-way
+// joints without inventing a new semantic source identity. Accept a single
+// fork or a bounded tree of observed three-way junctions. A four-way
 // crossing could be two occluding curves, so it is deliberately refused.
 // Skeletons are measurements, not anatomy or a recovered unseen surface.
+// Build a measured tree from two to four distinct three-way junctions.
+// Degree-four crossings, holes, ambiguous short clusters and disconnected
+// components remain refused. One source atom can own all native branches.
+function observedBranchTree({edges,ends,joints,dist,xy,norm,point,w,h,fg,scale,color}){
+ if(ends.length<4||ends.length>6||joints.length<2)return null;
+ const ungrouped=new Set(joints),vertices=[],vertexOf=new Map();
+ for(const start of joints){
+  if(!ungrouped.delete(start))continue;
+  const members=[start];for(let i=0;i<members.length;i++)for(const next of edges.get(members[i]))if(ungrouped.delete(next))members.push(next);
+  const rep=members.reduce((a,b)=>dist[a]>=dist[b]?a:b);
+  if(dist[rep]<2||members.some(k=>norm(xy(k),xy(rep))>Math.max(3,dist[rep]*.85)))return null;
+  const node={rep,members,tip:false,links:[]};vertices.push(node);
+  for(const k of members)vertexOf.set(k,node);
+ }
+ const junctionCount=vertices.length;
+ if(junctionCount<2||junctionCount>4||ends.length!==junctionCount+2)return null;
+ for(const tip of ends){const node={rep:tip,members:[tip],tip:true,links:[]};vertices.push(node);vertexOf.set(tip,node);}
+ const seenEdges=new Set(),links=[],edgeKey=(a,b)=>a<b?a+":"+b:b+":"+a;
+ for(const node of vertices)for(const start of node.members)for(const next of edges.get(start)){
+  if(vertexOf.get(next)===node||seenEdges.has(edgeKey(start,next)))continue;
+  const path=[node.rep];if(start!==node.rep)path.push(start);
+  let prev=start,k=next;seenEdges.add(edgeKey(prev,k));path.push(k);
+  while(!vertexOf.has(k)){
+   const options=edges.get(k).filter(j=>j!==prev);
+   if(options.length!==1||seenEdges.has(edgeKey(k,options[0])))return null;
+   prev=k;k=options[0];seenEdges.add(edgeKey(prev,k));path.push(k);
+  }
+  const end=vertexOf.get(k);if(end===node)return null;
+  if(k!==end.rep)path.push(end.rep);
+  const length=path.slice(1).reduce((s,z,i)=>s+norm(xy(z),xy(path[i])),0);
+  if(length<Math.max(12,2.8*Math.max(dist[node.rep],dist[end.rep])))return null;
+  const link={from:node,to:end,path,length};links.push(link);node.links.push(link);end.links.push(link);
+ }
+ if(links.length!==vertices.length-1||vertices.some(v=>v.links.length!==(v.tip?1:3)))return null;
+ // Every observed edge must be explained by a measured joint or branch.
+ for(const [k,neighbors] of edges)for(const j of neighbors)
+  if(!(vertexOf.has(k)&&vertexOf.get(k)===vertexOf.get(j))&&!seenEdges.has(edgeKey(k,j)))return null;
+ const tips=vertices.filter(v=>v.tip),byY=tips.slice().sort((a,b)=>xy(b.rep)[1]-xy(a.rep)[1]),extent=[0,1].map(k=>Math.max(...tips.map(v=>xy(v.rep)[k]))-Math.min(...tips.map(v=>xy(v.rep)[k])));
+ // An isolated lower endpoint in a predominantly upright composition is
+ // a useful artistic root convention, not an asserted semantic anatomy.
+ // For non-upright or ambiguous layouts use the longest observed tip edge.
+ const root=extent[1]>=extent[0]*.8&&xy(byY[0].rep)[1]-xy(byY[1].rep)[1]>Math.max(8,extent[1]*.12)
+  ?byY[0]:tips.slice().sort((a,b)=>b.links[0].length-a.links[0].length||a.rep-b.rep)[0],visited=new Set(),specs=[];
+ const jointRadius=v=>{
+  if(v.tip)return Math.max(1.2,dist[v.rep]-.35);
+  const widths=v.links.map(link=>{const path=link.from===v?link.path:link.path.slice().reverse();let d=0,k=1;for(;k<path.length-1;k++){d+=norm(xy(path[k-1]),xy(path[k]));if(d>=dist[v.rep]*1.8)break;}return dist[path[k]];});
+  return Math.max(1.5,Math.min(dist[v.rep],...widths));
+ };
+ // Measured round caps end strictly inside the source. Junctions instead
+ // meet at a shared exact axis station, providing a stable Motion hinge.
+ function extendTip(centers,radii){
+  const last=centers.at(-1),before=centers.at(-2),len=norm(last,before);if(len<.1)return false;
+  const direction=last.map((v,k)=>(v-before[k])/len);let cap=last;
+  for(let i=1;i<=Math.ceil(radii.at(-1)+2);i++){const p=last.map((v,k)=>v+i*direction[k]),x=Math.floor(p[0]),y=Math.floor(p[1]);if(x<0||x>=w||y<0||y>=h||!fg[y*w+x])break;cap=p;}
+  const length=norm(cap,last),r=radii.at(-1);
+  if(length>2.5){centers.push(last.map((v,k)=>v+.55*(cap[k]-v)),cap);radii.push(r*.83,Math.max(.35,r*.12));}
+  else if(length>1.5){centers.push(cap);radii.push(Math.max(.35,r*.18));}
+  return true;
+ }
+ function visit(node,parentLink,parentId,z){
+  if(visited.has(node))return false;visited.add(node);
+  const branches=node.links.filter(l=>l!==parentLink).sort((a,b)=>b.length-a.length||a.path[0]-b.path[0]);
+  for(let bi=0;bi<branches.length;bi++){
+   const link=branches[bi],next=link.from===node?link.to:link.from,path=link.from===node?link.path:link.path.slice().reverse();
+   if(visited.has(next))return false;
+   const lengths=[0];for(let i=1;i<path.length;i++)lengths.push(lengths.at(-1)+norm(xy(path[i]),xy(path[i-1])));
+   const count=Math.min(8,Math.max(4,Math.round(link.length/9))),knots=Array.from({length:count},(_,k)=>lengths.findIndex(x=>x>=link.length*k/(count-1))).map(k=>k<0?path.length-1:k);
+   if(new Set(knots).size!==knots.length)return false;
+   const centers=knots.map((k,i)=>{const p=xy(path[k]);if(i===0||i===count-1)return p;const a=xy(path[Math.max(0,k-2)]),b=xy(path[Math.min(path.length-1,k+2)]);return p.map((v,j)=>(2*v+a[j]+b[j])/4);});
+   const radii=knots.map((k,i)=>i===0?jointRadius(node):i===count-1?jointRadius(next):Math.max(1.2,dist[path[k]]-.35));
+   if(node.tip){centers.reverse();radii.reverse();if(!extendTip(centers,radii))return false;centers.reverse();radii.reverse();}
+   if(next.tip&&!extendTip(centers,radii))return false;
+   // A small, explicit creative spatial bend distributes branches in
+   // depth while keeping their observed XY silhouette and exact joins.
+   // It is not a claim about the hidden geometry of the drawing.
+   // Diverge siblings to opposite sides of the inferred spatial plane.
+   // Bound the fan by observed segment length, not by depth invented for
+   // every individual pixel; reuse the existing overlap admission below.
+   const dz=parentLink?(bi===0?1:-1)*Math.min(Math.max(w,h)*.085,link.length*.42):0,nextZ=z+dz;
+   const distance=[0];for(let i=1;i<centers.length;i++)distance.push(distance.at(-1)+norm(centers[i],centers[i-1]));
+   const stations=centers.map((p,i)=>{const t=distance[i]/distance.at(-1),v=point(p);return [v[0],v[1],(z+dz*t)*scale];});
+   const max=Math.max(...radii),origin=stations[0],diam=2*max*scale;
+   if(diam<.012||diam>2)return false;
+   const id="curved-tree-"+(specs.length+1),spec={id,parentId,kind:"sweep",label:parentId?"Observed attached branch "+(specs.length+1):"Observed branch root",dimensions:[diam,diam,diam],position:origin,path:stations.map(p=>sub(p,origin)),scales:radii.map(r=>clamp(r/max,.03,1)),color};
+   let mesh;try{mesh=shape(spec,1).mesh;}catch{return false;}
+   specs.push({spec,mesh});
+   if(!visit(next,link,id,nextZ))return false;
+  }return true;
+ }
+ if(!visit(root,null,null,0)||visited.size!==vertices.length||specs.length!==links.length)return null;
+ return {specs,junctionCount};
+}
+
 function branchingContourScene(plan,input,sample,pal){
  const {w,h,contourMasks:masks}=sample,scale=1/Math.max(w,h);
  if(!masks||plan.parts.length>32||!w||!h)return null;
@@ -789,7 +882,27 @@ function branchingContourScene(plan,input,sample,pal){
   // labeling those tiny raster staircases as additional branch junctions.
   const neighbors=i=>{const a=ring(i);return a.filter((j,k)=>thin[j]&&(k%2===0||(!thin[a[(k+7)%8]]&&!thin[a[(k+1)%8]])));};
   const edges=new Map(pixels.map(i=>[i,neighbors(i)])),ends=pixels.filter(i=>edges.get(i).length===1),joints=pixels.filter(i=>edges.get(i).length>2);
-  if(ends.length!==3||!joints.length||pixels.some(i=>!edges.get(i).length))return null;
+  function measure(specs,junctionCount){
+  // Rasterize the union of actual native triangles and also validate each
+  // branch independently: no unrelated or point-only protrusions.
+  const union=new Uint8Array(w*h);const cross=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+  for(const {spec,mesh} of specs){
+   const p=mesh.positions.map(v=>[(v[0]+spec.position[0])/scale+w/2,h-(v[1]+spec.position[1])/scale]),grid=new Uint8Array(w*h);
+   for(const f of mesh.faces){const [a,b,c]=f.map(k=>p[k]),dir=cross(a,b,...c);if(Math.abs(dir)<1e-6)continue;const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(Math.min(cross(a,b,x+.5,y+.5)*Math.sign(dir),cross(b,c,x+.5,y+.5)*Math.sign(dir),cross(c,a,x+.5,y+.5)*Math.sign(dir))>=-1e-6)grid[y*w+x]=1;}}
+   let src=0,dst=0;for(let i=0;i<grid.length;i++)if(grid[i]){dst++;src+=fg[i];union[i]=1;}
+   if(dst<20||src/dst<.86)return null;
+  }
+  let hit=0,src=0,dst=0;for(let i=0;i<union.length;i++){src+=fg[i];dst+=union[i];if(fg[i]&&union[i])hit++;}
+  const iou=hit/(src+dst-hit),recall=hit/src,precision=hit/dst;
+  if(iou<.72||recall<.80||precision<.86)return null;
+  return {g,specs,iou,junctionCount};
+  }
+  if(!joints.length||pixels.some(i=>!edges.get(i).length))return null;
+  if(ends.length>3){
+   const tree=observedBranchTree({edges,ends,joints,dist,xy,norm,point,w,h,fg,scale,color:e.color});
+   return tree?measure(tree.specs,tree.junctionCount):null;
+  }
+  if(ends.length!==3)return null;
   // A short neighboring junction cluster is one measured intersection,
   // but distant junctions or any residual loop are not yet supported.
   const joint=joints.reduce((a,b)=>dist[a]>=dist[b]?a:b),center=xy(joint),r=dist[joint];
@@ -836,19 +949,7 @@ function branchingContourScene(plan,input,sample,pal){
    let mesh;try{mesh=shape(spec,1).mesh;}catch{return null;}
    specs.push({spec,mesh});
   }
-  // Rasterize the union of actual native triangles and also validate each
-  // branch independently: no unrelated or point-only protrusions.
-  const union=new Uint8Array(w*h);const cross=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
-  for(const {spec,mesh} of specs){
-   const p=mesh.positions.map(v=>[(v[0]+spec.position[0])/scale+w/2,h-(v[1]+spec.position[1])/scale]),grid=new Uint8Array(w*h);
-   for(const f of mesh.faces){const [a,b,c]=f.map(k=>p[k]),dir=cross(a,b,...c);if(Math.abs(dir)<1e-6)continue;const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(Math.min(cross(a,b,x+.5,y+.5)*Math.sign(dir),cross(b,c,x+.5,y+.5)*Math.sign(dir),cross(c,a,x+.5,y+.5)*Math.sign(dir))>=-1e-6)grid[y*w+x]=1;}}
-   let src=0,dst=0;for(let i=0;i<grid.length;i++)if(grid[i]){dst++;src+=fg[i];union[i]=1;}
-   if(dst<20||src/dst<.86)return null;
-  }
-  let hit=0,src=0,dst=0;for(let i=0;i<union.length;i++){src+=fg[i];dst+=union[i];if(fg[i]&&union[i])hit++;}
-  const iou=hit/(src+dst-hit),recall=hit/src,precision=hit/dst;
-  if(iou<.72||recall<.80||precision<.86)return null;
-  return {g,specs,iou};
+  return measure(specs,1);
  }
  const possibilities=[];for(const g of plan.parts){
   // Keep a child whose authored parent is elsewhere unresolved rather
@@ -858,9 +959,9 @@ function branchingContourScene(plan,input,sample,pal){
   const one=fit(g,mask,e);if(exhausted)return null;if(one)possibilities.push(one);if(possibilities.length>1)return null;
  }
  if(possibilities.length!==1)return null;
- const {g,specs,iou}=possibilities[0],b=sceneBuilder(plan,pal),root=specs[0].spec.id;
- for(let j=0;j<specs.length;j++){const p=specs[j].spec;b.add(g,p.id,p.label,"sweep",p.dimensions,p.position,j===0?null:root,{path:p.path,scales:p.scales,color:p.color,pivot:[0,0,0]});}
- const scene=b.finish("Source-evidenced single branch junction: "+specs.length+" independent closed native sweeps share the same observed source identity; measured junction and local widths, native front overlap "+Math.round(iou*100)+"%. Depth is a circular creative interpretation, not recovered hidden anatomy. No inferred extra branches or source changes; any other groups remain unresolved.");
+ const {g,specs,iou,junctionCount}=possibilities[0],b=sceneBuilder(plan,pal),root=specs[0].spec.id;
+ for(let j=0;j<specs.length;j++){const p=specs[j].spec;b.add(g,p.id,p.label,"sweep",p.dimensions,p.position,junctionCount>1?p.parentId:j===0?null:root,{path:p.path,scales:p.scales,color:p.color,pivot:[0,0,0]});}
+ const scene=b.finish("Source-evidenced "+(junctionCount>1?junctionCount+" measured branch junctions":"single branch junction")+": "+specs.length+" independent closed native sweeps share the same observed source identity; measured junctions and local widths, native front overlap "+Math.round(iou*100)+"%. "+(junctionCount>1?"Branches fan into an inferred spatial arrangement with exact editable attachment joints. ":"Depth is a circular creative interpretation. ")+"Hidden geometry is not recovered anatomy. No inferred extra branches or source changes; any other groups remain unresolved.");
  try{compileReimaginationScene(scene,plan);}catch{return null;}
  return scene;
 }

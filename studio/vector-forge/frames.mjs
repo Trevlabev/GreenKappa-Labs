@@ -13,3 +13,33 @@ export {exportAssembly};
 
 // Display metadata is independent of the exact part ID used for geometry and tracks.
 export function geometryPartLabel(parts,id){const part=parts?.find(p=>p.id===id),name=part?.label||id;if(part?.label&&parts.filter(p=>p.label===name).length>1)return name+" · "+(parts.indexOf(part)+1);return name;}
+
+// Format generated/parsed recipes for the same existing byte admission
+// boundary. Pretty whitespace must not turn a valid compact plan into an
+// unbuildable one, particularly when native vertex color arrays are present.
+export function framedRecipeText(recipe){
+ const compact=JSON.stringify(recipe);
+ check(typeof compact==="string"&&compact.length<=200000,"recipe byte budget");
+ const pretty=JSON.stringify(recipe,null,2);
+ return pretty.length<=200000?pretty:compact;
+}
+
+// Resize a native sweep while retaining exact, previously observed
+// centerline attachments. No nearest-knot guessing for off-axis children;
+// normal named base/top anchors continue to act on their own. This mutates
+// only the caller's isolated candidate, not the validated saved study.
+export function scaleFramedSweep(recipe,partId,crossSectionPercent,pathLengthPercent,depthBendPercent=100){
+ check(Number.isFinite(crossSectionPercent)&&crossSectionPercent>0&&crossSectionPercent<=200&&Number.isFinite(pathLengthPercent)&&pathLengthPercent>0&&pathLengthPercent<=200&&Number.isFinite(depthBendPercent)&&depthBendPercent>=10&&depthBendPercent<=200,"invalid sweep scale");
+ const part=recipe?.parts?.find(p=>p.id===partId);
+ check(part?.sweep,"choose a native sweep");
+ const old=part.sweep.path,origin=old[0],scaled=old.map(v=>v.map((x,k)=>origin[k]+(x-origin[k])*pathLengthPercent/100*(k===2?depthBendPercent/100:1)));
+ if(pathLengthPercent!==100||depthBendPercent!==100)for(const child of recipe.parts.filter(x=>x.parent===partId)){
+  const anchor=child.parentAnchor==="top"?old.length-1:child.parentAnchor==="base"?0:-1;
+  if(anchor<0)continue;
+  const target=add(old[anchor],child.offset),matches=old.map((p,i)=>Math.hypot(...sub(p,target))<1e-8?i:-1).filter(i=>i>=0);
+  if(matches.length===1)child.offset=sub(scaled[matches[0]],scaled[anchor]);
+ }
+ part.sweep.profile=part.sweep.profile.map(v=>v.map(x=>x*crossSectionPercent/100));
+ part.sweep.path=scaled;
+ return recipe;
+}
