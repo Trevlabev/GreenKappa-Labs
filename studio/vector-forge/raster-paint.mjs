@@ -299,3 +299,21 @@ export function combineLayerAlpha(out,rgba,width,height,{stride=width,x=0,y=0,op
  for(let row=0;row<height;row++)for(let col=0;col<width;col++){const i=(y+row)*stride+x+col,a=rgba[(row*width+col)*4+3];out[i]=operation==="add"?Math.max(out[i],a):operation==="subtract"?Math.round(out[i]*(255-a)/255):a;}
  return out;
 }
+
+// Bounds are half-open native-pixel extents. Alpha, not transparent RGB, defines pigment.
+// Keep registration unchanged so transform operations never resample paint or its mask.
+export function nativeAlphaBounds(rgba,width,height){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||rgba?.length!==4*width*height)throw Error("Invalid raster bounds input.");
+ let left=width,top=height,right=-1,bottom=-1;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(rgba[(y*width+x)*4+3]){
+  if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;
+ }
+ return right<0?null:{x:left,y:top,width:right-left+1,height:bottom-top+1};
+}
+export function registeredAlphaBounds(rects,grid,box){
+ if(!rects.length)return null;
+ let left=grid.width,top=grid.height,right=0,bottom=0;
+ for(const r of rects){left=Math.min(left,r.x);top=Math.min(top,r.y);right=Math.max(right,r.x+r.width);bottom=Math.max(bottom,r.y+r.height);}
+ const [x,y,w,h]=box;
+ return {x:x+left*w/grid.width,y:y+top*h/grid.height,width:(right-left)*w/grid.width,height:(bottom-top)*h/grid.height};
+}

@@ -35,3 +35,12 @@ test("paint target is portable as a typed identity; invalid targets are discarde
  assert.equal(normalizeSettings({paintTarget:{kind:"raster",id:"<script>"}}).paintTarget,undefined);
  const cleared=mergeSettingChanges(saved,{paintTarget:{kind:"none"}},["paint-target-state"]);assert.deepEqual(cleared.paintTarget,{kind:"none"});
 });
+
+test("portable editing protections normalize, preserve independent layer and folder identities, and distinguish explicit clear from absent legacy settings",async()=>{
+ const {normalizeSettings,normalizeEditingLocks,mergeSettingChanges}=await import("../document-model.mjs");
+ assert.equal(normalizeSettings({}).editingLocks,undefined);
+ assert.deepEqual(normalizeEditingLocks({layers:["vf-one","vf-one","wrong","vf-x:y"],folders:["folder-parent","folder-parent","wrong"]}),{layers:["vf-one","vf-x:y"],folders:["folder-parent"]});
+ const first=normalizeSettings({editingLocks:{layers:["vf-one"],folders:["folder-parent"]}});
+ assert.deepEqual(mergeSettingChanges(first,{},["brush-size"]).editingLocks,first.editingLocks);
+ assert.deepEqual(mergeSettingChanges(first,{editingLocks:{layers:[],folders:[]}},["editing-locks"]).editingLocks,{layers:[],folders:[]});
+});

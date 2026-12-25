@@ -570,3 +570,37 @@ body:not(.experience) section[data-panel="layers"]:not([hidden]){display:flex;fl
 .tone-view-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.tone-view-row span{font-size:11px;color:var(--muted);flex:1;min-width:100px}.tone-view-row button{font-size:11px;padding:4px 7px}
 #tone-before{cursor:crosshair}
 @media(max-width:600px){#raster-tone-dialog .tone-comparison canvas{height:min(18dvh,150px)}.tone-view-row{gap:3px}.tone-view-row span{flex-basis:100%}.tone-view-row button{flex:1}}
+/* Folder controls are contextual, touch-sized and never squeezed into a row. */
+.layer-folder .layer-folder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px 0}
+.layer-folder .layer-folder-actions[hidden]{display:none!important}
+.layer-folder .layer-folder-actions>button{min-width:0;min-height:44px;white-space:normal;word-break:normal;overflow-wrap:normal;font-size:12px;padding:7px 4px}
+.layer-folder .layer-folder-actions>button:first-child,.layer-folder .layer-folder-actions>input,.layer-folder .folder-protection-hint{grid-column:1/-1}
+.layer-folder .layer-folder-actions>input{width:100%;min-width:0;min-height:44px}
+.layer-folder .layer-folder-actions[data-protection="locked"]>button:not(:first-child),.layer-folder .layer-folder-actions[data-protection="locked"]>input{display:none!important}
+.layer-folder .folder-protection-hint{font-size:12px;margin:3px 0;line-height:1.4;color:var(--muted)}
+
+/* View-only companion: material-neutral compact instrument, never in SVG. */
+#reference.reference-desk-underlay-off{visibility:hidden}
+.reference-desk{position:fixed;z-index:36;width:min(260px,42vw);max-height:calc(100dvh - 24px);display:grid;gap:6px;padding:8px;border:1px solid var(--edge);background:var(--panel);color:var(--ink);box-shadow:0 10px 28px #0005;font-size:11px;overflow:auto;overscroll-behavior:contain}
+.reference-desk[hidden]{display:none!important}
+.reference-desk header{display:flex;gap:5px;align-items:center;cursor:grab;touch-action:none;border-bottom:1px solid var(--edge);padding-bottom:5px}
+.reference-desk header strong{flex:1;letter-spacing:.09em;font-size:10px}
+.reference-desk button{min-width:36px;min-height:32px;padding:3px 7px}
+.reference-source-label{display:flex;align-items:center;gap:6px}.reference-source-label select{min-width:0;flex:1;font-size:12px}
+#reference-desk-frame{position:relative;height:clamp(95px,18vh,180px);overflow:hidden;background:#e6e1da;touch-action:none;outline-offset:2px}
+#reference-desk-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center;user-select:none;pointer-events:none}
+#reference-desk-frame p{margin:12px;color:#3a3a3a;text-align:center}
+.reference-desk-controls{display:flex;align-items:center;gap:5px}.reference-desk-controls label{flex:1;display:flex;align-items:center;gap:4px;min-width:0}.reference-desk-controls input{width:100%;min-width:28px}
+.reference-underlay-control{display:flex;align-items:center;gap:5px;line-height:1.2}
+#reference-desk-feedback{font-size:10px;color:var(--muted);margin:0;line-height:1.2}
+@media(max-width:760px){.reference-desk{width:min(220px,50vw);gap:4px;padding:5px}.reference-desk button{min-height:36px}#reference-desk-frame{height:clamp(64px,13vh,116px)}.reference-desk header strong{font-size:9px}}
+@media print{.reference-desk{display:none!important}}
+/* The regular inspector labels use generous spacing. A simultaneous reference
+   window must not inherit that vertical rhythm or obscure the artboard. */
+.reference-desk label,.reference-desk p{margin:0!important;min-height:0;line-height:1.2}
+.reference-desk .reference-source-label,.reference-desk .reference-desk-controls label,.reference-desk .reference-underlay-control{display:flex;align-items:center;gap:5px;padding:0}
+.reference-desk .reference-source-label select{min-height:36px;padding:5px}
+.reference-desk .reference-desk-controls input{min-height:28px;flex:1}
+.reference-desk .reference-underlay-control{min-height:32px}
+@media(max-width:760px){.reference-desk{width:min(224px,55vw);gap:4px}.reference-desk header button{min-height:40px;min-width:40px}.reference-desk .reference-underlay-control{min-height:36px}#reference-desk-frame{height:clamp(66px,12vh,104px)}}
+.reference-source-row{display:flex;align-items:center;gap:4px;min-width:0}.reference-source-row .reference-source-label{flex:1;min-width:0}.reference-source-row select{flex:1;width:0}.reference-source-row button{flex:none}
