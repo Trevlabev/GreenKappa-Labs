@@ -17,7 +17,12 @@ export function gestureMatrix(kind,start,current,b,options={}){
  if(!/^(n|s|e|w|ne|nw|se|sw)$/.test(kind))throw Error("Invalid handle");
  const east=kind.includes("e"),west=kind.includes("w"),north=kind.includes("n"),south=kind.includes("s"),horizontal=east||west,vertical=north||south;
  const pivot=options.center?center:{x:east?b.x:west?b.x+b.width:center.x,y:south?b.y:north?b.y+b.height:center.y};
- const x=horizontal?clampScale(1+grid(current.x-start.x)/(start.x-pivot.x||1)):1,y=vertical?clampScale(1+grid(current.y-start.y)/(start.y-pivot.y||1)):1;
+ // The hit area is deliberately bigger than the visual handle. Measure
+ // displacement from the actual grab, but divide by the true edge-to-pivot
+ // span; otherwise grabbing the inner/outer edge makes the artwork outrun
+ // or lag behind the pointer. Center scaling still uses a half-span.
+ const spanX=(east?1:-1)*b.width/(options.center?2:1),spanY=(south?1:-1)*b.height/(options.center?2:1);
+ const x=horizontal?clampScale(1+grid(current.x-start.x)/(spanX||(!west?1:-1))):1,y=vertical?clampScale(1+grid(current.y-start.y)/(spanY||(!north?1:-1))):1;
  let sx=x,sy=y;if(options.lock&&horizontal&&vertical){const v=Math.abs(x-1)>=Math.abs(y-1)?x:y;sx=sy=v;}else if(options.lock){sx=sy=horizontal?x:y;}
  return about([sx,0,0,sy,0,0],pivot);
 }

@@ -405,8 +405,8 @@ body.experience #selection-bar label{display:flex;align-items:center;gap:4px;whi
 body.experience #selection-bar select{min-height:44px}
 body.experience #selection-count{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
 body.experience #transform-bar>strong{display:none}
-body.experience #transform-bar>label{display:inline-flex;min-height:30px;flex:none}
-body.experience #transform-bar>label:has(#transform-lock){display:none}
+body.experience #transform-bar .i2-transform-options>label{display:inline-flex;min-height:30px;flex:none}
+body.experience #transform-bar .i2-transform-options>label:has(#transform-lock){display:none}
 body.experience #transform-bar #transform-status{display:block}
 body.experience #transform-bar .i2-transform-modes button{flex:1}
 body.experience[data-active-workspace=studio] .workspace:has(#selection-bar:not([hidden])) .viewport,body.experience[data-active-workspace=studio] .workspace:has(#transform-bar:not([hidden])) .viewport{padding-bottom:108px}
@@ -1170,3 +1170,18 @@ body.experience #viewport.ink-sampling,body.experience #viewport.ink-sampling #s
 .experience-ink-drop-chip{position:fixed;z-index:1801;width:46px;height:46px;border:2px solid #fff;outline:2px solid #16151d;box-shadow:0 3px 12px #0008;border-radius:50%;transform:translate(-50%,-75%);pointer-events:none}
 .experience-ink-drop-chip[hidden]{display:none!important}
 body.experience #viewport.ink-dropping,body.experience #viewport.ink-dropping #stage *{cursor:crosshair!important}
+
+/* Live precision feedback must stay visible during the gesture, above the
+   existing controls rather than below the scrollable options. The reserved
+   transform track keeps the canvas geometry fixed while feedback appears. */
+body.experience #transform-bar #transform-feedback:not(:empty){position:sticky;top:0;z-index:1;background:var(--panel);padding:2px 4px;line-height:18px;font-weight:600;flex:none}
+body.experience #transform-bar .i2-transform-options>label{display:inline-flex;min-height:44px;gap:5px;flex:none}
+body.experience #transform-bar .i2-transform-options>label:has(#transform-lock),body.experience #transform-bar .i2-transform-options>label:has(#transform-multi:disabled){display:none}
+/* Precise edge and node editing already has explicit outlines/handles.
+   The large SVG-space selection glow obscures the source contour at zoom. */
+body #stage:has([data-vf-transform-overlay] [data-vf-transform-handle]) .vf-selected,
+body.experience #stage:has([data-vf-node-overlay]) .vf-selected,
+body:not(.experience) #stage:has([data-vf-node-overlay]) .vf-selected{filter:none}
+
+/* Discrete canvas commands must deliver their touch click before the next canvas contact; retain pan/pinch elsewhere. */
+body.experience #experience-ink .experience-ink-action{touch-action:manipulation}

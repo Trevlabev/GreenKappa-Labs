@@ -621,7 +621,7 @@ body:not(.experience) section[data-panel="layers"]:not([hidden]){display:flex;fl
 #transform-precision-form .precision-actions{display:flex;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:8px}
 #transform-precision-feedback:empty{display:none}
 #transform-precision-feedback:not(:empty){color:var(--ink)}
-#transform-bar>label:has(#transform-multi:disabled){display:none}
+#transform-bar label:has(#transform-multi:disabled){display:none}
 
 /* Classic retains its existing proportions checkbox; the same precision
    control stays reachable without disclosing the Experience-only toggles. */
@@ -662,3 +662,6 @@ body[data-active-panel="print"] .fitted-proof-board:not([hidden]){position:absol
 .fitted-stencil-actions #fitted-stencil-view-toggle[aria-pressed="true"]{background:var(--panel);color:var(--ink);border-color:var(--edge)}
 .fitted-export-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .fitted-export-actions button{min-height:44px;white-space:normal}
+
+/* Keep all existing transform settings in a single reachable, scrollable strip. */
+.i2-transform-options{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;overflow-x:auto;flex:none}.i2-transform-options label{flex:none}

@@ -414,7 +414,23 @@ export function installExperience(doc=document){
  function syncFillTolerance(){const source=$("raster-fill-tolerance");fillTolerance.value=source.value;fillToleranceOutput.textContent=source.value;fillToleranceLabel.hidden=sampleSourceLabel.hidden=!rasterFocused();}
  for(const event of ["input","change"]){fillTolerance.addEventListener(event,()=>{const source=$("raster-fill-tolerance");source.value=fillTolerance.value;source.dispatchEvent(new Event(event,{bubbles:true}));syncFillTolerance();});$("raster-fill-tolerance").addEventListener(event,syncFillTolerance);}
  function armInkFill(){if(!lastInk)return;closeMenus();doc.dispatchEvent(new CustomEvent("inklith-arm-color-fill",{detail:{color:lastInk}}));}
- ink.content.append(inkHeader,button("Pick from canvas",()=>{closeMenus();doc.dispatchEvent(new Event("inklith-arm-canvas-ink"));}),button("Fill region with ink",armInkFill),sampleSourceLabel,fillToleranceLabel,make("p","hint","Drag the Ink chip or a swatch onto artwork to fill a region."),disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
+ // Native touch clicks can be deferred (or omitted if the artist touches the
+ // canvas again first). A deliberate release on these two canvas commands
+ // must arm the existing tool synchronously; preserve ordinary mouse and
+ // keyboard click activation, and consume only the corresponding touch click.
+ function inkCanvasCommand(label,action){
+  const el=button(label,action,"experience-ink-action");
+  let press=null,handled=null;
+  const remember=id=>{handled={id,time:performance.now()};press=null;};
+  el.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;if(!e.isPrimary||e.button!==0){if(press)remember(press.id);return;}handled=null;press={id:e.pointerId,x:e.clientX,y:e.clientY};});
+  doc.addEventListener("pointerdown",e=>{if(press&&e.pointerId!==press.id)remember(press.id);},{capture:true});
+  el.addEventListener("pointermove",e=>{if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)remember(press.id);});
+  for(const type of ["pointercancel","lostpointercapture"])el.addEventListener(type,e=>{if(press?.id===e.pointerId)remember(press.id);});
+  el.addEventListener("pointerup",e=>{if(press?.id!==e.pointerId||e.pointerType!=="touch")return;const valid=Math.hypot(e.clientX-press.x,e.clientY-press.y)<=10&&el.contains(doc.elementFromPoint(e.clientX,e.clientY));remember(e.pointerId);if(!valid)return;e.preventDefault();e.stopPropagation();action();});
+  el.addEventListener("click",e=>{if(handled&&e.isTrusted&&e.detail!==0&&(e.pointerType==="touch"||e.sourceCapabilities?.firesTouchEvents)&&performance.now()-handled.time<800){e.preventDefault();e.stopImmediatePropagation();handled=null;}},{capture:true});
+  return el;
+ }
+ ink.content.append(inkHeader,inkCanvasCommand("Pick from canvas",()=>{closeMenus();doc.dispatchEvent(new Event("inklith-arm-canvas-ink"));}),inkCanvasCommand("Fill region with ink",armInkFill),sampleSourceLabel,fillToleranceLabel,make("p","hint","Drag the Ink chip or a swatch onto artwork to fill a region."),disc,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
  const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);bindDropSwatch(b,()=>c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Ink inventory & matching",revealInkLibrary),button("Advanced color & palettes",()=>route("color")));renderRecent();
  let inkSource=null,inkHSV=[0,0,0],lastInk=null;
  function renderInk(){

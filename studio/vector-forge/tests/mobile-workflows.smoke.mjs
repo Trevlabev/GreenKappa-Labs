@@ -208,3 +208,7 @@ await import("./procedural-geometry.smoke.mjs");
 await import("./semantic-edit.smoke.mjs");
 
 await import("./menu-navigation.smoke.mjs");
+
+// The existing canonical and destination workflow both execute this entrypoint.
+// Keep the rotated-canvas direct-manipulation regression in both release gates.
+await import("./precision-gesture.smoke.mjs");

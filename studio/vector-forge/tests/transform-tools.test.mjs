@@ -53,3 +53,20 @@ test("precise rotation and affine shear keep chosen anchor and shared coordinate
  assert.throws(()=>precisionTransformMatrix("shear-x",b,{degrees:90}));assert.throws(()=>precisionTransformMatrix("rotate",b,{degrees:NaN}));
  assert.throws(()=>precisionTransformMatrix("position",b,{x:1e10,y:0}));
 });
+
+test("offset resize grip preserves exact edge displacement for all eight handles",()=>{
+ const b={x:10,y:20,width:40,height:30};
+ for(const kind of ["n","s","e","w","ne","nw","se","sw"]){
+  const x=kind.includes("e")?50:kind.includes("w")?10:30;
+  const y=kind.includes("s")?50:kind.includes("n")?20:35;
+  const handle={x,y},start={x:x+2.5,y:y-3},current={x:start.x+7,y:start.y+5};
+  const m=gestureMatrix(kind,start,current,b);
+  const end=apply(m,handle);
+  pointNear(end,{x:x+(/[ew]/.test(kind)?7:0),y:y+(/[ns]/.test(kind)?5:0)});
+  const center=gestureMatrix(kind,start,current,b,{center:true});
+  pointNear(apply(center,{x:30,y:35}),{x:30,y:35});
+  pointNear(apply(center,handle),end);
+  const snap=gestureMatrix(kind,start,current,b,{snap:4});
+  pointNear(apply(snap,handle),{x:x+(/[ew]/.test(kind)?8:0),y:y+(/[ns]/.test(kind)?4:0)});
+ }
+});
