@@ -1,0 +1,3 @@
+# INKLITH Lite 0.45.0 — Dedicated Director
+
+Director uses a full-width creative preparation workspace instead of an illustration sidebar. Wide screens place brief and references in separate columns; tablets use the available width and phones retain the full controls sheet. Explicit View current artwork and Brief actions switch between original artwork and preparation; existing full comparison, review, apply/discard and refinement remain authoritative. Same inputs, privacy controls, provider boundary and classic fallback. Added desktop/tablet/phone regression for layout and view transitions; no paid calls. No document migration, new branch or infrastructure change. Full qualification pending.

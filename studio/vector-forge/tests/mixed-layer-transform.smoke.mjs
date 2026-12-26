@@ -1,0 +1,50 @@
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+const b=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
+const dir=process.env.INKLITH_EVIDENCE_DIR;
+try {
+ for(const [width,height] of [[1366,900],[1180,820]]){
+  const p=await b.newPage({viewport:{width,height},hasTouch:width===1180}),$=s=>p.locator(s),errors=[];
+  p.on("pageerror",e=>errors.push(e.message));p.on("dialog",d=>d.accept());await p.route("**/api/**",r=>r.fulfill({json:{}}));
+  await p.goto("http://127.0.0.1:8765/?experience=1");await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+  const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");x.fillStyle="#c7315a";x.fillRect(160,128,32,16);return c.toDataURL();});
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="vf-drawing-layer-a-b-c" data-vf-label="Contour"><rect id="vf-shape" x="20" y="20" width="10" height="10" fill="#244660"/></g><g id="vf-pigment" data-vf-label="Pigment" x="0" y="0" width="100" height="100" data-vf-raster="tile-layer" data-vf-raster-grid="256 256"><image x="0" y="0" width="100" height="100" preserveAspectRatio="none" href="'+png+'" data-vf-raster="tile" data-vf-tile="0 0"/></g></svg>';
+  await $("#import-project").setInputFiles({name:"mixed.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-mixed",name:"Mixed transform",svg,effects:{}}))});
+  await $("#stage #vf-pigment").waitFor({state:"attached"});await $('[data-destination="illustrate"]').click();if(!await $("#object-list").isVisible())await $("#experience-layers").click();
+  const vectorRow=$('[data-drawing-layer-id="vf-drawing-layer-a-b-c"] .drawing-layer-select'),rasterRow=$('.object-row[data-object-id="vf-pigment"]');
+  await vectorRow.click();await rasterRow.click({modifiers:["Shift"]});assert.equal(await rasterRow.getAttribute("data-secondary"),"true");
+  const contour=$("#stage #vf-drawing-layer-a-b-c"),raster=$("#stage #vf-pigment");
+  const vectorContent=await contour.innerHTML(),rasterContent=await raster.innerHTML();
+  await $("#whole-layer-transform").click();const box=$('[data-vf-transform-handle="move"]');await box.waitFor({state:"visible"});
+  const actual=await box.evaluate(e=>["x","y","width","height"].map(k=>Number(e.getAttribute(k))));
+  const expected=[20,20,55,36.25];for(let i=0;i<4;i++)assert.ok(Math.abs(actual[i]-expected[i])<.01,JSON.stringify({actual,expected}));
+  await $('[data-transform-command="flip-x"]').click();const vt=await contour.getAttribute("transform"),rt=await raster.getAttribute("transform");
+  assert.equal(vt,rt,"mixed native/vector selection receives the same affine delta");
+  assert.match(rt,/^matrix\(/);
+  const nums=rt.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi).map(Number);assert.ok(Math.abs(nums[4]-95)<.01,"shared flip pivot uses exact combined content bounds");
+  assert.equal(await contour.innerHTML(),vectorContent);assert.equal(await raster.innerHTML(),rasterContent);
+  if(dir)await p.screenshot({path:dir+"/mixed-content-transform-"+width+".png"});
+  const reset=async()=>{await $("#transform-reset-session").click();assert.equal(await contour.getAttribute("transform"),null);assert.equal(await raster.getAttribute("transform"),null);};
+  await reset();
+  await $('[data-transform-command="rotate45"]').click();
+  const rotation=await raster.getAttribute("transform");assert.equal(await contour.getAttribute("transform"),rotation);
+  const [a,c,d,e,tx,ty]=rotation.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi).map(Number),cx=47.5,cy=38.125;
+  assert.ok(Math.abs(a*cx+d*cy+tx-cx)<.01&&Math.abs(c*cx+e*cy+ty-cy)<.01,"mixed rotation retains paint-content center");
+  await reset();
+  const corner=await $('[data-vf-transform-handle="se"]').boundingBox(),rect=await box.boundingBox();assert.ok(corner&&rect);
+  await p.mouse.move(corner.x+corner.width/2,corner.y+corner.height/2);await p.mouse.down();await p.mouse.move(corner.x+corner.width/2+rect.width*.15,corner.y+corner.height/2+rect.height*.15,{steps:8});await p.mouse.up();
+  const scale=await raster.getAttribute("transform");assert.ok(scale&&scale!==rotation);assert.equal(await contour.getAttribute("transform"),scale);assert.ok(Number(scale.match(/-?\d+(?:\.\d+)?/g)[0])>1,"actual corner drag expands mixed content");
+  assert.equal(await contour.innerHTML(),vectorContent);assert.equal(await raster.innerHTML(),rasterContent);
+  await reset();
+  await $('[data-transform-command="fit"]').click();const fitting=await raster.getAttribute("transform");assert.ok(fitting);assert.equal(await contour.getAttribute("transform"),fitting);
+  await reset();
+  await $('[data-transform-command="flip-x"]').click();await $("#transform-done").click();
+  await p.evaluate(()=>document.getElementById("undo").click());assert.equal(await contour.getAttribute("transform"),null);assert.equal(await raster.getAttribute("transform"),null);
+  await p.evaluate(()=>document.getElementById("redo").click());assert.equal(await contour.getAttribute("transform"),vt);assert.equal(await raster.getAttribute("transform"),rt);
+  await $("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await p.reload();await $("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+  assert.equal(await contour.getAttribute("transform"),vt);assert.equal(await raster.getAttribute("transform"),rt);
+  assert.equal(await contour.innerHTML(),vectorContent);assert.equal(await raster.innerHTML(),rasterContent);
+  assert.deepEqual(errors,[]);console.log("Mixed native paint + vector whole-layer selection, exact union, shared flip/rotate/scale/fit, undo/redo/reload",width,height,JSON.stringify(actual));
+  await p.close();
+ }
+}finally{await b.close();}

@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {routeWaypoints,routeSamples,applyRoute,readRoute} from "../motion-path.mjs";
+import {sceneFromManifest,compileMotion,validateMotionScene} from "../motion-scene.mjs";
+const s=()=>sceneFromManifest({format:"inklith.motion-package",version:1,layerOrder:"back-to-front",artboard:{width:800,height:600,units:"pixels",origin:"top-left"},layers:[{index:0,name:"Leader",png:"layers/a.png",x:100,y:100,width:100,height:100}],range:{start:1,end:1},totalComponents:1},{artworkSHA256:"a".repeat(64),manifestSHA256:"b".repeat(64)});
+test("route duration allocated by distance; closes exact position",()=>{const p=[{x:0,y:0},{x:100,y:0},{x:100,y:300}],a=routeSamples(p,4000);assert.deepEqual(a.map(x=>x.ms),[0,1000,4000]);const b=routeSamples(p,4000,true);assert.equal(b.at(-1).x,0);assert.equal(b.at(-1).y,0);assert.equal(b.at(-1).ms,4000);});
+test("bounded resampling, duplicates, invalid paths",()=>{const p=Array.from({length:900},(_,i)=>({x:i,y:i}));assert.equal(routeWaypoints(p).length,16);assert.deepEqual(routeWaypoints(p).at(-1),p.at(-1));assert.throws(()=>routeWaypoints([{x:0,y:0},{x:0,y:0}]));assert.throws(()=>routeSamples([{x:0,y:0},{x:.000001,y:0},{x:1000,y:0}],1000));});
+test("route persists through ordinary scene tracks and can be reopened",()=>{const a=s(),p=[{x:0,y:0},{x:100,y:0},{x:100,y:300}],r=applyRoute(a,"layer-00001",p,{closed:true});assert.deepEqual(validateMotionScene(JSON.parse(JSON.stringify(r))),r);assert.deepEqual(readRoute(r,"layer-00001"),{points:p,closed:true});assert.equal(compileMotion(r).evaluate(4000)[0].pose.x,0);assert.throws(()=>applyRoute(r,"layer-00001",p),/Confirm/);assert.equal(a.tracks.length,0);});
+
+test("exact duplicate positions are ignored, distinct unrepresentable waypoints are rejected",()=>{const p=[{x:0,y:0},{x:0,y:0},{x:100,y:0}];assert.deepEqual(routeSamples(p,1000).map(k=>k.ms),[0,1000]);assert.throws(()=>routeSamples([{x:0,y:0},{x:100,y:0},{x:0.0000005,y:0}],1000,true),/too close/);});

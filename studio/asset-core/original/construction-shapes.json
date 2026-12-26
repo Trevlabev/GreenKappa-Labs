@@ -1,0 +1,2109 @@
+{
+  "format": "inklith.asset-pack",
+  "version": 1,
+  "kind": "editable-svg-shape",
+  "origin": "Original procedural construction",
+  "status": "candidate; adapter and artist review required",
+  "assets": [
+    {
+      "id": "IK-SH-specular-wedge-01",
+      "name": "specular wedge 1",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 82 Q12 10 94 10 Q48 26 8 82Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 82 Q12 10 94 10 Q48 26 8 82Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-02",
+      "name": "specular wedge 2",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 79.78 Q13.78 10 94 12 Q50 26.89 8 79.78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 79.78 Q13.78 10 94 12 Q50 26.89 8 79.78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-03",
+      "name": "specular wedge 3",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 77.56 Q15.56 10 94 14 Q52 27.78 8 77.56Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 77.56 Q15.56 10 94 14 Q52 27.78 8 77.56Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-04",
+      "name": "specular wedge 4",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 75.33 Q17.33 10 94 16 Q54 28.67 8 75.33Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 75.33 Q17.33 10 94 16 Q54 28.67 8 75.33Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-05",
+      "name": "specular wedge 5",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 73.11 Q19.11 10 94 18 Q56 29.56 8 73.11Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 73.11 Q19.11 10 94 18 Q56 29.56 8 73.11Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-06",
+      "name": "specular wedge 6",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 70.89 Q20.89 10 94 20 Q58 30.44 8 70.89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 70.89 Q20.89 10 94 20 Q58 30.44 8 70.89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-07",
+      "name": "specular wedge 7",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 68.67 Q22.67 10 94 22 Q60 31.33 8 68.67Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 68.67 Q22.67 10 94 22 Q60 31.33 8 68.67Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-08",
+      "name": "specular wedge 8",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 66.44 Q24.44 10 94 24 Q62 32.22 8 66.44Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 66.44 Q24.44 10 94 24 Q62 32.22 8 66.44Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-09",
+      "name": "specular wedge 9",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 64.22 Q26.22 10 94 26 Q64 33.11 8 64.22Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 64.22 Q26.22 10 94 26 Q64 33.11 8 64.22Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-specular-wedge-10",
+      "name": "specular wedge 10",
+      "family": "specular-wedge",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 62 Q28 10 94 28 Q66 34 8 62Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 62 Q28 10 94 28 Q66 34 8 62Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-01",
+      "name": "reflective ribbon 1",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q28 8 94 14 L91 24 Q40 21 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q28 8 94 14 L91 24 Q40 21 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-02",
+      "name": "reflective ribbon 2",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q30.22 8 94 14 L89.67 26 Q40 23 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q30.22 8 94 14 L89.67 26 Q40 23 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-03",
+      "name": "reflective ribbon 3",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q32.44 8 94 14 L88.33 28 Q40 25 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q32.44 8 94 14 L88.33 28 Q40 25 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-04",
+      "name": "reflective ribbon 4",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q34.67 8 94 14 L87 30 Q40 27 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q34.67 8 94 14 L87 30 Q40 27 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-05",
+      "name": "reflective ribbon 5",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q36.89 8 94 14 L85.67 32 Q40 29 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q36.89 8 94 14 L85.67 32 Q40 29 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-06",
+      "name": "reflective ribbon 6",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q39.11 8 94 14 L84.33 34 Q40 31 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q39.11 8 94 14 L84.33 34 Q40 31 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-07",
+      "name": "reflective ribbon 7",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q41.33 8 94 14 L83 36 Q40 33 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q41.33 8 94 14 L83 36 Q40 33 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-08",
+      "name": "reflective ribbon 8",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q43.56 8 94 14 L81.67 38 Q40 35 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q43.56 8 94 14 L81.67 38 Q40 35 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-09",
+      "name": "reflective ribbon 9",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q45.78 8 94 14 L80.33 40 Q40 37 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q45.78 8 94 14 L80.33 40 Q40 37 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-reflective-ribbon-10",
+      "name": "reflective ribbon 10",
+      "family": "reflective-ribbon",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 75 Q48 8 94 14 L79 42 Q40 39 17 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 75 Q48 8 94 14 L79 42 Q40 39 17 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-01",
+      "name": "occlusion crescent 1",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 45 94 13 L85 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 45 94 13 L85 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-02",
+      "name": "occlusion crescent 2",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 50 94 13 L83.44 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 50 94 13 L83.44 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-03",
+      "name": "occlusion crescent 3",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 55 94 13 L81.89 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 55 94 13 L81.89 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-04",
+      "name": "occlusion crescent 4",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 60 94 13 L80.33 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 60 94 13 L80.33 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-05",
+      "name": "occlusion crescent 5",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 65 94 13 L78.78 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 65 94 13 L78.78 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-06",
+      "name": "occlusion crescent 6",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 70 94 13 L77.22 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 70 94 13 L77.22 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-07",
+      "name": "occlusion crescent 7",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 75 94 13 L75.67 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 75 94 13 L75.67 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-08",
+      "name": "occlusion crescent 8",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 80 94 13 L74.11 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 80 94 13 L74.11 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-09",
+      "name": "occlusion crescent 9",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 85 94 13 L72.56 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 85 94 13 L72.56 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-occlusion-crescent-10",
+      "name": "occlusion crescent 10",
+      "family": "occlusion-crescent",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12 Q50 90 94 13 L71 77 Q50 96 13 80Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12 Q50 90 94 13 L71 77 Q50 96 13 80Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-01",
+      "name": "compression hook 1",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q32 9 93 13 Q53 21 43 52 Q64 39 81 47 Q58 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q32 9 93 13 Q53 21 43 52 Q64 39 81 47 Q58 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-02",
+      "name": "compression hook 2",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q33.56 9 93 13 Q54.44 21 43 52 Q64 37.67 81 47 Q59.33 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q33.56 9 93 13 Q54.44 21 43 52 Q64 37.67 81 47 Q59.33 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-03",
+      "name": "compression hook 3",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q35.11 9 93 13 Q55.89 21 43 52 Q64 36.33 81 47 Q60.67 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q35.11 9 93 13 Q55.89 21 43 52 Q64 36.33 81 47 Q60.67 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-04",
+      "name": "compression hook 4",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q36.67 9 93 13 Q57.33 21 43 52 Q64 35 81 47 Q62 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q36.67 9 93 13 Q57.33 21 43 52 Q64 35 81 47 Q62 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-05",
+      "name": "compression hook 5",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q38.22 9 93 13 Q58.78 21 43 52 Q64 33.67 81 47 Q63.33 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q38.22 9 93 13 Q58.78 21 43 52 Q64 33.67 81 47 Q63.33 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-06",
+      "name": "compression hook 6",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q39.78 9 93 13 Q60.22 21 43 52 Q64 32.33 81 47 Q64.67 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q39.78 9 93 13 Q60.22 21 43 52 Q64 32.33 81 47 Q64.67 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-07",
+      "name": "compression hook 7",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q41.33 9 93 13 Q61.67 21 43 52 Q64 31 81 47 Q66 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q41.33 9 93 13 Q61.67 21 43 52 Q64 31 81 47 Q66 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-08",
+      "name": "compression hook 8",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q42.89 9 93 13 Q63.11 21 43 52 Q64 29.67 81 47 Q67.33 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q42.89 9 93 13 Q63.11 21 43 52 Q64 29.67 81 47 Q67.33 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-09",
+      "name": "compression hook 9",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q44.44 9 93 13 Q64.56 21 43 52 Q64 28.33 81 47 Q68.67 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q44.44 9 93 13 Q64.56 21 43 52 Q64 28.33 81 47 Q68.67 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-compression-hook-10",
+      "name": "compression hook 10",
+      "family": "compression-hook",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 89 Q46 9 93 13 Q66 21 43 52 Q64 27 81 47 Q70 53 36 78Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 89 Q46 9 93 13 Q66 21 43 52 Q64 27 81 47 Q70 53 36 78Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-01",
+      "name": "impact burst 1",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L61.71 55.64L74.94 81.27L52.89 62.67L40.43 91.92L41.89 60.16L8.56 69.96L37 50L13.96 32.64L41.89 39.84L40.43 8.08L52.89 37.33L78.68 14.04L61.71 44.36Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L61.71 55.64L74.94 81.27L52.89 62.67L40.43 91.92L41.89 60.16L8.56 69.96L37 50L13.96 32.64L41.89 39.84L40.43 8.08L52.89 37.33L78.68 14.04L61.71 44.36Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-02",
+      "name": "impact burst 2",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L63.31 56.41L74.94 81.27L53.29 64.41L40.43 91.92L40.79 61.55L8.56 69.96L35.22 50L13.96 32.64L40.79 38.45L40.43 8.08L53.29 35.59L78.68 14.04L63.31 43.59Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L63.31 56.41L74.94 81.27L53.29 64.41L40.43 91.92L40.79 61.55L8.56 69.96L35.22 50L13.96 32.64L40.79 38.45L40.43 8.08L53.29 35.59L78.68 14.04L63.31 43.59Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-03",
+      "name": "impact burst 3",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L64.92 57.18L74.94 81.27L53.68 66.14L40.43 91.92L39.68 62.94L8.56 69.96L33.44 50L13.96 32.64L39.68 37.06L40.43 8.08L53.68 33.86L78.68 14.04L64.92 42.82Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L64.92 57.18L74.94 81.27L53.68 66.14L40.43 91.92L39.68 62.94L8.56 69.96L33.44 50L13.96 32.64L39.68 37.06L40.43 8.08L53.68 33.86L78.68 14.04L64.92 42.82Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-04",
+      "name": "impact burst 4",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L66.52 57.95L74.94 81.27L54.08 67.87L40.43 91.92L38.57 64.33L8.56 69.96L31.67 50L13.96 32.64L38.57 35.67L40.43 8.08L54.08 32.13L78.68 14.04L66.52 42.05Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L66.52 57.95L74.94 81.27L54.08 67.87L40.43 91.92L38.57 64.33L8.56 69.96L31.67 50L13.96 32.64L38.57 35.67L40.43 8.08L54.08 32.13L78.68 14.04L66.52 42.05Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-05",
+      "name": "impact burst 5",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L68.12 58.73L74.94 81.27L54.48 69.61L40.43 91.92L37.46 65.72L8.56 69.96L29.89 50L13.96 32.64L37.46 34.28L40.43 8.08L54.48 30.39L78.68 14.04L68.12 41.27Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L68.12 58.73L74.94 81.27L54.48 69.61L40.43 91.92L37.46 65.72L8.56 69.96L29.89 50L13.96 32.64L37.46 34.28L40.43 8.08L54.48 30.39L78.68 14.04L68.12 41.27Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-06",
+      "name": "impact burst 6",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L69.72 59.5L74.94 81.27L54.87 71.34L40.43 91.92L36.35 67.11L8.56 69.96L28.11 50L13.96 32.64L36.35 32.89L40.43 8.08L54.87 28.66L78.68 14.04L69.72 40.5Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L69.72 59.5L74.94 81.27L54.87 71.34L40.43 91.92L36.35 67.11L8.56 69.96L28.11 50L13.96 32.64L36.35 32.89L40.43 8.08L54.87 28.66L78.68 14.04L69.72 40.5Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-07",
+      "name": "impact burst 7",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L71.32 60.27L74.94 81.27L55.27 73.07L40.43 91.92L35.24 68.5L8.56 69.96L26.33 50L13.96 32.64L35.24 31.5L40.43 8.08L55.27 26.93L78.68 14.04L71.32 39.73Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L71.32 60.27L74.94 81.27L55.27 73.07L40.43 91.92L35.24 68.5L8.56 69.96L26.33 50L13.96 32.64L35.24 31.5L40.43 8.08L55.27 26.93L78.68 14.04L71.32 39.73Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-08",
+      "name": "impact burst 8",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L72.92 61.04L74.94 81.27L55.66 74.81L40.43 91.92L34.14 69.89L8.56 69.96L24.56 50L13.96 32.64L34.14 30.11L40.43 8.08L55.66 25.19L78.68 14.04L72.92 38.96Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L72.92 61.04L74.94 81.27L55.66 74.81L40.43 91.92L34.14 69.89L8.56 69.96L24.56 50L13.96 32.64L34.14 30.11L40.43 8.08L55.66 25.19L78.68 14.04L72.92 38.96Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-09",
+      "name": "impact burst 9",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L74.53 61.81L74.94 81.27L56.06 76.54L40.43 91.92L33.03 71.28L8.56 69.96L22.78 50L13.96 32.64L33.03 28.72L40.43 8.08L56.06 23.46L78.68 14.04L74.53 38.19Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L74.53 61.81L74.94 81.27L56.06 76.54L40.43 91.92L33.03 71.28L8.56 69.96L22.78 50L13.96 32.64L33.03 28.72L40.43 8.08L56.06 23.46L78.68 14.04L74.53 38.19Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-impact-burst-10",
+      "name": "impact burst 10",
+      "family": "impact-burst",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M96 50L76.13 62.58L74.94 81.27L56.45 78.27L40.43 91.92L31.92 72.67L8.56 69.96L21 50L13.96 32.64L31.92 27.33L40.43 8.08L56.45 21.73L78.68 14.04L76.13 37.42Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M96 50L76.13 62.58L74.94 81.27L56.45 78.27L40.43 91.92L31.92 72.67L8.56 69.96L21 50L13.96 32.64L31.92 27.33L40.43 8.08L56.45 21.73L78.68 14.04L76.13 37.42Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-01",
+      "name": "mechanical panel 1",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 20 L34 8 85 12 94 61 67 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 20 L34 8 85 12 94 61 67 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-02",
+      "name": "mechanical panel 2",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 21.89 L35.11 8 85 13.56 94 61 65.89 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 21.89 L35.11 8 85 13.56 94 61 65.89 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-03",
+      "name": "mechanical panel 3",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 23.78 L36.22 8 85 15.11 94 61 64.78 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 23.78 L36.22 8 85 15.11 94 61 64.78 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-04",
+      "name": "mechanical panel 4",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 25.67 L37.33 8 85 16.67 94 61 63.67 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 25.67 L37.33 8 85 16.67 94 61 63.67 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-05",
+      "name": "mechanical panel 5",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 27.56 L38.44 8 85 18.22 94 61 62.56 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 27.56 L38.44 8 85 18.22 94 61 62.56 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-06",
+      "name": "mechanical panel 6",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 29.44 L39.56 8 85 19.78 94 61 61.44 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 29.44 L39.56 8 85 19.78 94 61 61.44 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-07",
+      "name": "mechanical panel 7",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 31.33 L40.67 8 85 21.33 94 61 60.33 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 31.33 L40.67 8 85 21.33 94 61 60.33 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-08",
+      "name": "mechanical panel 8",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 33.22 L41.78 8 85 22.89 94 61 59.22 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 33.22 L41.78 8 85 22.89 94 61 59.22 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-09",
+      "name": "mechanical panel 9",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 35.11 L42.89 8 85 24.44 94 61 58.11 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 35.11 L42.89 8 85 24.44 94 61 58.11 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-mechanical-panel-10",
+      "name": "mechanical panel 10",
+      "family": "mechanical-panel",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 37 L44 8 85 26 94 61 57 91 15 76Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 37 L44 8 85 26 94 61 57 91 15 76Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-01",
+      "name": "motion slash 1",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q12 9 95 7 Q51 31 38 63 L60 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q12 9 95 7 Q51 31 38 63 L60 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-02",
+      "name": "motion slash 2",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q14.56 9 95 7 Q52.56 31 38 63 L61.56 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q14.56 9 95 7 Q52.56 31 38 63 L61.56 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-03",
+      "name": "motion slash 3",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q17.11 9 95 7 Q54.11 31 38 63 L63.11 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q17.11 9 95 7 Q54.11 31 38 63 L63.11 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-04",
+      "name": "motion slash 4",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q19.67 9 95 7 Q55.67 31 38 63 L64.67 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q19.67 9 95 7 Q55.67 31 38 63 L64.67 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-05",
+      "name": "motion slash 5",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q22.22 9 95 7 Q57.22 31 38 63 L66.22 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q22.22 9 95 7 Q57.22 31 38 63 L66.22 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-06",
+      "name": "motion slash 6",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q24.78 9 95 7 Q58.78 31 38 63 L67.78 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q24.78 9 95 7 Q58.78 31 38 63 L67.78 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-07",
+      "name": "motion slash 7",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q27.33 9 95 7 Q60.33 31 38 63 L69.33 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q27.33 9 95 7 Q60.33 31 38 63 L69.33 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-08",
+      "name": "motion slash 8",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q29.89 9 95 7 Q61.89 31 38 63 L70.89 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q29.89 9 95 7 Q61.89 31 38 63 L70.89 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-09",
+      "name": "motion slash 9",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q32.44 9 95 7 Q63.44 31 38 63 L72.44 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q32.44 9 95 7 Q63.44 31 38 63 L72.44 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-motion-slash-10",
+      "name": "motion slash 10",
+      "family": "motion-slash",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M5 93 Q35 9 95 7 Q65 31 38 63 L74 42 Q31 87 5 93Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M5 93 Q35 9 95 7 Q65 31 38 63 L74 42 Q31 87 5 93Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-01",
+      "name": "angular shadow 1",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L42 40 92 9 82 62 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L42 40 92 9 82 62 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-02",
+      "name": "angular shadow 2",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L43.67 38 92 9 82 63.44 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L43.67 38 92 9 82 63.44 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-03",
+      "name": "angular shadow 3",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L45.33 36 92 9 82 64.89 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L45.33 36 92 9 82 64.89 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-04",
+      "name": "angular shadow 4",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L47 34 92 9 82 66.33 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L47 34 92 9 82 66.33 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-05",
+      "name": "angular shadow 5",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L48.67 32 92 9 82 67.78 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L48.67 32 92 9 82 67.78 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-06",
+      "name": "angular shadow 6",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L50.33 30 92 9 82 69.22 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L50.33 30 92 9 82 69.22 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-07",
+      "name": "angular shadow 7",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L52 28 92 9 82 70.67 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L52 28 92 9 82 70.67 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-08",
+      "name": "angular shadow 8",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L53.67 26 92 9 82 72.11 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L53.67 26 92 9 82 72.11 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-09",
+      "name": "angular shadow 9",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L55.33 24 92 9 82 73.56 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L55.33 24 92 9 82 73.56 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-angular-shadow-10",
+      "name": "angular shadow 10",
+      "family": "angular-shadow",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 16 L57 22 92 9 82 75 41 91 11 71Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 16 L57 22 92 9 82 75 41 91 11 71Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-01",
+      "name": "glass glint 1",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M45 5 L58 36 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M45 5 L58 36 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-02",
+      "name": "glass glint 2",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M43.56 5 L58 35 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M43.56 5 L58 35 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-03",
+      "name": "glass glint 3",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M42.11 5 L58 34 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M42.11 5 L58 34 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-04",
+      "name": "glass glint 4",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M40.67 5 L58 33 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M40.67 5 L58 33 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-05",
+      "name": "glass glint 5",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M39.22 5 L58 32 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M39.22 5 L58 32 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-06",
+      "name": "glass glint 6",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M37.78 5 L58 31 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M37.78 5 L58 31 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-07",
+      "name": "glass glint 7",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M36.33 5 L58 30 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M36.33 5 L58 30 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-08",
+      "name": "glass glint 8",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M34.89 5 L58 29 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M34.89 5 L58 29 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-09",
+      "name": "glass glint 9",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M33.44 5 L58 28 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M33.44 5 L58 28 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-glass-glint-10",
+      "name": "glass glint 10",
+      "family": "glass-glint",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M32 5 L58 27 94 47 58 58 49 94 40 59 6 49 39 39Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M32 5 L58 27 94 47 58 58 49 94 40 59 6 49 39 39Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-01",
+      "name": "fragment triangle 1",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7 L94 18 21 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7 L94 18 21 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-02",
+      "name": "fragment triangle 2",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 9.78 L94 18 24.78 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 9.78 L94 18 24.78 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-03",
+      "name": "fragment triangle 3",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 12.56 L94 18 28.56 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 12.56 L94 18 28.56 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-04",
+      "name": "fragment triangle 4",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 15.33 L94 18 32.33 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 15.33 L94 18 32.33 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-05",
+      "name": "fragment triangle 5",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 18.11 L94 18 36.11 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 18.11 L94 18 36.11 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-06",
+      "name": "fragment triangle 6",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 20.89 L94 18 39.89 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 20.89 L94 18 39.89 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-07",
+      "name": "fragment triangle 7",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 23.67 L94 18 43.67 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 23.67 L94 18 43.67 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-08",
+      "name": "fragment triangle 8",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 26.44 L94 18 47.44 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 26.44 L94 18 47.44 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-09",
+      "name": "fragment triangle 9",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 29.22 L94 18 51.22 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 29.22 L94 18 51.22 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-fragment-triangle-10",
+      "name": "fragment triangle 10",
+      "family": "fragment-triangle",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 32 L94 18 55 91Z M67 67L92 57 89 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 32 L94 18 55 91Z M67 67L92 57 89 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-01",
+      "name": "pixel transition 1",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H84v7H7Z M7 23H80v7H7Z M7 31H76v7H7Z M7 39H72v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H84v7H7Z M7 23H80v7H7Z M7 31H76v7H7Z M7 39H72v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-02",
+      "name": "pixel transition 2",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H83.67v7H7Z M7 23H79.33v7H7Z M7 31H75v7H7Z M7 39H70.67v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H83.67v7H7Z M7 23H79.33v7H7Z M7 31H75v7H7Z M7 39H70.67v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-03",
+      "name": "pixel transition 3",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H83.33v7H7Z M7 23H78.67v7H7Z M7 31H74v7H7Z M7 39H69.33v7H7Z M7 47H64.67v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H83.33v7H7Z M7 23H78.67v7H7Z M7 31H74v7H7Z M7 39H69.33v7H7Z M7 47H64.67v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-04",
+      "name": "pixel transition 4",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H83v7H7Z M7 23H78v7H7Z M7 31H73v7H7Z M7 39H68v7H7Z M7 47H63v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H83v7H7Z M7 23H78v7H7Z M7 31H73v7H7Z M7 39H68v7H7Z M7 47H63v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-05",
+      "name": "pixel transition 5",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H82.67v7H7Z M7 23H77.33v7H7Z M7 31H72v7H7Z M7 39H66.67v7H7Z M7 47H61.33v7H7Z M7 55H56v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H82.67v7H7Z M7 23H77.33v7H7Z M7 31H72v7H7Z M7 39H66.67v7H7Z M7 47H61.33v7H7Z M7 55H56v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-06",
+      "name": "pixel transition 6",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H82.33v7H7Z M7 23H76.67v7H7Z M7 31H71v7H7Z M7 39H65.33v7H7Z M7 47H59.67v7H7Z M7 55H54v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H82.33v7H7Z M7 23H76.67v7H7Z M7 31H71v7H7Z M7 39H65.33v7H7Z M7 47H59.67v7H7Z M7 55H54v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-07",
+      "name": "pixel transition 7",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H82v7H7Z M7 23H76v7H7Z M7 31H70v7H7Z M7 39H64v7H7Z M7 47H58v7H7Z M7 55H52v7H7Z M7 63H46v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H82v7H7Z M7 23H76v7H7Z M7 31H70v7H7Z M7 39H64v7H7Z M7 47H58v7H7Z M7 55H52v7H7Z M7 63H46v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-08",
+      "name": "pixel transition 8",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H81.67v7H7Z M7 23H75.33v7H7Z M7 31H69v7H7Z M7 39H62.67v7H7Z M7 47H56.33v7H7Z M7 55H50v7H7Z M7 63H43.67v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H81.67v7H7Z M7 23H75.33v7H7Z M7 31H69v7H7Z M7 39H62.67v7H7Z M7 47H56.33v7H7Z M7 55H50v7H7Z M7 63H43.67v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-09",
+      "name": "pixel transition 9",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H81.33v7H7Z M7 23H74.67v7H7Z M7 31H68v7H7Z M7 39H61.33v7H7Z M7 47H54.67v7H7Z M7 55H48v7H7Z M7 63H41.33v7H7Z M7 71H34.67v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H81.33v7H7Z M7 23H74.67v7H7Z M7 31H68v7H7Z M7 39H61.33v7H7Z M7 47H54.67v7H7Z M7 55H48v7H7Z M7 63H41.33v7H7Z M7 71H34.67v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-pixel-transition-10",
+      "name": "pixel transition 10",
+      "family": "pixel-transition",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 7H88v7H7Z M7 15H81v7H7Z M7 23H74v7H7Z M7 31H67v7H7Z M7 39H60v7H7Z M7 47H53v7H7Z M7 55H46v7H7Z M7 63H39v7H7Z M7 71H32v7H7Z ",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 7H88v7H7Z M7 15H81v7H7Z M7 23H74v7H7Z M7 31H67v7H7Z M7 39H60v7H7Z M7 47H53v7H7Z M7 55H46v7H7Z M7 63H39v7H7Z M7 71H32v7H7Z \"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-01",
+      "name": "cloth fold 1",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q42 52 91 20 Q57 70 25 93 Q27 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q42 52 91 20 Q57 70 25 93 Q27 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-02",
+      "name": "cloth fold 2",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q40.33 52 91 20 Q58.89 70 25 93 Q28.22 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q40.33 52 91 20 Q58.89 70 25 93 Q28.22 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-03",
+      "name": "cloth fold 3",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q38.67 52 91 20 Q60.78 70 25 93 Q29.44 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q38.67 52 91 20 Q60.78 70 25 93 Q29.44 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-04",
+      "name": "cloth fold 4",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q37 52 91 20 Q62.67 70 25 93 Q30.67 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q37 52 91 20 Q62.67 70 25 93 Q30.67 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-05",
+      "name": "cloth fold 5",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q35.33 52 91 20 Q64.56 70 25 93 Q31.89 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q35.33 52 91 20 Q64.56 70 25 93 Q31.89 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-06",
+      "name": "cloth fold 6",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q33.67 52 91 20 Q66.44 70 25 93 Q33.11 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q33.67 52 91 20 Q66.44 70 25 93 Q33.11 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-07",
+      "name": "cloth fold 7",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q32 52 91 20 Q68.33 70 25 93 Q34.33 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q32 52 91 20 Q68.33 70 25 93 Q34.33 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-08",
+      "name": "cloth fold 8",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q30.33 52 91 20 Q70.22 70 25 93 Q35.56 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q30.33 52 91 20 Q70.22 70 25 93 Q35.56 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-09",
+      "name": "cloth fold 9",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q28.67 52 91 20 Q72.11 70 25 93 Q36.78 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q28.67 52 91 20 Q72.11 70 25 93 Q36.78 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-cloth-fold-10",
+      "name": "cloth fold 10",
+      "family": "cloth-fold",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 9 Q27 52 91 20 Q74 70 25 93 Q38 44 9 9Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 9 Q27 52 91 20 Q74 70 25 93 Q38 44 9 9Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-01",
+      "name": "flame lick 1",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q4 41 44 9 Q29 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q4 41 44 9 Q29 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-02",
+      "name": "flame lick 2",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q5.11 41 44 9 Q30.44 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q5.11 41 44 9 Q30.44 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-03",
+      "name": "flame lick 3",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q6.22 41 44 9 Q31.89 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q6.22 41 44 9 Q31.89 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-04",
+      "name": "flame lick 4",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q7.33 41 44 9 Q33.33 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q7.33 41 44 9 Q33.33 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-05",
+      "name": "flame lick 5",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q8.44 41 44 9 Q34.78 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q8.44 41 44 9 Q34.78 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-06",
+      "name": "flame lick 6",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q9.56 41 44 9 Q36.22 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q9.56 41 44 9 Q36.22 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-07",
+      "name": "flame lick 7",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q10.67 41 44 9 Q37.67 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q10.67 41 44 9 Q37.67 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-08",
+      "name": "flame lick 8",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q11.78 41 44 9 Q39.11 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q11.78 41 44 9 Q39.11 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-09",
+      "name": "flame lick 9",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q12.89 41 44 9 Q40.56 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q12.89 41 44 9 Q40.56 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-flame-lick-10",
+      "name": "flame lick 10",
+      "family": "flame-lick",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M9 89 Q14 41 44 9 Q42 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M9 89 Q14 41 44 9 Q42 45 48 57 Q73 38 78 8 Q96 50 89 75 Q68 98 9 89Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-01",
+      "name": "organic fin 1",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q12 4 93 10 Q66 27 70 47 Q44 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q12 4 93 10 Q66 27 70 47 Q44 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-02",
+      "name": "organic fin 2",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q14.44 4 93 10 Q64.44 27 70 47 Q44.89 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q14.44 4 93 10 Q64.44 27 70 47 Q44.89 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-03",
+      "name": "organic fin 3",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q16.89 4 93 10 Q62.89 27 70 47 Q45.78 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q16.89 4 93 10 Q62.89 27 70 47 Q45.78 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-04",
+      "name": "organic fin 4",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q19.33 4 93 10 Q61.33 27 70 47 Q46.67 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q19.33 4 93 10 Q61.33 27 70 47 Q46.67 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-05",
+      "name": "organic fin 5",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q21.78 4 93 10 Q59.78 27 70 47 Q47.56 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q21.78 4 93 10 Q59.78 27 70 47 Q47.56 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-06",
+      "name": "organic fin 6",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q24.22 4 93 10 Q58.22 27 70 47 Q48.44 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q24.22 4 93 10 Q58.22 27 70 47 Q48.44 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-07",
+      "name": "organic fin 7",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q26.67 4 93 10 Q56.67 27 70 47 Q49.33 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q26.67 4 93 10 Q56.67 27 70 47 Q49.33 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-08",
+      "name": "organic fin 8",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q29.11 4 93 10 Q55.11 27 70 47 Q50.22 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q29.11 4 93 10 Q55.11 27 70 47 Q50.22 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-09",
+      "name": "organic fin 9",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q31.56 4 93 10 Q53.56 27 70 47 Q51.11 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q31.56 4 93 10 Q53.56 27 70 47 Q51.11 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-organic-fin-10",
+      "name": "organic fin 10",
+      "family": "organic-fin",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M7 91 Q34 4 93 10 Q52 27 70 47 Q52 53 7 91Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M7 91 Q34 4 93 10 Q52 27 70 47 Q52 53 7 91Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-01",
+      "name": "split cutout 1",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M22 27L73 23 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M22 27L73 23 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-02",
+      "name": "split cutout 2",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M22.89 27L73 23.67 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M22.89 27L73 23.67 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-03",
+      "name": "split cutout 3",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M23.78 27L73 24.33 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M23.78 27L73 24.33 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-04",
+      "name": "split cutout 4",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M24.67 27L73 25 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M24.67 27L73 25 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-05",
+      "name": "split cutout 5",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M25.56 27L73 25.67 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M25.56 27L73 25.67 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-06",
+      "name": "split cutout 6",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M26.44 27L73 26.33 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M26.44 27L73 26.33 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-07",
+      "name": "split cutout 7",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M27.33 27L73 27 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M27.33 27L73 27 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-08",
+      "name": "split cutout 8",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M28.22 27L73 27.67 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M28.22 27L73 27.67 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-09",
+      "name": "split cutout 9",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M29.11 27L73 28.33 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M29.11 27L73 28.33 62 73 27 69Z\"/></svg>",
+      "editable": true
+    },
+    {
+      "id": "IK-SH-split-cutout-10",
+      "name": "split cutout 10",
+      "family": "split-cutout",
+      "viewBox": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "path": "M8 13L91 10 92 87 9 91Z M30 27L73 29 62 73 27 69Z",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path fill=\"#141417\" fill-rule=\"evenodd\" d=\"M8 13L91 10 92 87 9 91Z M30 27L73 29 62 73 27 69Z\"/></svg>",
+      "editable": true
+    }
+  ]
+}

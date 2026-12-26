@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {TEXTILE_PROFILES,textileField} from "../advanced.mjs";
+import {materialSettings} from "../core.mjs";
+const bounds={x:0,y:0,width:80,height:40},boundary=[[0,0],[40,0],[80,0],[80,40],[40,40],[0,40],[0,0]];
+test("four original textile profiles produce deterministic bounded distinct paths",()=>{const outputs=[];for(const textile of Object.keys(TEXTILE_PROFILES)){const s={textile,angle:30,spacing:5,length:8,density:1,curvature:.65,sheen:.65};const a=textileField(bounds,s,boundary);assert.deepEqual(a,textileField(bounds,s,boundary));assert.ok(a.count>0&&a.count<=480);assert.doesNotMatch(a.dark+a.body+a.cross+a.glints.join(""),/NaN|Infinity/);outputs.push(a.dark);}assert.equal(new Set(outputs).size,4);});
+test("woven adds cross threads; direction and density alter geometry",()=>{const a=textileField(bounds,{textile:"woven",spacing:10,length:12,density:.5},boundary),b=textileField(bounds,{textile:"woven",spacing:10,length:12,density:2,angle:90},boundary);assert.ok(a.cross&&b.cross);assert.ok(b.count>a.count);assert.notEqual(a.dark,b.dark);assert.equal(textileField(bounds,{sheen:0}).gloss,0);});
+test("new textile parameters round trip with legacy effect compatibility",()=>{const legacy=materialSettings({type:"satin"});assert.equal(Object.hasOwn(legacy,"textile"),false);const e=materialSettings({type:"tatami",textile:"chenille",density:9,curvature:-2,sheen:.8,lightAngle:315});assert.equal(e.density,2);assert.equal(e.curvature,0);assert.equal(e.textile,"chenille");assert.deepEqual(materialSettings(e),e);});

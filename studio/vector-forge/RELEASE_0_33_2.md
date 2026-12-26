@@ -1,0 +1,3 @@
+# INKLITHLite 0.33.2 — Advanced material construction, increment 1
+
+Directional enamel and rubber bevel recipes, four metal finishes, bounded bevel width, clipped interior shading and editable outer bevels. Original geometry is retained; whole-art material stacking is blocked. Four vinyl peel corners and adjustable curl size. This is a vector approximation, not actual 3D recess geometry or a manufacturing simulation. Curvature-driven embroidery, chrome and glass remain future increments. New procedural recipes are original runtime assets, not an external asset pack. New controls are session-local. CI now includes future staging and hotfix branches. No API cost or schema changes.

@@ -1,0 +1,3 @@
+# INKLITH Lite 0.43.5 — Independent vector layer copy and delete
+
+Contextual Duplicate and Delete actions on native vector drawing layers. Duplicate remaps all local source and reachable definition identities, copies material recipes and preserves geometry and source paint order; delete confirms and checks external references, preserves shared definitions and supports undo/redo. Unsupported external dependencies and locks block mutations. Six deterministic reference tests plus browser transaction checks. No migration or new branches. Actual complex mask integration and physical devices remain separate acceptance. Isolation, raster duplication and multi-layer selection deferred. Qualified release via existing main-only mirror.

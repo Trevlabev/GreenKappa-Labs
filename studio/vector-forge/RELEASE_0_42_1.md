@@ -1,0 +1,3 @@
+# INKLITH Lite 0.42.1 — Director reference clarity
+
+Separate the uploaded image, current illustration and private portfolio. Show whether the loaded image is included in the next request. No automatic consent changes. Add nonempty-artwork generation instructions, transparent preview rejection, and explicit error messages preserving original artwork and warning about possible provider billing. No automatic paid retry. Actual historical failed response unavailable; model generation quality is not guaranteed. Test with mocked requests, not paid generation. Motion Assist remains included. Fresh full qualification required.

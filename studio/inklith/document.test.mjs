@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createDocument,addLayer,compatibilityReport,serializeDocument,parseDocument} from "./document.mjs";
+const base=()=>createDocument({id:"project-a",width:400,height:540});
+const layer=(id,type)=>({id,type,name:id,visible:true,opacity:1,content:"opaque test content"});
+test("document round trip",()=>{const d=addLayer(base(),layer("v","vector"));assert.deepEqual(parseDocument(serializeDocument(d)),d)});
+test("immutable insertion",()=>{const d=base();const n=addLayer(d,layer("v","vector"));assert.equal(d.layers.length,0);assert.equal(n.layers.length,1)});
+test("compatibility report retains original",()=>{const d=addLayer(addLayer(base(),layer("v","vector")),layer("r","raster"));assert.deepEqual(compatibilityReport(d),{compatible:false,unsupported:[{id:"r",name:"r",type:"raster"}]});assert.equal(d.layers.length,2)});
+test("reject duplicate IDs",()=>assert.throws(()=>addLayer(addLayer(base(),layer("v","vector")),layer("v","vector"))));
+test("reject invalid version and dimensions",()=>{assert.throws(()=>parseDocument(JSON.stringify({...base(),version:99})));assert.throws(()=>createDocument({id:"p",width:0,height:100}))});
+test("reject invalid opacity",()=>assert.throws(()=>addLayer(base(),{...layer("v","vector"),opacity:2})));

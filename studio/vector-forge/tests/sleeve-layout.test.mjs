@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {BODY_PARTS,bodyMesh,placementBounds,drawPlacementAtlas,validateLayout} from "../body-studio.mjs";
+import {joinLineChains} from "../linework.mjs";
+const item={id:"a",name:"Artwork",width:10,aspect:1,around:170,vertical:50,rotation:0,opacity:1,visible:true,image:"data:image/png;base64,AAAA"};
+const layout={format:"inklith.body-layout",version:1,part:"forearm",length:26,circ:26,skin:"#c3987c",placements:[item]};
+test("seven template meshes remain bounded",()=>{for(const [k,s] of Object.entries(BODY_PARTS)){const m=bodyMesh(k,s.length,s.circ);assert.equal(m.positions.length,12675);assert.equal(m.indices.length,24576);assert.ok(m.positions.every(Number.isFinite));assert.ok(m.indices.every(i=>i<4225));}});
+test("portable layout metadata validation",()=>{assert.equal(validateLayout(layout),layout);assert.throws(()=>validateLayout({...layout,part:"__proto__"}));assert.throws(()=>validateLayout({...layout,placements:[item,item]}));assert.throws(()=>validateLayout({...layout,placements:[{...item,image:"https://example.org/a.png"}]}));});
+test("placement overflow and seam",()=>{assert.ok(placementBounds(item,26,26).u>.95);assert.ok(placementBounds({...item,width:30},26,26).wraps);assert.ok(placementBounds({...item,vertical:0},26,26).clipped);});
+test("atlas draws wrapped copies and skips hidden or too-wide images",()=>{let draws=0;const ctx={clearRect(){},save(){},restore(){},scale(){},translate(){},rotate(){},drawImage(){draws++;}};drawPlacementAtlas({width:1024,height:1024,getContext:()=>ctx},[item,{...item,visible:false},{...item,width:30}],26,26);assert.equal(draws,3);});
+test("optional gap join is bounded and respects transparency",()=>{const m=new Uint8Array(100).fill(1),c=[{points:[[1.5,5.5],[2.5,5.5]],score:50},{points:[[5.5,5.5],[6.5,5.5]],score:50}];assert.equal(joinLineChains(c,m,10,10,4).length,1);assert.equal(joinLineChains(c,m,10,10,2).length,2);m[54]=0;assert.equal(joinLineChains(c,m,10,10,4).length,2);});

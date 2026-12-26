@@ -1,0 +1,8 @@
+{
+  "name": "inklith-paper-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "paper": "0.17.0"
+  }
+}

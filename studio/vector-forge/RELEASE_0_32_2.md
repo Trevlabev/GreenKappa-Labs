@@ -1,0 +1,3 @@
+# INKLITHLite 0.32.2 — Nondestructive raster layer transforms
+
+Dedicated Transform layer action selects the active raster layer independently of vector objects and reuses existing artboard-space transform handles, drag threshold, aspect-lock and history. The SVG image transform changes while its registered PNG and user-space mask remain in local coordinates, preserving pigment and mask alignment without resampling. Horizontal/vertical artboard reflection and reset are provided. Browser regression covers move, flip, unchanged pigment/mask bytes, undo/redo and reload. Physical touch/stylus testing and visual mask inspection remain necessary. Raster storage limits and local-only workflow are unchanged.

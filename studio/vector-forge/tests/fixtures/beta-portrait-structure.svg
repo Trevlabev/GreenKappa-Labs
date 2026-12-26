@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 400">
+<title>Original synthetic portrait structure test, not a photograph</title>
+<path id="vf-coat" d="M25 390 Q40 300 165 284 Q297 300 325 390Z" fill="#343050"/>
+<path id="vf-hair" d="M71 162 Q25 55 100 28 Q160 6 182 36 Q254 6 287 84 Q312 118 274 160Z" fill="#252635"/>
+<ellipse id="vf-face" cx="175" cy="178" rx="95" ry="113" fill="#c78d72"/>
+<ellipse id="vf-eye-left" cx="136" cy="150" rx="23" ry="17" fill="#f7e5c9"/>
+<ellipse id="vf-eye-right" cx="214" cy="150" rx="23" ry="17" fill="#f7e5c9"/>
+<circle id="vf-iris-left" cx="136" cy="151" r="8" fill="#45394e"/>
+<circle id="vf-iris-right" cx="214" cy="151" r="8" fill="#45394e"/>
+<path id="vf-brow-left" d="M111 125 Q136 109 159 126 L158 132 Q136 121 113 132Z" fill="#3b2d38"/>
+<path id="vf-brow-right" d="M191 126 Q214 110 239 125 L237 132 Q214 122 192 132Z" fill="#3b2d38"/>
+<path id="vf-nose" d="M174 154 L160 196 Q175 204 190 196Z" fill="#aa6e60"/>
+<path id="vf-mouth" d="M145 229 Q175 213 205 229 Q175 245 145 229Z" fill="#633d4e"/>
+<path id="vf-collar-left" d="M40 325 L140 284 L175 365 L80 344Z" fill="#635780"/>
+<path id="vf-collar-right" d="M310 325 L210 284 L175 365 L270 344Z" fill="#635780"/>
+<circle id="vf-brooch" cx="175" cy="365" r="12" fill="#d5ad64"/>
+</svg>

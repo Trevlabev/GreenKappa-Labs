@@ -1,0 +1,15 @@
+# INKLITHLite 0.19 — Asset Core integration (staged)
+Built on the 0.18 stabilization staging branch, not the deployed 0.17 branch.
+## Added
+Exact Asset Core 001 source blobs copied to studio/asset-core. Shared pure runtime schema and adapters mirrored into Lite build input; preparation checks mirror identity and copies explicit asset allowlist. All 629 records retained: 612 original candidates, 16 MyPaint settings and one MakeHuman mesh. No portfolio images or credentials added. Original packs load on explicit selection in Library > Assets > Asset Core 001. Browser previews, selected record export, apply compatible resources to workspace.
+- 50 open-contour profiles: piecewise-linear interpolation of stored width multipliers, replacing endpoint taper while retaining adaptive variance; no effect on closed rings. Studio AI profile includes open-profile control points in guidance. Named AI construction profiles override the selected Core curve. Not a live width-node editor.
+- 30 pressure curves: sampled width response in brush dab planner; minimum diameter 4% of base, when pressure-size is enabled. Does not alter pressure-flow response.
+- 50 chromatic families: populate palette and local-color ramp base; usable by existing AI palette modes. Not yet persistent linked regions.
+- 150 shapes: insert editable filled SVG paths as undoable groups.
+- 100 brush tips and 60 material sets: adapt selected original 64-pixel alpha/normal/roughness data to 32-pixel legacy engine samples; brush behavior transfers spacing, rotation, scatter and opacity. Material height/metallic remain source exports. Core samples session-local; separate legacy export. 220 converted sample bound.
+- 12 lighting rigs: key azimuth transfer only, not full HDRI or lighting engine.
+- 40 lettering and 20 print guides: downloadable SVG. 16 MyPaint raw settings: inspect metadata/export source settings, no MyPaint engine compatibility.
+- MakeHuman CC0 OBJ: explicit body group parsed, helper groups ignored, 13,380 vertices, 13,378 faces, 26,756 triangles. Separate rotatable WebGL inspection reference; no tattoo wrapping onto acquired mesh yet. Existing sleeve placement remains procedural.
+- 100 QA fixtures connected to Node test suite. All 100 executed in isolated harness and passed; 12 pack schemas validated; pressure and width profile helper tests passed; shared runtime exact blob match with flagship staging; 429 unique IDs, no missing direct references, static syntax accepted.
+## Release gate
+Full Node/CI and browser/WebGL rendering not independently verified. No deployment promotion. Existing storage limits remain; no changes to credentials or project format. Flagship staging imports same runtime/data; not a native renderer. Original assets are candidates, not artist-approved production resources. Original interpolation metadata says monotone cubic but current adapter uses linear interpolation; no claim of cubic interpolation. Further work: UV-safe anatomy integration, persistent asset references, full linked color families, richer brush imports, document architecture 2.0.

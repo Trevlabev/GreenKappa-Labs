@@ -1,0 +1,33 @@
+name = "vector-forge-private"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+keep_vars = true
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+OPENAI_MODEL = "gpt-6.2-sol"
+# Configure STUDIO_OWNER_PASSWORD, STUDIO_ARTIST_PASSWORD and OPENAI_API_KEY
+# as runtime secrets in the Worker dashboard. Missing passwords fail closed.
+# Authentication uses a separate instance of QUOTA; no new migration is needed.
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "StudioQuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StudioQuota"]
+
+[[durable_objects.bindings]]
+name = "LIBRARY"
+class_name = "StudioLibrary"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StudioLibrary"]

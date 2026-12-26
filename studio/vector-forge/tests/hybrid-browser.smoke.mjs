@@ -1,0 +1,70 @@
+// Browser-level smoke test for the actual private Worker static bundle, not a mock DOM.
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({headless:true,...(process.env.INKLITH_TEST_CHROMIUM?{executablePath:process.env.INKLITH_TEST_CHROMIUM}:{}),args:["--no-sandbox"]});
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:900}}),errors=[];page.on("pageerror",err=>errors.push(err.message));page.on("dialog",d=>d.accept());
+ // No credentials or real paid calls; static preview API requests are intercepted.
+ await page.route("**/api/**",route=>route.fulfill({status:503,contentType:"application/json",body:'{"error":"Offline smoke test"}'}));
+ await page.goto("http://127.0.0.1:8765/index.html?experience=0");
+ await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ await page.locator("#raster-paint-mode").click();await page.locator("#raster-layer-add").click();
+ const layer=page.locator('#stage svg > image[data-vf-raster="paint"]');await layer.waitFor({state:"attached"});
+ const initial=await layer.getAttribute("href"),canvas=page.locator("#stage svg"),b=await canvas.boundingBox();assert.ok(b&&b.width>20&&b.height>20);
+ await page.mouse.move(b.x+b.width*.3,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:8});await page.mouse.up();
+ await page.locator("#status").filter({hasText:"Raster pigment applied."}).waitFor({state:"attached"});
+ const painted=await layer.getAttribute("href");assert.notEqual(painted,initial);
+ await page.locator('[data-tab="layers"]').click();
+ const rasterRow=page.locator('#object-list .object-row[data-layer-type="raster"]');assert.equal(await rasterRow.count(),1);await rasterRow.click();
+ await page.locator("#layer-raster-inspector").waitFor({state:"visible"});
+ await page.locator("#layer-raster-name").fill("Hybrid painted layer");await page.locator("#layer-raster-name").press("Tab");
+ assert.match(await rasterRow.textContent(),/Hybrid painted layer/);
+ const rasterSlider=page.locator("#layer-raster-opacity-slider");assert.equal(await rasterSlider.isDisabled(),false);
+ await rasterSlider.evaluate(el=>{el.value="80";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="45";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await layer.getAttribute("opacity"),"0.45");assert.equal(await layer.getAttribute("href"),painted);
+ await page.evaluate(()=>document.getElementById("undo").click());assert.equal(Number(await layer.getAttribute("opacity")??1),1,"one undo restores raster opacity");await rasterRow.click();
+ await page.locator("#layer-raster-protect").check();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);
+ await page.locator('[data-tab="brush"]').click();await page.locator("#raster-paint-mode").click();
+ const guard=await canvas.boundingBox();await page.mouse.click(guard.x+guard.width*.5,guard.y+guard.height*.5);
+ await page.locator("#status").filter({hasText:"Raster paint protected"}).waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted,"protected pigment cannot be changed");
+ await page.locator('[data-tab="layers"]').click();await rasterRow.click();await page.locator("#layer-raster-protect").uncheck();
+ await page.locator('[data-tab="brush"]').click();
+ await page.locator("#rotate-right").click();assert.equal(await page.locator("#rotation-value").textContent(),"15°");assert.equal(await layer.getAttribute("href"),painted);await page.locator("#rotate-left").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");await page.locator("#rotate-left").click();await page.locator("#fit").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");assert.equal(await layer.getAttribute("href"),painted);
+ await page.locator("#raster-mask-add").click();const mask=page.locator('#stage mask > image[data-vf-raster="mask"]');await mask.waitFor({state:"attached"});const maskStart=await mask.getAttribute("href");
+ await page.locator("#raster-mask-target").selectOption("mask");await page.locator("#raster-erase-mode").click();
+ const b2=await canvas.boundingBox();await page.mouse.move(b2.x+b2.width*.5,b2.y+b2.height*.5);await page.mouse.down();await page.mouse.move(b2.x+b2.width*.58,b2.y+b2.height*.55,{steps:4});await page.mouse.up();
+ await page.locator("#status").filter({hasText:"Mask stroke applied"}).waitFor({state:"attached"});
+ const maskEnd=await mask.getAttribute("href");assert.notEqual(maskEnd,maskStart);assert.equal(await layer.getAttribute("href"),painted);
+ await page.locator("#undo").click();assert.equal(await mask.getAttribute("href"),maskStart);
+ await page.locator("#redo").click();assert.equal(await mask.getAttribute("href"),maskEnd);
+ await page.locator("#raster-transform").click();await page.locator('#stage [data-vf-transform-handle="move"]').waitFor({state:"visible"});const move=await page.locator('#stage [data-vf-transform-handle="move"]').boundingBox();assert.ok(move);await page.mouse.move(move.x+move.width*.4,move.y+move.height*.4);await page.mouse.down();await page.mouse.move(move.x+move.width*.45,move.y+move.height*.43,{steps:5});await page.mouse.up();const moved=await layer.getAttribute("transform");assert.match(moved,/^matrix\(/);assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);
+ await page.locator("#raster-flip-x").click();const flipped=await layer.getAttribute("transform");assert.notEqual(flipped,moved);assert.equal(await mask.getAttribute("href"),maskEnd);await page.locator("#undo").click();assert.equal(await layer.getAttribute("transform"),moved);await page.locator("#redo").click();assert.equal(await layer.getAttribute("transform"),flipped);
+ await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
+ await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);assert.equal(await layer.getAttribute("transform"),flipped);
+ await page.locator('[data-tab="layers"]').click();await rasterRow.click();const lock=rasterRow.locator("..").locator(".object-lock");await lock.click();
+ await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ assert.equal(await lock.getAttribute("aria-pressed"),"true","local lock persists after reload");
+ await rasterRow.click();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);
+ for(const id of ["layer-raster-opacity-slider","layer-raster-opacity","layer-raster-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),true,"locked raster opacity control "+id);
+ const lockedOpacity=await layer.getAttribute("opacity"),lockedPixels=await layer.getAttribute("href");
+ await page.evaluate(()=>{const field=document.getElementById("layer-raster-opacity");field.value=String(Number(field.value)===20?30:20);document.getElementById("layer-raster-opacity-apply").dispatchEvent(new MouseEvent("click",{bubbles:true}));});
+ assert.equal(await layer.getAttribute("opacity"),lockedOpacity,"locked raster opacity rejects dispatched action");assert.equal(await layer.getAttribute("href"),lockedPixels);
+ await lock.click();
+ for(const id of ["layer-raster-opacity-slider","layer-raster-opacity","layer-raster-opacity-apply"])assert.equal(await page.locator("#"+id).isDisabled(),false,"unlocked raster opacity control "+id);
+ await page.locator('[data-workspace="production"]').click();await page.locator('[data-tab="export"]').click();
+ const dl=page.waitForEvent("download");await page.locator("#export-transparent").click();const download=await dl;assert.match(download.suggestedFilename(),/transparent\.png$/);
+ // Build a synthetic densely colored two-layer project whose full history would
+ // exceed the old resume journal budget. No client files or paid services.
+ const data=await page.evaluate(()=>{let seed=4391;const canvas=document.createElement("canvas");canvas.width=canvas.height=440;const ctx=canvas.getContext("2d"),img=ctx.createImageData(440,440);
+  for(let i=0;i<img.data.length;i+=4){for(let j=0;j<3;j++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;img.data[i+j]=seed&255;}img.data[i+3]=255;}ctx.putImageData(img,0,0);return canvas.toDataURL("image/png");});
+ const largeSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440"><image id="vf-dense-a" data-vf-raster="paint" data-vf-label="Dense A" x="0" y="0" width="440" height="440" href="'+data+'"/><image id="vf-dense-b" data-vf-raster="paint" data-vf-label="Dense B" x="0" y="0" width="440" height="440" href="'+data+'"/></svg>';
+ assert.ok(largeSvg.length>1_000_000&&largeSvg.length<3_000_000);
+ await page.locator("#import-project").setInputFiles({name:"dense-resume.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-dense-resume",name:"Dense resume",svg:largeSvg,effects:{}}))});await page.locator("#stage #vf-dense-b").waitFor({state:"attached"});
+ await page.locator('[data-workspace="studio"]').click();await page.locator('[data-tab="layers"]').click();
+ await page.locator('#object-list .object-row[data-layer-type="raster"]').filter({hasText:"Dense B"}).click();
+ const dense=page.locator("#stage #vf-dense-b");await page.locator("#layer-raster-name").fill("Dense renamed");await page.locator("#layer-raster-name").press("Tab");assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
+ await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});await dense.waitFor({state:"attached"});assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");
+ await page.locator("#undo:not([disabled])").waitFor({state:"attached",timeout:30000});await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense B");assert.equal(await dense.getAttribute("href"),data);
+ await page.evaluate(()=>document.getElementById("redo").click());assert.equal(await dense.getAttribute("data-vf-label"),"Dense renamed");assert.equal(await dense.getAttribute("href"),data);
+ assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed; dense raster resume journal restores exact undo and redo.");
+}finally{await browser.close();}

@@ -1,0 +1,3 @@
+# CI only; official PyPI Python 3.12 x86-64 manylinux PyAV binary wheel.
+# BSD-3-Clause wrapper; upstream bundled FFmpeg libraries; no runtime redistribution.
+av==16.0.1 --hash=sha256:daecc2072b82b6a942acbdaa9a2e00c05234c61fef976b22713983c020b07992
