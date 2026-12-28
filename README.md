@@ -16,7 +16,8 @@ Source for the static GitHub Pages website at **https://greenkappalabs.art/**.
 | `/card-games/playtest/` | Playtest inquiries for all four original games | Intake page |
 | `/playground/` | Public experiments and free interactive prototypes | First experiment implemented |
 | `/playground/not-to-scale/` | No Such Room shifting-house microgame (legacy URL) | Browser concept demo |
-| `/worlds/` | Portal linking to independent universe sourcebook and adventure catalogs | Public portfolio hub |
+| `/worlds/` | Portal linking to independent original games, sourcebook and adventure catalogs | Public portfolio hub |
+| `/worlds/awentities/` | AWEntities: IRREGULAR original paranatural creature-collecting RPG | Playable development alpha; browser and release links |
 | `/worlds/sourcebooks/` | Five universe sourcebook collections, The Oldest House featured | Illustrated development portfolio |
 | `/worlds/adventures/` | Four distinct adventure entries, The Records House featured | Illustrated development portfolio |
 | `/tools/` | Product portfolio with four working public alphas, creative and creator technology, and two concept-stage utilities | Public product directory |

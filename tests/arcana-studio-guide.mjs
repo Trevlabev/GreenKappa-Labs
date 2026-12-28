@@ -18,6 +18,7 @@ assert.equal(ids('Compare INKLITH editions').length,3);
 assert.equal(ids('CourtFlow').length,0);
 assert.equal(ids('Lorelock').length,0);
 assert.deepEqual(ids('What is LorePress?'),['lorepress']);
+assert.deepEqual(ids('What is AWEntities?'),['awentities']);
 assert.deepEqual(ids('What is INKLITH Motion Studio?'),['inklith-motion']);
 assert.ok(g.answer('Show me the engineering portfolio',[]).links.some(l=>l.url==='/work/'));
 assert.match(g.answer('What is INKLITH Lite?',[]).answer,/Authorized sign-in required/);

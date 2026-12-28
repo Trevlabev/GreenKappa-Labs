@@ -225,7 +225,7 @@ try{
     await page.locator('#directory-division').selectOption('games');
     if(!await page.locator('#directory-empty').isVisible())errors.push('directory @ '+width+': intersected filters');
     await page.locator('#directory-reset').click();
-    if(await cards.count()!==19||await page.locator('#directory-stage').inputValue()!=='all')errors.push('directory @ '+width+': reset');
+    if(await cards.count()!==20||await page.locator('#directory-stage').inputValue()!=='all')errors.push('directory @ '+width+': reset');
     await page.locator('#directory-stage').selectOption('published');
     if(await cards.count()!==2)errors.push('directory @ '+width+': published stage');
     const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);

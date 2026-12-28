@@ -1,6 +1,6 @@
 {
   "schema": "greenkappa.public-portfolio.v1",
-  "updated": "2026-12-24",
+  "updated": "2026-12-28",
   "studio": {
     "name": "GreenKappa Labs",
     "tagline": "Strange ideas. Serious systems.",
@@ -317,6 +317,36 @@
         "updated": "2026-12-09",
         "scope": "Public catalog dossiers only"
       }
+    },
+    {
+      "id": "awentities",
+      "name": "AWEntities: IRREGULAR",
+      "division": "worlds",
+      "aliases": [
+        "awentities",
+        "awe entities",
+        "aw entities",
+        "irregular",
+        "episode zero",
+        "paranatural rpg",
+        "creature collecting"
+      ],
+      "status": "Playable development alpha",
+      "access": "Free browser preview",
+      "route": "/worlds/awentities/",
+      "description": "An original paranatural creature-collecting RPG with investigative exploration, turn-based encounters and character-driven mysteries.",
+      "limits": "Episode Zero is in active development; mechanics, narrative, visual polish and human playtesting remain incomplete. This is not a finished commercial game.",
+      "launchTargets": {
+        "browser": "https://trevlabev.github.io/AWEntities/",
+        "releases": "https://github.com/Trevlabev/AWEntities/releases"
+      },
+      "type": "Paranatural creature RPG",
+      "stageKey": "public-prototype",
+      "experience": "play",
+      "actionLabel": "Play the browser alpha",
+      "actionUrl": "https://trevlabev.github.io/AWEntities/",
+      "image": "/worlds/awentities/assets/key-art.webp",
+      "visibility": "listed"
     },
     {
       "id": "inklith",
