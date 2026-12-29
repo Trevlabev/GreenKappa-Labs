@@ -337,14 +337,14 @@
       "description": "An original paranatural creature-collecting RPG with investigative exploration, turn-based encounters and character-driven mysteries.",
       "limits": "Episode Zero is in active development; mechanics, narrative, visual polish and human playtesting remain incomplete. This is not a finished commercial game.",
       "launchTargets": {
-        "browser": "https://trevlabev.github.io/AWEntities/",
+        "browser": "https://awentities.online/play.html",
         "releases": "https://github.com/Trevlabev/AWEntities/releases"
       },
       "type": "Paranatural creature RPG",
       "stageKey": "public-prototype",
       "experience": "play",
       "actionLabel": "Play the browser alpha",
-      "actionUrl": "https://trevlabev.github.io/AWEntities/",
+      "actionUrl": "https://awentities.online/play.html",
       "image": "/worlds/awentities/assets/key-art.webp",
       "visibility": "listed"
     },
