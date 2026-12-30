@@ -21,7 +21,9 @@ try{
  try{
  const p=await c.newPage();p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await open(p,'/');await p.locator('[data-showcase-slide].is-active').waitFor();
- assert.equal(await p.locator('[data-showcase-slide]').count(),10);
+ assert.equal(await p.locator('[data-showcase-slide]').count(),11);
+ assert.equal(await p.locator('#home-awentities-title').count(),1);
+ assert.equal(await p.locator('[data-showcase-slide][aria-label$="AWEntities: IRREGULAR"] a[href="https://awentities.online/"]').count(),1);
  assert.match(await p.locator('[data-showcase-slide].is-active').getAttribute('aria-label'),/TableArc$/);
  assert.equal(await p.locator('.gkl-showcase-thumb').count(),0);
  assert.equal(await p.locator('.gkl-experience [data-product-id]').count(),4);

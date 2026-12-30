@@ -52,7 +52,7 @@ if(!fs.readFileSync('_redirects','utf8').includes('/tools/kappadex/* https://kap
 for(const [file,markup] of html){if(file!=='tools/kappadex/index.html'&&/href=["'](?:https:\/\/greenkappalabs\.art)?\/?tools\/kappadex(?:\/|["'#?])/i.test(markup))fail(file,'stale KappaDex website link');}
 for(const [file,markup] of html){if(!file.startsWith('tools/inklith/')&&/href=["'](?:https:\/\/greenkappalabs\.art)?\/?tools\/inklith\//i.test(markup))fail(file,'stale INKLITH product navigation');}
 const sitemap=fs.readFileSync('sitemap.xml','utf8'),urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-for(const p of routes){const s=html.get(p);if(!s){fail(p,'public page absent');continue}if(!/<meta\b[^>]*name=["']description["']/i.test(s))fail(p,'missing description');if(!/<main\b/i.test(s))fail(p,'missing main');if(!/<a\b[^>]*class=["'][^"']*skip/i.test(s))fail(p,'missing skip link');const actual=s.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];const expected=domain+'/'+(p==='index.html'?'':p==='privacy.html'?p:p.replace(/index\.html$/,''));if(actual!==expected)fail(p,'canonical '+actual+' expected '+expected);if(!urls.includes(expected))fail('sitemap.xml','missing '+expected)}
+for(const p of routes){const s=html.get(p);if(!s){fail(p,'public page absent');continue}if(!/<meta\b[^>]*name=["']description["']/i.test(s))fail(p,'missing description');if(!/<main\b/i.test(s))fail(p,'missing main');if(!/<a\b[^>]*class=["'][^"']*skip/i.test(s))fail(p,'missing skip link');const actual=s.match(/<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];const expected=domain+'/'+(p==='index.html'?'':p==='privacy.html'?p:p.replace(/index\.html$/,''));if(p==='worlds/awentities/index.html'){if(actual!=='https://awentities.online/'||!s.includes('content="0;url=https://awentities.online/"')||!s.includes('name="robots" content="noindex"')||!s.includes('href="https://awentities.online/"'))fail(p,'retired page must permanently direct visitors to official AWEntities landing');if(urls.includes(expected))fail('sitemap.xml','retired AWEntities route is indexed')}else{if(actual!==expected)fail(p,'canonical '+actual+' expected '+expected);if(!urls.includes(expected))fail('sitemap.xml','missing '+expected)}}
 if(urls.some(url=>url.includes('/tools/kappadex')))fail('sitemap.xml','retired KappaDex page is indexed');
 for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other domain '+url);else {const dest=local('index.html',url.slice(domain.length));if(dest&&!fileSet.has(dest.file))fail('sitemap.xml','nonexistent page '+url)}}
 // AGENT/FAULT artwork release gate: exact card-specific images, never generic placeholders.
@@ -139,9 +139,10 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  const home=html.get('index.html')||'';
  const slides=[...home.matchAll(/<article\b[^>]*\bdata-showcase-slide\b[^>]*\baria-label="(\d+) of (\d+): ([^"]+)"/g)];
  const tabs=[...home.matchAll(/<button\b[^>]*\bdata-showcase-tab="(\d+)"[^>]*\baria-label="([^"]+)"[^>]*>/g)];
- if(slides.length!==10||tabs.length!==slides.length)fail('index.html','expected 10 synchronized portfolio slides and controls');
+ if(slides.length!==11||tabs.length!==slides.length)fail('index.html','expected 11 synchronized portfolio slides and controls');
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
+ if(!slides.some(s=>s[3]==='AWEntities: IRREGULAR')||!home.includes('id="home-awentities-title"')||!home.includes('href="https://awentities.online/"'))fail('index.html','AWEntities default homepage feature and showcase route required');
  if(slides[0]?.[3]!=='TableArc'||slides.some(s=>/TableArc Lite|INKLITH Lite|No Such Room|Flowglass|FilingProof|CourtFlow/i.test(s[3])))fail('index.html','gallery should preserve approved art without duplicate Lite or unlisted slides');
  if(fs.readFileSync('script.js','utf8').includes('gkl-showcase-thumb'))fail('script.js','gallery must retain compact controls');
  const expectedCategories=['all','interactive','games','worlds','tools','media'];
@@ -221,6 +222,8 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
         if(p.route!=='https://agentfault.site/')fail('data/products.json','AGENT/FAULT must use dedicated website navigation');
       }else if(p.id==='small-gods'){
         if(p.route!=='https://sgld.online/'||p.actionUrl!==p.route)fail('data/products.json','SG,LD must use dedicated website navigation');
+      }else if(p.id==='awentities'){
+        if(p.route!=='https://awentities.online/'||p.actionUrl!==p.route||p.launchTargets?.browser!=='https://awentities.online/play.html')fail('data/products.json','AWEntities must use dedicated official game website navigation');
       }else if(!dest||!fileSet.has(dest.file))fail('data/products.json','missing public route '+p.route);
     }
     const directory=html.get('discover/index.html')||'';
