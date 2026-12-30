@@ -347,7 +347,8 @@
       "actionLabel": "Explore AWEntities",
       "actionUrl": "https://awentities.online/",
       "image": "/worlds/awentities/assets/key-art.webp",
-      "visibility": "listed"
+      "visibility": "listed",
+      "featuredRank": 5
     },
     {
       "id": "inklith",

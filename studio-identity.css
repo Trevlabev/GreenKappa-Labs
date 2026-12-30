@@ -306,3 +306,6 @@
 .gkl-directory-page .gkl-directory-note{max-width:75ch;font-size:.9rem;line-height:1.55;color:#c5d6ca}
 @media(min-width:1000px){.gkl-directory-page .gkl-directory-filters{grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(145px,1fr)) auto}}
 @media(max-width:999px){.gkl-directory-page .gkl-directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.gkl-directory-page .gkl-directory-filters label:first-child,.gkl-directory-page .gkl-directory-filters button{grid-column:1/-1}}
+
+/* Five equal portfolio cards fit the existing wide homepage section; narrower layouts retain the responsive shared grid. */
+@media(min-width:1320px){.gkl-experience .gkl-discover-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}

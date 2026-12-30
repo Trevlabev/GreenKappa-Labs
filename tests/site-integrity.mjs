@@ -142,7 +142,7 @@ for(const url of urls){if(!url.startsWith(domain+'/'))fail('sitemap.xml','other 
  if(slides.length!==11||tabs.length!==slides.length)fail('index.html','expected 11 synchronized portfolio slides and controls');
  slides.forEach((m,i)=>{if(Number(m[1])!==i+1||Number(m[2])!==slides.length)fail('index.html','incorrect hero slide number '+m[0]);});
  tabs.forEach((m,i)=>{if(Number(m[1])!==i)fail('index.html','incorrect hero tab index '+m[1]);});
- if(!slides.some(s=>s[3]==='AWEntities: IRREGULAR')||!home.includes('id="home-awentities-title"')||!home.includes('href="https://awentities.online/"'))fail('index.html','AWEntities default homepage feature and showcase route required');
+ if(!slides.some(s=>s[3]==='AWEntities: IRREGULAR')||!home.includes('data-product-id="awentities"')||home.includes('id="home-awentities-title"')||!home.includes('href="https://awentities.online/"'))fail('index.html','AWEntities standard project card and gallery entry and showcase route required');
  if(slides[0]?.[3]!=='TableArc'||slides.some(s=>/TableArc Lite|INKLITH Lite|No Such Room|Flowglass|FilingProof|CourtFlow/i.test(s[3])))fail('index.html','gallery should preserve approved art without duplicate Lite or unlisted slides');
  if(fs.readFileSync('script.js','utf8').includes('gkl-showcase-thumb'))fail('script.js','gallery must retain compact controls');
  const expectedCategories=['all','interactive','games','worlds','tools','media'];
